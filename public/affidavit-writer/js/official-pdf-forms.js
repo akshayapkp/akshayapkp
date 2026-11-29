@@ -94,6 +94,41 @@ sections:[{title:"Applicant details",fields:osFields.slice(0,5)},{title:"First d
 render:function(_,v){return '<div class="official"><p style="text-align:center;font-weight:700">G.O.(P) No.1/2021/PIE&amp;MD തീയതി 07/10/2021 പ്രകാരം</p><p style="text-align:center">'+B(v,"os_applicant",220)+' എന്ന ഞാൻ സമർപ്പിക്കുന്ന സത്യപ്രസ്താവന</p><p>'+B(v,"os_district",70)+' ജില്ലയിൽ '+B(v,"os_taluk",70)+' താലൂക്കിൽ '+B(v,"os_village",70)+' വില്ലേജിൽ '+B(v,"os_panchayat",90)+' പഞ്ചായത്ത് താമസിക്കുന്ന എന്റെ</p><p>'+B(v,"os_doc1_no",85)+' നമ്പർ '+B(v,"os_doc1_type",110)+' രേഖയിൽ<br>പേര് / അഡ്രസ്<br>'+B(v,"os_doc1_name",430)+'<br>'+B(v,"os_doc1_address",430)+'</p><p>എന്നും എന്റെ</p><p>'+B(v,"os_doc2_no",85)+' നമ്പർ '+B(v,"os_doc2_type",110)+' രേഖയിൽ<br>പേര് / അഡ്രസ്<br>'+B(v,"os_doc2_name",430)+'<br>'+B(v,"os_doc2_address",430)+'</p><p>എന്നുമാണ് രേഖപ്പെടുത്തിയിട്ടുള്ളത്. ഈ രണ്ടു പേരിൽ / അഡ്രസ്സിൽ അറിയപ്പെടുന്ന ആളും ഞാൻ തന്നെ ആണെന്ന് സാക്ഷ്യപ്പെടുത്തുന്നു.</p><div class="two"><div><p>സ്ഥലം : '+V(v,"os_place")+'</p><p>തീയതി : '+V(v,"os_date")+'</p></div><div><p>ഒപ്പ് :</p><p>പേര് : '+V(v,"os_sign")+'</p></div></div><p style="margin-top:32px">'+B(v,"os_sign",230)+' എന്ന വ്യക്തി '+B(v,"os_witness",90)+' തീയതിയിൽ എന്റെ മുൻപിൽ വെച്ച് ഒപ്പ് വെച്ചിരിക്കുന്നു.</p><div class="two" style="margin-top:25px"><div><p>സ്ഥലം : '+V(v,"os_officer_place")+'</p><p>തീയതി : '+V(v,"os_officer_date")+'</p></div><div><p>ഗസറ്റഡ് ഉദ്യോഗസ്ഥന്റെ ഒപ്പ് : '+V(v,"os_officer_name")+'</p><p>പേര് : '+V(v,"os_officer_name")+'</p></div></div></div>';}
 };
 
-window.AFF_DEFS=D.filter(function(x){return x.id!=="nc"&&x.id!=="non_creamy"&&x.id!=="one_same"&&x.id!=="aadhaar_address_certificate";});
-window.AFF_DEFS.unshift(ncl);window.AFF_DEFS.push(os);
+var pccFields=[
+F("pcc_station","പോലീസ് സ്റ്റേഷന്റെ പേര്"),F("pcc_district","ജില്ല"),F("pcc_taluk","താലൂക്ക്"),F("pcc_village","വില്ലേജ്"),F("pcc_kara","കര"),F("pcc_house","വീട്ടുപേര്"),
+F("pcc_guardian","മകൻ / മകൾ / ഭാര്യ / ഭർത്താവ് (പേര്)"),F("pcc_age","വയസ്സ്","text",{ml:false}),F("pcc_aadhaar","ആധാർ നമ്പർ","text",{ml:false}),
+F("pcc_purpose","എന്ത് ആവശ്യത്തിനാണ് സർട്ടിഫിക്കറ്റ് (ജോലി / സ്ഥാപനം)"),
+F("pcc_name","അപേക്ഷകന്റെ പേര്"),F("pcc_phone","ഫോൺ നമ്പർ","text",{ml:false}),F("pcc_place","സ്ഥലം"),F("pcc_date","തീയതി","date",{ml:false})
+];
+
+/* Coordinates measured the same way as the NCL form above, directly off the
+   real PCC-AFFIDAVIT-NEW.pdf scan (a single-column letter to the Station
+   House Officer requesting a police-clearance certificate for a job). */
+var pccPlace=[];
+function PL(f,x,yUnderline,w,size){pccPlace.push({p:0,f:f,x:x,y:yUnderline-size*1.05,w:w,h:size*1.3,size:size});}
+PL("pcc_station",203,118,160,10);
+PL("pcc_district",357,154,200,10);
+PL("pcc_taluk",132,194,145,10);
+PL("pcc_village",365,194,105,10);
+PL("pcc_kara",6,206,375,10);
+PL("pcc_house",462,206,92,10);
+PL("pcc_guardian",292,236,260,10);
+PL("pcc_age",97,276,185,10);
+PL("pcc_aadhaar",377,276,175,10);
+PL("pcc_purpose",6,405,548,10);
+PL("pcc_name",322,622,190,10);
+PL("pcc_phone",322,702,195,10);
+PL("pcc_place",96,742,145,10);
+PL("pcc_date",97,781,145,10);
+
+var pcc={id:"pcc_job",title:"Police Clearance Certificate (Job)",sub:"ജോലി ആവശ്യത്തിനായി സ്റ്റേഷൻ ഹൗസ് ഓഫീസർക്ക് നൽകുന്ന അപേക്ഷ",
+pages:[{img:"/affidavit-writer/images/pcc-job-page1.png",w:595,h:841.9}],
+sections:[
+{title:"വിലാസം",fields:pccFields.slice(0,9)},
+{title:"അപേക്ഷയുടെ വിവരങ്ങൾ",fields:pccFields.slice(9)}
+],
+place:pccPlace};
+
+window.AFF_DEFS=D.filter(function(x){return x.id!=="nc"&&x.id!=="non_creamy"&&x.id!=="one_same"&&x.id!=="aadhaar_address_certificate"&&x.id!=="pcc_job";});
+window.AFF_DEFS.unshift(ncl);window.AFF_DEFS.push(os);window.AFF_DEFS.push(pcc);
 })();
