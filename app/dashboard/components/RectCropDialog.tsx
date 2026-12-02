@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, RotateCw, X } from "lucide-react";
+import { Check, RotateCcw, RotateCw, X } from "lucide-react";
 
 type Point = { x: number; y: number };
 type Rect = { x: number; y: number; w: number; h: number };
@@ -21,12 +21,14 @@ export default function RectCropDialog({ open, image, onCancel, onDone, targetAs
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sourceRef = useRef<HTMLCanvasElement | null>(null);
+  const originalSourceRef = useRef<HTMLCanvasElement | null>(null);
   const viewRef = useRef({ x: 0, y: 0, scale: 1, dpr: 1 });
   const dragRef = useRef<Drag | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [rect, setRect] = useState<Rect>({ x: 0, y: 0, w: 1, h: 1 });
   const [ratioKey, setRatioKey] = useState("free");
   const [error, setError] = useState("");
+  const [rotation, setRotation] = useState(0);
   const validTarget = Number.isFinite(targetAspect) && (targetAspect ?? 0) > 0;
   const ratios = [
     { key: "free", label: "Free", value: null as number | null },
@@ -48,7 +50,8 @@ export default function RectCropDialog({ open, image, onCancel, onDone, targetAs
       src.width = img.naturalWidth; src.height = img.naturalHeight;
       const ctx = src.getContext("2d");
       if (!ctx) { setError("Could not open this image."); return; }
-      ctx.drawImage(img, 0, 0); sourceRef.current = src;
+      ctx.drawImage(img, 0, 0); sourceRef.current = src; originalSourceRef.current = src;
+      setRotation(0);
       setSize({ width: src.width, height: src.height });
       const key = validTarget ? "output" : "free";
       setRatioKey(key);
@@ -149,12 +152,47 @@ export default function RectCropDialog({ open, image, onCancel, onDone, targetAs
     if (drag.handle === "b") next.h = clamp(p.y, r.y + MIN, H) - r.y;
     setRect(next);
   };
-  const rotate = () => {
-    const src = sourceRef.current; if (!src) return;
-    const out = document.createElement("canvas"); out.width = src.height; out.height = src.width;
-    const ctx = out.getContext("2d"); if (!ctx) return;
-    ctx.translate(out.width, 0); ctx.rotate(Math.PI / 2); ctx.drawImage(src, 0, 0);
-    sourceRef.current = out; setSize({ width: out.width, height: out.height }); setRect(fitRect(ratio, out.width, out.height));
+  const rotateBy = (degrees: number) => {
+    const original = originalSourceRef.current;
+    if (!original) return;
+    const nextRotation = ((rotation + degrees) % 360 + 360) % 360;
+    const radians = (nextRotation * Math.PI) / 180;
+    const cos = Math.abs(Math.cos(radians));
+    const sin = Math.abs(Math.sin(radians));
+    const outWidth = Math.max(1, Math.ceil(original.width * cos + original.height * sin));
+    const outHeight = Math.max(1, Math.ceil(original.width * sin + original.height * cos));
+    let rotated = original;
+    if (nextRotation !== 0) {
+      const out = document.createElement("canvas");
+      out.width = outWidth;
+      out.height = outHeight;
+      const ctx = out.getContext("2d");
+      if (!ctx) { setError("Could not rotate this photo."); return; }
+      ctx.translate(outWidth / 2, outHeight / 2);
+      ctx.rotate(radians);
+      ctx.drawImage(original, -original.width / 2, -original.height / 2);
+      rotated = out;
+    }
+    sourceRef.current = rotated;
+    setRotation(nextRotation);
+    setSize({ width: rotated.width, height: rotated.height });
+    setRect(fitRect(ratio, rotated.width, rotated.height));
+    setError("");
+  };
+  const resetRotation = () => {
+    const original = originalSourceRef.current;
+    if (!original) return;
+    sourceRef.current = original;
+    setRotation(0);
+    setSize({ width: original.width, height: original.height });
+    setRect(fitRect(ratio, original.width, original.height));
+    setError("");
+  };
+  const saveFullPhoto = () => {
+    const src = sourceRef.current;
+    if (!src) return;
+    try { onDone(src.toDataURL("image/jpeg", .96)); }
+    catch { setError("Could not prepare the rotated photo."); }
   };
   const save = () => {
     const src = sourceRef.current; if (!src) return;
@@ -178,9 +216,21 @@ export default function RectCropDialog({ open, image, onCancel, onDone, targetAs
           <div className="min-h-[300px] rounded-2xl border bg-slate-100 sm:min-h-[440px]"><canvas ref={canvasRef} className="h-full min-h-[300px] w-full touch-none rounded-2xl sm:min-h-[440px]" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }}/></div>
           <aside className="space-y-3">
             <div className="rounded-2xl bg-slate-50 p-4"><p className="text-sm font-bold text-slate-800">Shape</p><div className="mt-2 flex flex-wrap gap-2">{ratios.map(r => <button key={r.key} type="button" onClick={() => { setRatioKey(r.key); setRect(fitRect(r.value, size.width, size.height)); }} className={`rounded-lg border px-3 py-1.5 text-xs font-bold ${ratioKey === r.key ? "border-cyan-600 bg-cyan-50 text-cyan-800" : "border-slate-200 bg-white text-slate-600"}`}>{r.label}</button>)}</div><p className="mt-2 text-[11px] leading-4 text-slate-500">{ratio ? "Shape is locked. Use the corners to resize." : "Free shape: corners and edges both work."}</p></div>
-            <button type="button" onClick={rotate} className="flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold hover:bg-slate-50"><RotateCw size={16}/> Rotate 90°</button>
+            <div className="rounded-2xl border bg-white p-3">
+              <p className="text-sm font-bold text-slate-800">Fine rotation</p>
+              <p className="mt-1 text-xs text-slate-500">Each click rotates the photo by exactly 1°.</p>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => rotateBy(-1)} disabled={!size.width} className="flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-bold hover:bg-slate-50 disabled:opacity-40"><RotateCcw size={16}/> Rotate Left</button>
+                <button type="button" onClick={() => rotateBy(1)} disabled={!size.width} className="flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-bold hover:bg-slate-50 disabled:opacity-40"><RotateCw size={16}/> Rotate Right</button>
+              </div>
+              <div className="mt-2 flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2">
+                <span className="text-xs text-slate-600">Current angle</span>
+                <span className="text-sm font-bold tabular-nums text-slate-800">{rotation}°</span>
+              </div>
+              <button type="button" onClick={resetRotation} disabled={!size.width || rotation === 0} className="mt-2 w-full rounded-lg border px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40">Reset Rotation</button>
+            </div>
             <button type="button" onClick={() => setRect(fitRect(ratio, size.width, size.height))} className="w-full rounded-xl border px-4 py-3 text-sm font-bold hover:bg-slate-50">Reset box</button>
-            <button type="button" onClick={() => onDone(image)} className="w-full rounded-xl border border-dashed px-4 py-3 text-xs font-bold text-slate-600 hover:bg-slate-50">Skip: use full photo</button>
+            <button type="button" onClick={saveFullPhoto} className="w-full rounded-xl border border-dashed px-4 py-3 text-xs font-bold text-slate-600 hover:bg-slate-50">Skip crop: use full photo</button>
             {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-700">{error}</p>}
           </aside>
         </div>
