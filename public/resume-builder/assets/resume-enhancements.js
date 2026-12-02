@@ -113,82 +113,237 @@
 })();
 
 
-// Resume Builder profile photo: shared rectangular crop experience.
+// Resume Builder profile photo: keep the same crop controls as Passport Photo Creator.
 (() => {
   const input = document.getElementById('photoInput');
   if (!input || input.dataset.rectCropReady) return;
   input.dataset.rectCropReady = 'true';
-  let overlay = null, source = null, canvas = null, ctx = null;
-  let rect = null, ratio = 1, view = null, drag = null;
+
+  let overlay = null, source = null, originalSource = null, canvas = null, ctx = null;
+  let rect = null, ratio = null, rotation = 0, view = null, drag = null;
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
   const fit = (r = ratio) => {
     if (!source) return;
-    let w = source.width * .86, h = w / r;
-    if (h > source.height * .86) { h = source.height * .86; w = h * r; }
-    rect = { x:(source.width-w)/2, y:(source.height-h)/2, w, h };
+    const w = Math.min(source.width * .9, r ? source.height * .9 * r : source.width * .9);
+    const h = r ? w / r : source.height * .9;
+    rect = { x: (source.width - w) / 2, y: (source.height - h) / 2, w, h };
     draw();
   };
+
+  const buttonStyle = 'padding:9px 10px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#334155;font-size:12px;font-weight:700;cursor:pointer';
+  const ratios = [
+    { label: 'Free', value: null },
+    { label: '1:1', value: 1 },
+    { label: '7:9 (35×45)', value: 7 / 9 },
+    { label: '3:4', value: 3 / 4 },
+    { label: '4:3', value: 4 / 3 }
+  ];
+
   function build() {
     overlay = document.createElement('div');
     overlay.id = 'resumeRectCrop';
     overlay.style.cssText = 'position:fixed;inset:0;z-index:1000000;background:rgba(15,23,42,.78);display:flex;align-items:center;justify-content:center;padding:12px;font-family:Arial,sans-serif;';
     overlay.innerHTML = `<div style="width:min(100%,1000px);max-height:96vh;display:flex;flex-direction:column;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 25px 80px #0006">
-      <header style="padding:15px 20px;background:linear-gradient(110deg,#0369a1,#0891b2);color:white;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><strong style="font-size:20px">Crop Photo</strong><div style="font-size:12px;margin-top:5px;opacity:.9">Drag inside the box to move it; drag the corners to resize.</div></div><button type="button" data-cancel style="font-size:24px;color:white;background:transparent;border:0;cursor:pointer">×</button></header>
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:12px;padding:14px;overflow:auto;min-height:0"><canvas style="width:100%;height:min(58vh,520px);min-height:280px;display:block;background:#e2e8f0;border-radius:12px;touch-action:none"></canvas>
-      <aside style="display:flex;flex-direction:column;gap:9px"><strong style="font-size:14px">Crop Ratio</strong><div style="display:flex;flex-wrap:wrap;gap:6px"><button type="button" data-ratio="1">1:1</button><button type="button" data-ratio=".75">3:4</button><button type="button" data-ratio=".7777778">7:9</button><button type="button" data-ratio="1.3333333">4:3</button><button type="button" data-ratio="0">Free</button></div><button type="button" data-rotate style="padding:10px;border:1px solid #cbd5e1;border-radius:9px;background:white">↻ Rotate 90°</button><button type="button" data-reset style="padding:10px;border:1px solid #cbd5e1;border-radius:9px;background:white">Reset Crop</button><p style="font-size:11px;color:#64748b;line-height:1.5">Choose a ratio, move or resize the crop box, then apply. You can still choose Round or Square in Resume Builder.</p><p data-error style="display:none;color:#b91c1c;font-size:12px"></p></aside></div>
-      <footer style="padding:13px 18px;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;gap:10px"><button type="button" data-cancel style="padding:10px 18px;border:1px solid #cbd5e1;border-radius:10px;background:white">Cancel</button><button type="button" data-done style="padding:10px 20px;border:0;border-radius:10px;background:#0e7490;color:white;font-weight:bold">Done — Use Photo</button></footer></div>`;
+      <header style="padding:15px 20px;background:linear-gradient(110deg,#0369a1,#0891b2);color:white;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><strong style="font-size:20px">Crop Photo</strong><div style="font-size:12px;margin-top:5px;opacity:.9">Drag the crop box to move it; drag its handles to resize.</div></div><button type="button" data-cancel style="font-size:24px;color:white;background:transparent;border:0;cursor:pointer">×</button></header>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) 245px;gap:12px;padding:14px;overflow:auto;min-height:0">
+        <canvas style="width:100%;height:min(58vh,520px);min-height:280px;display:block;background:#e2e8f0;border-radius:12px;touch-action:none"></canvas>
+        <aside style="display:flex;flex-direction:column;gap:10px;min-width:0">
+          <section style="padding:12px;border-radius:12px;background:#f8fafc"><strong style="font-size:14px;color:#0f172a">Shape</strong><div data-ratios style="display:flex;flex-wrap:wrap;gap:6px;margin-top:9px"></div><p data-ratio-hint style="font-size:11px;color:#64748b;line-height:1.5;margin:8px 0 0">Free shape: corners and edges both work.</p></section>
+          <section style="padding:12px;border:1px solid #e2e8f0;border-radius:12px"><strong style="font-size:14px;color:#0f172a">Fine rotation</strong><p style="font-size:11px;color:#64748b;margin:5px 0 10px">Each click rotates the photo by exactly 1°.</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px"><button type="button" data-rotate-left style="${buttonStyle}">↶ Rotate Left</button><button type="button" data-rotate-right style="${buttonStyle}">↷ Rotate Right</button></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 10px;margin-top:8px;border-radius:8px;background:#f8fafc;font-size:12px;color:#475569"><span>Current angle</span><strong data-angle style="font-size:14px;color:#0f172a">0°</strong></div>
+            <button type="button" data-reset-rotation style="${buttonStyle};width:100%;margin-top:8px">Reset Rotation</button>
+          </section>
+          <button type="button" data-reset-box style="${buttonStyle};width:100%">Reset box</button>
+          <button type="button" data-skip style="${buttonStyle};width:100%;border-style:dashed">Skip crop: use full photo</button>
+          <p data-error style="display:none;color:#b91c1c;font-size:12px"></p>
+        </aside>
+      </div>
+      <footer style="padding:13px 18px;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;gap:10px"><button type="button" data-cancel style="${buttonStyle};padding:10px 18px">Cancel</button><button type="button" data-done style="padding:10px 20px;border:0;border-radius:10px;background:#0e7490;color:white;font-weight:bold;cursor:pointer">Done — Use Photo</button></footer></div>`;
     document.body.appendChild(overlay);
-    canvas=overlay.querySelector('canvas'); ctx=canvas.getContext('2d');
-    overlay.querySelectorAll('[data-cancel]').forEach(b=>b.addEventListener('click',cancel));
-    overlay.querySelector('[data-reset]').addEventListener('click',()=>fit(ratio));
-    overlay.querySelector('[data-done]').addEventListener('click',apply);
-    overlay.querySelector('[data-rotate]').addEventListener('click',rotate);
-    overlay.querySelectorAll('[data-ratio]').forEach(b=>{b.style.cssText='padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;background:white;font-size:12px;cursor:pointer';b.addEventListener('click',()=>{ratio=Number(b.dataset.ratio);fit(ratio||null);});});
-    canvas.addEventListener('pointerdown',e=>{
-      const p=point(e), reach=24*(window.devicePixelRatio||1)/view.scale;
-      const corners=[{x:rect.x,y:rect.y,id:'tl'},{x:rect.x+rect.w,y:rect.y,id:'tr'},{x:rect.x+rect.w,y:rect.y+rect.h,id:'br'},{x:rect.x,y:rect.y+rect.h,id:'bl'}];
-      const hit=corners.find(c=>Math.hypot(p.x-c.x,p.y-c.y)<reach);
-      if(hit)drag={type:hit.id,start:p,rect:{...rect}};
-      else if(p.x>=rect.x&&p.x<=rect.x+rect.w&&p.y>=rect.y&&p.y<=rect.y+rect.h)drag={type:'move',start:p,rect:{...rect}};
-      if(drag){canvas.setPointerCapture(e.pointerId);e.preventDefault();}
+    canvas = overlay.querySelector('canvas');
+    ctx = canvas.getContext('2d');
+
+    overlay.querySelectorAll('[data-cancel]').forEach(b => b.addEventListener('click', cancel));
+    overlay.querySelector('[data-reset-box]').addEventListener('click', () => fit(ratio));
+    overlay.querySelector('[data-reset-rotation]').addEventListener('click', resetRotation);
+    overlay.querySelector('[data-rotate-left]').addEventListener('click', () => rotateBy(-1));
+    overlay.querySelector('[data-rotate-right]').addEventListener('click', () => rotateBy(1));
+    overlay.querySelector('[data-skip]').addEventListener('click', applyFull);
+    overlay.querySelector('[data-done]').addEventListener('click', apply);
+
+    const ratioContainer = overlay.querySelector('[data-ratios]');
+    ratios.forEach(item => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = item.label; b.dataset.ratioValue = item.value === null ? 'free' : String(item.value);
+      b.style.cssText = buttonStyle;
+      b.addEventListener('click', () => {
+        ratio = item.value;
+        ratioContainer.querySelectorAll('button').forEach(x => {
+          const active = x === b;
+          x.style.borderColor = active ? '#0891b2' : '#cbd5e1';
+          x.style.background = active ? '#ecfeff' : '#fff';
+          x.style.color = active ? '#155e75' : '#334155';
+        });
+        overlay.querySelector('[data-ratio-hint]').textContent = ratio ? 'Shape is locked. Use the corners to resize.' : 'Free shape: corners and edges both work.';
+        fit(ratio);
+      });
+      ratioContainer.appendChild(b);
     });
-    canvas.addEventListener('pointermove',e=>{
-      if(!drag)return;const p=point(e),r=drag.rect;
-      if(drag.type==='move'){rect={...r,x:clamp(r.x+p.x-drag.start.x,0,source.width-r.w),y:clamp(r.y+p.y-drag.start.y,0,source.height-r.h)};}
-      else {
-        const right=drag.type.includes('r'),bottom=drag.type.includes('b');
-        const ax=right?r.x:r.x+r.w, ay=bottom?r.y:r.y+r.h;
-        const maxW=right?source.width-ax:ax,maxH=bottom?source.height-ay:ay;
-        let w=Math.max(24,(right?1:-1)*(p.x-ax)),h=Math.max(24,(bottom?1:-1)*(p.y-ay));
-        if(ratio){w=Math.min(Math.max(w,h*ratio),maxW,maxH*ratio);h=w/ratio;}else{w=Math.min(w,maxW);h=Math.min(h,maxH);}
-        rect={x:right?ax:ax-w,y:bottom?ay:ay-h,w,h};
-      } draw();
+
+    canvas.addEventListener('pointerdown', e => {
+      if (!rect || !source) return;
+      const p = point(e), reach = 22 * (window.devicePixelRatio || 1) / view.scale;
+      const handles = [
+        { x: rect.x, y: rect.y, id: 'tl' }, { x: rect.x + rect.w, y: rect.y, id: 'tr' },
+        { x: rect.x + rect.w, y: rect.y + rect.h, id: 'br' }, { x: rect.x, y: rect.y + rect.h, id: 'bl' },
+        { x: rect.x + rect.w / 2, y: rect.y, id: 't' }, { x: rect.x + rect.w, y: rect.y + rect.h / 2, id: 'r' },
+        { x: rect.x + rect.w / 2, y: rect.y + rect.h, id: 'b' }, { x: rect.x, y: rect.y + rect.h / 2, id: 'l' }
+      ];
+      const hit = handles.find(h => Math.hypot(p.x - h.x, p.y - h.y) < reach && (['tl','tr','br','bl'].includes(h.id) || !ratio));
+      if (hit) drag = { type: hit.id, start: p, rect: { ...rect } };
+      else if (p.x >= rect.x && p.x <= rect.x + rect.w && p.y >= rect.y && p.y <= rect.y + rect.h) drag = { type: 'move', start: p, rect: { ...rect } };
+      if (drag) { canvas.setPointerCapture(e.pointerId); e.preventDefault(); }
     });
-    ['pointerup','pointercancel'].forEach(t=>canvas.addEventListener(t,()=>drag=null));
+    canvas.addEventListener('pointermove', e => {
+      if (!drag || !source) return;
+      const p = point(e), r = drag.rect;
+      if (drag.type === 'move') {
+        rect = { ...r, x: clamp(r.x + p.x - drag.start.x, 0, source.width - r.w), y: clamp(r.y + p.y - drag.start.y, 0, source.height - r.h) };
+      } else {
+        const right = drag.type.includes('r'), bottom = drag.type.includes('b');
+        if (drag.type.length === 2) {
+          const ax = right ? r.x : r.x + r.w, ay = bottom ? r.y : r.y + r.h;
+          const maxW = right ? source.width - ax : ax, maxH = bottom ? source.height - ay : ay;
+          let w = Math.max(24, (right ? 1 : -1) * (p.x - ax)), h = Math.max(24, (bottom ? 1 : -1) * (p.y - ay));
+          if (ratio) { w = Math.min(Math.max(w, h * ratio), maxW, maxH * ratio); h = w / ratio; }
+          else { w = Math.min(w, maxW); h = Math.min(h, maxH); }
+          rect = { x: right ? ax : ax - w, y: bottom ? ay : ay - h, w, h };
+        } else if (!ratio) {
+          const next = { ...r };
+          if (drag.type === 'l') { const x = clamp(p.x, 0, r.x + r.w - 24); next.w = r.x + r.w - x; next.x = x; }
+          if (drag.type === 'r') next.w = clamp(p.x, r.x + 24, source.width) - r.x;
+          if (drag.type === 't') { const y = clamp(p.y, 0, r.y + r.h - 24); next.h = r.y + r.h - y; next.y = y; }
+          if (drag.type === 'b') next.h = clamp(p.y, r.y + 24, source.height) - r.y;
+          rect = next;
+        }
+      }
+      draw();
+    });
+    ['pointerup','pointercancel'].forEach(t => canvas.addEventListener(t, () => { drag = null; }));
   }
-  function point(e){const b=canvas.getBoundingClientRect(),v=view,f=canvas.width/Math.max(1,b.width);return{x:((e.clientX-b.left)*f-v.x)/v.scale,y:((e.clientY-b.top)*f-v.y)/v.scale};}
-  function draw(){
-    if(!source||!canvas)return;
-    const b=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2),w=Math.max(1,Math.round(b.width*dpr)),h=Math.max(1,Math.round(b.height*dpr));
-    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-    const scale=Math.min(w/source.width,h/source.height),dw=source.width*scale,dh=source.height*scale,x=(w-dw)/2,y=(h-dh)/2;view={x,y,scale};
-    ctx.fillStyle='#e2e8f0';ctx.fillRect(0,0,w,h);ctx.drawImage(source,x,y,dw,dh);
-    const rx=x+rect.x*scale,ry=y+rect.y*scale,rw=rect.w*scale,rh=rect.h*scale;
-    ctx.fillStyle='rgba(15,23,42,.55)';ctx.fillRect(x,y,dw,ry-y);ctx.fillRect(x,ry+rh,dw,y+dh-ry-rh);ctx.fillRect(x,ry,rx-x,rh);ctx.fillRect(rx+rw,ry,x+dw-rx-rw,rh);
-    ctx.strokeStyle='white';ctx.lineWidth=2*dpr;ctx.strokeRect(rx,ry,rw,rh);
-    [[rx,ry],[rx+rw,ry],[rx+rw,ry+rh],[rx,ry+rh]].forEach(p=>{ctx.beginPath();ctx.arc(p[0],p[1],7*dpr,0,Math.PI*2);ctx.fillStyle='white';ctx.fill();ctx.strokeStyle='#0e7490';ctx.lineWidth=2*dpr;ctx.stroke();});
+
+  function point(e) {
+    const b = canvas.getBoundingClientRect(), f = canvas.width / Math.max(1, b.width);
+    return { x: ((e.clientX - b.left) * f - view.x) / view.scale, y: ((e.clientY - b.top) * f - view.y) / view.scale };
   }
-  function rotate(){if(!source)return;const out=document.createElement('canvas');out.width=source.height;out.height=source.width;const c=out.getContext('2d');c.translate(out.width,0);c.rotate(Math.PI/2);c.drawImage(source,0,0);source=out;fit(ratio);}
-  function cancel(){overlay?.remove();overlay=null;source=null;input.value='';}
-  function apply(){try{const out=document.createElement('canvas');out.width=Math.max(1,Math.round(rect.w));out.height=Math.max(1,Math.round(rect.h));out.getContext('2d').drawImage(source,rect.x,rect.y,rect.w,rect.h,0,0,out.width,out.height);const photo=document.getElementById('prev-photo'),wrap=document.getElementById('wrap-photo');if(photo&&wrap){photo.src=out.toDataURL('image/jpeg',.96);wrap.style.display='block';}overlay?.remove();overlay=null;source=null;}catch(err){const el=overlay?.querySelector('[data-error]');if(el){el.textContent=err.message||'Could not crop this photo.';el.style.display='block';}}}
-  input.addEventListener('change',e=>{
-    const file=e.target.files&&e.target.files[0];if(!file)return;e.stopImmediatePropagation();
-    if(!file.type.startsWith('image/')){alert('Please select an image file.');input.value='';return;}
-    const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{source=document.createElement('canvas');source.width=img.naturalWidth;source.height=img.naturalHeight;source.getContext('2d').drawImage(img,0,0);ratio=1;if(!overlay)build();fit(ratio);overlay.style.display='flex';};img.onerror=()=>alert('Could not open this image.');img.src=reader.result;};reader.readAsDataURL(file);
-  },true);
-  window.addEventListener('resize',()=>{if(overlay&&source)draw();});
+
+  function draw() {
+    if (!source || !canvas || !ctx) return;
+    const b = canvas.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round(b.width * dpr)), h = Math.max(1, Math.round(b.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const scale = Math.min(w / source.width, h / source.height), dw = source.width * scale, dh = source.height * scale;
+    const x = (w - dw) / 2, y = (h - dh) / 2;
+    view = { x, y, scale };
+    ctx.fillStyle = '#e2e8f0'; ctx.fillRect(0, 0, w, h); ctx.drawImage(source, x, y, dw, dh);
+    if (!rect) return;
+    const rx = x + rect.x * scale, ry = y + rect.y * scale, rw = rect.w * scale, rh = rect.h * scale;
+    ctx.fillStyle = 'rgba(15,23,42,.55)';
+    ctx.fillRect(x, y, dw, ry - y); ctx.fillRect(x, ry + rh, dw, y + dh - ry - rh);
+    ctx.fillRect(x, ry, rx - x, rh); ctx.fillRect(rx + rw, ry, x + dw - rx - rw, rh);
+    ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = dpr; ctx.beginPath();
+    for (let i = 1; i < 3; i++) { ctx.moveTo(rx + rw * i / 3, ry); ctx.lineTo(rx + rw * i / 3, ry + rh); ctx.moveTo(rx, ry + rh * i / 3); ctx.lineTo(rx + rw, ry + rh * i / 3); }
+    ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * dpr; ctx.strokeRect(rx, ry, rw, rh);
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#0e7490'; ctx.lineWidth = 2.5 * dpr;
+    const handles = [{x:rx,y:ry},{x:rx+rw,y:ry},{x:rx+rw,y:ry+rh},{x:rx,y:ry+rh}];
+    if (!ratio) handles.push({x:rx+rw/2,y:ry},{x:rx+rw,y:ry+rh/2},{x:rx+rw/2,y:ry+rh},{x:rx,y:ry+rh/2});
+    handles.forEach(p => { ctx.beginPath(); ctx.arc(p.x,p.y,7*dpr,0,Math.PI*2); ctx.fill(); ctx.stroke(); });
+  }
+
+  function updateAngle() {
+    const angle = overlay?.querySelector('[data-angle]');
+    if (angle) angle.textContent = rotation + '°';
+    const reset = overlay?.querySelector('[data-reset-rotation]');
+    if (reset) { reset.disabled = rotation === 0; reset.style.opacity = rotation === 0 ? '.45' : '1'; }
+  }
+
+  function rotateBy(degrees) {
+    if (!originalSource) return;
+    const next = ((rotation + degrees) % 360 + 360) % 360, radians = next * Math.PI / 180;
+    const c = Math.abs(Math.cos(radians)), sn = Math.abs(Math.sin(radians));
+    const outW = Math.max(1, Math.ceil(originalSource.width * c + originalSource.height * sn));
+    const outH = Math.max(1, Math.ceil(originalSource.width * sn + originalSource.height * c));
+    let rotated = originalSource;
+    if (next !== 0) {
+      rotated = document.createElement('canvas'); rotated.width = outW; rotated.height = outH;
+      const rc = rotated.getContext('2d');
+      if (!rc) return;
+      rc.translate(outW / 2, outH / 2); rc.rotate(radians);
+      rc.drawImage(originalSource, -originalSource.width / 2, -originalSource.height / 2);
+    }
+    source = rotated; rotation = next; fit(ratio); updateAngle();
+  }
+
+  function resetRotation() {
+    if (!originalSource) return;
+    source = originalSource; rotation = 0; fit(ratio); updateAngle();
+  }
+
+  function outputData(full) {
+    if (!source) return null;
+    const x = full ? 0 : rect.x, y = full ? 0 : rect.y;
+    const w = full ? source.width : rect.w, h = full ? source.height : rect.h;
+    const out = document.createElement('canvas');
+    out.width = Math.max(1, Math.round(w)); out.height = Math.max(1, Math.round(h));
+    const outCtx = out.getContext('2d');
+    if (!outCtx) throw new Error('Could not prepare this photo.');
+    outCtx.drawImage(source, x, y, w, h, 0, 0, out.width, out.height);
+    return out.toDataURL('image/jpeg', .96);
+  }
+
+  function finish(full) {
+    try {
+      const data = outputData(full);
+      const photo = document.getElementById('prev-photo'), wrap = document.getElementById('wrap-photo');
+      if (data && photo && wrap) { photo.src = data; wrap.style.display = 'block'; photo.dataset.position = '50% 50%'; }
+      overlay?.remove(); overlay = null; source = null; originalSource = null; rect = null; input.value = '';
+    } catch (err) {
+      const el = overlay?.querySelector('[data-error]');
+      if (el) { el.textContent = err.message || 'Could not crop this photo.'; el.style.display = 'block'; }
+    }
+  }
+  function apply() { finish(false); }
+  function applyFull() { finish(true); }
+  function cancel() { overlay?.remove(); overlay = null; source = null; originalSource = null; rect = null; input.value = ''; }
+
+  input.addEventListener('change', e => {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    e.stopImmediatePropagation();
+    if (!file.type.startsWith('image/')) { alert('Please select an image file.'); input.value = ''; return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        originalSource = document.createElement('canvas');
+        originalSource.width = img.naturalWidth; originalSource.height = img.naturalHeight;
+        originalSource.getContext('2d').drawImage(img, 0, 0);
+        source = originalSource; rotation = 0; ratio = null;
+        if (!overlay) build();
+        fit(ratio); updateAngle(); overlay.style.display = 'flex';
+        const firstRatio = overlay.querySelector('[data-ratios] button');
+        firstRatio?.click();
+      };
+      img.onerror = () => alert('Could not open this image.');
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }, true);
+
+  window.addEventListener('resize', () => { if (overlay && source) draw(); });
 })();
- 
 // Profile photo shape and position controls for Resume Builder preview.
 (() => {
   const setupProfilePhotoControls = () => {
