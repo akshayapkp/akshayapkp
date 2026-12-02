@@ -206,7 +206,7 @@ export default function RectCropDialog({ open, image, onCancel, onDone, targetAs
       const ctx = out.getContext("2d"); if (!ctx) throw new Error("Cannot prepare the photo.");
       if (hasTransparency) { ctx.fillStyle = backgroundColor; ctx.fillRect(0, 0, out.width, out.height); }
       ctx.drawImage(src, 0, 0);
-      onDone(out.toDataURL("image/jpeg", .96));
+      onDone(out.toDataURL("image/png"));
     } catch { setError("Could not prepare the rotated photo."); }
   };
   const save = () => {
@@ -217,7 +217,7 @@ export default function RectCropDialog({ open, image, onCancel, onDone, targetAs
       const ctx = out.getContext("2d"); if (!ctx) throw new Error("Cannot prepare the cropped image.");
       if (hasTransparency) { ctx.fillStyle = backgroundColor; ctx.fillRect(0, 0, out.width, out.height); }
       ctx.drawImage(src, rect.x, rect.y, rect.w, rect.h, 0, 0, out.width, out.height);
-      onDone(out.toDataURL("image/jpeg", .96));
+      onDone(out.toDataURL("image/png"));
     } catch (e) { setError(e instanceof Error ? e.message : "Could not crop this image."); }
   };
   if (!open || !image) return null;
