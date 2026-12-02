@@ -182,8 +182,9 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
   const landscapeFit = Math.floor((page.height - 2 * margin + border) / (selectedSize.width + border)) *
     Math.floor((page.width - 2 * margin + border) / (selectedSize.height + border));
   const bestLandscape = landscapeFit > portraitFit;
-  const pageW = paper === "A4" ? page.height : orientation === "portrait" ? page.width : orientation === "landscape" || bestLandscape ? page.height : page.width;
-  const pageH = paper === "A4" ? page.width : orientation === "portrait" ? page.height : orientation === "landscape" || bestLandscape ? page.width : page.height;
+  const isLandscape = paper === "A4" || orientation === "landscape" || (orientation === "best" && bestLandscape);
+  const pageW = isLandscape ? Math.max(page.width, page.height) : Math.min(page.width, page.height);
+  const pageH = isLandscape ? Math.min(page.width, page.height) : Math.max(page.width, page.height);
   const cols = Math.max(0, Math.floor((pageW - 2 * margin + border) / (selectedSize.width + border)));
   const rows = Math.max(0, Math.floor((pageH - 2 * margin + border) / (selectedSize.height + border)));
   const maxCopies = Math.max(0, cols * rows);
@@ -282,19 +283,18 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
   const makePortraitPrintSheet = useCallback(async () => {
     const landscapeSheet = await drawSheet();
     if (!landscapeSheet) return null;
-    if (paper !== "A4") return landscapeSheet;
     const portrait = document.createElement("canvas");
     portrait.width = landscapeSheet.height;
     portrait.height = landscapeSheet.width;
     const ctx = portrait.getContext("2d");
     if (!ctx) throw new Error("Could not prepare the portrait print sheet.");
-    // Counter-clockwise: the first preview photo starts at the bottom-left
-    // of the portrait printout, then continues upward in the next column.
-    ctx.translate(0, portrait.height);
-    ctx.rotate(-Math.PI / 2);
+    // Clockwise rotation places the photo layout at the TOP of the portrait
+    // printout, matching the requested A4 and 6x4 paper output.
+    ctx.translate(portrait.width, 0);
+    ctx.rotate(Math.PI / 2);
     ctx.drawImage(landscapeSheet, 0, 0);
     return portrait;
-  }, [drawSheet, paper]);
+  }, [drawSheet]);
 
   useEffect(() => {
     let cancelled = false;
@@ -332,8 +332,8 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
         const blob = await embedDpiMetadata(rawBlob, dpi, mime);
         downloadBlob(blob, kind === "photo-png" ? `passport-photo-${dpi}dpi.png` : kind === "photo-jpg" ? `passport-photo-${dpi}dpi.jpg` : `passport-photo-sheet-${dpi}dpi.png`);
       } else {
-        const outputW = paper === "A4" ? page.width : pageW;
-        const outputH = paper === "A4" ? page.height : pageH;
+        const outputW = Math.min(page.width, page.height);
+        const outputH = Math.max(page.width, page.height);
         const pdf = new jsPDF({ orientation: outputW > outputH ? "landscape" : "portrait", unit: "mm", format: [outputW, outputH], compress: true });
         pdf.addImage(canvas.toDataURL("image/jpeg", 0.98), "JPEG", 0, 0, outputW, outputH, undefined, "FAST");
         if (kind === "pdf") pdf.save(`passport-photo-sheet-${paper}.pdf`);
