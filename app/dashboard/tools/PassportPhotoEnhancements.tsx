@@ -380,7 +380,7 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-black text-slate-900">{activeTab === "photo" ? "Photo Preview" : "Print Sheet Preview"}</h3>
-                <p className="mt-1 text-xs text-slate-500">{activeTab === "photo" ? `${selectedSize.width} × ${selectedSize.height} mm · ${dpi} DPI` : `${paper} · ${pageW.toFixed(1)} × ${pageH.toFixed(1)} mm · ${actualCopies} copies`}</p>
+                <p className="mt-1 text-xs text-slate-500">{activeTab === "photo" ? `${selectedSize.width} × ${selectedSize.height} mm · ${dpi} DPI` : paper === "A4" ? `A4 · Landscape preview / Portrait print · ${pageH.toFixed(1)} × ${pageW.toFixed(1)} mm · ${actualCopies} copies` : `${paper} · ${pageW.toFixed(1)} × ${pageH.toFixed(1)} mm · ${actualCopies} copies`}</p>
               </div>
               {image && <span className="rounded-full bg-white/85 px-3 py-1 text-[11px] font-semibold text-slate-600">{activeTab === "photo" ? "Single photo" : `Fits up to ${maxCopies} photos`}</span>}
             </div>
