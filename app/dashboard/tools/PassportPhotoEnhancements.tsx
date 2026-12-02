@@ -126,6 +126,38 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
   const [error, setError] = useState("");
   const [autoAdjusted, setAutoAdjusted] = useState(false);
   const [activeTab, setActiveTab] = useState<"photo" | "sheet">("photo");
+  const [hasTransparentBackground, setHasTransparentBackground] = useState(false);
+  const [backgroundColor, setBackgroundColor] = useState("#ffffff");
+
+  useEffect(() => {
+    let cancelled = false;
+    setHasTransparentBackground(false);
+    setBackgroundColor("#ffffff");
+    if (!image) return;
+    const img = new Image();
+    img.onload = () => {
+      if (cancelled) return;
+      try {
+        const probe = document.createElement("canvas");
+        probe.width = 64; probe.height = 64;
+        const ctx = probe.getContext("2d", { willReadFrequently: true });
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, 64, 64);
+        const pixels = ctx.getImageData(0, 0, 64, 64).data;
+        let transparent = false;
+        for (let i = 3; i < pixels.length; i += 4) {
+          if (pixels[i] < 255) { transparent = true; break; }
+        }
+        if (!cancelled) setHasTransparentBackground(transparent);
+      } catch {
+        if (!cancelled) setHasTransparentBackground(false);
+      }
+    };
+    img.onerror = () => { if (!cancelled) setHasTransparentBackground(false); };
+    img.src = image;
+    return () => { cancelled = true; };
+  }, [image]);
+
 
   const [printSettingsLoaded, setPrintSettingsLoaded] = useState(false);
 
@@ -198,7 +230,7 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
     if (canvas.width * canvas.height > 40000000) throw new Error("This export is too large. Choose 300 DPI or a smaller photo size.");
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Could not prepare the photo.");
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = hasTransparentBackground ? backgroundColor : "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.filter = `brightness(${Math.max(0, brightness + shadows / 3)}%) contrast(${contrast}%) saturate(${saturation}%)`;
     fitDraw(ctx, img, 0, 0, canvas.width, canvas.height, zoom, offsetX, offsetY);
@@ -210,7 +242,7 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
       ctx.globalCompositeOperation = "source-over";
     }
     return canvas;
-  }, [image, selectedSize.width, selectedSize.height, dpi, brightness, contrast, shadows, saturation, warmth, zoom, offsetX, offsetY]);
+  }, [image, selectedSize.width, selectedSize.height, dpi, brightness, contrast, shadows, saturation, warmth, zoom, offsetX, offsetY, hasTransparentBackground, backgroundColor]);
 
   const drawSheet = useCallback(async () => {
     const photo = await drawPhoto();
@@ -439,6 +471,14 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
           <details className="group rounded-2xl border border-indigo-100 bg-white/85">
             <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3.5 text-sm font-black text-slate-900">Colour & Light <span className="text-indigo-400 transition group-open:rotate-180">⌄</span></summary>
             <div className="space-y-3 border-t border-indigo-50 p-4">
+              {hasTransparentBackground && <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3">
+                <p className="text-xs font-black text-slate-800">Transparent PNG – Background Color</p>
+                <p className="mt-1 text-[11px] text-slate-600">Transparent background detected. Choose the background for preview, download and print.</p>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  {[{ label: "White", value: "#ffffff" }, { label: "Light Blue", value: "#d9eaf7" }, { label: "Light Grey", value: "#eeeeee" }, { label: "Cream", value: "#f5f0e6" }].map(option => <button key={option.value} type="button" onClick={() => setBackgroundColor(option.value)} className={`flex items-center gap-2 rounded-lg border px-2 py-2 text-xs font-semibold ${backgroundColor === option.value ? "border-indigo-600 bg-white text-indigo-800" : "border-slate-200 bg-white text-slate-700"}`}><span className="h-5 w-5 rounded border border-slate-300" style={{ backgroundColor: option.value }}/>{option.label}</button>)}
+                </div>
+                <label className="mt-3 flex items-center justify-between gap-3 text-xs font-semibold text-slate-700">Custom color <input aria-label="Custom background color" type="color" value={backgroundColor} onChange={ev => setBackgroundColor(ev.target.value)} className="h-9 w-14 cursor-pointer rounded border border-slate-300 bg-white p-1"/></label>
+              </div>}
               <div className="flex items-center justify-between"><span className="text-xs font-bold text-slate-700">Basic auto adjust</span><button type="button" onClick={autoAdjust} className="text-xs font-bold text-indigo-700">Auto Adjust</button></div>
               {([[ "Brightness",brightness,setBrightness,0,200 ],[ "Contrast",contrast,setContrast,0,200 ],[ "Shadows",shadows,setShadows,-50,50 ],[ "Saturation",saturation,setSaturation,0,200 ],[ "Warmth",warmth,setWarmth,-100,100 ]] as const).map(([label,value,setter,min,max])=><label key={label} className="block text-xs text-slate-600">{label}<input type="range" min={min} max={max} value={value} onChange={e=>setter(Number(e.target.value))} className="mt-1.5 w-full accent-indigo-600"/><span className="float-right text-[10px]">{value}</span></label>)}
               <button type="button" onClick={resetAdjustments} className="w-full rounded-lg border px-3 py-2 text-xs font-bold text-slate-700">Reset Colour & Light</button>
