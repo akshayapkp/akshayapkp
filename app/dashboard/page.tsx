@@ -1246,7 +1246,7 @@ export default function DashboardPage() {
   const [quickLinks, setQuickLinks] = useState<QuickLinkItem[]>([
     {
       id: 1,
-      name: "SSLC Percentage",
+      name: "Percentage Calculator",
       url: "sslc-modal",
       bgColor: "from-purple-500 to-purple-600",
       isInternal: true,
