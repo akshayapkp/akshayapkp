@@ -221,28 +221,28 @@ export default function RectCropDialog({ open, image, onCancel, onDone, targetAs
   if (!open || !image) return null;
   return (
     <div className="fixed inset-0 z-[1000000] flex items-center justify-center bg-slate-950/75 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true">
-      <div className="flex max-h-[96vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+      <div className="flex max-h-[96vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
         <header className="flex items-center justify-between gap-3 bg-gradient-to-r from-sky-700 to-cyan-600 px-5 py-4 text-white">
           <div><h2 className="text-lg font-black sm:text-xl">Crop Photo</h2><p className="mt-1 text-xs text-white/80">Drag the crop box to move it and drag the corners to resize.</p></div>
           <button type="button" onClick={onCancel} aria-label="Cancel crop" className="rounded-xl p-2 hover:bg-white/15"><X size={20}/></button>
         </header>
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 md:grid-cols-[minmax(0,1fr)_230px] md:p-5">
-          <div className="min-h-[300px] rounded-2xl border bg-slate-100 sm:min-h-[440px]"><canvas ref={canvasRef} className="h-full min-h-[300px] w-full touch-none rounded-2xl sm:min-h-[440px]" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }}/></div>
-          <aside className="space-y-3">
-            <div className="rounded-2xl bg-slate-50 p-4"><p className="text-sm font-bold text-slate-800">Shape</p><div className="mt-2 flex flex-wrap gap-2">{ratios.map(r => <button key={r.key} type="button" onClick={() => { setRatioKey(r.key); setRect(fitRect(r.value, size.width, size.height)); }} className={`rounded-lg border px-3 py-1.5 text-xs font-bold ${ratioKey === r.key ? "border-cyan-600 bg-cyan-50 text-cyan-800" : "border-slate-200 bg-white text-slate-600"}`}>{r.label}</button>)}</div><p className="mt-2 text-[11px] leading-4 text-slate-500">{ratio ? "Shape is locked. Use the corners to resize." : "Free shape: corners and edges both work."}</p></div>
-            {hasTransparency && <div className="rounded-2xl border border-cyan-200 bg-cyan-50/60 p-3">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 md:grid-cols-[minmax(0,1fr)_190px] md:p-4">
+          <div className="min-h-[260px] rounded-xl border bg-slate-100 sm:min-h-[360px]"><canvas ref={canvasRef} className="h-full min-h-[260px] w-full touch-none rounded-xl sm:min-h-[360px]" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }}/></div>
+          <aside className="space-y-2">
+            <div className="rounded-xl bg-slate-50 p-3"><p className="text-sm font-bold text-slate-800">Shape</p><div className="mt-2 flex flex-wrap gap-2">{ratios.map(r => <button key={r.key} type="button" onClick={() => { setRatioKey(r.key); setRect(fitRect(r.value, size.width, size.height)); }} className={`rounded-lg border px-3 py-1.5 text-xs font-bold ${ratioKey === r.key ? "border-cyan-600 bg-cyan-50 text-cyan-800" : "border-slate-200 bg-white text-slate-600"}`}>{r.label}</button>)}</div><p className="mt-2 text-[11px] leading-4 text-slate-500">{ratio ? "Shape is locked. Use the corners to resize." : "Free shape: corners and edges both work."}</p></div>
+            {hasTransparency && <div className="rounded-xl border border-cyan-200 bg-cyan-50/60 p-2.5">
               <p className="text-sm font-bold text-slate-800">Transparent PNG Background</p>
               <p className="mt-1 text-xs text-slate-600">Transparent areas detected. This color is for crop preview; choose the final background in Photo Studio.</p>
-              <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="mt-2 grid grid-cols-2 gap-1.5">
                 {[{ label: "White", value: "#ffffff" }, { label: "Light Blue", value: "#d9eaf7" }, { label: "Light Grey", value: "#eeeeee" }, { label: "Cream", value: "#f5f0e6" }].map(option => <button key={option.value} type="button" onClick={() => setBackgroundColor(option.value)} className={`flex items-center gap-2 rounded-lg border px-2 py-2 text-xs font-semibold ${backgroundColor === option.value ? "border-cyan-600 bg-white text-cyan-800" : "border-slate-200 bg-white text-slate-700"}`}><span className="h-5 w-5 rounded border border-slate-300" style={{ backgroundColor: option.value }}/>{option.label}</button>)}
               </div>
-              <label className="mt-3 flex items-center justify-between gap-3 text-xs font-semibold text-slate-700">Custom color <input aria-label="Custom background color" type="color" value={backgroundColor} onChange={e => setBackgroundColor(e.target.value)} className="h-9 w-14 cursor-pointer rounded border border-slate-300 bg-white p-1"/></label>
+              <label className="mt-2 flex items-center justify-between gap-2 text-xs font-semibold text-slate-700">Custom color <input aria-label="Custom background color" type="color" value={backgroundColor} onChange={e => setBackgroundColor(e.target.value)} className="h-9 w-14 cursor-pointer rounded border border-slate-300 bg-white p-1"/></label>
               <p className="mt-2 text-[11px] text-slate-500">Preview color only. Final background is selected in Photo Studio.</p>
             </div>}
-            <div className="rounded-2xl border bg-white p-3">
+            <div className="rounded-xl border bg-white p-2.5">
               <p className="text-sm font-bold text-slate-800">Fine rotation</p>
               <p className="mt-1 text-xs text-slate-500">Each click rotates the photo by exactly 1°.</p>
-              <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="mt-2 grid grid-cols-2 gap-1.5">
                 <button type="button" onClick={() => rotateBy(-1)} disabled={!size.width} className="flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-bold hover:bg-slate-50 disabled:opacity-40"><RotateCcw size={16}/> Rotate Left</button>
                 <button type="button" onClick={() => rotateBy(1)} disabled={!size.width} className="flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-bold hover:bg-slate-50 disabled:opacity-40"><RotateCw size={16}/> Rotate Right</button>
               </div>
