@@ -204,7 +204,6 @@ export default function RectCropDialog({ open, image, onCancel, onDone, targetAs
     try {
       const out = document.createElement("canvas"); out.width = src.width; out.height = src.height;
       const ctx = out.getContext("2d"); if (!ctx) throw new Error("Cannot prepare the photo.");
-      if (hasTransparency) { ctx.fillStyle = backgroundColor; ctx.fillRect(0, 0, out.width, out.height); }
       ctx.drawImage(src, 0, 0);
       onDone(out.toDataURL("image/png"));
     } catch { setError("Could not prepare the rotated photo."); }
@@ -215,7 +214,6 @@ export default function RectCropDialog({ open, image, onCancel, onDone, targetAs
       setError("");
       const out = document.createElement("canvas"); out.width = Math.max(1, Math.round(rect.w)); out.height = Math.max(1, Math.round(rect.h));
       const ctx = out.getContext("2d"); if (!ctx) throw new Error("Cannot prepare the cropped image.");
-      if (hasTransparency) { ctx.fillStyle = backgroundColor; ctx.fillRect(0, 0, out.width, out.height); }
       ctx.drawImage(src, rect.x, rect.y, rect.w, rect.h, 0, 0, out.width, out.height);
       onDone(out.toDataURL("image/png"));
     } catch (e) { setError(e instanceof Error ? e.message : "Could not crop this image."); }
@@ -234,12 +232,12 @@ export default function RectCropDialog({ open, image, onCancel, onDone, targetAs
             <div className="rounded-2xl bg-slate-50 p-4"><p className="text-sm font-bold text-slate-800">Shape</p><div className="mt-2 flex flex-wrap gap-2">{ratios.map(r => <button key={r.key} type="button" onClick={() => { setRatioKey(r.key); setRect(fitRect(r.value, size.width, size.height)); }} className={`rounded-lg border px-3 py-1.5 text-xs font-bold ${ratioKey === r.key ? "border-cyan-600 bg-cyan-50 text-cyan-800" : "border-slate-200 bg-white text-slate-600"}`}>{r.label}</button>)}</div><p className="mt-2 text-[11px] leading-4 text-slate-500">{ratio ? "Shape is locked. Use the corners to resize." : "Free shape: corners and edges both work."}</p></div>
             {hasTransparency && <div className="rounded-2xl border border-cyan-200 bg-cyan-50/60 p-3">
               <p className="text-sm font-bold text-slate-800">Transparent PNG Background</p>
-              <p className="mt-1 text-xs text-slate-600">Transparent areas detected. Choose a background color for the final photo.</p>
+              <p className="mt-1 text-xs text-slate-600">Transparent areas detected. This color is for crop preview; choose the final background in Photo Studio.</p>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 {[{ label: "White", value: "#ffffff" }, { label: "Light Blue", value: "#d9eaf7" }, { label: "Light Grey", value: "#eeeeee" }, { label: "Cream", value: "#f5f0e6" }].map(option => <button key={option.value} type="button" onClick={() => setBackgroundColor(option.value)} className={`flex items-center gap-2 rounded-lg border px-2 py-2 text-xs font-semibold ${backgroundColor === option.value ? "border-cyan-600 bg-white text-cyan-800" : "border-slate-200 bg-white text-slate-700"}`}><span className="h-5 w-5 rounded border border-slate-300" style={{ backgroundColor: option.value }}/>{option.label}</button>)}
               </div>
               <label className="mt-3 flex items-center justify-between gap-3 text-xs font-semibold text-slate-700">Custom color <input aria-label="Custom background color" type="color" value={backgroundColor} onChange={e => setBackgroundColor(e.target.value)} className="h-9 w-14 cursor-pointer rounded border border-slate-300 bg-white p-1"/></label>
-              <p className="mt-2 text-[11px] text-slate-500">Selected color is applied to crop, preview, download and print output.</p>
+              <p className="mt-2 text-[11px] text-slate-500">Preview color only. Final background is selected in Photo Studio.</p>
             </div>}
             <div className="rounded-2xl border bg-white p-3">
               <p className="text-sm font-bold text-slate-800">Fine rotation</p>
