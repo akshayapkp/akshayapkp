@@ -182,8 +182,8 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
   const landscapeFit = Math.floor((page.height - 2 * margin + border) / (selectedSize.width + border)) *
     Math.floor((page.width - 2 * margin + border) / (selectedSize.height + border));
   const bestLandscape = landscapeFit > portraitFit;
-  const pageW = orientation === "portrait" ? page.width : orientation === "landscape" || bestLandscape ? page.height : page.width;
-  const pageH = orientation === "portrait" ? page.height : orientation === "landscape" || bestLandscape ? page.width : page.height;
+  const pageW = paper === "A4" ? page.height : orientation === "portrait" ? page.width : orientation === "landscape" || bestLandscape ? page.height : page.width;
+  const pageH = paper === "A4" ? page.width : orientation === "portrait" ? page.height : orientation === "landscape" || bestLandscape ? page.width : page.height;
   const cols = Math.max(0, Math.floor((pageW - 2 * margin + border) / (selectedSize.width + border)));
   const rows = Math.max(0, Math.floor((pageH - 2 * margin + border) / (selectedSize.height + border)));
   const maxCopies = Math.max(0, cols * rows);
@@ -279,6 +279,22 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
     return canvas;
   }, [drawPhoto, pageW, pageH, dpi, selectedSize.width, selectedSize.height, border, margin, actualCopies, maxCopies, cols, placement, outline, guides]);
 
+  const makePortraitPrintSheet = useCallback(async () => {
+    const landscapeSheet = await drawSheet();
+    if (!landscapeSheet) return null;
+    const portrait = document.createElement("canvas");
+    portrait.width = landscapeSheet.height;
+    portrait.height = landscapeSheet.width;
+    const ctx = portrait.getContext("2d");
+    if (!ctx) throw new Error("Could not prepare the portrait print sheet.");
+    // Counter-clockwise: the first preview photo starts at the bottom-left
+    // of the portrait printout, then continues upward in the next column.
+    ctx.translate(0, portrait.height);
+    ctx.rotate(-Math.PI / 2);
+    ctx.drawImage(landscapeSheet, 0, 0);
+    return portrait;
+  }, [drawSheet]);
+
   useEffect(() => {
     let cancelled = false;
     const render = async () => {
@@ -305,7 +321,9 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
     }
     setBusy(true); setError("");
     try {
-      const canvas = kind === "photo-png" || kind === "photo-jpg" ? await drawPhoto() : await drawSheet();
+      const canvas = kind === "photo-png" || kind === "photo-jpg"
+        ? await drawPhoto()
+        : await makePortraitPrintSheet();
       if (!canvas) throw new Error("Upload a photo before exporting.");
       if (kind === "photo-png" || kind === "photo-jpg" || kind === "sheet") {
         const mime = kind === "photo-jpg" ? "image/jpeg" : "image/png";
@@ -313,8 +331,10 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
         const blob = await embedDpiMetadata(rawBlob, dpi, mime);
         downloadBlob(blob, kind === "photo-png" ? `passport-photo-${dpi}dpi.png` : kind === "photo-jpg" ? `passport-photo-${dpi}dpi.jpg` : `passport-photo-sheet-${dpi}dpi.png`);
       } else {
-        const pdf = new jsPDF({ orientation: pageW > pageH ? "landscape" : "portrait", unit: "mm", format: [pageW, pageH], compress: true });
-        pdf.addImage(canvas.toDataURL("image/jpeg", 0.98), "JPEG", 0, 0, pageW, pageH, undefined, "FAST");
+        const outputW = paper === "A4" ? page.width : pageW;
+        const outputH = paper === "A4" ? page.height : pageH;
+        const pdf = new jsPDF({ orientation: outputW > outputH ? "landscape" : "portrait", unit: "mm", format: [outputW, outputH], compress: true });
+        pdf.addImage(canvas.toDataURL("image/jpeg", 0.98), "JPEG", 0, 0, outputW, outputH, undefined, "FAST");
         if (kind === "pdf") pdf.save(`passport-photo-sheet-${paper}.pdf`);
         else {
           const blob = pdf.output("blob"), url = URL.createObjectURL(blob);
