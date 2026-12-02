@@ -282,6 +282,7 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
   const makePortraitPrintSheet = useCallback(async () => {
     const landscapeSheet = await drawSheet();
     if (!landscapeSheet) return null;
+    if (paper !== "A4") return landscapeSheet;
     const portrait = document.createElement("canvas");
     portrait.width = landscapeSheet.height;
     portrait.height = landscapeSheet.width;
@@ -293,7 +294,7 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
     ctx.rotate(-Math.PI / 2);
     ctx.drawImage(landscapeSheet, 0, 0);
     return portrait;
-  }, [drawSheet]);
+  }, [drawSheet, paper]);
 
   useEffect(() => {
     let cancelled = false;
