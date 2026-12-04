@@ -1246,7 +1246,7 @@ export default function DashboardPage() {
   const [quickLinks, setQuickLinks] = useState<QuickLinkItem[]>([
     {
       id: 1,
-      name: "SSLC Percentage",
+      name: "Percentage Calculator",
       url: "sslc-modal",
       bgColor: "from-purple-500 to-purple-600",
       isInternal: true,
@@ -1312,6 +1312,13 @@ export default function DashboardPage() {
       name: "Affidavit & Form Writer",
       url: "/affidavit-writer",
       bgColor: "from-sky-600 to-blue-700",
+      isInternal: true,
+    },
+    {
+      id: "application-writer",
+      name: "Application Writer",
+      url: "/application-writer",
+      bgColor: "from-sky-500 to-violet-600",
       isInternal: true,
     },
     {
@@ -1398,8 +1405,11 @@ const loadDashboardData = () => {
                 (
                   legacyUrl === "calculator-modal" ||
                   legacyUrl === "cash-counter-modal" ||
+                  legacyUrl === "/document-creator" ||
+                  legacyUrl === "document-creator" ||
                   legacyName === "calculator" ||
-                  legacyName === "cash counter"
+                  legacyName === "cash counter" ||
+                  legacyName === "document creator"
                 );
               if (isRemovedQuickTool) continue;
               const isLegacyPhotoTool =

@@ -478,7 +478,7 @@ export default function HomePage() {
         <div className={styles.posterViewport} onMouseEnter={() => setFeaturedPaused(true)} onMouseLeave={() => setFeaturedPaused(false)}>
           <div className={styles.posterTrack} style={{ transform: `translateX(-${featuredIndex * 100}%)` }}>
             {featuredServices.map((item) => (
-              <article className={styles.servicePoster} key={item.id} style={{ "--poster-image": `url("${item.image}")` } as React.CSSProperties}>
+              <article className={`${styles.servicePoster} premium-tilt`} key={item.id} style={{ "--poster-image": `url("${item.image}")` } as React.CSSProperties}>
                 <img src={item.image} alt={item.title} />
                 <div className={styles.posterOverlay}>
                   <div><span>New Service</span><h3>{item.title}</h3><p>{item.subtitle}</p></div>
@@ -542,7 +542,7 @@ export default function HomePage() {
         {!loading && (selectedCategory || search) && (
           <div className={styles.serviceGrid}>
             {filtered.map((s, i) => (
-              <button key={String(s.id || i)} onClick={() => openService(s)} className={styles.serviceCard}>
+              <button key={String(s.id || i)} onClick={() => openService(s)} className={`${styles.serviceCard} premium-card premium-tilt`}>
                 <div className={styles.serviceEmoji}>{iconFor(serviceName(s))}</div>
                 <div className={styles.serviceText}>
                   <h3>{serviceName(s)}</h3>
@@ -559,7 +559,7 @@ export default function HomePage() {
 
     <section id="status" className={styles.statusSection}>
       <div className={styles.container}>
-        <div className={styles.statusCard}>
+        <div className={`${styles.statusCard} premium-card`}>
           <div className={styles.statusCopy}>
             <span className={styles.statusBadge}>അപേക്ഷാ സ്റ്റാറ്റസ്</span>
             <h2>അപേക്ഷയുടെ നിലവിലെ സ്ഥിതി അറിയാം</h2>
@@ -618,7 +618,7 @@ export default function HomePage() {
                   <button
                     key={String(s.id || i)}
                     type="button"
-                    className={styles.allServiceItem}
+                    className={`${styles.allServiceItem} premium-card`}
                     onClick={() => { setShowAllServices(false); openService(s); }}
                   >
                     <div className={styles.allServiceIcon}>{iconFor(serviceName(s))}</div>
@@ -679,7 +679,7 @@ export default function HomePage() {
             </div>
           </div>
         </div>
-        <div className={styles.contactCard}>
+        <div className={`${styles.contactCard} premium-card premium-tilt`}>
           <h2>നേരിട്ട് സഹായം വേണോ?</h2>
           <p>നിങ്ങളുടെ സേവനം തിരഞ്ഞെടുക്കൂ, വിവരങ്ങൾ നൽകൂ, തുടർന്ന് WhatsApp വഴി ഞങ്ങളുമായി ബന്ധപ്പെടൂ.</p>
           <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" className={styles.whatsappButton}><MessageCircle size={20}/> WhatsApp ബന്ധപ്പെടുക</a>

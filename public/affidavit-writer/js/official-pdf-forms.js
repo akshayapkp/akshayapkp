@@ -5,23 +5,83 @@ window.AFF_HTML_CSS=(window.AFF_HTML_CSS||"")+
 '.official{font-family:"Noto Sans Malayalam","Noto Sans",Arial,sans-serif;color:#111;font-size:11px;line-height:1.35;width:100%;height:100%;padding:25px 30px;background:#fff;overflow:hidden}.official *{box-sizing:border-box}.official h1{text-align:center;font-size:16px;line-height:1.4;margin:0;font-weight:800}.official h2{text-align:center;font-size:13px;margin:2px 0 5px}.official .note{text-align:center;font-size:9px;font-style:italic;margin:0 0 10px}.official .line{display:inline-block;border-bottom:1px solid #222;min-width:90px;min-height:17px;padding:0 3px;color:#092b69;font-weight:600;overflow-wrap:anywhere}.official p{margin:7px 0;line-height:1.8;text-align:justify}.official table{width:100%;border-collapse:collapse;table-layout:fixed;margin:5px 0}.official th,.official td{border:1px solid #333;padding:4px 5px;vertical-align:middle}.official th{text-align:center}.official td:first-child{width:5%;text-align:center}.official td:nth-child(2){width:46%}.official td:last-child{color:#092b69;font-weight:600}.official .small{font-size:9px;line-height:1.35}.official .signs{display:flex;justify-content:space-between;gap:15px;margin:14px 0}.official .sign{width:31%;border-top:1px solid #222;text-align:center;padding-top:5px}.official .field{display:flex;gap:7px;margin:5px 0;align-items:flex-end;min-height:21px}.official .field b{min-width:125px}.official .field .line{flex:1;min-width:0}.official .band{background:#eaf3f8;border:1px solid #7899ad;text-align:center;padding:5px;font-weight:800;margin:8px 0}.official .photo{float:right;border:1px solid #333;width:105px;height:130px;text-align:center;padding:25px 5px;margin:0 0 8px 12px;font-size:9px}.official .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.official .check{display:inline-block;width:10px;height:10px;border:1px solid #222;margin:0 4px;vertical-align:middle}.official .checklist{border:1px solid #444;padding:7px;min-height:120px}.official .checklist p{margin:5px 0}.official .aadhaar{font-family:Arial,sans-serif;font-size:9px;line-height:1.25;padding:18px 22px}.official .aadhaar h1{font-family:Arial,sans-serif;font-size:14px}.official .aadhaar h2{font-size:9px}.official .foot{text-align:center;font-size:8px;margin-top:8px}';
 
 var nclFields=[
-F("ncl_taluk","താലൂക്ക്"),F("ncl_village","വില്ലേജ്"),F("ncl_address","മേൽവിലാസം","textarea",{rows:2}),
-F("ncl_applicant","സർട്ടിഫിക്കറ്റ് ആവശ്യമുള്ളയാളുടെ പേര്"),F("ncl_age","വയസ്സ്","text",{ml:false}),
-F("ncl_birth","ജനിച്ചു വളർന്ന താലൂക്ക്, വില്ലേജ്"),F("ncl_parent","മാതാപിതാക്കളുടെ പേര്"),F("ncl_parent_birth","മാതാപിതാക്കൾ ജനിച്ചു വളർന്ന താലൂക്ക്, വില്ലേജ്"),
-F("ncl_caste","മതം, ജാതി"),F("ncl_death","മരണപ്പെട്ടയാളാണോ (അച്ഛൻ / അമ്മ)"),F("ncl_pension","പെൻഷണറാണോ (അച്ഛൻ / അമ്മ)"),
-F("ncl_job","തൊഴിൽ"),F("ncl_job_place","തൊഴിൽ സ്വദേശത്തോ വിദേശത്തോ"),F("ncl_service","സർവീസിൽ പ്രവേശിച്ച തസ്തിക, വകുപ്പ്"),
-F("ncl_retired","റിട്ടയർ ചെയ്യുമ്പോൾ വഹിച്ച തസ്തിക, വകുപ്പ്"),F("ncl_income","തൊഴിലിൽ നിന്നുള്ള മാസവരുമാനം (രൂപ)","text",{ml:false}),
-F("ncl_tax","ഇൻകം ടാക്സ് റിട്ടേൺ ഫയൽ ചെയ്യുന്നയാളാണോ"),F("ncl_land","എല്ലാ വില്ലേജുകളിലുമുള്ള ആകെ ഭൂമിയുടെ വിസ്തീർണ്ണം")
+F("ncl_taluk","താലൂക്ക്"),F("ncl_village","വില്ലേജ്"),F("ncl_address","വീട്ടുപേര് / മേൽവിലാസം","textarea",{rows:2}),
+F("ncl_applicant","അപേക്ഷകന്റെ പേര്"),F("ncl_age","വയസ്സ്","text",{ml:false}),
+F("ncl_purpose","സർട്ടിഫിക്കറ്റ് ആവശ്യമുള്ള കാര്യം"),F("ncl_birth","ജനിച്ചു വളർന്ന താലൂക്ക്, വില്ലേജ്"),F("ncl_caste","മതം, ജാതി"),F("ncl_occupation","തൊഴിൽ"),
+F("ncl_f_name","പേര് (പിതാവ്)"),F("ncl_m_name","പേര് (മാതാവ്)"),
+F("ncl_f_birth","ജനിച്ചു വളർന്ന താലൂക്ക്, വില്ലേജ് (പിതാവ്)"),F("ncl_m_birth","ജനിച്ചു വളർന്ന താലൂക്ക്, വില്ലേജ് (മാതാവ്)"),
+F("ncl_f_caste","മതം, ജാതി (പിതാവ്)"),F("ncl_m_caste","മതം, ജാതി (മാതാവ്)"),
+F("ncl_f_deceased","മരണപ്പെട്ടയാളാണോ (പിതാവ്)"),F("ncl_m_deceased","മരണപ്പെട്ടയാളാണോ (മാതാവ്)"),
+F("ncl_f_pension","പെൻഷണറാണോ (പിതാവ്)"),F("ncl_m_pension","പെൻഷണറാണോ (മാതാവ്)"),
+F("ncl_f_job","തൊഴിൽ / ജോലി (പിതാവ്)"),F("ncl_m_job","തൊഴിൽ / ജോലി (മാതാവ്)"),
+F("ncl_f_location","തൊഴിൽ സ്വദേശത്തോ വിദേശത്തോ (പിതാവ്)"),F("ncl_m_location","തൊഴിൽ സ്വദേശത്തോ വിദേശത്തോ (മാതാവ്)"),
+F("ncl_f_service","സർവീസിൽ പ്രവേശിച്ച തസ്തിക, വകുപ്പ് (പിതാവ്)"),F("ncl_m_service","സർവീസിൽ പ്രവേശിച്ച തസ്തിക, വകുപ്പ് (മാതാവ്)"),
+F("ncl_f_retired","വിരമിക്കുമ്പോൾ വഹിച്ച തസ്തിക, വകുപ്പ് (പിതാവ്)"),F("ncl_m_retired","വിരമിക്കുമ്പോൾ വഹിച്ച തസ്തിക, വകുപ്പ് (മാതാവ്)"),
+F("ncl_f_income","മാസവരുമാനം (പിതാവ്)","text",{ml:false}),F("ncl_m_income","മാസവരുമാനം (മാതാവ്)","text",{ml:false}),
+F("ncl_f_tax","ഇൻകം ടാക്സ് അടയ്ക്കുന്നുണ്ടോ (പിതാവ്)"),F("ncl_m_tax","ഇൻകം ടാക്സ് അടയ്ക്കുന്നുണ്ടോ (മാതാവ്)"),
+F("ncl_f_land","എല്ലാ വില്ലേജുകളിലുമുള്ള ഭൂമിയുടെ വിസ്തീർണ്ണം (പിതാവ്)"),F("ncl_m_land","എല്ലാ വില്ലേജുകളിലുമുള്ള ഭൂമിയുടെ വിസ്തീർണ്ണം (മാതാവ്)"),
+F("ncl_date","തീയതി","date",{ml:false}),F("ncl_place","സ്ഥലം"),F("ncl_declarant","പേര്")
 ];
-var ncl={id:"nc",title:"Non-Creamy Layer Affidavit",sub:"നോൺ ക്രീമിലെയർ സർട്ടിഫിക്കറ്റിനായി സമർപ്പിക്കുന്ന സത്യവാങ്മൂലം",pages:[A],
-sections:[{title:"Applicant details",fields:nclFields.slice(0,6)},{title:"Parents / guardian details",fields:nclFields.slice(6)},{title:"Declaration",fields:[F("ncl_date","തീയതി","date",{ml:false}),F("ncl_place","സ്ഥലം")]}],
-render:function(_,v){
-var rows=[
-[1,"സർട്ടിഫിക്കറ്റ് ആവശ്യമുള്ളയാളുടെ പേര്","ncl_applicant",25],[2,"മാതാപിതാക്കളുടെ പേര്","ncl_parent",25],[3,"ജനിച്ചു വളർന്ന താലൂക്ക്, വില്ലേജ്","ncl_birth",30],[4,"മതം, ജാതി","ncl_caste",25],[5,"തൊഴിൽ","ncl_job",25],
-[6,"പേര്","ncl_parent",25],[7,"ജനിച്ചു വളർന്ന താലൂക്ക്, വില്ലേജ്","ncl_parent_birth",30],[8,"മതം, ജാതി","ncl_caste",25],[9,"മരണപ്പെട്ടയാളാണോ (അച്ഛൻ / അമ്മ)","ncl_death",25],[10,"പെൻഷണറാണോ (അച്ഛൻ / അമ്മ)","ncl_pension",25],[11,"തൊഴിൽ","ncl_job",34],[12,"തൊഴിൽ ചെയ്യുന്നത് സ്വദേശത്തോ വിദേശത്തോ","ncl_job_place",25],[13,"സർവീസിൽ പ്രവേശിച്ച തസ്തിക, വകുപ്പ്","ncl_service",28],[14,"റിട്ടയർ ചെയ്യുമ്പോൾ വഹിച്ച തസ്തിക, വകുപ്പ്","ncl_retired",28],[15,"തൊഴിലിൽ നിന്നുള്ള മാസവരുമാനം (രൂപ)","ncl_income",25],[16,"ഇൻകം ടാക്സ് റിട്ടേൺ ഫയൽ ചെയ്യുന്നയാളാണോ","ncl_tax",25],[17,"എല്ലാ വില്ലേജുകളിലുമുള്ള ആകെ ഭൂമിയുടെ വിസ്തീർണ്ണം","ncl_land",28]
-].map(function(r){return '<tr style="height:'+r[3]+'px"><td>'+r[0]+'</td><td>'+r[1]+'</td><td>'+V(v,r[2])+'</td></tr>'}).join("");
-return '<div class="official"><h1>നോൺ ക്രീമിലെയർ സർട്ടിഫിക്കറ്റിനായി സമർപ്പിക്കുന്ന അപേക്ഷയിൽ</h1><h2>വില്ലേജ് ഓഫീസർ മുമ്പാകെ സമർപ്പിക്കുന്ന സത്യവാങ്മൂലം</h2><p class="note">(എല്ലാ കോളങ്ങളും പൂരിപ്പിക്കുക. വിവരങ്ങൾ ഇല്ലാത്ത കോളങ്ങളിൽ ഇല്ല എന്ന് രേഖപ്പെടുത്തുക. 18 വയസ്സ് പൂർത്തിയാകാത്ത അപേക്ഷകരാണെങ്കിൽ രക്ഷാകർത്താവ് സത്യവാങ്മൂലം സമർപ്പിക്കുക)</p><p>'+B(v,"ncl_taluk",100)+' താലൂക്കിൽ '+B(v,"ncl_village",100)+' വില്ലേജിൽ '+B(v,"ncl_address",135)+' എന്ന മേൽവിലാസത്തിൽ താമസിക്കുന്ന '+B(v,"ncl_applicant",130)+' എന്ന ഞാൻ ('+B(v,"ncl_age",45)+' വയസ്സ്) വില്ലേജ് ഓഫീസർ മുമ്പാകെ സമർപ്പിക്കുന്ന സത്യവാങ്മൂലം.</p><table><tbody>'+rows+'</tbody></table><p class="small">മേൽ പ്രസ്താവിച്ച വിവരങ്ങൾ എന്റെ അറിവിലും ഉത്തമവിശ്വാസത്തിലും ശരിയാണെന്ന് ഇതിനാൽ സത്യവാങ്മൂലം ചെയ്യുന്നു. വസ്തുതാവിരുദ്ധമായ വിവരങ്ങൾ നൽകിയതായി കണ്ടെത്തിയാൽ നിയമാനുസൃത നടപടി സ്വീകരിക്കുന്നതിന് ഞാൻ വിധേയനാണ്.</p><div class="signs"><div class="sign">തീയതി: '+V(v,"ncl_date")+'</div><div class="sign">പേര്: '+V(v,"ncl_applicant")+'</div><div class="sign">ഒപ്പ്</div></div><b>ആവശ്യമായ രേഖകൾ</b><p class="small">1. സർട്ടിഫിക്കറ്റ് ആവശ്യമുള്ളയാളുടെ ആധാർ കാർഡ്. 2. അപേക്ഷകന്റെയും മാതാപിതാക്കളുടെയും സ്കൂൾ സർട്ടിഫിക്കറ്റുകൾ. 3. റേഷൻ കാർഡ്. 4. മാതാപിതാക്കളുടെ എല്ലാ വില്ലേജിലെയും ഭൂനികുതി രസീതികൾ. 5. ബിസിനസ് / പ്രൊഫഷണൽ വരുമാനമെങ്കിൽ കഴിഞ്ഞ മൂന്ന് വർഷത്തെ ഇൻകം ടാക്സ് റിട്ടേൺ. 6. സർക്കാർ / പൊതുമേഖല / ഡിഫൻസ് ജീവനക്കാരാണെങ്കിൽ ശമ്പള രേഖ. 7. പെൻഷണറാണെങ്കിൽ അവസാനമായി വഹിച്ച തസ്തിക തെളിയിക്കുന്ന രേഖ. 8. ആവശ്യമായ സർവീസ് സർട്ടിഫിക്കറ്റ്.</p><p class="small" style="text-align:right">VOMPM OCT 2022</p></div>';
-}};
+
+/* Coordinates below are measured (in points, on a 595 x 770.2 page matching
+   public/affidavit-writer/images/ncl-2023-page1.png) directly off the real
+   VOMPM OCT-2022 scanned form, the same way the other working affidavits
+   (see affidavit-defs.js) place their answers on top of a background scan.
+   This replaces the earlier from-scratch HTML/CSS re-typeset of this form,
+   whose fixed row heights were too short for the real Malayalam labels and
+   caused typed answers to overlap the row below (the "clear kuravu" /
+   wrong-position bug). D() = single underlined blank, C() = table cell. */
+var nclPlace=[];
+/* named DL (not D) on purpose: this file already uses "D" for window.AFF_DEFS */
+function DL(f,x,yUnderline,w,size){nclPlace.push({p:0,f:f,x:x,y:yUnderline-size*1.05,w:w,h:size*1.3,size:size});}
+function C(f,x,yTop,w,h,size,multi){nclPlace.push({p:0,f:f,x:x+3,y:yTop+2,w:w-6,h:Math.max(h-4,size*1.2),size:size,multi:!!multi,pad:multi?1:0});}
+
+DL("ncl_taluk",90.8,100.8,122,9.5);
+DL("ncl_village",256.2,100.8,122,9.5);
+DL("ncl_address",90.8,113.6,310.7,9.5);
+DL("ncl_applicant",146.8,126.5,165,9.5);
+DL("ncl_age",368.3,126.5,49.2,9.5);
+
+C("ncl_purpose",304.7,150.2,218.8,17.3,8.5,false);
+C("ncl_applicant",304.7,167.5,218.8,17.5,8.5,false);
+C("ncl_birth",304.7,185.0,218.8,34.5,8.5,true);
+C("ncl_caste",304.7,219.5,218.8,17.3,8.5,false);
+C("ncl_occupation",304.7,236.8,218.8,17.5,8.5,false);
+
+[
+["ncl_f_name","ncl_m_name",279.8,17.3,false],
+["ncl_f_birth","ncl_m_birth",297.1,34.5,true],
+["ncl_f_caste","ncl_m_caste",331.6,17.5,false],
+["ncl_f_deceased","ncl_m_deceased",349.1,17.5,false],
+["ncl_f_pension","ncl_m_pension",366.6,17.4,false],
+["ncl_f_job","ncl_m_job",384.0,68.5,true],
+["ncl_f_location","ncl_m_location",452.5,23.1,true],
+["ncl_f_service","ncl_m_service",475.6,23.0,true],
+["ncl_f_retired","ncl_m_retired",498.6,23.2,true],
+["ncl_f_income","ncl_m_income",521.8,23.2,false],
+["ncl_f_tax","ncl_m_tax",545.0,23.0,false],
+["ncl_f_land","ncl_m_land",568.0,23.1,true]
+].forEach(function(r){
+C(r[0],260.6,r[2],134.6,r[3],8,r[4]);
+C(r[1],395.2,r[2],128.3,r[3],8,r[4]);
+});
+
+/* Signature line only prints "തീയതി / പേര് / ഒപ്പ്" on the real form —
+   there is no "സ്ഥലം" slot on paper, so ncl_place stays a form field
+   (kept for the user's own record) but is intentionally not placed here. */
+DL("ncl_date",135,641,135,9);
+DL("ncl_declarant",318,641,107,9);
+
+var ncl={id:"nc",title:"NCL Affidavit (2023)",sub:"നോൺ ക്രീമിലെയർ സർട്ടിഫിക്കറ്റിനായി സമർപ്പിക്കുന്ന സത്യവാങ്മൂലം",
+pages:[{img:"/affidavit-writer/images/ncl-2023-page1.png",w:595,h:770.2}],
+sections:[
+{title:"അപേക്ഷകന്റെ വിവരങ്ങൾ",fields:nclFields.slice(0,9)},
+{title:"പിതാവിന്റെ വിവരങ്ങൾ",fields:nclFields.filter(function(f){return f.id.indexOf("ncl_f_")===0;})},
+{title:"മാതാവിന്റെ വിവരങ്ങൾ",fields:nclFields.filter(function(f){return f.id.indexOf("ncl_m_")===0;})},
+{title:"സ്ഥലം, തീയതി",fields:nclFields.slice(-3)}
+],
+place:nclPlace};
+
 
 var osFields=[
 F("os_applicant","സത്യപ്രസ്താവന സമർപ്പിക്കുന്ന വ്യക്തിയുടെ പേര്"),F("os_district","ജില്ല"),F("os_taluk","താലൂക്ക്"),F("os_village","വില്ലേജ്"),F("os_panchayat","പഞ്ചായത്ത്"),
@@ -34,6 +94,41 @@ sections:[{title:"Applicant details",fields:osFields.slice(0,5)},{title:"First d
 render:function(_,v){return '<div class="official"><p style="text-align:center;font-weight:700">G.O.(P) No.1/2021/PIE&amp;MD തീയതി 07/10/2021 പ്രകാരം</p><p style="text-align:center">'+B(v,"os_applicant",220)+' എന്ന ഞാൻ സമർപ്പിക്കുന്ന സത്യപ്രസ്താവന</p><p>'+B(v,"os_district",70)+' ജില്ലയിൽ '+B(v,"os_taluk",70)+' താലൂക്കിൽ '+B(v,"os_village",70)+' വില്ലേജിൽ '+B(v,"os_panchayat",90)+' പഞ്ചായത്ത് താമസിക്കുന്ന എന്റെ</p><p>'+B(v,"os_doc1_no",85)+' നമ്പർ '+B(v,"os_doc1_type",110)+' രേഖയിൽ<br>പേര് / അഡ്രസ്<br>'+B(v,"os_doc1_name",430)+'<br>'+B(v,"os_doc1_address",430)+'</p><p>എന്നും എന്റെ</p><p>'+B(v,"os_doc2_no",85)+' നമ്പർ '+B(v,"os_doc2_type",110)+' രേഖയിൽ<br>പേര് / അഡ്രസ്<br>'+B(v,"os_doc2_name",430)+'<br>'+B(v,"os_doc2_address",430)+'</p><p>എന്നുമാണ് രേഖപ്പെടുത്തിയിട്ടുള്ളത്. ഈ രണ്ടു പേരിൽ / അഡ്രസ്സിൽ അറിയപ്പെടുന്ന ആളും ഞാൻ തന്നെ ആണെന്ന് സാക്ഷ്യപ്പെടുത്തുന്നു.</p><div class="two"><div><p>സ്ഥലം : '+V(v,"os_place")+'</p><p>തീയതി : '+V(v,"os_date")+'</p></div><div><p>ഒപ്പ് :</p><p>പേര് : '+V(v,"os_sign")+'</p></div></div><p style="margin-top:32px">'+B(v,"os_sign",230)+' എന്ന വ്യക്തി '+B(v,"os_witness",90)+' തീയതിയിൽ എന്റെ മുൻപിൽ വെച്ച് ഒപ്പ് വെച്ചിരിക്കുന്നു.</p><div class="two" style="margin-top:25px"><div><p>സ്ഥലം : '+V(v,"os_officer_place")+'</p><p>തീയതി : '+V(v,"os_officer_date")+'</p></div><div><p>ഗസറ്റഡ് ഉദ്യോഗസ്ഥന്റെ ഒപ്പ് : '+V(v,"os_officer_name")+'</p><p>പേര് : '+V(v,"os_officer_name")+'</p></div></div></div>';}
 };
 
-window.AFF_DEFS=D.filter(function(x){return x.id!=="nc"&&x.id!=="one_same"&&x.id!=="aadhaar_address_certificate";});
-window.AFF_DEFS.unshift(ncl);window.AFF_DEFS.push(os);
+var pccFields=[
+F("pcc_station","പോലീസ് സ്റ്റേഷന്റെ പേര്"),F("pcc_district","ജില്ല"),F("pcc_taluk","താലൂക്ക്"),F("pcc_village","വില്ലേജ്"),F("pcc_kara","കര"),F("pcc_house","വീട്ടുപേര്"),
+F("pcc_guardian","മകൻ / മകൾ / ഭാര്യ / ഭർത്താവ് (പേര്)"),F("pcc_age","വയസ്സ്","text",{ml:false}),F("pcc_aadhaar","ആധാർ നമ്പർ","text",{ml:false}),
+F("pcc_purpose","എന്ത് ആവശ്യത്തിനാണ് സർട്ടിഫിക്കറ്റ് (ജോലി / സ്ഥാപനം)"),
+F("pcc_name","അപേക്ഷകന്റെ പേര്"),F("pcc_phone","ഫോൺ നമ്പർ","text",{ml:false}),F("pcc_place","സ്ഥലം"),F("pcc_date","തീയതി","date",{ml:false})
+];
+
+/* Coordinates measured the same way as the NCL form above, directly off the
+   real PCC-AFFIDAVIT-NEW.pdf scan (a single-column letter to the Station
+   House Officer requesting a police-clearance certificate for a job). */
+var pccPlace=[];
+function PL(f,x,yUnderline,w,size){pccPlace.push({p:0,f:f,x:x,y:yUnderline-size*1.05,w:w,h:size*1.3,size:size});}
+PL("pcc_station",203,118,160,10);
+PL("pcc_district",357,154,200,10);
+PL("pcc_taluk",132,194,145,10);
+PL("pcc_village",365,194,105,10);
+PL("pcc_kara",6,206,375,10);
+PL("pcc_house",462,206,92,10);
+PL("pcc_guardian",292,236,260,10);
+PL("pcc_age",97,276,185,10);
+PL("pcc_aadhaar",377,276,175,10);
+PL("pcc_purpose",6,405,548,10);
+PL("pcc_name",322,622,190,10);
+PL("pcc_phone",322,702,195,10);
+PL("pcc_place",96,742,145,10);
+PL("pcc_date",97,781,145,10);
+
+var pcc={id:"pcc_job",title:"Police Clearance Certificate (Job)",sub:"ജോലി ആവശ്യത്തിനായി സ്റ്റേഷൻ ഹൗസ് ഓഫീസർക്ക് നൽകുന്ന അപേക്ഷ",
+pages:[{img:"/affidavit-writer/images/pcc-job-page1.png",w:595,h:841.9}],
+sections:[
+{title:"വിലാസം",fields:pccFields.slice(0,9)},
+{title:"അപേക്ഷയുടെ വിവരങ്ങൾ",fields:pccFields.slice(9)}
+],
+place:pccPlace};
+
+window.AFF_DEFS=D.filter(function(x){return x.id!=="nc"&&x.id!=="non_creamy"&&x.id!=="one_same"&&x.id!=="aadhaar_address_certificate"&&x.id!=="pcc_job";});
+window.AFF_DEFS.unshift(ncl);window.AFF_DEFS.push(os);window.AFF_DEFS.push(pcc);
 })();
