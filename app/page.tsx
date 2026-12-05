@@ -463,138 +463,133 @@ export default function HomePage() {
       </section>
     </div>
 
-    <section className={styles.updatesSection}>
-      <div className={styles.container}>
-        <div className={styles.updatesHeading}>
-          <div>
-            <span><Sparkles size={13}/> സർക്കാർ സേവനങ്ങൾ</span>
-            <h2>പുതിയ സേവനങ്ങളും അറിയിപ്പുകളും</h2>
-            <p>പുതിയതായി ലഭിക്കുന്ന സേവനങ്ങൾ ഇവിടെ കാണാം.</p>
-          </div>
-          <div className={styles.sliderDots}>
-            {featuredServices.map((item, i) => <button key={item.id} aria-label={item.title} className={i === featuredIndex ? styles.sliderDotActive : styles.sliderDot} onClick={() => setFeaturedIndex(i)} />)}
-          </div>
+    <section className="nhWrap nhSec">
+      <h2>പുതിയ സേവനങ്ങളും അറിയിപ്പുകളും</h2>
+      <p className="nhSub">പുതിയതായി ലഭിക്കുന്ന സേവനങ്ങൾ ഇവിടെ കാണാം.</p>
+      <div className="nhViewport" onMouseEnter={() => setFeaturedPaused(true)} onMouseLeave={() => setFeaturedPaused(false)}>
+        <div className="nhTrack" style={{ transform: `translateX(-${featuredIndex * 100}%)` }}>
+          {featuredServices.map((item) => (
+            <div className="nhPoster" key={item.id}>
+              <img src={item.image} alt={item.title} />
+              <div className="nhOverlay">
+                <div><span>New Service</span><h3>{item.title}</h3><p>{item.subtitle}</p></div>
+                {item.apply !== false && <button type="button" className="nhBtn nhB1" onClick={() => applyFeatured(item)}>Apply Now <ArrowRight size={16}/></button>}
+              </div>
+            </div>
+          ))}
         </div>
-        <div className={styles.posterViewport} onMouseEnter={() => setFeaturedPaused(true)} onMouseLeave={() => setFeaturedPaused(false)}>
-          <div className={styles.posterTrack} style={{ transform: `translateX(-${featuredIndex * 100}%)` }}>
-            {featuredServices.map((item) => (
-              <article className={`${styles.servicePoster} premium-tilt`} key={item.id} style={{ "--poster-image": `url("${item.image}")` } as React.CSSProperties}>
-                <img src={item.image} alt={item.title} />
-                <div className={styles.posterOverlay}>
-                  <div><span>New Service</span><h3>{item.title}</h3><p>{item.subtitle}</p></div>
-                  {item.apply !== false && <button type="button" onClick={() => applyFeatured(item)}>Apply Now <ArrowRight size={16}/></button>}
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
+      </div>
+      <div className="nhDots">
+        {featuredServices.map((item, i) => <button key={item.id} aria-label={item.title} className={i === featuredIndex ? "on" : ""} onClick={() => setFeaturedIndex(i)} />)}
       </div>
     </section>
 
-    <section id="services" className={styles.serviceSection}>
-      <div className={styles.container}>
-        <div className={styles.sectionHeading}><span>Services · സേവനങ്ങൾ</span><h2>ഒരു സേവനം തിരഞ്ഞെടുക്കൂ</h2><p>നിങ്ങളുടെ ആവശ്യമായ സേവനം Search ചെയ്ത് തിരഞ്ഞെടുക്കാം.</p></div>
-        <div className={styles.serviceControls}>
-          <div className={styles.categoryPickerWrap}>
-            <button
-              type="button"
-              className={styles.categoryPicker}
-              onClick={() => setShowCategoryMenu(v => !v)}
-            >
-              <span className={styles.controlIcon}>☰</span>
-              <span>
-                <small>Category</small>
-                <strong>{selectedCategory || "Select Category"}</strong>
-              </span>
-              <span className={styles.controlChevron}>⌄</span>
-            </button>
-            {showCategoryMenu && (
-              <div className={styles.categoryMenu}>
-                <button type="button" onClick={() => { setSelectedCategory(""); setShowCategoryMenu(false); }}>All Categories</button>
-                {categories.map(category => (
-                  <button key={category} type="button" onClick={() => { setSelectedCategory(category); setShowCategoryMenu(false); }}>
-                    {category}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+    <section className="nhWrap nhSec">
+      <h2>എങ്ങനെ പ്രവർത്തിക്കുന്നു</h2>
+      <p className="nhSub">3 ലളിതമായ സ്റ്റെപ്പുകളിൽ നിങ്ങളുടെ അപേക്ഷ പൂർത്തിയാക്കാം.</p>
+      <div className="nhSteps">
+        <div className="nhStep nhGlass"><em>1</em><h3>സേവനം തിരഞ്ഞെടുക്കൂ</h3><p>വേണ്ട സേവനം Search ചെയ്തോ ലിസ്റ്റിൽ നിന്നോ തിരഞ്ഞെടുക്കുക.</p></div>
+        <div className="nhStep nhGlass"><em>2</em><h3>വിവരങ്ങൾ നൽകുക</h3><p>പേര്, മൊബൈൽ, വിലാസം പോലുള്ള വിവരങ്ങൾ പൂരിപ്പിച്ച് Submit ചെയ്യുക.</p></div>
+        <div className="nhStep nhGlass"><em>3</em><h3>രേഖകൾ അയക്കുക</h3><p>അപേക്ഷ നമ്പർ ലഭിക്കും, ആവശ്യമായ രേഖകൾ WhatsApp വഴി അയക്കുക.</p></div>
+      </div>
+    </section>
 
+    <section id="services" className="nhWrap nhSec">
+      <h2>ഒരു സേവനം തിരഞ്ഞെടുക്കൂ</h2>
+      <p className="nhSub">നിങ്ങളുടെ ആവശ്യമായ സേവനം Search ചെയ്ത് തിരഞ്ഞെടുക്കാം.</p>
+      <div className="nhTools">
+        <div className="nhPick">
           <button
             type="button"
-            className={styles.allServicesCard}
-            onClick={() => setShowAllServices(true)}
+            onClick={() => setShowCategoryMenu(v => !v)}
           >
-            <span className={styles.allServicesIcon}>☷</span>
+            <span>☰</span>
             <span>
-              <small>Service List</small>
-              <strong>All Services</strong>
+              <small>Category</small>
+              <strong>{selectedCategory || "Select Category"}</strong>
             </span>
-            <ArrowRight size={17} />
           </button>
-
-          <div className={styles.searchBox}>
-            <Search size={19}/>
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="സേവനം തിരയുക... / Search service..."/>
-          </div>
+          {showCategoryMenu && (
+            <div className="nhMenu nhGlass">
+              <button type="button" onClick={() => { setSelectedCategory(""); setShowCategoryMenu(false); }}>All Categories</button>
+              {categories.map(category => (
+                <button key={category} type="button" onClick={() => { setSelectedCategory(category); setShowCategoryMenu(false); }}>
+                  {category}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        {!loading && (selectedCategory || search) && (
-          <div className={styles.serviceGrid}>
-            {filtered.map((s, i) => (
-              <button key={String(s.id || i)} onClick={() => openService(s)} className={`${styles.serviceCard} premium-card premium-tilt`}>
-                <div className={styles.serviceEmoji}>{iconFor(serviceName(s))}</div>
-                <div className={styles.serviceText}>
-                  <h3>{serviceName(s)}</h3>
-                  <p>സേവനത്തിന്റെ ആവശ്യകതകളും രേഖകളും കാണാൻ ക്ലിക്ക് ചെയ്യുക</p>
-                  <span>വിശദാംശങ്ങൾ കാണുക <ArrowRight size={15}/></span>
-                </div>
-              </button>
-            ))}
-          </div>
-        )}
-        {!loading && filtered.length === 0 && <div className={styles.emptyState}>സേവനം കണ്ടെത്താനായില്ല. മറ്റൊരു പേര് Search ചെയ്യൂ.</div>}
+        <button
+          type="button"
+          className="nhAll"
+          onClick={() => setShowAllServices(true)}
+        >
+          <span>☷</span>
+          <span>
+            <small>Service List</small>
+            <strong>All Services</strong>
+          </span>
+        </button>
+
+        <div className="nhSearch">
+          <Search size={19}/>
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="സേവനം തിരയുക... / Search service..."/>
+        </div>
       </div>
+
+      {!loading && (selectedCategory || search) && (
+        <div className="nhGrid">
+          {filtered.map((s, i) => (
+            <button key={String(s.id || i)} onClick={() => openService(s)} className="nhSvc nhGlass">
+              <div className="nhIc">{iconFor(serviceName(s))}</div>
+              <div>
+                <h3>{serviceName(s)}</h3>
+                <p>സേവനത്തിന്റെ ആവശ്യകതകളും രേഖകളും കാണാൻ ക്ലിക്ക് ചെയ്യുക</p>
+                <em>വിശദാംശങ്ങൾ കാണുക <ArrowRight size={14}/></em>
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+      {!loading && filtered.length === 0 && <div className="nhEmpty">സേവനം കണ്ടെത്താനായില്ല. മറ്റൊരു പേര് Search ചെയ്യൂ.</div>}
     </section>
 
-    <section id="status" className={styles.statusSection}>
-      <div className={styles.container}>
-        <div className={`${styles.statusCard} premium-card`}>
-          <div className={styles.statusCopy}>
-            <span className={styles.statusBadge}>അപേക്ഷാ സ്റ്റാറ്റസ്</span>
-            <h2>അപേക്ഷയുടെ നിലവിലെ സ്ഥിതി അറിയാം</h2>
-            <p>നിങ്ങൾക്ക് ലഭിച്ച 4 അക്ക അപേക്ഷ നമ്പർ നൽകൂ. സ്റ്റാഫ് update ചെയ്തിരിക്കുന്ന status ഇവിടെ കാണാം.</p>
-            <div className={styles.statusSearch}>
-              <input
-                inputMode="numeric"
-                maxLength={4}
-                value={statusNumber}
-                onChange={e => setStatusNumber(e.target.value.replace(/\D/g, "").slice(0, 4))}
-                placeholder="4 അക്ക അപേക്ഷ നമ്പർ"
-                onKeyDown={e => { if (e.key === "Enter") trackApplication(); }}
-              />
-              <button onClick={trackApplication} disabled={statusLoading}>
-                {statusLoading ? "തിരയുന്നു..." : "Status നോക്കുക"}
-              </button>
-            </div>
-            {statusMessage && <p className={styles.statusMessage}>{statusMessage}</p>}
-            {statusResult && (
-              <div className={styles.statusResult}>
-                <div><span>അപേക്ഷ നമ്പർ</span><strong>{statusResult.applicationNumber}</strong></div>
-                <div><span>പേര്</span><strong>{statusResult.customer?.name || "—"}</strong></div>
-                <div><span>മൊബൈൽ</span><strong>{maskMobile(statusResult.customer?.mobile || "")}</strong></div>
-                <div><span>സേവനം</span><strong>{statusResult.service}</strong></div>
-                <div><span>നിലവിലെ സ്ഥിതി</span><strong className={styles.liveStatus}>{statusResult.status}</strong></div>
-                {statusResult.note && (
-                  <div className={styles.statusNote}>
-                    <span>കുറിപ്പ് / Note</span>
-                    <strong>{statusResult.note}</strong>
-                  </div>
-                )}
+    <section id="status" className="nhWrap nhSec">
+      <div className="nhStatus nhGlass">
+        <span className="nhTag">അപേക്ഷാ സ്റ്റാറ്റസ്</span>
+        <h2>അപേക്ഷയുടെ നിലവിലെ സ്ഥിതി അറിയാം</h2>
+        <p className="nhSub">നിങ്ങൾക്ക് ലഭിച്ച 4 അക്ക അപേക്ഷ നമ്പർ നൽകൂ. സ്റ്റാഫ് update ചെയ്തിരിക്കുന്ന status ഇവിടെ കാണാം.</p>
+        <div className="nhRow">
+          <input
+            inputMode="numeric"
+            maxLength={4}
+            value={statusNumber}
+            onChange={e => setStatusNumber(e.target.value.replace(/\D/g, "").slice(0, 4))}
+            placeholder="4 അക്ക അപേക്ഷ നമ്പർ"
+            onKeyDown={e => { if (e.key === "Enter") trackApplication(); }}
+          />
+          <button type="button" className="nhBtn nhB1" onClick={trackApplication} disabled={statusLoading}>
+            {statusLoading ? "തിരയുന്നു..." : "Status നോക്കുക"}
+          </button>
+        </div>
+        {statusMessage && <p className="nhMsg">{statusMessage}</p>}
+        {statusResult && (
+          <div className="nhRes">
+            <div><span>അപേക്ഷ നമ്പർ</span><strong>{statusResult.applicationNumber}</strong></div>
+            <div><span>പേര്</span><strong>{statusResult.customer?.name || "—"}</strong></div>
+            <div><span>മൊബൈൽ</span><strong>{maskMobile(statusResult.customer?.mobile || "")}</strong></div>
+            <div><span>സേവനം</span><strong>{statusResult.service}</strong></div>
+            <div><span>നിലവിലെ സ്ഥിതി</span><strong>{statusResult.status}</strong></div>
+            {statusResult.note && (
+              <div>
+                <span>കുറിപ്പ് / Note</span>
+                <strong>{statusResult.note}</strong>
               </div>
             )}
           </div>
-        </div>
+        )}
       </div>
     </section>
 
@@ -636,15 +631,12 @@ export default function HomePage() {
       </div>
     )}
 
-    <section id="contact" className={styles.infoSection}>
-      <div className={styles.container + " " + styles.infoGrid}>
+    <section id="contact" className="nhWrap nhSec">
+      <div className="nhContact">
         <div>
-          <div className={styles.sectionHeading}>
-            <span>Contact · ബന്ധപ്പെടുക</span>
-            <h2>അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ്</h2>
-            <p>സേവനം സംബന്ധിച്ച സംശയങ്ങൾക്കായി ഞങ്ങളെ ബന്ധപ്പെടാം.</p>
-          </div>
-          <div className={styles.points}>
+          <h2>അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ്</h2>
+          <p className="nhSub">സേവനം സംബന്ധിച്ച സംശയങ്ങൾക്കായി ഞങ്ങളെ ബന്ധപ്പെടാം.</p>
+          <div className="nhPts">
             {homepageSettings.contact.whatsapp && (
               <div>
                 <MessageCircle/>
@@ -679,15 +671,21 @@ export default function HomePage() {
             </div>
           </div>
         </div>
-        <div className={`${styles.contactCard} premium-card premium-tilt`}>
-          <h2>നേരിട്ട് സഹായം വേണോ?</h2>
+        <div className="nhBox nhGlass">
+          <h3>നേരിട്ട് സഹായം വേണോ?</h3>
           <p>നിങ്ങളുടെ സേവനം തിരഞ്ഞെടുക്കൂ, വിവരങ്ങൾ നൽകൂ, തുടർന്ന് WhatsApp വഴി ഞങ്ങളുമായി ബന്ധപ്പെടൂ.</p>
-          <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" className={styles.whatsappButton}><MessageCircle size={20}/> WhatsApp ബന്ധപ്പെടുക</a>
+          <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" className="nhBtn nhWa"><MessageCircle size={20}/> WhatsApp ബന്ധപ്പെടുക</a>
         </div>
       </div>
     </section>
 
+    <footer className="nhWrap">
+      <p className="nhFoot">© {new Date().getFullYear()} അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ് · എല്ലാ അവകാശങ്ങളും സംരക്ഷിതം</p>
+    </footer>
 
+    <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" className="nhFab" aria-label="WhatsApp ൽ ബന്ധപ്പെടുക">
+      <MessageCircle size={26}/>
+    </a>
 
     {receiptMessage && <div role="status" aria-live="polite" style={{position:"fixed",right:14,bottom:14,zIndex:100,background:"#10213f",color:"#fff",padding:"11px 14px",borderRadius:12,maxWidth:320,fontSize:13,boxShadow:"0 10px 30px #10213f33"}}>{receiptBusy ? "ഫോട്ടോ പ്രോസസ് ചെയ്യുന്നു..." : receiptMessage}<button type="button" onClick={()=>setReceiptMessage("")} aria-label="Close" style={{marginLeft:10,color:"#fff",fontWeight:800}}>×</button></div>}
     {selected && flow && <div className={styles.modalOverlay} onMouseDown={e => { if (e.target === e.currentTarget) closeService(); }}>
