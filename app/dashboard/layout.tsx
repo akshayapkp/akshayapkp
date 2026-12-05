@@ -518,8 +518,8 @@ export default function DashboardLayout({
       <div
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
         aria-hidden="true"
-      >        <div className="absolute -left-24 -top-24 h-72 w-72 rounded-full bg-emerald-400/10 blur-3xl" />        <div className="absolute right-0 top-0 h-96 w-96 rounded-full bg-blue-500/10 blur-3xl" />
-        <div className="absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-violet-500/10 blur-3xl" />
+      >        <div className="absolute -left-24 -top-24 h-72 w-72 rounded-full bg-indigo-400/10 blur-3xl" />        <div className="absolute right-0 top-0 h-96 w-96 rounded-full bg-teal-500/10 blur-3xl" />
+        <div className="absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-amber-400/10 blur-3xl" />
       </div>
 
       <style jsx global>{`
@@ -605,7 +605,7 @@ export default function DashboardLayout({
                   onClick={() => navigateFromSidebar(item.path)}
                   className={`group relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/70 bg-white/55 shadow-[0_8px_20px_rgba(15,23,42,0.10)] backdrop-blur-md transition-all duration-300 hover:scale-110 hover:shadow-xl active:scale-95 dark:border-white/10 dark:bg-slate-900/50 ${
                     isActive(item.path)
-                      ? "ring-2 ring-blue-400/70 ring-offset-2 ring-offset-white dark:ring-offset-slate-950"
+                      ? "ring-2 ring-indigo-400/70 ring-offset-2 ring-offset-white dark:ring-offset-slate-950"
                       : ""
                   }`}
                 >
@@ -627,7 +627,7 @@ export default function DashboardLayout({
               aria-label="Settings"
               onClick={() => navigateFromSidebar(settingsMenu.path)}
               className={`group absolute bottom-[96px] z-30 flex h-10 w-10 items-center justify-center rounded-2xl border border-white/70 bg-white/55 shadow-[0_8px_20px_rgba(15,23,42,0.10)] backdrop-blur-md transition-all duration-300 hover:scale-110 hover:shadow-xl active:scale-95 dark:border-white/10 dark:bg-slate-900/50 ${
-                isActive(settingsMenu.path) ? "ring-2 ring-blue-400/70 ring-offset-2 ring-offset-white dark:ring-offset-slate-950" : ""
+                isActive(settingsMenu.path) ? "ring-2 ring-indigo-400/70 ring-offset-2 ring-offset-white dark:ring-offset-slate-950" : ""
               }`}
             >
               <span className="absolute inset-[3px] rounded-[14px] bg-gradient-to-br from-slate-600 to-slate-400 opacity-95" />
@@ -654,7 +654,7 @@ export default function DashboardLayout({
           <div
             aria-label="Akshaya logo"
             title="Akshaya Pookiparamba"
-            className="absolute bottom-2 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-white/80 bg-white shadow-lg shadow-blue-500/20"
+            className="absolute bottom-2 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-white/80 bg-white shadow-lg shadow-indigo-500/20"
           >
             <img
               src="/akshaya-logo.png"
@@ -671,7 +671,7 @@ export default function DashboardLayout({
         aria-label={sidebarOpen ? "Collapse and unpin sidebar" : "Expand and pin sidebar"}
         title={sidebarOpen ? "Collapse sidebar" : "Open sidebar"}
         onClick={toggleSidebarArrow}
-        className={`fixed top-[22px] z-[70] flex h-7 w-7 items-center justify-center rounded-full border border-white/80 bg-[#171923] text-white shadow-lg transition-[left,transform,background-color] duration-500 ease-[cubic-bezier(.22,1,.36,1)] hover:bg-blue-600 active:scale-90 ${sidebarOpen ? "left-[270px] rotate-180 md:left-[278px]" : "left-[43px] md:left-[43px]"}`}
+        className={`fixed top-[22px] z-[70] flex h-7 w-7 items-center justify-center rounded-full border border-white/80 bg-[#171923] text-white shadow-lg transition-[left,transform,background-color] duration-500 ease-[cubic-bezier(.22,1,.36,1)] hover:bg-indigo-600 active:scale-90 ${sidebarOpen ? "left-[270px] rotate-180 md:left-[278px]" : "left-[43px] md:left-[43px]"}`}
       >
         <ChevronRight size={15} strokeWidth={2.8} className="transition-transform duration-300" />
       </button>
@@ -700,7 +700,7 @@ export default function DashboardLayout({
           <div className={`flex flex-col flex-1 overflow-hidden md:min-w-[296px] md:transition-transform md:duration-500 md:ease-[cubic-bezier(.22,1,.36,1)] ${sidebarOpen ? "md:translate-x-0" : "md:-translate-x-8"}`} >
             <div className="dashboard-sidebar-brand mb-5 flex shrink-0 items-start justify-between px-2">
               <div className="flex items-center gap-3">
-                <div className="dashboard-sidebar-logo flex h-11 w-11 items-center justify-center overflow-hidden rounded-2xl border border-cyan-200/60 bg-white shadow-lg shadow-cyan-500/20">
+                <div className="dashboard-sidebar-logo flex h-11 w-11 items-center justify-center overflow-hidden rounded-2xl border border-indigo-200/60 bg-white shadow-lg shadow-indigo-500/20">
                   <img src="/akshaya-logo.png" alt="Akshaya Pookiparamba" className="h-full w-full object-contain p-1" />
                 </div>
                 <div>
@@ -732,7 +732,7 @@ export default function DashboardLayout({
                   }
                   className={`rounded p-1 transition ${
                     sidebarPinned
-                      ? "text-cyan-300"
+                      ? "text-amber-300"
                       : "text-slate-500 hover:text-white"
                   }`}
                 >
@@ -778,8 +778,8 @@ export default function DashboardLayout({
                             }}
                             className={`dashboard-nav-item group flex cursor-pointer items-center gap-3 rounded-2xl px-3.5 py-2.5 text-sm font-semibold transition-all duration-200 ${
                               isActive(item.path)
-                                ? "bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-lg shadow-blue-900/25"
-                                : "text-slate-600 hover:bg-blue-100/70 hover:text-blue-800 hover:translate-x-0.5 md:dark:text-slate-300 md:dark:hover:bg-white/[0.07] md:dark:hover:text-white"
+                                ? "bg-gradient-to-r from-indigo-600 to-teal-500 text-white shadow-lg shadow-indigo-900/25"
+                                : "text-slate-600 hover:bg-indigo-100/70 hover:text-indigo-800 hover:translate-x-0.5 md:dark:text-slate-300 md:dark:hover:bg-white/[0.07] md:dark:hover:text-white"
                             }`}
                           >
                             <IconComponent size={18} />
@@ -811,7 +811,7 @@ export default function DashboardLayout({
 
           <div className="flex shrink-0 items-center justify-between border-t border-white/10 pt-4 mt-3">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-500 text-sm font-black uppercase text-white shadow-lg shadow-emerald-900/30">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-teal-500 text-sm font-black uppercase text-white shadow-lg shadow-indigo-900/30">
                 {userInitial}
               </div>
 
