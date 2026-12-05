@@ -75,7 +75,7 @@ export default function CashCounterTool({
 
                 <div
                   key={denom}
-                  className="group flex flex-col items-center justify-between space-y-2 rounded-2xl border border-slate-200/80 bg-slate-50/75 p-3 text-center shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-emerald-200 hover:bg-white hover:shadow-[0_12px_30px_rgba(15,23,42,0.09)]"
+                  className="group premium-tilt flex flex-col items-center justify-between space-y-2 rounded-2xl border border-slate-200/80 bg-slate-50/75 p-3 text-center shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-emerald-200 hover:bg-white hover:shadow-[0_12px_30px_rgba(15,23,42,0.09)]"
                 >
 
                   <span className="font-extrabold text-slate-800 text-sm">
@@ -115,7 +115,7 @@ export default function CashCounterTool({
 
           <div className="space-y-4 md:col-span-5">
 
-            <div className="rounded-3xl border border-slate-200/80 bg-slate-50/80 p-5 shadow-sm">
+            <div className="premium-tilt rounded-3xl border border-slate-200/80 bg-slate-50/80 p-5 shadow-sm">
 
               <h4 className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">
                 Summary Details
@@ -147,7 +147,7 @@ export default function CashCounterTool({
 
             </div>
 
-            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-500 via-teal-500 to-emerald-700 p-6 text-center text-white shadow-[0_18px_45px_rgba(16,185,129,0.25)]">
+            <div className="premium-tilt relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-500 via-teal-500 to-emerald-700 p-6 text-center text-white shadow-[0_18px_45px_rgba(16,185,129,0.25)]">
 
               <p className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-50/90">
                 Grand Total
