@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Award, Calculator, CheckCircle2, Copy, RotateCcw, X, Minus, Plus } from "lucide-react";
+import { Award, Calculator, CheckCircle2, Copy, RotateCcw, X, Minus, Plus, Sparkles } from "lucide-react";
 
 interface Props {
   onClose: () => void;
@@ -39,7 +39,7 @@ const INSTITUTIONS = [
 const GRADES = [
   { key: "Aplus", label: "A+", points: 9, color: "text-purple-600" },
   { key: "A", label: "A", points: 8, color: "text-indigo-600" },
-  { key: "Bplus", label: "B+", points: 7, color: "text-blue-600" },
+  { key: "Bplus", label: "B+", points: 7, color: "text-teal-600" },
   { key: "B", label: "B", points: 6, color: "text-cyan-600" },
   { key: "Cplus", label: "C+", points: 5, color: "text-emerald-600" },
   { key: "C", label: "C", points: 4, color: "text-amber-600" },
@@ -158,14 +158,22 @@ export default function SSLCCalculatorTool({ onClose }: Props) {
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-slate-950/65 p-3 backdrop-blur-md sm:p-5">
-      <div className="my-5 flex max-h-[94vh] w-full max-w-5xl flex-col overflow-y-auto rounded-[30px] border border-white/80 bg-white/95 shadow-[0_30px_100px_rgba(15,23,42,0.28)] backdrop-blur-2xl sm:my-8">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+        <div className="absolute -left-20 -top-20 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
+        <div className="absolute right-0 top-1/3 h-80 w-80 rounded-full bg-teal-400/15 blur-3xl" />
+        <div className="absolute bottom-0 left-1/3 h-64 w-64 rounded-full bg-amber-400/15 blur-3xl" />
+      </div>
+
+      <div className="premium-enter relative my-5 flex max-h-[94vh] w-full max-w-5xl flex-col overflow-y-auto rounded-[30px] border border-white/80 bg-white/95 shadow-[0_30px_100px_rgba(15,23,42,0.28)] backdrop-blur-2xl sm:my-8">
         <div className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200/70 bg-white/90 px-4 py-4 backdrop-blur-xl sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="rounded-2xl bg-gradient-to-br from-purple-500 via-blue-500 to-indigo-600 p-2.5 text-white shadow-lg shadow-blue-500/20">
+            <div className="premium-tilt rounded-2xl bg-gradient-to-br from-indigo-500 via-teal-500 to-amber-500 p-2.5 text-white shadow-lg shadow-indigo-500/20">
               <Calculator size={20} />
             </div>
             <div>
-              <h3 className="text-lg font-black tracking-tight text-slate-800">Percentage Calculator</h3>
+              <h3 className="flex items-center gap-1.5 text-lg font-black tracking-tight text-slate-800">
+                Percentage Calculator <Sparkles size={15} className="text-amber-500" />
+              </h3>
               <p className="text-[11px] text-slate-500">School Boards & University Percentage Calculator</p>
             </div>
           </div>
@@ -180,16 +188,16 @@ export default function SSLCCalculatorTool({ onClose }: Props) {
         </div>
 
         <div className="grid grid-cols-1 gap-4 p-4 sm:p-6 lg:grid-cols-12 lg:gap-6">
-          <section className="space-y-4 lg:col-span-7">
-            <div className="rounded-3xl border border-slate-200/80 bg-gradient-to-br from-purple-50 via-blue-50 to-emerald-50 p-5 shadow-sm">
+          <section className="premium-enter space-y-4 lg:col-span-7" style={{ animationDelay: "60ms" }}>
+            <div className="rounded-3xl border border-slate-200/80 bg-gradient-to-br from-indigo-50 via-teal-50 to-amber-50 p-5 shadow-sm">
               <label htmlFor="percentage-institution" className="mb-2 block text-xs font-black uppercase tracking-wider text-slate-600">Select Board / University</label>
-              <select id="percentage-institution" value={institution} onChange={(event) => changeInstitution(event.target.value)} className="w-full rounded-xl border border-white bg-white px-4 py-3 text-sm font-bold text-slate-800 shadow-sm outline-none focus:ring-4 focus:ring-blue-500/10">
+              <select id="percentage-institution" value={institution} onChange={(event) => changeInstitution(event.target.value)} className="w-full rounded-xl border border-white bg-white px-4 py-3 text-sm font-bold text-slate-800 shadow-sm outline-none focus:ring-4 focus:ring-indigo-500/10">
                 {INSTITUTIONS.map((name) => <option key={name} value={name}>{name}</option>)}
               </select>
               {!isKeralaGradeSystem(institution) && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button type="button" onClick={() => { setMode("marks"); setResult(null); setError(""); }} className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${mode === "marks" ? "border-blue-500 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600"}`}>Marks to Percentage</button>
-                  <button type="button" onClick={() => { setMode("cgpa"); setResult(null); setError(""); }} className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${mode === "cgpa" ? "border-blue-500 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600"}`}>CGPA to Percentage</button>
+                  <button type="button" onClick={() => { setMode("marks"); setResult(null); setError(""); }} className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${mode === "marks" ? "border-indigo-500 bg-indigo-50 text-indigo-700" : "border-slate-200 bg-white text-slate-600"}`}>Marks to Percentage</button>
+                  <button type="button" onClick={() => { setMode("cgpa"); setResult(null); setError(""); }} className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${mode === "cgpa" ? "border-indigo-500 bg-indigo-50 text-indigo-700" : "border-slate-200 bg-white text-slate-600"}`}>CGPA to Percentage</button>
                 </div>
               )}
               <div className="mt-3 flex flex-wrap gap-2">
@@ -205,20 +213,20 @@ export default function SSLCCalculatorTool({ onClose }: Props) {
                     <h4 className="text-lg font-black tracking-tight text-slate-800">Enter Grade Count</h4>
                     <p className="text-xs text-slate-500">A+ = 9 points through E = 1 point</p>
                   </div>
-                  <div className={`rounded-xl px-3 py-2 text-sm font-black ${totalSubjects === 10 ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"}`}> {totalSubjects} / 10 Subjects</div>
+                  <div className={`rounded-xl px-3 py-2 text-sm font-black ${totalSubjects === 10 ? "bg-emerald-100 text-emerald-700" : "bg-indigo-100 text-indigo-700"}`}> {totalSubjects} / 10 Subjects</div>
                 </div>
                 <div className="mb-4 h-2 overflow-hidden rounded-full bg-slate-200">
-                  <div className="h-full rounded-full bg-gradient-to-r from-purple-500 via-blue-500 to-emerald-500 transition-all duration-300" style={{ width: `${Math.min(totalSubjects / 10, 1) * 100}%` }} />
+                  <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-teal-500 to-amber-500 transition-all duration-300" style={{ width: `${Math.min(totalSubjects / 10, 1) * 100}%` }} />
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {GRADES.map((grade) => (
-                    <div key={grade.key} className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md">
+                    <div key={grade.key} className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md">
                       <div className="flex items-center justify-between gap-3">
                         <div><h5 className={`text-lg font-black ${grade.color}`}>{grade.label}</h5><p className="text-[11px] text-slate-500">{grade.points} Grade Points</p></div>
                         <div className="flex items-center gap-2">
                           <button type="button" aria-label={`Decrease ${grade.label}`} onClick={() => updateGrade(grade.key, -1)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"><Minus size={15} /></button>
                           <span className="w-7 text-center text-lg font-black tabular-nums text-slate-800">{grades[grade.key]}</span>
-                          <button type="button" aria-label={`Increase ${grade.label}`} onClick={() => updateGrade(grade.key, 1)} disabled={totalSubjects >= 10 || grades[grade.key] >= 10} className="flex h-9 w-9 items-center justify-center rounded-lg border border-blue-100 bg-blue-50 text-blue-700 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-40"><Plus size={15} /></button>
+                          <button type="button" aria-label={`Increase ${grade.label}`} onClick={() => updateGrade(grade.key, 1)} disabled={totalSubjects >= 10 || grades[grade.key] >= 10} className="flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-100 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-40"><Plus size={15} /></button>
                         </div>
                       </div>
                     </div>
@@ -231,20 +239,20 @@ export default function SSLCCalculatorTool({ onClose }: Props) {
                 <h4 className="mb-5 text-lg font-black tracking-tight text-slate-800">{mode === "marks" ? "Enter Marks" : "Enter CGPA"}</h4>
                 {mode === "marks" ? (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <label className="text-xs font-bold text-slate-600">Obtained Marks<input type="number" min="0" step="any" value={obtained} onChange={(e) => { setObtained(e.target.value); setResult(null); }} placeholder="e.g. 425" className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base font-bold text-slate-800 outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10" /></label>
-                    <label className="text-xs font-bold text-slate-600">Maximum Marks<input type="number" min="1" step="any" value={maximum} onChange={(e) => { setMaximum(e.target.value); setResult(null); }} placeholder="e.g. 500" className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base font-bold text-slate-800 outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10" /></label>
+                    <label className="text-xs font-bold text-slate-600">Obtained Marks<input type="number" min="0" step="any" value={obtained} onChange={(e) => { setObtained(e.target.value); setResult(null); }} placeholder="e.g. 425" className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base font-bold text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10" /></label>
+                    <label className="text-xs font-bold text-slate-600">Maximum Marks<input type="number" min="1" step="any" value={maximum} onChange={(e) => { setMaximum(e.target.value); setResult(null); }} placeholder="e.g. 500" className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base font-bold text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10" /></label>
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    <label className="block text-xs font-bold text-slate-600">CGPA (out of 10)<input type="number" min="0" max="10" step="0.01" value={cgpa} onChange={(e) => { setCgpa(e.target.value); setResult(null); }} placeholder="e.g. 8.25" className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base font-bold text-slate-800 outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10" /></label>
+                    <label className="block text-xs font-bold text-slate-600">CGPA (out of 10)<input type="number" min="0" max="10" step="0.01" value={cgpa} onChange={(e) => { setCgpa(e.target.value); setResult(null); }} placeholder="e.g. 8.25" className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base font-bold text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10" /></label>
                     <div>
                       <label className="mb-2 block text-xs font-bold text-slate-600">Conversion Formula</label>
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                        <button type="button" onClick={() => setMultiplier("10")} className={`rounded-xl border px-3 py-3 text-sm font-bold ${multiplier === "10" ? "border-blue-500 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600"}`}>CGPA × 10</button>
-                        <button type="button" onClick={() => setMultiplier("9.5")} className={`rounded-xl border px-3 py-3 text-sm font-bold ${multiplier === "9.5" ? "border-blue-500 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600"}`}>UGC / CBSE × 9.5</button>
-                        <button type="button" onClick={() => setMultiplier("custom")} className={`rounded-xl border px-3 py-3 text-sm font-bold ${multiplier === "custom" ? "border-blue-500 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600"}`}>Custom Formula</button>
+                        <button type="button" onClick={() => setMultiplier("10")} className={`rounded-xl border px-3 py-3 text-sm font-bold ${multiplier === "10" ? "border-indigo-500 bg-indigo-50 text-indigo-700" : "border-slate-200 bg-white text-slate-600"}`}>CGPA × 10</button>
+                        <button type="button" onClick={() => setMultiplier("9.5")} className={`rounded-xl border px-3 py-3 text-sm font-bold ${multiplier === "9.5" ? "border-indigo-500 bg-indigo-50 text-indigo-700" : "border-slate-200 bg-white text-slate-600"}`}>UGC / CBSE × 9.5</button>
+                        <button type="button" onClick={() => setMultiplier("custom")} className={`rounded-xl border px-3 py-3 text-sm font-bold ${multiplier === "custom" ? "border-indigo-500 bg-indigo-50 text-indigo-700" : "border-slate-200 bg-white text-slate-600"}`}>Custom Formula</button>
                       </div>
-                      {multiplier === "custom" && <label className="mt-3 block text-xs font-bold text-slate-600">Multiplier<input type="number" min="0.01" step="0.01" value={customMultiplier} onChange={(e) => setCustomMultiplier(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base font-bold text-slate-800 outline-none focus:border-blue-400" /></label>}
+                      {multiplier === "custom" && <label className="mt-3 block text-xs font-bold text-slate-600">Multiplier<input type="number" min="0.01" step="0.01" value={customMultiplier} onChange={(e) => setCustomMultiplier(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base font-bold text-slate-800 outline-none focus:border-indigo-400" /></label>}
                       <p className="mt-3 text-xs leading-relaxed text-slate-500">Conversion rules can differ by regulation and year. Confirm the applicable formula on the official marksheet / university regulations before using the result.</p>
                     </div>
                   </div>
@@ -253,21 +261,21 @@ export default function SSLCCalculatorTool({ onClose }: Props) {
             )}
 
             {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">{error}</div>}
-            <button type="button" onClick={calculate} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-purple-600 via-blue-600 to-indigo-600 py-3.5 font-black text-white shadow-[0_14px_32px_rgba(37,99,235,0.22)] transition hover:-translate-y-0.5 hover:shadow-lg"><Calculator size={18} /> Calculate Percentage</button>
+            <button type="button" onClick={calculate} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 via-teal-600 to-amber-500 py-3.5 font-black text-white shadow-[0_14px_32px_rgba(79,70,229,0.22)] transition hover:-translate-y-0.5 hover:shadow-lg"><Calculator size={18} /> Calculate Percentage</button>
           </section>
 
-          <section className="space-y-4 lg:col-span-5">
-            <div className="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-[0_12px_40px_rgba(15,23,42,0.07)] backdrop-blur-xl sm:p-6">
+          <section className="premium-enter space-y-4 lg:col-span-5" style={{ animationDelay: "140ms" }}>
+            <div className="premium-tilt rounded-3xl border border-white/80 bg-white/90 p-5 shadow-[0_12px_40px_rgba(15,23,42,0.07)] backdrop-blur-xl sm:p-6">
               <div className="flex items-center gap-2"><Award className="text-amber-500" size={20} /><h4 className="text-lg font-black tracking-tight text-slate-800">Result Summary</h4></div>
               {result ? (
                 <div className="mt-6 space-y-3">
                   <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3"><p className="text-[10px] font-black uppercase tracking-wider text-slate-500">Board / University</p><p className="mt-1 text-sm font-bold text-slate-800">{institution}</p></div>
-                  <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-purple-600 via-blue-600 to-indigo-700 p-6 text-center text-white shadow-[0_18px_45px_rgba(59,130,246,0.25)]">
+                  <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-teal-600 to-amber-500 p-6 text-center text-white shadow-[0_18px_45px_rgba(79,70,229,0.25)]">
                     <CheckCircle2 size={34} className="mx-auto mb-3" /><p className="text-sm opacity-90">Calculated Percentage</p><h2 className="mt-2 text-4xl font-black tracking-tight">{result.percentage}%</h2>
-                    <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/25"><div className="h-full rounded-full bg-emerald-300 transition-all duration-500" style={{ width: `${Math.max(0, Math.min(result.percentage, 100))}%` }} /></div>
+                    <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/25"><div className="h-full rounded-full bg-amber-300 transition-all duration-500" style={{ width: `${Math.max(0, Math.min(result.percentage, 100))}%` }} /></div>
                   </div>
                   <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3"><p className="text-xs text-slate-500">{result.detail}</p>{result.grade && <p className="mt-2 text-sm font-black text-emerald-700">Overall Grade: {result.grade}</p>}</div>
-                  <button type="button" onClick={copyResult} className="flex w-full items-center justify-center gap-2 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm font-bold text-blue-700 hover:bg-blue-100"><Copy size={15} /> {copied ? "Copied!" : "Copy Result"}</button>
+                  <button type="button" onClick={copyResult} className="flex w-full items-center justify-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-sm font-bold text-indigo-700 hover:bg-indigo-100"><Copy size={15} /> {copied ? "Copied!" : "Copy Result"}</button>
                 </div>
               ) : (
                 <div className="mt-6 rounded-3xl border-2 border-dashed border-slate-200 bg-slate-50/80 p-8 text-center">
