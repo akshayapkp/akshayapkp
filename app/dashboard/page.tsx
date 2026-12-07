@@ -2148,7 +2148,7 @@ setServiceDirectory(filteredWithUrls);
               </div>
               <div className="bg-slate-100 rounded-xl p-4">
                 <p className="text-xs text-slate-500 uppercase">Current Time</p>
-                <p className="text-2xl font-bold text-blue-600">{currentTime}</p>
+                <p className="text-2xl font-bold text-indigo-600">{currentTime}</p>
               </div>
             </div>
 
@@ -2244,7 +2244,7 @@ setServiceDirectory(filteredWithUrls);
                     }, 2000);
                   } catch (err) {}
                 }}
-                className="mt-8 w-full bg-blue-600 hover:bg-blue-700 text-white py-4 rounded-xl font-bold"
+                className="mt-8 w-full bg-indigo-600 hover:bg-indigo-700 text-white py-4 rounded-xl font-bold"
               >
                 Mark Attendance
               </button>
@@ -2254,7 +2254,7 @@ setServiceDirectory(filteredWithUrls);
       )}
 
       {showUpdateBubble && (
-        <div className="fixed bottom-6 right-6 z-[9999] bg-blue-600 text-white rounded-2xl shadow-xl p-4 w-72">
+        <div className="fixed bottom-6 right-6 z-[9999] bg-indigo-600 text-white rounded-2xl shadow-xl p-4 w-72">
           <h3 className="font-bold text-lg">🚀 New Version Available</h3>
           <p className="text-sm mt-2">Click below to update your application.</p>
           <button
@@ -2263,7 +2263,7 @@ setServiceDirectory(filteredWithUrls);
               setShowUpdateBubble(false);
               window.location.reload();
             }}
-            className="mt-4 w-full bg-white text-blue-600 font-bold py-2 rounded-xl"
+            className="mt-4 w-full bg-white text-indigo-600 font-bold py-2 rounded-xl"
           >
             Update Now
           </button>
@@ -2271,9 +2271,9 @@ setServiceDirectory(filteredWithUrls);
       )}
 
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-        <div className="absolute -left-24 -top-24 h-80 w-80 rounded-full bg-blue-500/10 blur-3xl" />
-        <div className="absolute right-0 top-1/4 h-96 w-96 rounded-full bg-violet-500/10 blur-3xl" />
-        <div className="absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-emerald-400/10 blur-3xl" />
+        <div className="absolute -left-24 -top-24 h-80 w-80 rounded-full bg-indigo-500/10 blur-3xl" />
+        <div className="absolute right-0 top-1/4 h-96 w-96 rounded-full bg-teal-500/10 blur-3xl" />
+        <div className="absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-amber-400/10 blur-3xl" />
       </div>
 
       <div className="dashboard-page-frame relative z-[100] isolate mx-auto w-full max-w-[1600px] space-y-2.5 pb-5">
@@ -2352,8 +2352,8 @@ setServiceDirectory(filteredWithUrls);
                 type="button"
                 ref={latestEntryButtonRef}
                 onClick={handleLatestEntryToggle}
-                className={`latest-billed-entry-trigger relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-600 bg-blue-600 text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-md ${isLatestEntryOpen ? "ring-2 ring-blue-200" : ""}`}
-                style={{ display: "flex", width: 40, minWidth: 40, height: 40, alignItems: "center", justifyContent: "center", padding: 0, color: "#ffffff", backgroundColor: "#155eef", borderColor: "#155eef", opacity: 1, visibility: "visible" }}
+                className={`latest-billed-entry-trigger relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-indigo-600 bg-indigo-600 text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-indigo-700 hover:shadow-md ${isLatestEntryOpen ? "ring-2 ring-indigo-200" : ""}`}
+                style={{ display: "flex", width: 40, minWidth: 40, height: 40, alignItems: "center", justifyContent: "center", padding: 0, color: "#ffffff", backgroundColor: "#4f46e5", borderColor: "#4f46e5", opacity: 1, visibility: "visible" }}
                 aria-label="Latest billed entry"
                 title="Latest billed entry"
               >
@@ -2364,9 +2364,9 @@ setServiceDirectory(filteredWithUrls);
           </div>
         </div>
 
-        <div className="dashboard-welcome relative overflow-hidden rounded-[24px] border border-white/20 bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 px-5 py-4 text-white shadow-[0_20px_55px_rgba(37,99,235,0.20)] sm:px-6 sm:py-5">
+        <div className="dashboard-welcome relative overflow-hidden rounded-[24px] border border-white/20 bg-gradient-to-br from-slate-950 via-indigo-950 to-teal-900 px-5 py-4 text-white shadow-[0_20px_55px_rgba(79,70,229,0.20)] sm:px-6 sm:py-5">
           <div className="relative z-10 pr-2 sm:pr-52">
-            <p className="mb-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-blue-200">{todayDate}</p>
+            <p className="mb-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-indigo-200">{todayDate}</p>
             <h3 className="text-xl font-black tracking-tight sm:text-2xl">Welcome back, {currentUser.username}!</h3>
           </div>
           <div className="absolute bottom-3 right-4 hidden min-w-[150px] rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-right backdrop-blur-xl sm:block">
@@ -2528,7 +2528,7 @@ setServiceDirectory(filteredWithUrls);
                     className={`dashboard-tool-card flex h-24 flex-col justify-between p-3 bg-gradient-to-br ${
                       tool.bgColor || "from-indigo-500 to-violet-600"
                     } text-white rounded-2xl shadow-[0_12px_30px_rgba(15,23,42,0.14)] hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(15,23,42,0.18)] transition-all duration-200 ${
-                      isCustomizing ? "ring-2 ring-blue-400 ring-offset-2 opacity-95" : ""
+                      isCustomizing ? "ring-2 ring-indigo-400 ring-offset-2 opacity-95" : ""
                     }`}
                   >
                     <div className="flex justify-between items-start">
@@ -2576,7 +2576,7 @@ setServiceDirectory(filteredWithUrls);
             }}
           >
             <div className="relative flex h-auto max-h-[80vh] w-[min(92vw,950px)] flex-col overflow-hidden rounded-3xl border border-white/70 bg-white shadow-2xl">
-              <div className="shrink-0 overflow-hidden bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 px-4 py-3 text-white sm:px-5">
+              <div className="shrink-0 overflow-hidden bg-gradient-to-br from-slate-950 via-indigo-950 to-teal-900 px-4 py-3 text-white sm:px-5">
                 <div className="relative z-10 flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
                     <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15">
@@ -2606,7 +2606,7 @@ setServiceDirectory(filteredWithUrls);
                           ? "PAN Card Status"
                           : "Status Service"}
                       </h3>
-                      <p className="truncate text-[10px] text-blue-200 sm:text-xs">
+                      <p className="truncate text-[10px] text-indigo-200 sm:text-xs">
                         {statusCenterView === "center"
                           ? "Government application status & certificate services"
                           : "Live government status service"}
@@ -2642,7 +2642,7 @@ setServiceDirectory(filteredWithUrls);
                 {statusCenterView === "center" ? (
                   <div className="px-4 py-3.5 sm:px-5 sm:py-4">
                     <div className="mb-3">
-                      <p className="text-[9px] font-extrabold uppercase tracking-[0.18em] text-blue-600">
+                      <p className="text-[9px] font-extrabold uppercase tracking-[0.18em] text-indigo-600">
                         Available Services
                       </p>
                       <h4 className="mt-0.5 text-sm font-black text-slate-800">
@@ -2756,7 +2756,7 @@ setServiceDirectory(filteredWithUrls);
             className="flex items-center justify-between cursor-pointer select-none"
           >
             <div className="flex items-center gap-3">
-              <span className="text-[10px] font-bold text-blue-600 uppercase tracking-widest bg-blue-50 px-3 py-1 rounded-full">
+              <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-widest bg-indigo-50 px-3 py-1 rounded-full">
                 Service Directory
               </span>
               <h4 className="text-base font-bold text-slate-800">Quickly Access Any Service</h4>
@@ -2773,7 +2773,7 @@ setServiceDirectory(filteredWithUrls);
                 <input
                   type="text"
                   placeholder="Search for a service..."
-                  className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm transition"
+                  className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-full focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm transition"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
@@ -2789,13 +2789,13 @@ setServiceDirectory(filteredWithUrls);
                       href={service.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="group flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white/70 p-4 text-left shadow-sm backdrop-blur transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:bg-blue-50/50 hover:shadow-md"
+                      className="group flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white/70 p-4 text-left shadow-sm backdrop-blur transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-300 hover:bg-indigo-50/50 hover:shadow-md"
                     >
                       <div className="min-w-0 pr-2">
-                        <p className="text-sm font-semibold text-slate-700 truncate group-hover:text-blue-600 transition">{service.title}</p>
+                        <p className="text-sm font-semibold text-slate-700 truncate group-hover:text-indigo-600 transition">{service.title}</p>
                         <p className="text-[10px] text-slate-400 mt-0.5 truncate">{service.note}</p>
                       </div>
-                      <ArrowUpRight size={16} className="text-slate-400 shrink-0 group-hover:text-blue-600 transition" />
+                      <ArrowUpRight size={16} className="text-slate-400 shrink-0 group-hover:text-indigo-600 transition" />
                     </a>
                   ))
                 )}
@@ -2821,13 +2821,13 @@ setServiceDirectory(filteredWithUrls);
                   <h4 className="text-sm font-bold text-slate-800">Latest Billed Entry</h4>
                   <p className="mt-0.5 text-xs text-slate-500">Latest bill from all staff</p>
                 </div>
-                <History size={18} className="shrink-0 text-blue-600" />
+                <History size={18} className="shrink-0 text-indigo-600" />
               </div>
 
               <select
                 value={latestEntryStaff}
                 onChange={(e) => void handleLatestEntryStaffChange(e.target.value)}
-                className="mt-3 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                className="mt-3 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
               >
                 <option value="ALL">All Staff — Latest Entry</option>
                 {latestEntryStaffList.map((staff) => (
@@ -2844,15 +2844,15 @@ setServiceDirectory(filteredWithUrls);
               </div>
             ) : latestEntry ? (
               <div className="p-4">
-                <div className="rounded-2xl border border-blue-100 bg-blue-50/60 p-4">
+                <div className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-blue-500">Staff</p>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-500">Staff</p>
                       <p className="truncate text-sm font-bold text-slate-800">{latestEntry.staffName}</p>
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total</p>
-                      <p className="text-lg font-black text-blue-700">₹{latestEntry.totalAmount.toFixed(2)}</p>
+                      <p className="text-lg font-black text-indigo-700">₹{latestEntry.totalAmount.toFixed(2)}</p>
                     </div>
                   </div>
 
