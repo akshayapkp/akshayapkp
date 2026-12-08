@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { AlertCircle, Save, Upload, ZoomIn, ZoomOut, Calendar } from "lucide-react";
+import { AlertCircle, Save, Upload, ZoomIn, ZoomOut, Calendar, Sparkles } from "lucide-react";
 import SignatureTool from "./SignatureTool";
 import { usePSCPhoto } from "../hooks/usePSCPhoto";
 import RectCropDialog from "../components/RectCropDialog";
@@ -76,16 +76,23 @@ export default function PSCPhotoTool({
 
   return (
     <div className={`${standalone ? "relative h-full min-h-0 w-full overflow-hidden bg-white" : "fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-slate-950/65 p-3 backdrop-blur-md sm:p-5"} ${isActive ? "" : "hidden"}`} style={{ display: isActive ? "flex" : "none" }}>
-      <div className={standalone ? "flex h-full min-h-0 w-full flex-col overflow-y-auto bg-white" : "my-4 flex max-h-[95vh] w-full max-w-6xl flex-col overflow-y-auto rounded-[30px] border border-white/80 bg-white/95 shadow-[0_30px_100px_rgba(15,23,42,0.28)] backdrop-blur-2xl"}>
+      {!standalone && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          <div className="absolute -left-20 -top-20 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
+          <div className="absolute right-0 top-1/3 h-80 w-80 rounded-full bg-teal-400/15 blur-3xl" />
+          <div className="absolute bottom-0 left-1/3 h-64 w-64 rounded-full bg-amber-400/15 blur-3xl" />
+        </div>
+      )}
+      <div className={standalone ? "flex h-full min-h-0 w-full flex-col overflow-y-auto bg-white" : "premium-enter my-4 flex max-h-[95vh] w-full max-w-6xl flex-col overflow-y-auto rounded-[30px] border border-white/80 bg-white/95 shadow-[0_30px_100px_rgba(15,23,42,0.28)] backdrop-blur-2xl"}>
 
         {/* HEADER */}
-        <div className="flex items-center justify-between border-b border-white/10 bg-gradient-to-br from-teal-600 via-emerald-600 to-green-700 px-5 py-5 text-white shadow-lg sm:px-7 sm:py-6">
+        <div className="flex items-center justify-between border-b border-white/10 bg-gradient-to-br from-indigo-600 via-teal-600 to-amber-500 px-5 py-5 text-white shadow-lg sm:px-7 sm:py-6">
           <div>
-            <h3 className="text-2xl font-black tracking-tight">
-              PSC Photo Creator
+            <h3 className="flex items-center gap-1.5 text-2xl font-black tracking-tight">
+              PSC Photo Creator <Sparkles size={16} className="text-amber-200" />
             </h3>
 
-            <p className="text-xs font-medium text-teal-50/90">
+            <p className="text-xs font-medium text-indigo-50/90">
               Kerala PSC standard photo & signature tools
             </p>
           </div>
@@ -94,7 +101,7 @@ export default function PSCPhotoTool({
             {onSwitchMode && (
               <div className="mr-1 flex items-center gap-1 rounded-xl border border-white/20 bg-white/10 p-1">
                 <button type="button" onClick={() => onSwitchMode("crop")} className="rounded-lg px-3 py-2 text-xs font-black text-white/90 transition hover:bg-white/15">Crop & Resize</button>
-                <button type="button" onClick={() => onSwitchMode("psc")} className="rounded-lg bg-white px-3 py-2 text-xs font-black text-emerald-700 shadow-sm">PSC Creator</button>
+                <button type="button" onClick={() => onSwitchMode("psc")} className="rounded-lg bg-white px-3 py-2 text-xs font-black text-indigo-700 shadow-sm">PSC Creator</button>
               </div>
             )}
             {!standalone && (
@@ -118,7 +125,7 @@ export default function PSCPhotoTool({
               onClick={() => setActiveTab("photo")}
               className={`rounded-xl px-5 py-2.5 text-sm font-black transition-all duration-200 ${
                 activeTab === "photo"
-                  ? "bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-lg shadow-emerald-500/20"
+                  ? "bg-gradient-to-r from-indigo-600 to-teal-600 text-white shadow-lg shadow-indigo-500/20"
                   : "bg-slate-100 text-slate-700 hover:bg-slate-200"
               }`}
             >
@@ -129,7 +136,7 @@ export default function PSCPhotoTool({
               onClick={() => setActiveTab("signature")}
               className={`rounded-xl px-5 py-2.5 text-sm font-black transition-all duration-200 ${
                 activeTab === "signature"
-                  ? "bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-lg shadow-emerald-500/20"
+                  ? "bg-gradient-to-r from-indigo-600 to-teal-600 text-white shadow-lg shadow-indigo-500/20"
                   : "bg-slate-100 text-slate-700 hover:bg-slate-200"
               }`}
             >
@@ -228,7 +235,7 @@ export default function PSCPhotoTool({
 
                       {!psc.photo ? (
 
-                        <label className="absolute inset-0 flex cursor-pointer flex-col items-center justify-center bg-gradient-to-br from-slate-50 to-white text-slate-400 transition-colors hover:text-teal-500">
+                        <label className="absolute inset-0 flex cursor-pointer flex-col items-center justify-center bg-gradient-to-br from-slate-50 to-white text-slate-400 transition-colors hover:text-indigo-500">
 
                           <Upload size={26} />
 
@@ -391,7 +398,7 @@ export default function PSCPhotoTool({
                                 setEditingField(null);
                               }
                             }}
-                            className="mb-2 h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 text-center text-xs font-bold text-black outline-none focus:border-teal-400 focus:bg-white focus:ring-2 focus:ring-teal-500/10"
+                            className="mb-2 h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 text-center text-xs font-bold text-black outline-none focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-500/10"
                           />
 
                           {/* DATE PICKER */}
@@ -399,7 +406,7 @@ export default function PSCPhotoTool({
 
                             <Calendar
                               size={14}
-                              className="text-teal-600"
+                              className="text-indigo-600"
                             />
 
                             <input
@@ -414,7 +421,7 @@ export default function PSCPhotoTool({
                                   )
                                 )
                               }
-                              className="h-8 flex-1 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold text-slate-700 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-500/10"
+                              className="h-8 flex-1 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold text-slate-700 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/10"
                             />
 
                           </div>
@@ -459,7 +466,7 @@ export default function PSCPhotoTool({
                   <p className="flex items-center gap-1.5 font-bold text-slate-800">
                     <AlertCircle
                       size={14}
-                      className="text-teal-600"
+                      className="text-indigo-600"
                     />
                     Instructions
                   </p>
@@ -488,7 +495,7 @@ export default function PSCPhotoTool({
                 </div>
 
                 {/* UPLOAD */}
-                <label className="group block cursor-pointer rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/80 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-teal-400 hover:bg-teal-50/30 hover:shadow-md">
+                <label className="group block cursor-pointer rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/80 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-400 hover:bg-indigo-50/30 hover:shadow-md">
 
                   <input
                     type="file"
@@ -499,7 +506,7 @@ export default function PSCPhotoTool({
 
                   <div className="flex items-center gap-3">
 
-                    <span className="rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 p-3 text-white shadow-lg shadow-emerald-500/20">
+                    <span className="premium-tilt rounded-2xl bg-gradient-to-br from-indigo-500 to-teal-500 p-3 text-white shadow-lg shadow-indigo-500/20">
                       <Upload size={18} />
                     </span>
 
@@ -534,7 +541,7 @@ export default function PSCPhotoTool({
                         event.target.value
                       )
                     }
-                    className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-800 outline-none transition focus:border-teal-400 focus:bg-white focus:ring-4 focus:ring-teal-500/10"
+                    className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-800 outline-none transition focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
                   />
 
                 </label>
@@ -555,10 +562,10 @@ export default function PSCPhotoTool({
                           event.target.value
                         )
                       }
-                      className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 pr-11 text-xs font-bold text-slate-800 outline-none transition focus:border-teal-400 focus:bg-white focus:ring-4 focus:ring-teal-500/10"
+                      className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 pr-11 text-xs font-bold text-slate-800 outline-none transition focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
                     />
 
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2 text-teal-600 pointer-events-none">
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2 text-indigo-600 pointer-events-none">
                       <Calendar size={15} />
                     </div>
 
@@ -581,7 +588,7 @@ export default function PSCPhotoTool({
                         Number(event.target.value)
                       )
                     }
-                    className="w-full accent-emerald-600"
+                    className="w-full accent-indigo-600"
                   />
 
                 </label>
@@ -601,7 +608,7 @@ export default function PSCPhotoTool({
                         Number(event.target.value)
                       )
                     }
-                    className="w-full accent-emerald-600"
+                    className="w-full accent-indigo-600"
                   />
 
                 </label>
