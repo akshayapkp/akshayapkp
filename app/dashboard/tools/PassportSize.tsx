@@ -30,12 +30,12 @@ export default function PassportSize({ onClose, standalone = false }: { onClose?
   return (
     <main className={standalone ? "h-full min-h-0 w-full overflow-x-hidden overflow-y-auto bg-slate-50 p-2 sm:p-3" : "min-h-[100dvh] w-full overflow-x-hidden bg-slate-50 px-3 py-4 sm:px-5 sm:py-6"}>
       <div className={standalone ? "mx-auto w-full max-w-none" : "mx-auto w-full max-w-7xl"}>
-        {!standalone && <header className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm sm:px-5">
+        {!standalone && <header className="premium-enter mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-gradient-to-r from-indigo-600 via-teal-600 to-amber-500 px-4 py-3 text-white shadow-[0_14px_32px_rgba(79,70,229,0.18)] sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 text-white"><Camera size={20}/></span>
-            <div className="min-w-0"><h1 className="truncate text-lg font-black text-slate-800 sm:text-xl">Passport Photo Creator</h1><p className="text-xs text-slate-500">Advanced photo editing and print studio</p></div>
+            <span className="premium-tilt flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20"><Camera size={20}/></span>
+            <div className="min-w-0"><h1 className="truncate text-lg font-black sm:text-xl">Passport Photo Creator</h1><p className="text-xs text-indigo-50/90">Advanced photo editing and print studio</p></div>
           </div>
-          <button type="button" onClick={close} aria-label="Close Passport Photo Creator" className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100"><X size={19}/></button>
+          <button type="button" onClick={close} aria-label="Close Passport Photo Creator" className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 transition hover:-translate-y-0.5 hover:bg-white/20"><X size={19}/></button>
         </header>}
 
         <input ref={fileInputRef} hidden type="file" accept="image/*" onChange={handleSelectImage}/>
