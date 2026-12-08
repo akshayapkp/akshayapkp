@@ -67,13 +67,23 @@ export default function TranslatorTool({ onClose, standalone = false }: { onClos
 
   return (
     <div className={standalone ? "flex h-full min-h-0 w-full justify-center overflow-hidden bg-white" : "fixed inset-0 z-[99999] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm"}>
-      <div className={standalone ? "flex h-full min-h-0 w-full flex-col overflow-hidden bg-white" : "flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"}>
-        <div className="flex items-center justify-between border-b border-slate-100 bg-white px-5 py-4">
-          <div>
-            <h2 className="text-lg font-black text-slate-900">🌐 Smart Text Assistant</h2>
-            <p className="text-xs text-slate-500">English ↔ Malayalam • Free Translation • No API Key</p>
+      {!standalone && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          <div className="absolute -left-20 -top-20 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
+          <div className="absolute right-0 top-1/3 h-80 w-80 rounded-full bg-teal-400/15 blur-3xl" />
+          <div className="absolute bottom-0 left-1/3 h-64 w-64 rounded-full bg-amber-400/15 blur-3xl" />
+        </div>
+      )}
+      <div className={standalone ? "flex h-full min-h-0 w-full flex-col overflow-hidden bg-white" : "premium-enter flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-white/80 bg-white/95 shadow-[0_30px_100px_rgba(15,23,42,0.28)] backdrop-blur-2xl"}>
+        <div className="flex items-center justify-between border-b border-white/10 bg-gradient-to-br from-indigo-600 via-teal-600 to-amber-500 px-5 py-4 text-white shadow-lg">
+          <div className="flex items-center gap-3">
+            <span className="premium-tilt flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20"><Languages size={19}/></span>
+            <div>
+              <h2 className="flex items-center gap-1.5 text-lg font-black">Smart Text Assistant <Sparkles size={14} className="text-amber-200"/></h2>
+              <p className="text-xs text-indigo-50/90">English ↔ Malayalam • Free Translation • No API Key</p>
+            </div>
           </div>
-          {!standalone && <button onClick={onClose} className="rounded-xl bg-slate-100 px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200">Close</button>}
+          {!standalone && <button onClick={onClose} className="rounded-xl bg-white/10 px-3 py-2 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-white/20">Close</button>}
         </div>
 
         <div className="min-h-0 overflow-y-auto bg-slate-50 p-4 sm:p-5">
@@ -82,22 +92,22 @@ export default function TranslatorTool({ onClose, standalone = false }: { onClos
               <select value={source} onChange={e => setSource(e.target.value as Language)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
                 <option>English</option><option>Malayalam</option>
               </select>
-              <button onClick={() => { setSource(target); setTarget(source); setInput(output); setOutput(input); }} className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-600 hover:bg-slate-100"><ArrowLeftRight size={16}/></button>
+              <button onClick={() => { setSource(target); setTarget(source); setInput(output); setOutput(input); }} className="rounded-xl border border-indigo-100 bg-indigo-50 p-2.5 text-indigo-700 hover:bg-indigo-100"><ArrowLeftRight size={16}/></button>
               <select value={target} onChange={e => setTarget(e.target.value as Language)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
                 <option>Malayalam</option><option>English</option>
               </select>
             </div>
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-600"><input type="checkbox" checked={auto} onChange={e=>setAuto(e.target.checked)}/> Auto Translate</label>
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-600"><input type="checkbox" checked={auto} onChange={e=>setAuto(e.target.checked)} className="accent-indigo-600"/> Auto Translate</label>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            <div className="premium-enter overflow-hidden rounded-2xl border border-slate-200 bg-white">
               <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3"><b className="text-sm text-slate-800">{source}</b><button onClick={()=>setInput("")} className="text-xs text-slate-500">Clear</button></div>
               <textarea value={input} onChange={e=>changeInput(e.target.value)} placeholder={source==="English"?"Paste or type English text here…":"മലയാളം ഇവിടെ പേസ്റ്റ് ചെയ്യുക…"} className="min-h-[260px] w-full resize-y border-0 bg-transparent p-4 text-sm leading-7 text-slate-800 outline-none"/>
               <div className="flex justify-between border-t border-slate-100 px-4 py-2 text-[11px] text-slate-400"><span>{input.length} chars</span><span>{input.trim()?input.trim().split(/\s+/).length:0} words</span></div>
             </div>
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3"><b className="text-sm text-slate-800">{target}</b><button onClick={copy} disabled={!output} className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-600 disabled:opacity-40"><Clipboard size={13}/> Copy</button></div>
+            <div className="premium-enter overflow-hidden rounded-2xl border border-slate-200 bg-white" style={{ animationDelay: "80ms" }}>
+              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3"><b className="text-sm text-slate-800">{target}</b><button onClick={copy} disabled={!output} className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 disabled:opacity-40"><Clipboard size={13}/> Copy</button></div>
               <div className="min-h-[260px] whitespace-pre-wrap p-4 text-sm leading-7 text-slate-800">{loading ? <div className="flex h-[220px] items-center justify-center gap-2 text-sm text-slate-400"><Loader2 size={18} className="animate-spin"/> Processing…</div> : output || <span className="text-slate-400">Your result will appear here…</span>}</div>
               <div className="flex justify-between border-t border-slate-100 px-4 py-2 text-[11px] text-slate-400"><span>{output.length} chars</span><span>{output.trim()?output.trim().split(/\s+/).length:0} words</span></div>
             </div>
@@ -105,7 +115,7 @@ export default function TranslatorTool({ onClose, standalone = false }: { onClos
 
           <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
             <div className="mb-2 text-xs font-black uppercase tracking-wider text-slate-500">Free Text Tools</div>
-            <div className="flex flex-wrap gap-2">{actions.map(([label, action, icon]) => <button key={action} onClick={()=>run(action)} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-blue-300 hover:bg-blue-50">{icon}{label}</button>)}</div>
+            <div className="flex flex-wrap gap-2">{actions.map(([label, action, icon]) => <button key={action} onClick={()=>run(action)} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50">{icon}{label}</button>)}</div>
             <p className="mt-2 text-[11px] text-slate-400">Translation uses a free public service. Grammar and other text tools use local processing and do not need an API key.</p>
           </div>
 
@@ -127,7 +137,7 @@ export default function TranslatorTool({ onClose, standalone = false }: { onClos
         </div>
 
         <style jsx>{`
-          .case-btn{border:1px solid #e2e8f0;background:#fff;border-radius:10px;padding:8px 11px;font-size:12px;font-weight:600;color:#475569;cursor:pointer}.case-btn:hover{background:#f8fafc;border-color:#93c5fd}
+          .case-btn{border:1px solid #e2e8f0;background:#fff;border-radius:10px;padding:8px 11px;font-size:12px;font-weight:600;color:#475569;cursor:pointer}.case-btn:hover{background:#eef2ff;border-color:#a5b4fc}
         `}</style>
       </div>
     </div>
