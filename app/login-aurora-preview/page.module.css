@@ -1,0 +1,27 @@
+ .scene{min-height:100svh;position:relative;isolation:isolate;overflow:hidden;display:grid;place-items:center;padding:88px 18px 64px;background:radial-gradient(ellipse at 50% 34%,#102d48 0%,#061326 55%,#020711 100%);color:#edfaff;font-family:Inter,ui-sans-serif,system-ui,sans-serif}
+.aurora{position:absolute;z-index:-3;inset:-18% -10% 30%;filter:blur(38px);opacity:.82;background:conic-gradient(from 205deg at 50% 70%,transparent 0deg,#10cfa0 35deg,transparent 72deg,#7654e9 105deg,transparent 145deg,#19d8c0 185deg,transparent 225deg);animation:curtain 16s ease-in-out infinite alternate}
+.stars{position:absolute;z-index:-2;inset:0;opacity:.65;background-image:radial-gradient(2px 2px at 12% 20%,#fff 40%,transparent 60%),radial-gradient(1px 1px at 70% 18%,#fff 40%,transparent 60%),radial-gradient(2px 2px at 84% 38%,#b7f8ff 40%,transparent 60%),radial-gradient(1px 1px at 30% 42%,#fff 40%,transparent 60%),radial-gradient(1px 1px at 55% 9%,#fff 40%,transparent 60%);background-size:290px 210px;animation:twinkle 5s ease-in-out infinite alternate}
+.mountains{position:absolute;z-index:-1;left:0;bottom:16%;width:100%;height:37%;filter:drop-shadow(0 12px 20px #020914)}
+.farPeak{fill:#203e60;opacity:.85}.nearPeak{fill:#0b1d33}.snowline{fill:#d9f1ff;opacity:.9}
+.lake{position:absolute;z-index:-2;bottom:0;left:0;width:100%;height:24%;background:linear-gradient(180deg,#0b2539,#061525 65%,#030a14);border-top:1px solid #8feaff55}
+.lake:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(177deg,transparent 0 13px,#6ddfcf18 14px 15px,transparent 17px 31px);opacity:.55}
+.brand{position:absolute;top:25px;left:30px;display:flex;align-items:center;gap:11px;font-size:12px;font-weight:800;letter-spacing:.22em;color:#d9f7ff}.brandMark{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#4af0c1,#7b82ff);color:#06221e;font-size:20px}.brand small{font-size:9px;letter-spacing:.12em;color:#8cebd9;border:1px solid #55d9c377;border-radius:20px;padding:4px 7px}
+.card{width:min(440px,100%);padding:34px 36px 25px;border:1px solid #8be9ed80;border-radius:25px;background:linear-gradient(145deg,#0b2639dc,#07172be8);box-shadow:0 25px 90px #0009,inset 0 1px #ffffff20,0 0 38px #27d8c533;backdrop-filter:blur(22px);animation:materialize .9s cubic-bezier(.2,.8,.2,1) both}
+.logo{width:48px;height:48px;display:grid;place-items:center;margin:0 auto 18px;border-radius:15px;background:linear-gradient(140deg,#55f0c0,#60bfff 60%,#a78bfa);color:#06221e;font-size:28px;box-shadow:0 8px 30px #4feac055}
+.eyebrow{text-align:center;font-size:10px;letter-spacing:.2em;color:#75e9d0;font-weight:800}
+.card h1{text-align:center;margin:8px 0 7px;font-size:29px;letter-spacing:-.04em;color:#f2fbff}.subtitle{text-align:center;margin:0 0 26px;color:#a9c4d1;font-size:13px;line-height:1.6}
+.label{display:block;margin:15px 0 7px;font-size:12px;font-weight:650;color:#c7dce5}
+.input{width:100%;height:48px;border:1px solid #92c5d34a;border-radius:12px;padding:0 14px;background:#061a2cbd;color:#f2fbff;outline:none;font:inherit;font-size:14px;transition:.2s}
+.input::placeholder{color:#7894a5}.input:focus{border-color:#5ef2c0;box-shadow:0 0 0 3px #5ef2c026}
+.passwordWrap{position:relative}.passwordWrap .input{padding-right:62px}.eye{position:absolute;right:10px;top:8px;height:32px;padding:0 9px;border:0;border-radius:8px;background:#ffffff0c;color:#8de9d8;font-size:11px;cursor:pointer}
+.options{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 0 20px;font-size:11px;color:#b8d0dc}.options label{display:flex;align-items:center;gap:7px}.options input{accent-color:#5ef2c0}
+.submit{width:100%;height:49px;border:0;border-radius:13px;background:linear-gradient(105deg,#4bf0c0,#71c9ff 58%,#a77bfa);color:#06221e;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 12px 30px #4ce9c433;transition:transform .2s,filter .2s}.submit:hover{transform:translateY(-2px);filter:brightness(1.08)}.submit span{margin-left:8px;font-size:19px;vertical-align:-1px}
+.textButton{border:0;background:none;color:#6cebd2;font-size:11px;cursor:pointer;padding:8px 0}.textButton:hover{text-decoration:underline}
+.notice{padding:10px 12px;border-radius:10px;background:#f5b94a16;border:1px solid #f5b94a44;color:#ffe0a2;font-size:11px;line-height:1.5}
+.footer{margin-top:24px;padding-top:16px;border-top:1px solid #b4dce222;text-align:center;color:#7898a9;font-size:9px;letter-spacing:.12em}.footer span{padding:0 5px;color:#5ef2c0}
+.hint{position:absolute;bottom:18px;left:12px;right:12px;text-align:center;color:#8ca9b7;font-size:10px}
+@keyframes curtain{from{transform:translate3d(-3%,0,0) rotate(-5deg) scale(1)}to{transform:translate3d(4%,4%,0) rotate(7deg) scale(1.12)}}
+@keyframes twinkle{from{opacity:.38}to{opacity:.78}}
+@keyframes materialize{from{opacity:0;transform:translateY(20px) scale(.97);filter:blur(8px)}to{opacity:1;transform:none;filter:blur(0)}}
+@media(max-width:520px){.scene{padding:76px 14px 58px}.brand{top:17px;left:17px;font-size:10px}.card{padding:28px 22px 22px;border-radius:21px}.card h1{font-size:26px}.mountains{height:30%;bottom:15%}}
+@media(prefers-reduced-motion:reduce){.aurora,.stars,.card{animation:none}}
