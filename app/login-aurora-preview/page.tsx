@@ -35,12 +35,10 @@ export default function AuroraLoginPreview() {
         <path className={styles.snowline} d="m245 178 65-53 48 56-39-17-22 15-21-9-19 13Zm475-12 40-21 42 31-38-12-20 10-24-8Zm480-5 40-31 45 42-40-16-23 13-22-8Z" />
       </svg>
       <div className={styles.lake} aria-hidden="true"><div className={styles.reflection} /></div>
-
       <div className={styles.brand}><span className={styles.brandMark}>✦</span> AKSHAYA PKP <small>ANIMATED PREVIEW</small></div>
 
       <section className={styles.card} key={mode}>
         <div className={styles.logo}><span>✧</span></div>
-
         {mode === "success" ? (
           <div className={styles.successPanel}>
             <div className={styles.successRing}><svg viewBox="0 0 52 52" aria-hidden="true"><path d="m13 27 9 9 18-20" /></svg></div>
@@ -60,7 +58,7 @@ export default function AuroraLoginPreview() {
               <input id="aurora-reset-email" className={styles.input} type="email" placeholder="you@example.com" required />
               <button className={styles.submit} type="submit">Send reset link <span>→</span></button>
             </form>
-            <button className={styles.textButton} onClick={backToLogin} type="button}>← Back to sign in</button>
+            <button className={styles.textButton} onClick={backToLogin} type="button">← Back to sign in</button>
           </>
         ) : (
           <>
