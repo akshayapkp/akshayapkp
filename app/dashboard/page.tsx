@@ -37,6 +37,11 @@ import {
   ClipboardCheck,
   ScrollText,
   ArrowLeft,
+  Rocket,
+  CheckCircle2,
+  Sparkles,
+  Clock,
+  CalendarDays,
 } from "lucide-react";
 
 interface WalletItem {
@@ -64,7 +69,28 @@ interface QuickLinkItem {
   url: string;
   bgColor: string;
   isInternal: boolean;
+  /** ISO date (YYYY-MM-DD) the tool/feature was added. Drives the "NEW" ribbon for ~21 days. */
+  addedOn?: string;
 }
+
+/** A tool keeps its "NEW" ribbon for 21 days after its addedOn date. */
+const isRecentlyAdded = (addedOn?: string) => {
+  if (!addedOn) return false;
+  const added = new Date(addedOn).getTime();
+  if (!Number.isFinite(added)) return false;
+  const days = (Date.now() - added) / (1000 * 60 * 60 * 24);
+  return days >= 0 && days <= 21;
+};
+
+// Short, human-readable list of what changed in the current app version.
+// Update this list (and APP_VERSION below) whenever a new redesign/feature
+// ships, so the "Update Available" bubble tells staff something real
+// instead of a generic "new version" message.
+const WHATS_NEW: string[] = [
+  "New indigo • teal • amber theme across the homepage, dashboard and tools",
+  "Smoother glass-style cards with subtle 3D hover motion",
+  "Redesigned attendance pop-up and update notice",
+];
 
 const CENTRAL_STORAGE_ROW_ID = 999999;
 const CENTRAL_STORAGE_KEY = "__smart_akshaya_shared_storage__";
@@ -1212,7 +1238,8 @@ export default function DashboardPage() {
   const draggedItemIndex = useRef<number | null>(null);
   const draggedOverItemIndex = useRef<number | null>(null);
 
-  const currentVersion = "1.0.0";
+  // Bump this (and WHATS_NEW above) whenever a new redesign/feature ships.
+  const currentVersion = "1.1.0";
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const notificationRef = useRef<HTMLDivElement>(null);
   const notificationButtonRef = useRef<HTMLButtonElement>(null);
@@ -1334,6 +1361,7 @@ export default function DashboardPage() {
       url: "/tools/service-document-generator",
       bgColor: "from-cyan-500 to-blue-700",
       isInternal: true,
+      addedOn: "2026-11-25",
     },
     {
       id: "aadhaar-name-change-check",
@@ -1341,6 +1369,7 @@ export default function DashboardPage() {
       url: "/tools/aadhaar-name-change",
       bgColor: "from-blue-600 to-violet-700",
       isInternal: true,
+      addedOn: "2026-11-25",
     },
   ]);
 
@@ -2092,6 +2121,11 @@ setServiceDirectory(filteredWithUrls);
       (s.note && s.note.toLowerCase().includes(searchQuery.toLowerCase()))
   );
 
+  const pendingCreditTotal = pendingCreditBills.reduce(
+    (sum, bill) => sum + Number(bill?.owedAmount || 0),
+    0
+  );
+
   return (
     <div className="relative min-h-full overflow-x-hidden bg-transparent p-2 sm:p-3 lg:p-4 xl:p-5">
       <div className="smart-akshaya-tool-layer contents">
@@ -2133,140 +2167,164 @@ setServiceDirectory(filteredWithUrls);
       </div>
 
       {showAttendancePopup && (
-        <div className="fixed inset-0 z-[9999] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-lg rounded-3xl shadow-2xl p-8 text-center">
-            <h2 className="text-3xl font-bold text-slate-800 mb-2">Good Day 👋</h2>
-            <p className="text-slate-500 mb-6">Please mark your attendance to continue.</p>
-            <div className="space-y-4">
-              <div className="bg-slate-100 rounded-xl p-4">
-                <p className="text-xs text-slate-500 uppercase">Staff</p>
-                <p className="text-xl font-bold text-slate-800">{currentUser.username}</p>
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md">
+          <div className="premium-enter relative w-full max-w-sm overflow-hidden rounded-[26px] border border-white/80 bg-white/95 shadow-[0_30px_80px_rgba(15,23,42,0.32)]">
+            <div className="relative overflow-hidden bg-gradient-to-br from-indigo-600 via-teal-600 to-amber-500 px-6 py-6 text-center text-white">
+              <div className="premium-tilt mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/15 text-2xl ring-1 ring-white/25">
+                👋
               </div>
-              <div className="bg-slate-100 rounded-xl p-4">
-                <p className="text-xs text-slate-500 uppercase">Today</p>
-                <p className="font-semibold">{todayDate}</p>
-              </div>
-              <div className="bg-slate-100 rounded-xl p-4">
-                <p className="text-xs text-slate-500 uppercase">Current Time</p>
-                <p className="text-2xl font-bold text-indigo-600">{currentTime}</p>
-              </div>
+              <h2 className="text-lg font-black tracking-tight">Good day, {currentUser.username}!</h2>
+              <p className="mt-1 text-[11px] font-medium text-indigo-50/90">Mark your attendance to start the day</p>
             </div>
 
-            {pendingCreditBills.length > 0 && (
-              <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-left">
-                <button
-                  type="button"
-                  onClick={() => setShowAllPendingCredits((open) => !open)}
-                  className="flex w-full items-start justify-between gap-3 text-left"
-                >
+            <div className="max-h-[70vh] overflow-y-auto p-5">
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/80 px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <CalendarDays size={15} className="text-indigo-500" />
                   <div>
-                    <p className="text-xs font-extrabold uppercase tracking-wider text-red-500">
-                      Pending Credits
-                    </p>
-                    <p className="mt-1 text-sm font-bold text-slate-800">
-                      {pendingCreditBills.length} customer{pendingCreditBills.length === 1 ? "" : "s"} • ₹
-                      {pendingCreditBills
-                        .reduce((sum, bill) => sum + Number(bill?.owedAmount || 0), 0)
-                        .toLocaleString("en-IN", {
+                    <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Today</p>
+                    <p className="text-xs font-bold text-slate-700">{todayDate}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Clock size={15} className="text-indigo-500" />
+                  <div className="text-right">
+                    <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Time</p>
+                    <p className="text-sm font-black text-indigo-600">{currentTime}</p>
+                  </div>
+                </div>
+              </div>
+
+              {pendingCreditBills.length > 0 ? (
+                <div className="mt-3 rounded-2xl border border-rose-200/80 bg-rose-50/80 p-4">
+                  <button
+                    type="button"
+                    onClick={() => setShowAllPendingCredits((open) => !open)}
+                    className="flex w-full items-start justify-between gap-3 text-left"
+                  >
+                    <div>
+                      <p className="text-[10px] font-extrabold uppercase tracking-wider text-rose-500">
+                        Pending Credits
+                      </p>
+                      <p className="mt-1 text-sm font-bold text-slate-800">
+                        {pendingCreditBills.length} customer{pendingCreditBills.length === 1 ? "" : "s"} • ₹
+                        {pendingCreditTotal.toLocaleString("en-IN", {
                           minimumFractionDigits: 2,
                           maximumFractionDigits: 2,
                         })}{" "}
-                      pending
-                    </p>
-                  </div>
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-red-600 shadow-sm">
-                    {showAllPendingCredits ? <ChevronUp size={19} /> : <ChevronDown size={19} />}
-                  </span>
-                </button>
+                        pending
+                      </p>
+                    </div>
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-rose-600 shadow-sm">
+                      {showAllPendingCredits ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
+                    </span>
+                  </button>
 
-                {showAllPendingCredits && (
-                  <div className="mt-3 max-h-[32vh] space-y-2 overflow-y-auto border-t border-red-200/70 pt-3">
-                    {pendingCreditBills.map((bill) => (
-                      <div
-                        key={String(bill?.id || bill?.billNumber || bill?.mobileNumber)}
-                        className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2.5 shadow-sm"
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-bold text-slate-800">
-                            {bill?.customerName || "Customer"}
-                          </p>
-                          <p className="text-[11px] text-slate-400">
-                            {bill?.mobileNumber || bill?.customerPhone || ""}
+                  {showAllPendingCredits && (
+                    <div className="mt-3 max-h-[28vh] space-y-2 overflow-y-auto border-t border-rose-200/60 pt-3">
+                      {pendingCreditBills.map((bill) => (
+                        <div
+                          key={String(bill?.id || bill?.billNumber || bill?.mobileNumber)}
+                          className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2.5 shadow-sm"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-slate-800">
+                              {bill?.customerName || "Customer"}
+                            </p>
+                            <p className="text-[11px] text-slate-400">
+                              {bill?.mobileNumber || bill?.customerPhone || ""}
+                            </p>
+                          </div>
+                          <p className="shrink-0 text-sm font-black text-rose-600">
+                            ₹{Number(bill?.owedAmount || 0).toLocaleString("en-IN", {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
                           </p>
                         </div>
-                        <p className="shrink-0 text-sm font-black text-red-600">
-                          ₹{Number(bill?.owedAmount || 0).toLocaleString("en-IN", {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          })}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {pendingCreditBills.length === 0 && (
-              <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-left">
-                <p className="text-xs font-extrabold uppercase tracking-wider text-emerald-600">
-                  Pending Credits
-                </p>
-                <p className="mt-1 text-sm font-bold text-emerald-700">
-                  No pending customer credit.
-                </p>
-              </div>
-            )}
-
-            {attendanceSaved ? (
-              <div className="mt-8 flex flex-col items-center">
-                <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center animate-bounce">                  <span className="text-5xl text-green-600">✓</span>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <h3 className="mt-5 text-2xl font-bold text-green-600">Attendance Marked Successfully</h3>
-              </div>
-            ) : (
-              <button
-                onClick={() => {
-                  try {
-                    const logs = JSON.parse(localStorage.getItem("staff_attendance_logs") || "[]");
-                    logs.push({
-                      id: Date.now().toString(),
-                      staffName: currentUser.username,
-                      role: currentUser.role,
-                      timestamp: new Date().toISOString(),
-                      loginTime: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-                    });
-                    localStorage.setItem("staff_attendance_logs", JSON.stringify(logs));
-                    setAttendanceSaved(true);
-                    setTimeout(() => {
-                      setShowAttendancePopup(false);
-                      setAttendanceSaved(false);
-                    }, 2000);
-                  } catch (err) {}
-                }}
-                className="mt-8 w-full bg-indigo-600 hover:bg-indigo-700 text-white py-4 rounded-xl font-bold"
-              >
-                Mark Attendance
-              </button>
-            )}
+              ) : (
+                <div className="mt-3 flex items-center gap-2 rounded-2xl border border-emerald-200/80 bg-emerald-50/80 px-4 py-3">
+                  <CheckCircle2 size={16} className="shrink-0 text-emerald-600" />
+                  <p className="text-xs font-bold text-emerald-700">No pending customer credit.</p>
+                </div>
+              )}
+
+              {attendanceSaved ? (
+                <div className="mt-6 flex flex-col items-center">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100">
+                    <CheckCircle2 size={34} className="text-emerald-600" />
+                  </div>
+                  <h3 className="mt-3 text-base font-black text-emerald-600">Attendance Marked!</h3>
+                </div>
+              ) : (
+                <button
+                  onClick={() => {
+                    try {
+                      const logs = JSON.parse(localStorage.getItem("staff_attendance_logs") || "[]");
+                      logs.push({
+                        id: Date.now().toString(),
+                        staffName: currentUser.username,
+                        role: currentUser.role,
+                        timestamp: new Date().toISOString(),
+                        loginTime: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                      });
+                      localStorage.setItem("staff_attendance_logs", JSON.stringify(logs));
+                      setAttendanceSaved(true);
+                      setTimeout(() => {
+                        setShowAttendancePopup(false);
+                        setAttendanceSaved(false);
+                      }, 1800);
+                    } catch (err) {}
+                  }}
+                  className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 via-teal-600 to-amber-500 py-3.5 text-sm font-black text-white shadow-[0_14px_32px_rgba(79,70,229,0.25)] transition hover:-translate-y-0.5 hover:shadow-lg"
+                >
+                  <CheckCircle2 size={17} /> Mark Attendance
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}
 
       {showUpdateBubble && (
-        <div className="fixed bottom-6 right-6 z-[9999] bg-indigo-600 text-white rounded-2xl shadow-xl p-4 w-72">
-          <h3 className="font-bold text-lg">🚀 New Version Available</h3>
-          <p className="text-sm mt-2">Click below to update your application.</p>
-          <button
-            onClick={() => {
-              localStorage.setItem("smart_akshaya_app_version", currentVersion);
-              setShowUpdateBubble(false);
-              window.location.reload();
-            }}
-            className="mt-4 w-full bg-white text-indigo-600 font-bold py-2 rounded-xl"
-          >
-            Update Now
-          </button>
+        <div className="premium-enter fixed bottom-6 right-6 z-[9999] w-[18rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[22px] border border-white/70 bg-white/95 shadow-[0_24px_60px_rgba(15,23,42,0.28)] backdrop-blur-xl">
+          <div className="flex items-center gap-3 bg-gradient-to-br from-indigo-600 via-teal-600 to-amber-500 px-4 py-4 text-white">
+            <div className="premium-tilt flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25">
+              <Rocket size={18} />
+            </div>
+            <div className="min-w-0">
+              <h3 className="flex items-center gap-1 text-sm font-black">
+                New Update Available <Sparkles size={13} className="text-amber-200" />
+              </h3>
+              <p className="text-[10px] font-medium text-indigo-50/90">Version {currentVersion}</p>
+            </div>
+          </div>
+
+          <div className="p-4">
+            <p className="mb-2 text-[9px] font-black uppercase tracking-[0.14em] text-slate-400">What&apos;s new</p>
+            <ul className="mb-4 space-y-1.5">
+              {WHATS_NEW.map((item) => (
+                <li key={item} className="flex items-start gap-2 text-[11px] leading-4 text-slate-600">
+                  <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-teal-600" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+            <button
+              onClick={() => {
+                localStorage.setItem("smart_akshaya_app_version", currentVersion);
+                setShowUpdateBubble(false);
+                window.location.reload();
+              }}
+              className="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-teal-600 py-2.5 text-xs font-black text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"
+            >
+              Update Now
+            </button>
+          </div>
         </div>
       )}
 
@@ -2491,6 +2549,7 @@ setServiceDirectory(filteredWithUrls);
               const isServiceDocumentGeneratorTool = isInternalTool && (tool.url === "service-document-generator-modal");
               const isAadhaarNameCheckTool = isInternalTool && (tool.url === "aadhaar-name-check-modal");
               const isStatusCenter = isInternalTool && (tool.url === "status-center");
+              const showNewBadge = isRecentlyAdded(tool.addedOn);
               return (
                 <div
                   key={`${tool.id}-${index}`}
@@ -2501,6 +2560,11 @@ setServiceDirectory(filteredWithUrls);
                   onDragOver={(e) => e.preventDefault()}
                   className={`relative flex flex-col transition-transform ${isCustomizing ? "cursor-grab active:cursor-grabbing" : ""}`}
                 >
+                  {showNewBadge && (
+                    <span className="pointer-events-none absolute -right-1.5 -top-1.5 z-10 rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-slate-900 shadow-[0_4px_12px_rgba(245,158,11,0.4)]">
+                      New
+                    </span>
+                  )}
                   <a
                     href={isCustomizing || isStatusCenter || isSslc || isConverterTool ? undefined : tool.url}
                     onClick={(e) => {
