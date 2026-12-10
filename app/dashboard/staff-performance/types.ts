@@ -24,6 +24,10 @@ export interface PerformanceRecord {
 
   loginTime?: string;
   logoutTime?: string;
+  lateMinutes?: number;
+  earlyLogoutMinutes?: number;
+  loginStatus?: string;
+  logoutStatus?: string;
 }
 
 export interface PendingBill {
