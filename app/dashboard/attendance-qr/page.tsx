@@ -37,7 +37,7 @@ function currentLocation(): Promise<{ latitude: number; longitude: number; accur
 }
 export default function AttendanceQrPage() {
   const [allowed, setAllowed] = useState<boolean | null>(null);
-  const [settings, setSettings] = useState<Settings>({ office_latitude: null, office_longitude: null, radius_meters: 50, opening_time: "10:00", closing_time: "17:30", qr_validity_seconds: 60 });
+  const [settings, setSettings] = useState<Settings>({ office_latitude: null, office_longitude: null, radius_meters: 30, opening_time: "10:00", closing_time: "17:30", qr_validity_seconds: 60 });
   const [qrUrl, setQrUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -56,16 +56,13 @@ export default function AttendanceQrPage() {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "Could not refresh QR.");
       setQrUrl(window.location.origin + "/attendance/scan?token=" + encodeURIComponent(payload.token));
-      setNotice("QR refreshed. This code expires in " + payload.validForSeconds + " seconds.");
+      setNotice("Permanent office QR Code ready. Print and place it at the office.");
     } catch (e) { setNotice(e instanceof Error ? e.message : "Unable to create QR."); }
   }, []);
 
   useEffect(() => {
-    if (!allowed || settings.office_latitude == null) return;
-    issueQr();
-    const timer = window.setInterval(issueQr, Math.max(30000, Number(settings.qr_validity_seconds || 60) * 1000 - 5000));
-    return () => window.clearInterval(timer);
-  }, [allowed, settings.office_latitude, settings.qr_validity_seconds, issueQr]);
+    if (allowed && settings.office_latitude != null) issueQr();
+  }, [allowed, settings.office_latitude, issueQr]);
 
   const saveSettings = async (latitude: number, longitude: number) => {
     setLocationStatus("GPS captured. Saving office coordinates to the database…");
@@ -107,7 +104,7 @@ export default function AttendanceQrPage() {
   return (
     <main className="mx-auto w-full min-w-0 max-w-4xl space-y-5 overflow-x-hidden p-3 sm:space-y-6 sm:p-8">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-        <div><p className="text-xs font-bold uppercase tracking-widest text-indigo-600">Staff Management</p><h1 className="mt-1 text-2xl font-black text-slate-900">Office QR Attendance</h1><p className="mt-1 text-sm text-slate-500">Rotating QR + office GPS verification.</p></div>
+        <div><p className="text-xs font-bold uppercase tracking-widest text-indigo-600">Staff Management</p><h1 className="mt-1 text-2xl font-black text-slate-900">Office QR Attendance</h1><p className="mt-1 text-sm text-slate-500">Permanent QR + single office GPS verification.</p></div>
         <Link href="/dashboard/staff-performance" className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700">Back</Link>
       </div>
       <section className="grid w-full min-w-0 grid-cols-1 gap-4 overflow-hidden rounded-3xl border border-slate-200 bg-white p-3 shadow-sm sm:gap-5 sm:p-5 md:grid-cols-[minmax(0,1fr)_320px]">
@@ -117,21 +114,21 @@ export default function AttendanceQrPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm font-bold text-slate-700">Opening time<input type="time" value={settings.opening_time} onChange={e => setSettings(s => ({ ...s, opening_time: e.target.value }))} className="mt-1 w-full rounded-xl border p-3"/></label>
             <label className="text-sm font-bold text-slate-700">Closing time<input type="time" value={settings.closing_time} onChange={e => setSettings(s => ({ ...s, closing_time: e.target.value }))} className="mt-1 w-full rounded-xl border p-3"/></label>
-            <label className="text-sm font-bold text-slate-700">Office radius<select value={settings.radius_meters} onChange={e => setSettings(s => ({ ...s, radius_meters: Number(e.target.value) }))} className="mt-1 w-full rounded-xl border p-3"><option value={30}>30 metres</option><option value={50}>50 metres</option><option value={75}>75 metres</option><option value={100}>100 metres</option><option value={150}>150 metres</option><option value={200}>200 metres</option></select></label>
-            <label className="text-sm font-bold text-slate-700">QR refresh<select value={settings.qr_validity_seconds} onChange={e => setSettings(s => ({ ...s, qr_validity_seconds: Number(e.target.value) }))} className="mt-1 w-full rounded-xl border p-3"><option value={30}>30 seconds</option><option value={60}>60 seconds</option><option value={90}>90 seconds</option><option value={120}>2 minutes</option><option value={180}>3 minutes</option><option value={300}>5 minutes</option></select></label>
+            <label className="text-sm font-bold text-slate-700">Office radius<select value={settings.radius_meters} onChange={e => setSettings(s => ({ ...s, radius_meters: Number(e.target.value) }))} className="mt-1 w-full rounded-xl border p-3"><option value={20}>20 metres</option><option value={30}>30 metres</option><option value={50}>50 metres</option><option value={75}>75 metres</option><option value={100}>100 metres</option><option value={150}>150 metres</option><option value={200}>200 metres</option></select></label>
+            
           </div>
           <button onClick={saveChanges} disabled={busy || settings.office_latitude == null} className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-black text-white disabled:opacity-50">Save Settings</button>
         </div>
         <div className="flex min-w-0 flex-col items-center justify-center rounded-2xl bg-slate-50 p-3 text-center sm:p-4">
           <p className="text-sm font-black text-slate-800">Current Office QR</p>
           <div className="mt-3 flex w-full max-w-[280px] items-center justify-center rounded-xl bg-white p-2">{qrUrl ? <QRCodeSVG value={qrUrl} size={240} level="H" includeMargin className="h-auto w-full max-w-[240px]"/> : <div className="flex aspect-square w-full items-center justify-center text-sm text-slate-400">Set office location to start</div>}</div>
-          <p className="mt-3 text-xs text-slate-500">QR refreshes automatically. Expired screenshots cannot be used.</p>
-          <button onClick={issueQr} disabled={!settings.office_latitude} className="mt-3 rounded-xl border bg-white px-4 py-2 text-sm font-bold text-slate-700 disabled:opacity-40">Refresh QR Now</button>
+          <p className="mt-3 text-xs text-slate-500">ഈ QR Code സ്ഥിരമായിരിക്കും. പ്രിന്റ് ചെയ്ത് ഓഫീസിൽ സ്ഥാപിക്കാം. ഓരോ Attendance സമയത്തും Server GPS പരിശോധിക്കും.</p>
+          <button onClick={issueQr} disabled={!settings.office_latitude} className="mt-3 rounded-xl border bg-white px-4 py-2 text-sm font-bold text-slate-700 disabled:opacity-40">Load Permanent QR</button>
           <button onClick={() => window.print()} disabled={!qrUrl} className="mt-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-black text-white print:hidden disabled:opacity-40">Print QR Display</button>
         </div>
       </section>
       {notice && <p role="status" className="rounded-xl bg-indigo-50 p-3 text-sm font-semibold text-indigo-800">{notice}</p>}
-      <p className="text-xs leading-5 text-slate-500">Important: GPS radius is a practical check, not foolproof anti-spoofing. Keep the QR screen inside the office. The QR URL is short-lived and attendance is validated on the server.</p>
+      <p className="text-xs leading-5 text-slate-500">Important: GPS radius is a practical check, not foolproof anti-spoofing. Keep the QR screen inside the office. The QR URL is permanent; every attendance action is checked against the one saved office GPS location on the server.</p>
       <style jsx global>{`@media print { body * { visibility: hidden !important; } main, main * { visibility: visible !important; } main { position: absolute; inset: 0; max-width: none; } a, button, input, select { display: none !important; } }`}</style>
     </main>
   );
