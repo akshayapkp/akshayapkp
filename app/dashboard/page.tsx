@@ -1185,14 +1185,12 @@ export default function DashboardPage() {
 
   const [showCreditVerificationPopup, setShowCreditVerificationPopup] = useState(false);
   const [creditVerifyMessage, setCreditVerifyMessage] = useState("");
-  const [currentTime, setCurrentTime] = useState("");
   const [todayDate, setTodayDate] = useState("");
   const [showUpdateBubble, setShowUpdateBubble] = useState(false);
 
   // Pending credit summary shown inside the attendance popup for the
   // currently logged-in staff/accountant.
   const [pendingCreditBills, setPendingCreditBills] = useState<any[]>([]);
-  const [showAllPendingCredits, setShowAllPendingCredits] = useState(false);
 
   // Popup States for Tools
   const [showSslcModal, setShowSslcModal] = useState(false);
@@ -1588,9 +1586,6 @@ setServiceDirectory(filteredWithUrls);
 
     const updateDateTime = () => {
       const now = new Date();
-      setCurrentTime(
-        now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
-      );
       setTodayDate(
         now.toLocaleDateString([], { weekday: "long", year: "numeric", month: "long", day: "numeric" })
       );
@@ -1780,7 +1775,7 @@ setServiceDirectory(filteredWithUrls);
             const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
             const ownTodaysCredits = ownPendingCredits.filter((bill: any) => {
               const rawDate = String(bill?.date || bill?.dateTime || bill?.createdAt || "");
-              const billDateKey = /^\\d{4}-\\d{2}-\\d{2}$/.test(rawDate) ? rawDate.slice(0, 10) : rawDate ? new Date(rawDate).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) : "";
+              const billDateKey = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate.slice(0, 10) : rawDate ? new Date(rawDate).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) : "";
               return billDateKey === todayKey;
             });
             setPendingCreditBills(ownTodaysCredits);
@@ -2147,11 +2142,6 @@ setServiceDirectory(filteredWithUrls);
       setCreditVerifyMessage('Verification could not be saved. Please try again.');
     }
   };
-  const pendingCreditTotal = pendingCreditBills.reduce(
-    (sum, bill) => sum + Number(bill?.owedAmount || 0),
-    0
-  );
-
   return (
     <div className="relative min-h-full overflow-x-hidden bg-transparent p-2 sm:p-3 lg:p-4 xl:p-5">
       <div className="smart-akshaya-tool-layer contents">
