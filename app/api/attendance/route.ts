@@ -36,7 +36,7 @@ async function attendanceContext() {
     return { response: NextResponse.json({ error: "Attendance database is not configured." }, { status: 503 }) };
   }
   const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const staffKey = session.username.trim().replace(/\\s+/g, " ").toLowerCase();
+  const staffKey = session.username.trim().replace(/\s+/g, " ").toLowerCase();
   return { session, db, staffKey };
 }
 
