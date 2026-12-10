@@ -28,13 +28,20 @@ export async function PUT(request: Request) {
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid settings." }, { status: 400 }); }
   const lat = Number(body.latitude), lng = Number(body.longitude);
   const radius = Number(body.radiusMeters ?? 50);
-  const opening = String(body.openingTime ?? "10:00");
-  const closing = String(body.closingTime ?? "17:30");
+  // HTML time inputs return HH:mm. Normalize values defensively in case
+  // a browser/database supplies HH:mm:ss.
+  const opening = String(body.openingTime ?? "10:00").trim().slice(0, 5);
+  const closing = String(body.closingTime ?? "17:30").trim().slice(0, 5);
   const qrSeconds = Number(body.qrValiditySeconds ?? 60);
   if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180)
-    return NextResponse.json({ error: "Capture the office location before saving." }, { status: 400 });
-  if (!Number.isInteger(radius) || radius < 20 || radius > 500 || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(opening) || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(closing) || ![30,60,90,120,180,300].includes(qrSeconds))
-    return NextResponse.json({ error: "Check the radius, office times and QR expiry." }, { status: 400 });
+    return NextResponse.json({ error: "GPS coordinates are missing or invalid. Capture the office location again." }, { status: 400 });
+  const validTime = (value: string) => /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(value);
+  if (!Number.isInteger(radius) || radius < 20 || radius > 500)
+    return NextResponse.json({ error: "Office radius must be between 20 and 500 metres." }, { status: 400 });
+  if (!validTime(opening) || !validTime(closing))
+    return NextResponse.json({ error: "Opening and closing time must be valid 24-hour times." }, { status: 400 });
+  if (![30, 60, 90, 120, 180, 300].includes(qrSeconds))
+    return NextResponse.json({ error: "QR refresh must be between 30 seconds and 5 minutes." }, { status: 400 });
   const { data, error } = await client.from("staff_attendance_settings").upsert({
     id: true, office_latitude: lat, office_longitude: lng, radius_meters: radius,
     opening_time: opening, closing_time: closing, qr_validity_seconds: qrSeconds, updated_at: new Date().toISOString(),
