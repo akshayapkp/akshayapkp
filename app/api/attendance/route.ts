@@ -42,6 +42,10 @@ function present(row: any) {
     logoutTime: formatTime(row.logout_at),
     date: row.attendance_date,
     source: row.source,
+    lateMinutes: Number(row.late_minutes || 0),
+    earlyLogoutMinutes: Number(row.early_logout_minutes || 0),
+    loginStatus: row.login_status || "on_time",
+    logoutStatus: row.logout_status || (row.logout_at ? "on_time" : "pending"),
   };
 }
 
