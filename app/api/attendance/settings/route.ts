@@ -13,7 +13,7 @@ export async function GET() {
   const client = db();
   if (!client) return NextResponse.json({ error: "Attendance database is not configured." }, { status: 503 });
   const { data, error } = await client.from("staff_attendance_settings")
-    .select("office_latitude, office_longitude, radius_meters, opening_time, closing_time, qr_validity_seconds")
+    .select("office_latitude, office_longitude, radius_meters, opening_time, closing_time")
     .eq("id", true).single();
   if (error) return NextResponse.json({ error: "Attendance settings are unavailable. Apply the latest migration." }, { status: 503 });
   return NextResponse.json({ settings: data });
@@ -32,7 +32,6 @@ export async function PUT(request: Request) {
   // a browser/database supplies HH:mm:ss.
   const opening = String(body.openingTime ?? "10:00").trim().slice(0, 5);
   const closing = String(body.closingTime ?? "17:30").trim().slice(0, 5);
-  const qrSeconds = Number(body.qrValiditySeconds ?? 60);
   if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180)
     return NextResponse.json({ error: "GPS coordinates are missing or invalid. Capture the office location again." }, { status: 400 });
   const validTime = (value: string) => /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(value);
@@ -40,11 +39,9 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "Office radius must be between 20 and 500 metres." }, { status: 400 });
   if (!validTime(opening) || !validTime(closing))
     return NextResponse.json({ error: "Opening and closing time must be valid 24-hour times." }, { status: 400 });
-  if (![30, 60, 90, 120, 180, 300].includes(qrSeconds))
-    return NextResponse.json({ error: "QR refresh must be between 30 seconds and 5 minutes." }, { status: 400 });
   const { data, error } = await client.from("staff_attendance_settings").upsert({
     id: true, office_latitude: lat, office_longitude: lng, radius_meters: radius,
-    opening_time: opening, closing_time: closing, qr_validity_seconds: qrSeconds, updated_at: new Date().toISOString(),
+    opening_time: opening, closing_time: closing, updated_at: new Date().toISOString(),
   }).select().single();
   if (error) return NextResponse.json({ error: "Unable to save attendance settings." }, { status: 503 });
   return NextResponse.json({ success: true, settings: data });
