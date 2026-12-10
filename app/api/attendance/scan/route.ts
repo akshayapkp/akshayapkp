@@ -62,7 +62,7 @@ export async function POST(request: Request) {
   if (!settings || settings.office_latitude == null || settings.office_longitude == null) return NextResponse.json({ error: "Office location is not configured. Contact the administrator." }, { status: 503 });
   const distance = distanceMeters(lat, lng, Number(settings.office_latitude), Number(settings.office_longitude));
   const radius = Number(settings.radius_meters || 50);
-  if (accuracy > Math.max(radius, 100) || distance > radius) return NextResponse.json({ error: "നിങ്ങൾ നിശ്ചയിച്ചിട്ടുള്ള ഓഫീസ് ലൊക്കേഷനിൽ അല്ല. ഓഫീസിൽ എത്തിയശേഷം Attendance Mark ചെയ്യുക." }, { status: 403 });
+  if (accuracy > Math.max(radius, 50) || distance > radius) return NextResponse.json({ error: "നിങ്ങൾ നിശ്ചയിച്ചിട്ടുള്ള ഓഫീസ് ലൊക്കേഷനിൽ അല്ല. ഓഫീസിൽ എത്തിയശേഷം Attendance Mark ചെയ്യുക." }, { status: 403 });
   const { data: staff, error: staffError } = await client.from("staff").select("id, name, role").eq("id", staffId).maybeSingle();
   if (staffError || !staff) return NextResponse.json({ error: "Please select a valid staff name." }, { status: 400 });
   const date = today(), now = new Date(), currentMinutes = minutesNow();
