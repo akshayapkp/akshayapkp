@@ -1191,6 +1191,7 @@ export default function DashboardPage() {
   // Pending credit summary shown inside the attendance popup for the
   // currently logged-in staff/accountant.
   const [pendingCreditBills, setPendingCreditBills] = useState<any[]>([]);
+  const [showAllCreditBills, setShowAllCreditBills] = useState(false);
 
   // Popup States for Tools
   const [showSslcModal, setShowSslcModal] = useState(false);
@@ -1772,14 +1773,10 @@ setServiceDirectory(filteredWithUrls);
                   : 0;
               });
 
-            const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-            const ownTodaysCredits = ownPendingCredits.filter((bill: any) => {
-              const rawDate = String(bill?.date || bill?.dateTime || bill?.createdAt || "");
-              const billDateKey = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate.slice(0, 10) : rawDate ? new Date(rawDate).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) : "";
-              return billDateKey === todayKey;
-            });
-            setPendingCreditBills(ownTodaysCredits);
-            if (ownTodaysCredits.some((bill: any) => bill?.creditVerified !== true)) setShowCreditVerificationPopup(true);
+            // Keep the logged-in staff member's complete outstanding credit list (all dates, not just today/month).
+            setPendingCreditBills(ownPendingCredits);
+            setShowAllCreditBills(false);
+            if (ownPendingCredits.some((bill: any) => bill?.creditVerified !== true)) setShowCreditVerificationPopup(true);
           } else {
             setPendingCreditBills([]);
           }
@@ -2118,7 +2115,7 @@ setServiceDirectory(filteredWithUrls);
 
   const verifyTodaysCredits = async () => {
     const identity = (item: any) => String(item?.id || item?.billNumber || [item?.customerName, item?.mobileNumber, item?.date, item?.staffName].join('|'));
-    const todayCreditIds = new Set(pendingCreditBills.map(identity));
+    const creditIdsToVerify = new Set(pendingCreditBills.map(identity));
     const verifiedAt = new Date().toISOString();
     try {
       const { data: centralRow, error: readError } = await supabase.from('feature_permissions').select('permissions').eq('id', CENTRAL_STORAGE_ROW_ID).maybeSingle();
@@ -2126,7 +2123,7 @@ setServiceDirectory(filteredWithUrls);
       const centralPermissions = (centralRow?.permissions || {}) as any;
       const remoteBills = centralPermissions?.data?.smart_akshaya_bills;
       if (Array.isArray(remoteBills)) {
-        const updatedRemoteBills = remoteBills.map((item: any) => todayCreditIds.has(identity(item)) ? { ...item, creditVerified: true, creditVerifiedAt: verifiedAt, creditVerifiedBy: currentUser.username } : item);
+        const updatedRemoteBills = remoteBills.map((item: any) => creditIdsToVerify.has(identity(item)) ? { ...item, creditVerified: true, creditVerifiedAt: verifiedAt, creditVerifiedBy: currentUser.username } : item);
         const { error: writeError } = await supabase.from('feature_permissions').update({ permissions: { ...centralPermissions, data: { ...(centralPermissions.data || {}), smart_akshaya_bills: updatedRemoteBills } }, updated_at: verifiedAt }).eq('id', CENTRAL_STORAGE_ROW_ID);
         if (writeError) throw writeError;
       }
@@ -2142,7 +2139,7 @@ setServiceDirectory(filteredWithUrls);
       setCreditVerifyMessage('Verification could not be saved. Please try again.');
     }
   };
-  const isTodaysCreditVerified = pendingCreditBills.length > 0 && pendingCreditBills.every((bill: any) => bill?.creditVerified === true);
+  const areStaffCreditsVerified = pendingCreditBills.length > 0 && pendingCreditBills.every((bill: any) => bill?.creditVerified === true);
   return (
     <div className="relative min-h-full overflow-x-hidden bg-transparent p-2 sm:p-3 lg:p-4 xl:p-5">
       <div className="smart-akshaya-tool-layer contents">
@@ -2185,15 +2182,15 @@ setServiceDirectory(filteredWithUrls);
 
       {showCreditVerificationPopup && pendingCreditBills.length > 0 && (
         <div className='fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-md'>
-          <section role='dialog' aria-modal='true' aria-labelledby='today-credit-title' className='premium-enter relative w-full max-w-lg overflow-hidden rounded-[26px] border border-white/80 bg-white/95 shadow-[0_30px_80px_rgba(15,23,42,0.32)]'>
+          <section role='dialog' aria-modal='true' aria-labelledby='staff-credit-title' className='premium-enter relative w-full max-w-md overflow-hidden rounded-[26px] border border-white/80 bg-white/95 shadow-[0_30px_80px_rgba(15,23,42,0.32)]'>
             <header className='relative bg-gradient-to-br from-indigo-600 via-teal-600 to-amber-500 px-5 py-5 pr-14 text-white'>
               <button type='button' aria-label='Close credit verification' title='Close' onClick={() => setShowCreditVerificationPopup(false)} className='absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border border-white/30 bg-white/15 text-xl font-bold text-white transition hover:bg-white/25'>×</button>
-              <p className='text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/75'>Today</p>
-              <h2 id='today-credit-title' className='mt-1 text-xl font-black tracking-tight'>Today&apos;s Credit List</h2>
+              <p className='text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/75'>Staff Credit Summary</p>
+              <h2 id='staff-credit-title' className='mt-1 text-xl font-black tracking-tight'>Your Credit List</h2>
               <p className='mt-1 text-xs font-medium text-white/85'>{currentUser.username} · {pendingCreditBills.length} credit bill{pendingCreditBills.length === 1 ? '' : 's'}</p>
             </header>
-            <div className='max-h-[68vh] space-y-3 overflow-y-auto p-4 sm:p-5'>
-              {pendingCreditBills.map((bill: any, index: number) => {
+            <div className='max-h-[58vh] space-y-3 overflow-y-auto p-4 sm:p-5'>
+              {pendingCreditBills.slice(0, showAllCreditBills ? pendingCreditBills.length : 3).map((bill: any, index: number) => {
                 const billKey = String(bill?.id || bill?.billNumber || [bill?.customerName, bill?.mobileNumber, bill?.date, index].join('|'));
                 return (
                   <article key={billKey} className='rounded-2xl border border-slate-200 bg-white p-4 shadow-sm'>
@@ -2209,12 +2206,23 @@ setServiceDirectory(filteredWithUrls);
                   </article>
                 );
               })}
+              {pendingCreditBills.length > 3 && (
+                <button
+                  type='button'
+                  onClick={() => setShowAllCreditBills((value) => !value)}
+                  aria-expanded={showAllCreditBills}
+                  className='mx-auto flex items-center justify-center gap-2 rounded-full px-4 py-2 text-xs font-bold text-indigo-700 transition hover:bg-indigo-50'
+                >
+                  {showAllCreditBills ? 'Show less' : `Show all ${pendingCreditBills.length} credits`}
+                  <span aria-hidden='true' className='text-base leading-none'>{showAllCreditBills ? '⌃' : '⌄'}</span>
+                </button>
+              )}
               {creditVerifyMessage && <p role='status' className='rounded-xl bg-amber-50 p-3 text-xs font-semibold text-amber-800'>{creditVerifyMessage}</p>}
               <div className='pt-1'>
-                {isTodaysCreditVerified ? (
+                {areStaffCreditsVerified ? (
                   <div role='status' className='flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-black text-emerald-700'><CheckCircle2 size={22} className='text-emerald-600' /> Credit Verified</div>
                 ) : (
-                  <button type='button' onClick={() => void verifyTodaysCredits()} className='flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 via-teal-600 to-emerald-600 px-5 py-4 text-sm font-black text-white shadow-[0_12px_28px_rgba(13,148,136,0.25)] transition hover:-translate-y-0.5'>Verify Credit</button>
+                  <button type='button' onClick={() => void verifyTodaysCredits()} className='flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 via-teal-600 to-emerald-600 px-5 py-4 text-sm font-black text-white shadow-[0_12px_28px_rgba(13,148,136,0.25)] transition hover:-translate-y-0.5'>Verify All Credits</button>
                 )}
               </div>
             </div>
