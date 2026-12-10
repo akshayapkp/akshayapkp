@@ -39,10 +39,10 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "Office radius must be between 20 and 500 metres." }, { status: 400 });
   if (!validTime(opening) || !validTime(closing))
     return NextResponse.json({ error: "Opening and closing time must be valid 24-hour times." }, { status: 400 });
-  const { data, error } = await client.from("staff_attendance_settings").upsert({
+  const { data, error } = await client.from("staff_attendance_settings").update({
     id: true, office_latitude: lat, office_longitude: lng, radius_meters: radius,
     opening_time: opening, closing_time: closing, updated_at: new Date().toISOString(),
-  }).select().single();
+  }).eq("id", true).select().single();
   if (error) return NextResponse.json({ error: "Unable to save attendance settings." }, { status: 503 });
   return NextResponse.json({ success: true, settings: data });
 }
