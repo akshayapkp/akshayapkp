@@ -53,7 +53,7 @@ export default function AttendanceScanPage() {
   const selectedStaff = useMemo(() => staff.find(x => x.id === selectedStaffId) || null, [staff, selectedStaffId]);
   const action = attendance?.loginTime ? "logout" : "login";
   const mark = async () => {
-    if (!selectedStaff || !token) { setMessage("Please scan the current QR displayed at the office. The QR may have expired."); return; }
+    if (!selectedStaff || !token) { setMessage("ഓഫീസിൽ സ്ഥാപിച്ചിരിക്കുന്ന Attendance QR Code സ്കാൻ ചെയ്യുക."); return; }
     setSaving(true); setMessage("");
     try {
       const position = await getPosition();
@@ -100,7 +100,7 @@ export default function AttendanceScanPage() {
           <button type="button" onClick={mark} disabled={!selectedStaff || saving || loading || !token || Boolean(attendance?.logoutTime && attendance.logoutTime !== "--")} className="mt-5 h-14 w-full rounded-2xl bg-gradient-to-r from-indigo-600 via-teal-600 to-amber-500 px-5 text-base font-black text-white shadow-lg disabled:cursor-not-allowed disabled:opacity-50">
             {saving ? "Checking location…" : action === "login" ? "LOGIN" : "LOGOUT"}
           </button>
-          {!token && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800">QR token missing. Scan the latest QR shown on the office screen.</p>}
+          {!token && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800">QR Code ലഭ്യമല്ല. ഓഫീസിൽ സ്ഥാപിച്ചിരിക്കുന്ന സ്ഥിരം QR Code സ്കാൻ ചെയ്യുക.</p>}
           {message && <p role="status" className="mt-3 rounded-xl bg-slate-100 p-3 text-sm font-semibold text-slate-700">{message}</p>}
           {attendance && <p className="mt-3 text-center text-xs text-slate-500">{selectedStaff?.name} • {displayDate(attendance.date)}</p>}
         </div>
