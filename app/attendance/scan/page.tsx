@@ -3,89 +3,77 @@
 import { useEffect, useMemo, useState } from "react";
 
 type StaffOption = { id: string; staffId: string; name: string };
-type AttendanceResult = {
-  success: boolean;
-  alreadyMarked?: boolean;
-  attendance?: { staffName: string; date: string; loginTime: string };
-  error?: string;
+type Attendance = {
+  staffName: string; date: string; loginTime: string; logoutTime: string;
+  lateMinutes: number; earlyLogoutMinutes: number; loginStatus: string; logoutStatus: string;
 };
-
+type ApiResult = { success?: boolean; alreadyDone?: boolean; attendance?: Attendance; error?: string };
 const SAVED_STAFF_KEY = "akshaya_pkp_attendance_staff_id";
-
 function displayDate(value: string) {
   const [year, month, day] = value.split("-").map(Number);
-  if (!year || !month || !day) return value;
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "2-digit", month: "long", year: "numeric", timeZone: "Asia/Kolkata",
-  }).format(new Date(Date.UTC(year, month - 1, day, 6)));
+  return new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(Date.UTC(year, month - 1, day, 6)));
 }
-
+function getPosition(): Promise<GeolocationPosition> {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error("This phone does not support location access."));
+    navigator.geolocation.getCurrentPosition(resolve, () => reject(new Error("Location permission is required. Please allow location access and try again.")), { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  });
+}
 export default function AttendanceScanPage() {
   const [staff, setStaff] = useState<StaffOption[]>([]);
   const [selectedStaffId, setSelectedStaffId] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [result, setResult] = useState<AttendanceResult | null>(null);
+  const [attendance, setAttendance] = useState<Attendance | null>(null);
   const [loadError, setLoadError] = useState("");
+  const [message, setMessage] = useState("");
+  const [token, setToken] = useState("");
 
   useEffect(() => {
-    let active = true;
+    setToken(new URLSearchParams(window.location.search).get("token") || "");
     fetch("/api/attendance/staff", { cache: "no-store" })
-      .then(async (response) => {
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.error || "Staff list could not be loaded.");
-        if (!active) return;
-        const options: StaffOption[] = Array.isArray(payload.staff) ? payload.staff : [];
+      .then(async r => { const p = await r.json(); if (!r.ok) throw new Error(p.error || "Staff list could not be loaded."); return p; })
+      .then(p => {
+        const options: StaffOption[] = Array.isArray(p.staff) ? p.staff : [];
         setStaff(options);
-        const savedId = localStorage.getItem(SAVED_STAFF_KEY) || "";
-        setSelectedStaffId(options.some((item) => item.id === savedId) ? savedId : "");
+        const saved = localStorage.getItem(SAVED_STAFF_KEY) || "";
+        setSelectedStaffId(options.some(x => x.id === saved) ? saved : "");
       })
-      .catch((error) => {
-        if (active) setLoadError(error instanceof Error ? error.message : "Staff list could not be loaded.");
-      })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+      .catch(e => setLoadError(e instanceof Error ? e.message : "Unable to load staff."))
+      .finally(() => setLoading(false));
   }, []);
 
-  const selectedStaff = useMemo(
-    () => staff.find((item) => item.id === selectedStaffId) || null,
-    [staff, selectedStaffId]
-  );
+  useEffect(() => {
+    if (!selectedStaffId) { setAttendance(null); return; }
+    fetch("/api/attendance/scan?staffId=" + encodeURIComponent(selectedStaffId), { cache: "no-store" })
+      .then(async r => { const p = await r.json(); if (!r.ok) throw new Error(p.error || "Unable to load today's status."); setAttendance(p.attendance || null); })
+      .catch(e => setLoadError(e instanceof Error ? e.message : "Unable to load today's status."));
+  }, [selectedStaffId]);
 
-  const markAttendance = async () => {
-    if (!selectedStaff) return;
-    setSaving(true);
-    setResult(null);
-    setLoadError("");
+  const selectedStaff = useMemo(() => staff.find(x => x.id === selectedStaffId) || null, [staff, selectedStaffId]);
+  const action = attendance?.loginTime ? "logout" : "login";
+  const mark = async () => {
+    if (!selectedStaff || !token) { setMessage("Please scan the current QR displayed at the office. The QR may have expired."); return; }
+    setSaving(true); setMessage("");
     try {
-      const response = await fetch("/api/attendance", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ staffId: selectedStaff.id }),
+      const position = await getPosition();
+      const response = await fetch("/api/attendance/scan", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ staffId: selectedStaff.id, token, action, latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: position.coords.accuracy }),
       });
-      const payload: AttendanceResult = await response.json();
-      if (!response.ok || !payload.success) throw new Error(payload.error || "Attendance could not be marked.");
-      localStorage.setItem(SAVED_STAFF_KEY, selectedStaff.id);
+      const payload: ApiResult = await response.json();
+      if (!response.ok || !payload.success) throw new Error(payload.error || "Attendance could not be saved.");
       if (payload.attendance) {
+        setAttendance(payload.attendance);
         const logs = JSON.parse(localStorage.getItem("staff_attendance_logs") || "[]");
-        const attendance = {
-          ...payload.attendance,
-          source: "qr",
-        };
         const key = selectedStaff.name.trim().toLowerCase() + "|" + payload.attendance.date;
-        const next = (Array.isArray(logs) ? logs : []).filter((item: any) => {
-          const itemDate = String(item.date || item.timestamp || "").slice(0, 10);
-          return String(item.staffName || "").trim().toLowerCase() + "|" + itemDate !== key;
-        });
-        next.push(attendance);
+        const next = (Array.isArray(logs) ? logs : []).filter((item: any) => String(item.staffName || "").trim().toLowerCase() + "|" + String(item.date || item.timestamp || "").slice(0,10) !== key);
+        next.push({ ...payload.attendance, id: key, date: payload.attendance.date, source: "qr" });
         localStorage.setItem("staff_attendance_logs", JSON.stringify(next));
       }
-      setResult(payload);
-    } catch (error) {
-      setResult({ success: false, error: error instanceof Error ? error.message : "Something went wrong." });
-    } finally {
-      setSaving(false);
-    }
+      setMessage(action === "login" ? "Login successfully recorded." : "Logout successfully recorded.");
+    } catch (e) { setMessage(e instanceof Error ? e.message : "Something went wrong."); }
+    finally { setSaving(false); }
   };
 
   return (
@@ -95,53 +83,26 @@ export default function AttendanceScanPage() {
           <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-white/80">Akshaya Centre Pookiparamba</p>
           <h1 className="mt-2 text-2xl font-black tracking-tight">Akshaya PKP</h1>
           <p className="mt-1 text-sm font-semibold text-white/90">Staff Attendance</p>
+          <p className="mt-3 text-xs text-white/80">Office: 10:00 AM – 05:30 PM</p>
         </div>
-
         <div className="p-6 sm:p-7">
-          {result?.success ? (
-            <div className="py-4 text-center" aria-live="polite">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-3xl font-black text-emerald-600">✓</div>
-              <h2 className="mt-4 text-xl font-black text-emerald-700">
-                {result.alreadyMarked ? "Attendance Already Marked" : "Attendance Successfully Marked"}
-              </h2>
-              <p className="mt-5 text-4xl font-black tracking-tight text-slate-900">{result.attendance?.loginTime || "--:--"}</p>
-              <p className="mt-3 text-sm font-bold text-slate-700">{result.attendance?.staffName || selectedStaff?.name}</p>
-              <p className="mt-1 text-xs text-slate-500">{result.attendance?.date ? displayDate(result.attendance.date) : ""}</p>
-            </div>
-          ) : (
-            <>
-              <label htmlFor="attendance-staff" className="mb-2 block text-sm font-extrabold text-slate-800">Select Your Name</label>
-              <select
-                id="attendance-staff"
-                value={selectedStaffId}
-                onChange={(event) => {
-                  setSelectedStaffId(event.target.value);
-                  localStorage.setItem(SAVED_STAFF_KEY, event.target.value);
-                  setResult(null);
-                }}
-                disabled={loading || saving || staff.length === 0}
-                className="h-14 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 text-base font-semibold text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 disabled:opacity-60"
-              >
-                <option value="">{loading ? "Loading staff…" : "Select Your Name"}</option>
-                {staff.map((item) => (
-                  <option key={item.id} value={item.id}>{item.name}{item.staffId ? ` • ${item.staffId}` : ""}</option>
-                ))}
-              </select>
-
-              {loadError && <p className="mt-3 rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{loadError}</p>}
-              {!loading && !loadError && staff.length === 0 && <p className="mt-3 text-sm text-slate-500">No staff names are available. Please contact the administrator.</p>}
-
-              <button
-                type="button"
-                onClick={markAttendance}
-                disabled={!selectedStaff || saving || loading}
-                className="mt-5 h-14 w-full rounded-2xl bg-gradient-to-r from-indigo-600 via-teal-600 to-amber-500 px-5 text-base font-black text-white shadow-lg transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {saving ? "Marking Attendance…" : "Mark Attendance"}
-              </button>
-              {result?.error && <p className="mt-3 rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700" role="alert">{result.error}</p>}
-            </>
-          )}
+          <label htmlFor="attendance-staff" className="mb-2 block text-sm font-extrabold text-slate-800">Select Your Name</label>
+          <select id="attendance-staff" value={selectedStaffId} onChange={e => { setSelectedStaffId(e.target.value); localStorage.setItem(SAVED_STAFF_KEY, e.target.value); setMessage(""); }} disabled={loading || saving || staff.length === 0} className="h-14 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 text-base font-semibold text-slate-800 outline-none focus:border-indigo-500 disabled:opacity-60">
+            <option value="">{loading ? "Loading staff…" : "Select Your Name"}</option>
+            {staff.map(x => <option key={x.id} value={x.id}>{x.name}{x.staffId ? " • " + x.staffId : ""}</option>)}
+          </select>
+          {loadError && <p className="mt-3 rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{loadError}</p>}
+          {selectedStaff && attendance && <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+            <p className="font-extrabold">LOGIN COMPLETED · {attendance.loginTime}</p>
+            <p className="mt-1">{attendance.lateMinutes > 0 ? attendance.lateMinutes + " minutes late" : "On time"}</p>
+            {attendance.logoutTime !== "--" && <><p className="mt-2 font-extrabold">LOGOUT · {attendance.logoutTime}</p><p>{attendance.earlyLogoutMinutes > 0 ? attendance.earlyLogoutMinutes + " minutes early" : "On time"}</p></>}
+          </div>}
+          <button type="button" onClick={mark} disabled={!selectedStaff || saving || loading || !token || Boolean(attendance?.logoutTime && attendance.logoutTime !== "--")} className="mt-5 h-14 w-full rounded-2xl bg-gradient-to-r from-indigo-600 via-teal-600 to-amber-500 px-5 text-base font-black text-white shadow-lg disabled:cursor-not-allowed disabled:opacity-50">
+            {saving ? "Checking location…" : action === "login" ? "LOGIN" : "LOGOUT"}
+          </button>
+          {!token && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800">QR token missing. Scan the latest QR shown on the office screen.</p>}
+          {message && <p role="status" className="mt-3 rounded-xl bg-slate-100 p-3 text-sm font-semibold text-slate-700">{message}</p>}
+          {attendance && <p className="mt-3 text-center text-xs text-slate-500">{selectedStaff?.name} • {displayDate(attendance.date)}</p>}
         </div>
       </section>
     </main>
