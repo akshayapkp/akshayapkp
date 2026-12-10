@@ -4,6 +4,13 @@ import { getResumeSession } from "@/lib/resume-auth";
 
 export const runtime = "nodejs";
 
+function database() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return null;
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
 function todayInKerala() {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",
@@ -25,21 +32,6 @@ function formatTime(value: string | null) {
   }).format(new Date(value));
 }
 
-async function attendanceContext() {
-  const session = await getResumeSession();
-  if (!session) {
-    return { response: NextResponse.json({ error: "Please log in before marking attendance." }, { status: 401 }) };
-  }
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) {
-    return { response: NextResponse.json({ error: "Attendance database is not configured." }, { status: 503 }) };
-  }
-  const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const staffKey = session.username.trim().replace(/\s+/g, " ").toLowerCase();
-  return { session, db, staffKey };
-}
-
 function present(row: any) {
   return {
     id: row.id,
@@ -53,11 +45,20 @@ function present(row: any) {
   };
 }
 
+// The public QR screen only receives the staff choices needed for its dropdown.
+// No passwords, contact information, or salary fields are exposed.
 export async function GET() {
-  const context = await attendanceContext();
-  if ("response" in context) return context.response;
-  const { session, db, staffKey } = context;
-  let query = db.from("staff_attendance").select("*").order("attendance_date", { ascending: false }).order("login_at", { ascending: false });
+  const session = await getResumeSession();
+  if (!session) {
+    return NextResponse.json({ error: "Please log in to view attendance records." }, { status: 401 });
+  }
+  const db = database();
+  if (!db) return NextResponse.json({ error: "Attendance database is not configured." }, { status: 503 });
+
+  const staffKey = session.username.trim().replace(/\s+/g, " ").toLowerCase();
+  let query = db.from("staff_attendance").select("*")
+    .order("attendance_date", { ascending: false })
+    .order("login_at", { ascending: false });
   if (session.role.toLowerCase() !== "admin") query = query.eq("staff_key", staffKey);
   const { data, error } = await query.limit(5000);
   if (error) {
@@ -67,17 +68,44 @@ export async function GET() {
   return NextResponse.json({ attendance: (data ?? []).map(present) });
 }
 
-export async function POST() {
-  const context = await attendanceContext();
-  if ("response" in context) return context.response;
-  const { session, db, staffKey } = context;
+export async function POST(request: Request) {
+  const db = database();
+  if (!db) return NextResponse.json({ error: "Attendance database is not configured." }, { status: 503 });
+
+  let body: any = {};
+  try { body = await request.json(); } catch {}
+  const requestedStaffId = String(body?.staffId ?? "").trim();
+  let staffKey = "";
+  let staffName = "";
+  let staffRole = "staff";
+
+  if (requestedStaffId) {
+    // QR attendance deliberately does not require a staff login. The chosen ID
+    // is checked against the staff table, and only public profile fields are used.
+    const { data: staff, error } = await db.from("staff")
+      .select("id, staff_id, name, role")
+      .eq("id", requestedStaffId)
+      .maybeSingle();
+    if (error) {
+      console.error("[attendance-api] staff lookup failed", error.code, error.message);
+      return NextResponse.json({ error: "Unable to verify the selected staff member." }, { status: 503 });
+    }
+    if (!staff) return NextResponse.json({ error: "Please select a valid staff name." }, { status: 400 });
+    staffKey = String(staff.id);
+    staffName = String(staff.name);
+    staffRole = String(staff.role || "staff");
+  } else {
+    // Keep the existing signed-in dashboard attendance button working.
+    const session = await getResumeSession();
+    if (!session) return NextResponse.json({ error: "Select your name before marking attendance." }, { status: 400 });
+    staffKey = session.username.trim().replace(/\s+/g, " ").toLowerCase();
+    staffName = session.username;
+    staffRole = session.role;
+  }
+
   const attendanceDate = todayInKerala();
-  const { data: existing, error: lookupError } = await db
-    .from("staff_attendance")
-    .select("*")
-    .eq("staff_key", staffKey)
-    .eq("attendance_date", attendanceDate)
-    .maybeSingle();
+  const { data: existing, error: lookupError } = await db.from("staff_attendance")
+    .select("*").eq("staff_key", staffKey).eq("attendance_date", attendanceDate).maybeSingle();
   if (lookupError) {
     console.error("[attendance-api] lookup failed", lookupError.code, lookupError.message);
     return NextResponse.json({ error: "Attendance database is not ready. Apply the attendance migration." }, { status: 503 });
@@ -88,15 +116,14 @@ export async function POST() {
 
   const { data, error } = await db.from("staff_attendance").insert({
     staff_key: staffKey,
-    staff_name: session.username,
-    staff_role: session.role,
+    staff_name: staffName,
+    staff_role: staffRole,
     attendance_date: attendanceDate,
     login_at: new Date().toISOString(),
-    source: "qr",
+    source: requestedStaffId ? "qr" : "dashboard",
   }).select("*").single();
 
   if (error) {
-    // A simultaneous second scan can hit the unique constraint; return the first record.
     if (error.code === "23505") {
       const { data: duplicate } = await db.from("staff_attendance").select("*")
         .eq("staff_key", staffKey).eq("attendance_date", attendanceDate).maybeSingle();
@@ -109,9 +136,11 @@ export async function POST() {
 }
 
 export async function PATCH() {
-  const context = await attendanceContext();
-  if ("response" in context) return context.response;
-  const { db, staffKey } = context;
+  const session = await getResumeSession();
+  if (!session) return NextResponse.json({ error: "Please log in." }, { status: 401 });
+  const db = database();
+  if (!db) return NextResponse.json({ error: "Attendance database is not configured." }, { status: 503 });
+  const staffKey = session.username.trim().replace(/\s+/g, " ").toLowerCase();
   const { error } = await db.from("staff_attendance")
     .update({ logout_at: new Date().toISOString() })
     .eq("staff_key", staffKey)
