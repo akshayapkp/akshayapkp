@@ -139,6 +139,25 @@ export default function StaffPerformancePage() {
       setAttendanceLogs([]);
     }
 
+    // Merge centrally stored QR attendance into the same records used by this
+    // existing Attendance calendar. Cloud records come first so they win
+    // duplicate staff/day entries and remain authoritative across devices.
+    fetch("/api/attendance", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) return null;
+        return response.json();
+      })
+      .then((payload) => {
+        if (!Array.isArray(payload?.attendance)) return;
+        let localLogs: any[] = [];
+        try {
+          const saved = JSON.parse(localStorage.getItem("staff_attendance_logs") || "[]");
+          if (Array.isArray(saved)) localLogs = saved;
+        } catch {}
+        setAttendanceLogs([...payload.attendance, ...localLogs]);
+      })
+      .catch((error) => console.warn("Shared QR attendance could not be loaded:", error));
+
     if (typeof window === "undefined") return;
 
     const storedUser =
@@ -486,6 +505,14 @@ export default function StaffPerformancePage() {
         </div>
 
         <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+          {currentUser?.role?.toLowerCase() === "admin" && (
+            <a
+              href="/dashboard/attendance-qr"
+              className="inline-flex items-center justify-center rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-black text-indigo-700 transition hover:bg-indigo-100"
+            >
+              Office QR Attendance
+            </a>
+          )}
           <select
             value={selectedStaff}
             onChange={(e) =>
