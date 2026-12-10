@@ -219,6 +219,17 @@ onClose();
 
               </div>
 
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className={`rounded-xl border p-4 ${Number(record.lateMinutes || 0) > 0 ? "border-amber-200 bg-amber-50" : "border-emerald-200 bg-emerald-50"}`}>
+                  <p className="text-xs uppercase tracking-wide text-slate-500">Login punctuality</p>
+                  <p className="mt-2 text-lg font-bold text-slate-800">{Number(record.lateMinutes || 0) > 0 ? `${record.lateMinutes} minutes late` : "On Time"}</p>
+                </div>
+                <div className={`rounded-xl border p-4 ${Number(record.earlyLogoutMinutes || 0) > 0 ? "border-amber-200 bg-amber-50" : "border-emerald-200 bg-emerald-50"}`}>
+                  <p className="text-xs uppercase tracking-wide text-slate-500">Logout punctuality</p>
+                  <p className="mt-2 text-lg font-bold text-slate-800">{record.logoutTime && record.logoutTime !== "--" ? (Number(record.earlyLogoutMinutes || 0) > 0 ? `${record.earlyLogoutMinutes} minutes early` : "On Time") : "Logout Pending"}</p>
+                </div>
+              </div>
+
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 
                 <div className="rounded-xl border bg-slate-50 p-4">
