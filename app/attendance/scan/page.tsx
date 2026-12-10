@@ -70,7 +70,6 @@ export default function AttendanceScanPage() {
         const logs = JSON.parse(localStorage.getItem("staff_attendance_logs") || "[]");
         const attendance = {
           ...payload.attendance,
-          role: "staff",
           source: "qr",
         };
         const key = selectedStaff.name.trim().toLowerCase() + "|" + payload.attendance.date;
