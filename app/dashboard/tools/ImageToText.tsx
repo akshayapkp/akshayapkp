@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Copy, History, Trash2, Save, ArrowLeft } from "lucide-react";
+import { Copy, History, Trash2, Save, ArrowLeft, Sparkles } from "lucide-react";
 import Tesseract from "tesseract.js";
 import { extractWorkData } from "@/app/dashboard/work-status/parser";
 import { addWork } from "@/app/dashboard/work-status/storage";
@@ -168,10 +168,17 @@ if (work) {
 
   return (
     <div className={standalone ? "flex h-full min-h-0 w-full overflow-hidden bg-white" : "fixed inset-0 z-[9999] flex items-center justify-center overflow-hidden bg-slate-950/70 p-2 backdrop-blur-md sm:p-3"}>
-      <div className={standalone ? "flex h-full min-h-0 w-full flex-col overflow-hidden bg-white" : "flex h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden rounded-[24px] border border-white/80 bg-white/95 shadow-[0_24px_80px_rgba(15,23,42,0.28)] backdrop-blur-2xl sm:h-[calc(100dvh-1.5rem)] sm:rounded-[28px]"}>
+      {!standalone && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          <div className="absolute -left-20 -top-20 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
+          <div className="absolute right-0 top-1/3 h-80 w-80 rounded-full bg-teal-400/15 blur-3xl" />
+          <div className="absolute bottom-0 left-1/3 h-64 w-64 rounded-full bg-amber-400/15 blur-3xl" />
+        </div>
+      )}
+      <div className={standalone ? "flex h-full min-h-0 w-full flex-col overflow-hidden bg-white" : "premium-enter flex h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden rounded-[24px] border border-white/80 bg-white/95 shadow-[0_24px_80px_rgba(15,23,42,0.28)] backdrop-blur-2xl sm:h-[calc(100dvh-1.5rem)] sm:rounded-[28px]"}>
         <div className="flex shrink-0 items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 py-3.5 backdrop-blur-xl sm:px-6 sm:py-4">
           <div>
-            <h3 className="text-lg font-black tracking-tight text-slate-800 sm:text-xl">Image & PDF To Text</h3>
+            <h3 className="flex items-center gap-1.5 text-lg font-black tracking-tight text-slate-800 sm:text-xl">Image & PDF To Text <Sparkles size={14} className="text-amber-500"/></h3>
             <p className="mt-0.5 text-[11px] font-medium text-slate-500 sm:text-xs">Extract text from images or PDF files instantly</p>
           </div>
           <div className="flex items-center gap-2">
@@ -194,14 +201,14 @@ if (work) {
           {historyBusy && <p className="py-3 text-sm text-slate-500">Loading...</p>}
           {!historyBusy && historyItems.length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-slate-500">History-യിൽ receipts ഒന്നുമില്ല.</p>}
           <div className="grid gap-3 md:grid-cols-[minmax(220px,0.8fr)_minmax(0,1.4fr)]">
-            <div className="space-y-2">{historyItems.map(item => <div key={item.id} className={`rounded-xl border p-3 ${selectedHistoryId===item.id ? "border-blue-400 bg-blue-50/50" : "border-slate-200"}`}>
+            <div className="space-y-2">{historyItems.map(item => <div key={item.id} className={`rounded-xl border p-3 ${selectedHistoryId===item.id ? "border-indigo-400 bg-indigo-50/50" : "border-slate-200"}`}>
               <button type="button" onClick={() => {setSelectedHistoryId(item.id);setHistoryText(item.extracted_text);setHistoryMessage("");}} className="w-full text-left"><strong className="block text-xs text-slate-700">{new Date(item.created_at).toLocaleString("en-IN")}</strong><span className="mt-1 block text-xs text-slate-500">{item.extracted_text.slice(0,110)}{item.extracted_text.length>110?"…":""}</span></button>
               <button type="button" onClick={() => void deleteHistoryItem(item.id)} className="mt-2 text-xs font-bold text-red-600"><Trash2 size={13} className="mr-1 inline"/>Delete</button>
             </div>)}</div>
             <div className="min-w-0">{selectedHistoryId ? <>
-              <textarea value={historyText} onChange={e=>setHistoryText(e.target.value)} className="min-h-[260px] w-full rounded-xl border border-slate-200 p-3 text-sm text-slate-800 outline-none focus:border-blue-400"/>
+              <textarea value={historyText} onChange={e=>setHistoryText(e.target.value)} className="min-h-[260px] w-full rounded-xl border border-slate-200 p-3 text-sm text-slate-800 outline-none focus:border-indigo-400"/>
               <div className="mt-2 flex flex-wrap gap-2">
-                <button type="button" onClick={()=>{void navigator.clipboard.writeText(historyText);setHistoryMessage("Text copy ചെയ്തു.");}} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white"><Copy size={15} className="mr-1 inline"/>Copy Text</button>
+                <button type="button" onClick={()=>{void navigator.clipboard.writeText(historyText);setHistoryMessage("Text copy ചെയ്തു.");}} className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white"><Copy size={15} className="mr-1 inline"/>Copy Text</button>
                 <button type="button" disabled={historyBusy} onClick={()=>void saveHistoryText()} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"><Save size={15} className="mr-1 inline"/>Save Changes</button>
               </div>
             </> : <p className="rounded-xl bg-slate-50 p-6 text-sm text-slate-500">ഒരു History item തിരഞ്ഞെടുക്കുക.</p>}</div>
@@ -210,7 +217,7 @@ if (work) {
         <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5" style={{ display: showHistory ? "none" : undefined }}>
           <div className="space-y-4">
             <div>
-              <label className="group flex min-h-16 w-full cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-orange-300/80 bg-orange-50/40 px-3 py-2 text-center transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-400 hover:bg-orange-50 hover:shadow-[0_14px_35px_rgba(249,115,22,0.12)] sm:min-h-20">
+              <label className="group flex min-h-16 w-full cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-amber-300/80 bg-amber-50/40 px-3 py-2 text-center transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400 hover:bg-amber-50 hover:shadow-[0_14px_35px_rgba(245,158,11,0.12)] sm:min-h-20">
                 <p className="text-base font-black text-slate-800">Browse Image or PDF</p>
                 <p className="mt-1 text-xs font-medium text-slate-500">JPG • PNG • WEBP • PDF</p>
                 <input
@@ -234,7 +241,7 @@ if (work) {
                   <span>{ocrProgress}%</span>
                 </div>
                 <div className="h-3 w-full overflow-hidden rounded-full bg-slate-200">
-                  <div className="h-full rounded-full bg-gradient-to-r from-orange-500 to-amber-500 transition-all" style={{ width: `${ocrProgress}%` }} />
+                  <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-teal-500 to-amber-500 transition-all" style={{ width: `${ocrProgress}%` }} />
                 </div>
               </div>
             )}
@@ -249,7 +256,7 @@ if (work) {
               value={ocrText}
               onChange={(e) => setOcrText(e.target.value)}
               placeholder="Extracted text will appear here..."
-              className="h-[180px] w-full resize-none rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-800 shadow-inner outline-none transition focus:border-orange-400 focus:ring-4 focus:ring-orange-500/10 sm:h-[210px] lg:h-[240px]"
+              className="h-[180px] w-full resize-none rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-800 shadow-inner outline-none transition focus:border-amber-400 focus:ring-4 focus:ring-amber-500/10 sm:h-[210px] lg:h-[240px]"
             />
 
             <div className="grid grid-cols-2 gap-3 sm:flex sm:justify-end">
@@ -259,7 +266,7 @@ if (work) {
                   navigator.clipboard.writeText(ocrText);
                   alert("Text copied successfully.");
                 }}
-                className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-3 font-black sm:px-5 sm:py-3.5 text-white shadow-[0_12px_30px_rgba(37,99,235,0.2)] transition-all hover:-translate-y-0.5 hover:shadow-lg"
+                className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-teal-600 px-4 py-3 font-black sm:px-5 sm:py-3.5 text-white shadow-[0_12px_30px_rgba(79,70,229,0.2)] transition-all hover:-translate-y-0.5 hover:shadow-lg"
               >
                 <Copy size={18} />
                 Copy Text
@@ -278,7 +285,7 @@ if (work) {
                   document.body.removeChild(link);
                   URL.revokeObjectURL(url);
                 }}
-                className="rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-3 font-black sm:px-5 sm:py-3.5 text-white shadow-[0_12px_30px_rgba(16,185,129,0.2)] transition-all hover:-translate-y-0.5 hover:shadow-lg"
+                className="rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 px-4 py-3 font-black sm:px-5 sm:py-3.5 text-white shadow-[0_12px_30px_rgba(16,185,129,0.2)] transition-all hover:-translate-y-0.5 hover:shadow-lg"
               >
                 Download TXT
               </button>
