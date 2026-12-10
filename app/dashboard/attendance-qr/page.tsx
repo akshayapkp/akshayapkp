@@ -5,10 +5,34 @@ import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 
 type Settings = { office_latitude: number | null; office_longitude: number | null; radius_meters: number; opening_time: string; closing_time: string; qr_validity_seconds: number };
-function currentLocation(): Promise<{ latitude: number; longitude: number }> {
+function currentLocation(): Promise<{ latitude: number; longitude: number; accuracy: number }> {
   return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) return reject(new Error("This device does not support GPS location."));
-    navigator.geolocation.getCurrentPosition(p => resolve({ latitude: p.coords.latitude, longitude: p.coords.longitude }), () => reject(new Error("Allow location permission in the browser and try again.")), { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+    if (!navigator.geolocation) return reject(new Error("This browser does not provide GPS location. Open this page in Safari or Chrome."));
+    const explain = (error: GeolocationPositionError) => {
+      if (error.code === 1) return new Error("Location permission is blocked. Allow Location for this website in iPhone Settings > Safari > Location.");
+      if (error.code === 2) return new Error("GPS location is unavailable. Turn on Location Services and try near a window or outdoors.");
+      if (error.code === 3) return new Error("GPS is taking too long. Keep this page open and tap Capture again.");
+      return new Error("Unable to get GPS location. Please try again.");
+    };
+    const finish = (p: GeolocationPosition) => resolve({
+      latitude: p.coords.latitude,
+      longitude: p.coords.longitude,
+      accuracy: p.coords.accuracy,
+    });
+    // Safari can take longer to obtain a high-accuracy fix. Try high accuracy first,
+    // then allow a normal location fix rather than leaving the button waiting forever.
+    navigator.geolocation.getCurrentPosition(
+      finish,
+      error => {
+        if (error.code === 1) return reject(explain(error));
+        navigator.geolocation.getCurrentPosition(
+          finish,
+          fallbackError => reject(explain(fallbackError)),
+          { enableHighAccuracy: false, timeout: 25000, maximumAge: 60000 }
+        );
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+    );
   });
 }
 export default function AttendanceQrPage() {
@@ -17,6 +41,7 @@ export default function AttendanceQrPage() {
   const [qrUrl, setQrUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [locationStatus, setLocationStatus] = useState("");
   const [locationLabel, setLocationLabel] = useState("Office location not set");
 
   useEffect(() => {
@@ -43,19 +68,34 @@ export default function AttendanceQrPage() {
   }, [allowed, settings.office_latitude, settings.qr_validity_seconds, issueQr]);
 
   const saveSettings = async (latitude: number, longitude: number) => {
-    setBusy(true); setNotice("");
+    setLocationStatus("GPS captured. Saving office coordinates to the database…");
     try {
       const response = await fetch("/api/attendance/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ latitude, longitude, radiusMeters: settings.radius_meters, openingTime: settings.opening_time, closingTime: settings.closing_time, qrValiditySeconds: settings.qr_validity_seconds }) });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || "Settings could not be saved.");
-      setSettings(payload.settings); setLocationLabel(latitude.toFixed(6) + ", " + longitude.toFixed(6)); setNotice("Office location and attendance settings saved.");
-    } catch (e) { setNotice(e instanceof Error ? e.message : "Unable to save settings."); }
-    finally { setBusy(false); }
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Database save failed (HTTP " + response.status + ").");
+      setSettings(payload.settings);
+      setLocationLabel(latitude.toFixed(6) + ", " + longitude.toFixed(6));
+      setNotice("Office location saved successfully.");
+      setLocationStatus("GPS accuracy: coordinates received and saved.");
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Unable to save settings.";
+      setNotice(message);
+      setLocationStatus("GPS was captured, but saving failed: " + message);
+    } finally { setBusy(false); }
   };
   const captureOffice = async () => {
-    setBusy(true);
-    try { const p = await currentLocation(); await saveSettings(p.latitude, p.longitude); }
-    catch (e) { setNotice(e instanceof Error ? e.message : "Unable to capture location."); setBusy(false); }
+    setBusy(true); setNotice("");
+    setLocationStatus("Getting GPS location… Please keep this page open.");
+    try {
+      const p = await currentLocation();
+      setLocationStatus("GPS received (accuracy about " + Math.round(p.accuracy) + " metres).");
+      await saveSettings(p.latitude, p.longitude);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Unable to capture location.";
+      setNotice(message);
+      setLocationStatus(message);
+      setBusy(false);
+    }
   };
   const saveChanges = async () => {
     if (settings.office_latitude == null || settings.office_longitude == null) { setNotice("First capture the office GPS location."); return; }
@@ -73,7 +113,7 @@ export default function AttendanceQrPage() {
       <section className="grid w-full min-w-0 grid-cols-1 gap-4 overflow-hidden rounded-3xl border border-slate-200 bg-white p-3 shadow-sm sm:gap-5 sm:p-5 md:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-4">
           <h2 className="text-lg font-black text-slate-900">Office & Shift Settings</h2>
-          <div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs font-bold uppercase text-slate-500">Saved office GPS</p><p className="mt-1 break-all text-sm font-semibold text-slate-800">{locationLabel}</p><button onClick={captureOffice} disabled={busy} className="mt-3 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{busy ? "Please wait…" : "Capture This Device's Office Location"}</button><p className="mt-2 text-xs text-slate-500">ഷോപ്പിനുള്ളിൽ നിന്ന് Admin ഫോണിലോ കമ്പ്യൂട്ടറിലോ ഈ ബട്ടൺ അമർത്തുക. Browser location permission അനുവദിക്കുക.</p></div>
+          <div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs font-bold uppercase text-slate-500">Saved office GPS</p><p className="mt-1 break-all text-sm font-semibold text-slate-800">{locationLabel}</p><button onClick={captureOffice} disabled={busy} className="mt-3 w-full rounded-xl bg-indigo-600 px-4 py-3 text-center text-sm font-bold leading-6 text-white disabled:opacity-50">{busy ? "Getting GPS / Saving Location…" : "Capture This Device's Office Location"}</button>{locationStatus && <p role="status" className="mt-3 rounded-xl border border-indigo-100 bg-indigo-50 p-3 text-sm font-semibold leading-6 text-indigo-900">{locationStatus}</p>}<p className="mt-2 text-xs text-slate-500">ഷോപ്പിനുള്ളിൽ നിന്ന് Admin ഫോണിലോ കമ്പ്യൂട്ടറിലോ ഈ ബട്ടൺ അമർത്തുക. Browser location permission അനുവദിക്കുക.</p></div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm font-bold text-slate-700">Opening time<input type="time" value={settings.opening_time} onChange={e => setSettings(s => ({ ...s, opening_time: e.target.value }))} className="mt-1 w-full rounded-xl border p-3"/></label>
             <label className="text-sm font-bold text-slate-700">Closing time<input type="time" value={settings.closing_time} onChange={e => setSettings(s => ({ ...s, closing_time: e.target.value }))} className="mt-1 w-full rounded-xl border p-3"/></label>
