@@ -65,13 +65,13 @@ export default function AttendanceQrPage() {
   if (allowed === null) return <div className="p-8 text-sm text-slate-500">Loading…</div>;
   if (!allowed) return <div className="p-8 text-sm font-semibold text-rose-600">Admin access required.</div>;
   return (
-    <main className="mx-auto max-w-4xl space-y-6 p-5 sm:p-8">
-      <div className="flex items-center justify-between gap-3">
+    <main className="mx-auto w-full min-w-0 max-w-4xl space-y-5 overflow-x-hidden p-3 sm:space-y-6 sm:p-8">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <div><p className="text-xs font-bold uppercase tracking-widest text-indigo-600">Staff Management</p><h1 className="mt-1 text-2xl font-black text-slate-900">Office QR Attendance</h1><p className="mt-1 text-sm text-slate-500">Rotating QR + office GPS verification.</p></div>
         <Link href="/dashboard/staff-performance" className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700">Back</Link>
       </div>
-      <section className="grid gap-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-[1fr_320px]">
-        <div className="space-y-4">
+      <section className="grid w-full min-w-0 grid-cols-1 gap-4 overflow-hidden rounded-3xl border border-slate-200 bg-white p-3 shadow-sm sm:gap-5 sm:p-5 md:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 space-y-4">
           <h2 className="text-lg font-black text-slate-900">Office & Shift Settings</h2>
           <div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs font-bold uppercase text-slate-500">Saved office GPS</p><p className="mt-1 break-all text-sm font-semibold text-slate-800">{locationLabel}</p><button onClick={captureOffice} disabled={busy} className="mt-3 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{busy ? "Please wait…" : "Capture This Device's Office Location"}</button><p className="mt-2 text-xs text-slate-500">ഷോപ്പിനുള്ളിൽ നിന്ന് Admin ഫോണിലോ കമ്പ്യൂട്ടറിലോ ഈ ബട്ടൺ അമർത്തുക. Browser location permission അനുവദിക്കുക.</p></div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -82,9 +82,9 @@ export default function AttendanceQrPage() {
           </div>
           <button onClick={saveChanges} disabled={busy || settings.office_latitude == null} className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-black text-white disabled:opacity-50">Save Settings</button>
         </div>
-        <div className="flex flex-col items-center justify-center rounded-2xl bg-slate-50 p-4 text-center">
+        <div className="flex min-w-0 flex-col items-center justify-center rounded-2xl bg-slate-50 p-3 text-center sm:p-4">
           <p className="text-sm font-black text-slate-800">Current Office QR</p>
-          <div className="mt-3 rounded-xl bg-white p-3">{qrUrl ? <QRCodeSVG value={qrUrl} size={250} level="H" includeMargin/> : <div className="flex h-[250px] w-[250px] items-center justify-center text-sm text-slate-400">Set office location to start</div>}</div>
+          <div className="mt-3 flex w-full max-w-[280px] items-center justify-center rounded-xl bg-white p-2">{qrUrl ? <QRCodeSVG value={qrUrl} size={240} level="H" includeMargin className="h-auto w-full max-w-[240px]"/> : <div className="flex aspect-square w-full items-center justify-center text-sm text-slate-400">Set office location to start</div>}</div>
           <p className="mt-3 text-xs text-slate-500">QR refreshes automatically. Expired screenshots cannot be used.</p>
           <button onClick={issueQr} disabled={!settings.office_latitude} className="mt-3 rounded-xl border bg-white px-4 py-2 text-sm font-bold text-slate-700 disabled:opacity-40">Refresh QR Now</button>
           <button onClick={() => window.print()} disabled={!qrUrl} className="mt-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-black text-white print:hidden disabled:opacity-40">Print QR Display</button>
