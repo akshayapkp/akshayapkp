@@ -10,12 +10,19 @@ export async function POST() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return NextResponse.json({ error: "Attendance database is not configured." }, { status: 503 });
   const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: settings } = await db.from("staff_attendance_settings").select("qr_validity_seconds").eq("id", true).single();
-  const seconds = Number(settings?.qr_validity_seconds || 60);
-  const token = randomBytes(32).toString("base64url");
-  const expiresAt = new Date(Date.now() + seconds * 1000).toISOString();
-  const tokenHash = createHash("sha256").update(token).digest("hex");
-  const { error } = await db.from("staff_attendance_qr_tokens").insert({ token_hash: tokenHash, expires_at: expiresAt, created_by: session.username });
-  if (error) return NextResponse.json({ error: "Unable to create a rotating QR token. Apply the latest migration." }, { status: 503 });
-  return NextResponse.json({ token, expiresAt, validForSeconds: seconds });
+  const { data: settings, error: readError } = await db.from("staff_attendance_settings")
+    .select("office_latitude, office_longitude, permanent_qr_token, permanent_qr_token_hash").eq("id", true).single();
+  if (readError || !settings) return NextResponse.json({ error: "Attendance settings are unavailable. Apply the permanent QR migration." }, { status: 503 });
+  if (settings.office_latitude == null || settings.office_longitude == null)
+    return NextResponse.json({ error: "First capture and save the office GPS location." }, { status: 400 });
+  let token = settings.permanent_qr_token;
+  if (!token || !settings.permanent_qr_token_hash) {
+    token = randomBytes(32).toString("base64url");
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const { error } = await db.from("staff_attendance_settings").update({
+      permanent_qr_token: token, permanent_qr_token_hash: tokenHash, updated_at: new Date().toISOString()
+    }).eq("id", true);
+    if (error) return NextResponse.json({ error: "Unable to create permanent QR. Apply the latest migration." }, { status: 503 });
+  }
+  return NextResponse.json({ token, permanent: true });
 }
