@@ -34,8 +34,8 @@ function present(row: any) {
 async function validateToken(client: any, token: string) {
   if (!token || token.length < 20) return false;
   const hash = createHash("sha256").update(token).digest("hex");
-  const { data } = await client.from("staff_attendance_qr_tokens").select("id, expires_at").eq("token_hash", hash).gt("expires_at", new Date().toISOString()).maybeSingle();
-  return Boolean(data);
+  const { data } = await client.from("staff_attendance_settings").select("permanent_qr_token_hash").eq("id", true).single();
+  return Boolean(data?.permanent_qr_token_hash && data.permanent_qr_token_hash === hash);
 }
 export async function GET(request: Request) {
   const client = db();
@@ -57,12 +57,12 @@ export async function POST(request: Request) {
   const lat = Number(body.latitude), lng = Number(body.longitude), accuracy = Number(body.accuracy);
   if (!staffId || !["login", "logout"].includes(action)) return NextResponse.json({ error: "Choose Login or Logout." }, { status: 400 });
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(accuracy)) return NextResponse.json({ error: "Allow location access to mark attendance." }, { status: 400 });
-  if (!(await validateToken(client, token))) return NextResponse.json({ error: "This QR code has expired. Please scan the latest QR displayed at the office." }, { status: 403 });
+  if (!(await validateToken(client, token))) return NextResponse.json({ error: "ഓഫീസിൽ സ്ഥാപിച്ചിരിക്കുന്ന ശരിയായ Attendance QR Code സ്കാൻ ചെയ്യുക." }, { status: 403 });
   const { data: settings } = await client.from("staff_attendance_settings").select("*").eq("id", true).single();
   if (!settings || settings.office_latitude == null || settings.office_longitude == null) return NextResponse.json({ error: "Office location is not configured. Contact the administrator." }, { status: 503 });
   const distance = distanceMeters(lat, lng, Number(settings.office_latitude), Number(settings.office_longitude));
   const radius = Number(settings.radius_meters || 50);
-  if (accuracy > Math.max(radius, 100) || distance > radius) return NextResponse.json({ error: "You are outside the office location. Attendance can only be marked at Akshaya PKP." }, { status: 403 });
+  if (accuracy > Math.max(radius, 100) || distance > radius) return NextResponse.json({ error: "നിങ്ങൾ നിശ്ചയിച്ചിട്ടുള്ള ഓഫീസ് ലൊക്കേഷനിൽ അല്ല. ഓഫീസിൽ എത്തിയശേഷം Attendance Mark ചെയ്യുക." }, { status: 403 });
   const { data: staff, error: staffError } = await client.from("staff").select("id, name, role").eq("id", staffId).maybeSingle();
   if (staffError || !staff) return NextResponse.json({ error: "Please select a valid staff name." }, { status: 400 });
   const date = today(), now = new Date(), currentMinutes = minutesNow();
