@@ -1371,6 +1371,27 @@ html.dark .dashboard-topbar .latest-billed-entry-trigger svg {
 }
 
 
+/* Mobile sidebar must remain out of the flex document flow.
+   The generic .dashboard-sidebar-shell rule sets position:relative;
+   this explicit override keeps the drawer overlay from pushing page content sideways. */
+@media (max-width: 767px) {
+  .dashboard-sidebar-shell {
+    position: fixed !important;
+    inset: 12px auto 12px 12px !important;
+    width: min(86vw, 272px) !important;
+    max-width: calc(100vw - 24px) !important;
+    height: calc(100dvh - 24px) !important;
+    z-index: 50 !important;
+  }
+
+  .dashboard-surface > .dashboard-content {
+    position: relative !important;
+    left: 0 !important;
+    right: auto !important;
+    transform: none !important;
+  }
+}
+
 /* =========================================================
    MOBILE RESPONSIVE SAFETY LAYER
    Keep dashboard pages inside the actual phone viewport.
