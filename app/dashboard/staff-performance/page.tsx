@@ -412,7 +412,7 @@ export default function StaffPerformancePage() {
       // current Attendance UI can use them without changing the UI.
       const loginAttendanceRecords = attendanceLogs
         .map((log: any) => {
-          const timestamp = log?.timestamp || log?.date;
+          const timestamp = log?.date || log?.timestamp;
           if (!timestamp || !log?.staffName) return null;
 
           const date = normalizeLocalDateKey(timestamp);
