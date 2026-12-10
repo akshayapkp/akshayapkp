@@ -421,6 +421,9 @@ export default function DashboardLayout({
   };
 
   const handleLogout = () => {
+    // Persist the shared QR attendance logout time when a QR entry exists.
+    // keepalive lets the request finish while the dashboard navigates away.
+    fetch("/api/attendance", { method: "PATCH", keepalive: true }).catch(() => {});
     try {
       const logs = JSON.parse(
         localStorage.getItem("staff_attendance_logs") || "[]"
