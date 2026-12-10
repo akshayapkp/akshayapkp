@@ -40,8 +40,6 @@ import {
 } from "@/lib/session-date";
 
 
-const APP_VERSION = "1.0.9";
-
 interface MenuItem {
   name: string;
   path: string;
@@ -186,12 +184,7 @@ export default function DashboardLayout({
   const [railScrollIndex, setRailScrollIndex] = useState(0);
 
   // Theme State
-  const [isDarkMode, setIsDarkMode] = useState(false);
-
-  // Update Bubble
-  const [showUpdate, setShowUpdate] = useState(false);
-
-  const hideTimer = useRef<NodeJS.Timeout | null>(null);
+  const [isDarkMode, setIsDarkMode] = useState(false);const hideTimer = useRef<NodeJS.Timeout | null>(null);
   
   const openSidebar = () => {
     if (hideTimer.current) {
@@ -264,17 +257,6 @@ export default function DashboardLayout({
 
       setCurrentUser({
         username,        role,      });
-
-      const versionKey = `app_version_${username.toLowerCase()}`;
-      const savedVersion = localStorage.getItem(versionKey);
-
-      if (savedVersion !== APP_VERSION) {
-        setTimeout(() => {
-          if (!cancelled) {
-            setShowUpdate(true);
-          }
-        }, 500);
-      }
 
       const pinKey = `sidebar_pinned_${username.toLowerCase()}`;
       const savedPin = localStorage.getItem(pinKey);
@@ -401,23 +383,12 @@ export default function DashboardLayout({
     }
   };
 
-  const updateApplication = () => {
-    const key = `app_version_${currentUser.username.toLowerCase()}`;
-    localStorage.setItem(key, APP_VERSION);
-    setShowUpdate(false);
-    window.location.reload();
-  };
-
   const togglePinSidebar = () => {
     const newValue = !sidebarPinned;
     setSidebarPinned(newValue);
     setSidebarOpen(newValue);
     const pinKey = `sidebar_pinned_${currentUser.username.toLowerCase()}`;
     localStorage.setItem(pinKey, String(newValue));
-  };
-
-  const handleCloseUpdate = () => {
-    setShowUpdate(false);
   };
 
   const handleLogout = () => {
@@ -478,46 +449,6 @@ export default function DashboardLayout({
 
   return (
     <>
-      {/* Floating Update Bubble */}
-      {showUpdate && (
-        <div className="fixed bottom-6 right-6 z-[100] animate-[fadeIn_.4s_ease]">
-          <div className="group relative w-64 rounded-2xl border border-cyan-200/70 bg-white/80 dark:bg-slate-800/90 backdrop-blur-xl shadow-2xl transition-all duration-300 hover:-translate-y-1">
-            <button
-              onClick={handleCloseUpdate}
-              className="absolute right-3 top-3 rounded-full p-1 text-slate-400 transition hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-700 dark:hover:text-white"
-            >
-              <X size={15} />
-            </button>
-
-            <div className="p-5">
-              <div className="mb-3 flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg">
-                  <Rocket size={20} />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-800 dark:text-white">
-                    Update Available
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Version {APP_VERSION}
-                  </p>
-                </div>
-              </div>
-
-              <p className="mb-4 text-xs leading-5 text-slate-600 dark:text-slate-300">
-                A newer version of Smart Akshaya is ready.
-              </p>
-
-              <button
-                onClick={updateApplication}
-                className="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg transition-all duration-300 hover:scale-[1.03] active:scale-95"
-              >
-                Update Now
-              </button>
-            </div>
-          </div>
-        </div>      )}
-
       <div
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
         aria-hidden="true"
