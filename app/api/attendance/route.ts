@@ -55,11 +55,16 @@ export async function GET() {
   const db = database();
   if (!db) return NextResponse.json({ error: "Attendance database is not configured." }, { status: 503 });
 
-  const staffKey = session.username.trim().replace(/\s+/g, " ").toLowerCase();
+  const normalizedName = session.username.trim().replace(/\s+/g, " ").toLowerCase();
   let query = db.from("staff_attendance").select("*")
     .order("attendance_date", { ascending: false })
     .order("login_at", { ascending: false });
-  if (session.role.toLowerCase() !== "admin") query = query.eq("staff_key", staffKey);
+  if (session.role.toLowerCase() !== "admin") {
+    const { data: staff } = await db.from("staff").select("id")
+      .ilike("name", session.username).maybeSingle();
+    const allowedKeys = [normalizedName, staff?.id ? String(staff.id) : ""].filter(Boolean);
+    query = query.in("staff_key", allowedKeys);
+  }
   const { data, error } = await query.limit(5000);
   if (error) {
     console.error("[attendance-api] GET failed", error.code, error.message);
@@ -98,9 +103,12 @@ export async function POST(request: Request) {
     // Keep the existing signed-in dashboard attendance button working.
     const session = await getResumeSession();
     if (!session) return NextResponse.json({ error: "Select your name before marking attendance." }, { status: 400 });
-    staffKey = session.username.trim().replace(/\s+/g, " ").toLowerCase();
-    staffName = session.username;
-    staffRole = session.role;
+    const normalizedName = session.username.trim().replace(/\s+/g, " ").toLowerCase();
+    const { data: staff } = await db.from("staff").select("id, name, role")
+      .ilike("name", session.username).maybeSingle();
+    staffKey = staff?.id ? String(staff.id) : normalizedName;
+    staffName = String(staff?.name || session.username);
+    staffRole = String(staff?.role || session.role);
   }
 
   const attendanceDate = todayInKerala();
@@ -140,7 +148,10 @@ export async function PATCH() {
   if (!session) return NextResponse.json({ error: "Please log in." }, { status: 401 });
   const db = database();
   if (!db) return NextResponse.json({ error: "Attendance database is not configured." }, { status: 503 });
-  const staffKey = session.username.trim().replace(/\s+/g, " ").toLowerCase();
+  const normalizedName = session.username.trim().replace(/\s+/g, " ").toLowerCase();
+  const { data: staff } = await db.from("staff").select("id")
+    .ilike("name", session.username).maybeSingle();
+  const staffKey = staff?.id ? String(staff.id) : normalizedName;
   const { error } = await db.from("staff_attendance")
     .update({ logout_at: new Date().toISOString() })
     .eq("staff_key", staffKey)
