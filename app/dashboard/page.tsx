@@ -1786,13 +1786,33 @@ setServiceDirectory(filteredWithUrls);
         }
 
         const logs = JSON.parse(localStorage.getItem("staff_attendance_logs") || "[]");
-        const today = new Date().toISOString().split("T")[0];
-        const alreadyMarked = logs.some(
-          (log: any) =>
-            log.staffName?.toLowerCase() === (parsed.username || "").toLowerCase() &&
-            new Date(log.timestamp || log.date).toISOString().split("T")[0] === today
-        );
+        const today = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Kolkata",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date());
+        const alreadyMarked = logs.some((log: any) => {
+          if (log.staffName?.toLowerCase() !== (parsed.username || "").toLowerCase()) return false;
+          const stamp = log.timestamp || log.date;
+          if (!stamp) return false;
+          return new Date(stamp).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) === today;
+        });
         if (!alreadyMarked) setShowAttendancePopup(true);
+
+        // A QR scan may have been completed on the staff member's phone.
+        // Check the shared attendance store before showing the daily popup.
+        fetch("/api/attendance", { cache: "no-store" })
+          .then(async (response) => response.ok ? response.json() : null)
+          .then((payload) => {
+            const sharedMarked = Array.isArray(payload?.attendance) && payload.attendance.some(
+              (item: any) =>
+                item.staffName?.toLowerCase() === (parsed.username || "").toLowerCase() &&
+                item.date === today
+            );
+            if (sharedMarked) setShowAttendancePopup(false);
+          })
+          .catch(() => {});
 
         const savedVersion = localStorage.getItem("smart_akshaya_app_version") || "1.0.0";
         if (savedVersion !== currentVersion) setShowUpdateBubble(true);
@@ -2262,17 +2282,30 @@ setServiceDirectory(filteredWithUrls);
                 </div>
               ) : (
                 <button
-                  onClick={() => {
+                  onClick={async () => {
                     try {
+                      let attendance: any = null;
+                      try {
+                        const response = await fetch("/api/attendance", { method: "POST" });
+                        const payload = await response.json();
+                        if (response.ok && payload.success) attendance = payload.attendance;
+                      } catch {}
+
                       const logs = JSON.parse(localStorage.getItem("staff_attendance_logs") || "[]");
-                      logs.push({
+                      const entry = attendance || {
                         id: Date.now().toString(),
                         staffName: currentUser.username,
                         role: currentUser.role,
                         timestamp: new Date().toISOString(),
                         loginTime: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-                      });
-                      localStorage.setItem("staff_attendance_logs", JSON.stringify(logs));
+                      };
+                      const entryDate = String(entry.date || entry.timestamp || "").slice(0, 10);
+                      const nextLogs = logs.filter((log: any) =>
+                        !(String(log.staffName || "").toLowerCase() === currentUser.username.toLowerCase() &&
+                          String(log.date || log.timestamp || "").slice(0, 10) === entryDate)
+                      );
+                      nextLogs.push(entry);
+                      localStorage.setItem("staff_attendance_logs", JSON.stringify(nextLogs));
                       setAttendanceSaved(true);
                       setTimeout(() => {
                         setShowAttendancePopup(false);
