@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { ArrowLeft, Search, Phone, MessageCircle, Copy, MapPin, ShieldCheck, Star, RefreshCw, ContactRound } from "lucide-react";
 
@@ -12,15 +13,17 @@ type Contact = {
   source_url: string | null; location_url: string | null; verified: boolean; last_verified_at: string | null;
 };
 
-const DISTRICTS = ["All Districts","Thiruvananthapuram","Kollam","Pathanamthitta","Alappuzha","Kottayam","Idukki","Ernakulam","Thrissur","Palakkad","Malappuram","Kozhikode","Wayanad","Kannur","Kasaragod"];
-const CATEGORIES = ["All Categories","Police Station","Village Office","Taluk / Revenue Office","RDO Office","Akshaya Centre","Government Office","Panchayat / Municipality","Health / Medical","Emergency","Other"];
+const DISTRICTS = ["Thiruvananthapuram","Kollam","Pathanamthitta","Alappuzha","Kottayam","Idukki","Ernakulam","Thrissur","Palakkad","Malappuram","Kozhikode","Wayanad","Kannur","Kasaragod"];
+const CATEGORIES = ["Police Station","Village Office","Taluk / Revenue Office","RDO Office","Akshaya Centre","Government Office","Panchayat / Municipality","Health / Medical","Emergency","Other"];
 
 export default function SmartContactsPage() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [query, setQuery] = useState("");
-  const [district, setDistrict] = useState("All Districts");
-  const [category, setCategory] = useState("All Categories");
-  const [taluk, setTaluk] = useState("All Taluks");
+  const [district, setDistrict] = useState("");
+  const [category, setCategory] = useState("");
+  const [taluk, setTaluk] = useState("");
+  const pathname = usePathname();
+  const showFavorites = pathname.startsWith("/dashboard/");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [favorites, setFavorites] = useState<string[]>([]);
@@ -52,15 +55,17 @@ export default function SmartContactsPage() {
     try { setFavorites(JSON.parse(localStorage.getItem("smart_contacts_favorites") || "[]")); } catch { setFavorites([]); }
   }, []);
 
-  const taluks = useMemo(() => ["All Taluks", ...Array.from(new Set(contacts.filter(c => district === "All Districts" || c.district === district).map(c => c.taluk).filter(Boolean) as string[])).sort()], [contacts,district]);
+  const taluks = useMemo(() => Array.from(new Set(contacts.filter(c => !district || c.district === district).map(c => c.taluk).filter(Boolean) as string[])).sort(), [contacts,district]);
   const filtered = useMemo(() => contacts.filter(c => {
     const haystack = [c.name,c.name_ml,c.category,c.district,c.taluk,c.local_body,c.address,...(c.phone_numbers || []),...(c.keywords || [])].join(" ").toLocaleLowerCase();
     return (!query || haystack.includes(query.toLocaleLowerCase())) &&
-      (district === "All Districts" || c.district === district) &&
-      (category === "All Categories" || c.category === category) &&
-      (taluk === "All Taluks" || c.taluk === taluk) &&
+      (!district || c.district === district) &&
+      (!category || c.category === category) &&
+      (!taluk || c.taluk === taluk) &&
       (!onlyFavorites || favorites.includes(c.id));
   }), [contacts,query,district,category,taluk,onlyFavorites,favorites]);
+  const shouldShowResults = Boolean(district || query.trim());
+  const nameSuggestions = useMemo(() => contacts.filter(c => query.trim() && [c.name,c.name_ml].filter(Boolean).join(" ").toLocaleLowerCase().includes(query.toLocaleLowerCase())).slice(0,8), [contacts,query]);
 
   function toggleFavorite(id: string) {
     const next = favorites.includes(id) ? favorites.filter(x => x !== id) : [...favorites,id];
@@ -82,16 +87,17 @@ export default function SmartContactsPage() {
       <section className="mb-6 rounded-3xl border border-white/70 bg-white/85 p-5 shadow-[0_18px_60px_rgba(31,64,120,.09)] backdrop-blur-xl dark:border-white/10 dark:bg-white/[.06] sm:p-7">
         <div className="flex items-center gap-3"><div className="rounded-2xl bg-gradient-to-br from-indigo-600 to-teal-500 p-3 text-white"><ContactRound size={25}/></div><div><p className="text-xs font-bold uppercase tracking-[.18em] text-indigo-600 dark:text-teal-300">Akshaya PKP Directory</p><h1 className="text-2xl font-black sm:text-3xl">Smart Contacts</h1></div></div>
         <p className="mt-3 max-w-2xl text-sm text-slate-600 dark:text-slate-300">കേരളത്തിലെ സർക്കാർ ഓഫീസുകൾ, പോലീസ് സ്റ്റേഷനുകൾ, വില്ലേജ് ഓഫീസുകൾ, അക്ഷയ കേന്ദ്രങ്ങൾ എന്നിവയുടെ കോൺടാക്ടുകൾ തിരയാം.</p>
-        <div className="relative mt-5"><Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={19}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="പേര് / സ്ഥലം / ഫോൺ / കീവേഡ് തിരയുക..." className="w-full rounded-2xl border border-slate-200 bg-white py-3.5 pl-12 pr-4 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10 dark:border-white/10 dark:bg-[#0b1830]"/></div>
+        <div className="relative mt-5"><Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={19}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="പേര് / സ്ഥലം / ഫോൺ / കീവേഡ് തിരയുക..." list="smart-contact-name-suggestions" className="w-full rounded-2xl border border-slate-200 bg-white py-3.5 pl-12 pr-4 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10 dark:border-white/10 dark:bg-[#0b1830]"/></div>
+        <datalist id="smart-contact-name-suggestions">{nameSuggestions.map(c=><option key={c.id} value={c.name}>{c.name_ml || c.category}</option>)}</datalist>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
-          <select value={district} onChange={e=>{setDistrict(e.target.value);setTaluk("All Taluks");}} className="rounded-xl border border-slate-200 bg-white p-3 text-sm dark:border-white/10 dark:bg-[#0b1830]">{DISTRICTS.map(x=><option key={x}>{x}</option>)}</select>
-          <select value={taluk} onChange={e=>setTaluk(e.target.value)} className="rounded-xl border border-slate-200 bg-white p-3 text-sm dark:border-white/10 dark:bg-[#0b1830]">{taluks.map(x=><option key={x}>{x}</option>)}</select>
-          <select value={category} onChange={e=>setCategory(e.target.value)} className="rounded-xl border border-slate-200 bg-white p-3 text-sm dark:border-white/10 dark:bg-[#0b1830]">{CATEGORIES.map(x=><option key={x}>{x}</option>)}</select>
+          <select value={district} onChange={e=>{setDistrict(e.target.value);setTaluk("");}} className="rounded-xl border border-slate-200 bg-white p-3 text-sm dark:border-white/10 dark:bg-[#0b1830]"><option value="">Select District</option>{DISTRICTS.map(x=><option key={x} value={x}>{x}</option>)}</select>
+          <select value={taluk} onChange={e=>setTaluk(e.target.value)} className="rounded-xl border border-slate-200 bg-white p-3 text-sm dark:border-white/10 dark:bg-[#0b1830]"><option value="">Select Taluk</option>{taluks.map(x=><option key={x} value={x}>{x}</option>)}</select>
+          <select value={category} onChange={e=>setCategory(e.target.value)} className="rounded-xl border border-slate-200 bg-white p-3 text-sm dark:border-white/10 dark:bg-[#0b1830]"><option value="">Select Category</option>{CATEGORIES.map(x=><option key={x} value={x}>{x}</option>)}</select>
         </div>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm"><span className="font-semibold">{filtered.length} contacts</span><button onClick={()=>setOnlyFavorites(!onlyFavorites)} className={`inline-flex items-center gap-2 rounded-full px-3 py-2 font-semibold ${onlyFavorites?"bg-amber-100 text-amber-800":"bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-200"}`}><Star size={15} fill={onlyFavorites?"currentColor":"none"}/> {onlyFavorites?"All contacts":"My favourites"}</button></div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm"><span className="font-semibold">{shouldShowResults ? `${filtered.length} contacts` : "Select a district or search by name to view contacts"}</span>{showFavorites&&<button onClick={()=>setOnlyFavorites(!onlyFavorites)} className={`inline-flex items-center gap-2 rounded-full px-3 py-2 font-semibold ${onlyFavorites?"bg-amber-100 text-amber-800":"bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-200"}`}><Star size={15} fill={onlyFavorites?"currentColor":"none"}/> {onlyFavorites?"All contacts":"My favourites"}</button>}</div>
       </section>
       {error && <div className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">{error}</div>}
-      {loading ? <div className="py-14 text-center text-sm text-slate-500">Contacts loading...</div> : filtered.length===0 ? <div className="rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500 dark:border-white/20">{contacts.length===0?"ഇതുവരെ കോൺടാക്ടുകൾ ചേർത്തിട്ടില്ല. ഔദ്യോഗികമായി സ്ഥിരീകരിച്ച നമ്പറുകൾ ചേർത്തശേഷം ഇവിടെ കാണിക്കും.":"തിരച്ചിലിന് അനുയോജ്യമായ കോൺടാക്ടുകൾ കണ്ടെത്തിയില്ല."}</div> :
+      {loading ? <div className="py-14 text-center text-sm text-slate-500">Contacts loading...</div> : !shouldShowResults ? <div className="rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500 dark:border-white/20">ആദ്യം District തിരഞ്ഞെടുക്കുക, അല്ലെങ്കിൽ പേരുപയോഗിച്ച് തിരയുക.</div> : filtered.length===0 ? <div className="rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500 dark:border-white/20">{contacts.length===0?"ഇതുവരെ കോൺടാക്ടുകൾ ചേർത്തിട്ടില്ല. ഔദ്യോഗികമായി സ്ഥിരീകരിച്ച നമ്പറുകൾ ചേർത്തശേഷം ഇവിടെ കാണിക്കും.":"തിരച്ചിലിന് അനുയോജ്യമായ കോൺടാക്ടുകൾ കണ്ടെത്തിയില്ല."}</div> :
         <div className="grid gap-3 md:grid-cols-2">{filtered.map(c=><article key={c.id} className="rounded-2xl border border-white/80 bg-white p-4 shadow-[0_8px_28px_rgba(31,64,120,.07)] dark:border-white/10 dark:bg-white/[.06]">
           <div className="flex items-start justify-between gap-3"><div><span className="rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 dark:bg-indigo-400/10 dark:text-indigo-200">{c.category}</span><h2 className="mt-2 text-lg font-extrabold">{c.name}</h2>{c.name_ml&&<p className="text-sm text-slate-500">{c.name_ml}</p>}</div><button onClick={()=>toggleFavorite(c.id)} aria-label="Toggle favourite" className="rounded-xl p-2 text-amber-500 hover:bg-amber-50"><Star size={19} fill={favorites.includes(c.id)?"currentColor":"none"}/></button></div>
           <p className="mt-2 text-xs text-slate-500">{[c.taluk,c.district,c.local_body].filter(Boolean).join(" • ")}</p>{c.address&&<p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{c.address}</p>}
