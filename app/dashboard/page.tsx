@@ -1218,6 +1218,41 @@ export default function DashboardPage() {
   const [creditVerifyMessage, setCreditVerifyMessage] = useState("");
   const [todayDate, setTodayDate] = useState("");
   const [showUpdateBubble, setShowUpdateBubble] = useState(false);
+  useEffect(() => {
+    let active = true;
+
+    const checkForAppUpdates = async () => {
+      try {
+        const response = await fetch("/api/app-updates", { cache: "no-store" });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!active || !data?.success || !data?.hasUpdate || !data?.latestSha) return;
+
+        const savedVersion = localStorage.getItem("smart_akshaya_app_version") || "";
+        if (savedVersion === data.latestSha) return;
+
+        const messages = Array.isArray(data.updates)
+          ? data.updates
+              .map((item: any) => String(item?.message || "").trim())
+              .filter(Boolean)
+          : [];
+
+        setUpdateVersion(String(data.version || data.latestSha.slice(0, 7)));
+        setUpdateCommit(String(data.latestSha));
+        setUpdateItems(messages.length ? messages : ["Akshaya PKP has received a new update."]);
+        setShowUpdateBubble(true);
+      } catch {
+        // An unavailable release check must never affect normal dashboard use.
+      }
+    };
+
+    void checkForAppUpdates();
+    return () => { active = false; };
+  }, []);
+
+  const [updateVersion, setUpdateVersion] = useState("Checking...");
+  const [updateCommit, setUpdateCommit] = useState("");
+  const [updateItems, setUpdateItems] = useState<string[]>([]);
 
   // Pending credit summary shown inside the attendance popup for the
   // currently logged-in staff/accountant.
@@ -1268,8 +1303,7 @@ export default function DashboardPage() {
   const draggedItemIndex = useRef<number | null>(null);
   const draggedOverItemIndex = useRef<number | null>(null);
 
-  // Bump this (and WHATS_NEW above) whenever a new redesign/feature ships.
-  const currentVersion = "1.1.1";
+  // Release details are discovered automatically from GitHub commits.
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const notificationRef = useRef<HTMLDivElement>(null);
   const notificationButtonRef = useRef<HTMLButtonElement>(null);
@@ -1802,9 +1836,6 @@ setServiceDirectory(filteredWithUrls);
 
         // Attendance is handled by the office QR flow; dashboard popup is for credit verification only.
 
-        const savedVersion = localStorage.getItem("smart_akshaya_app_version") || "1.0.0";
-        if (savedVersion !== currentVersion) setShowUpdateBubble(true);
-
         const savedAnnouncements = localStorage.getItem("hub_announcements");
         if (savedAnnouncements) {
           const parsedAnnouncements = JSON.parse(savedAnnouncements);
@@ -2255,15 +2286,15 @@ setServiceDirectory(filteredWithUrls);
               <h3 className="flex items-center gap-1 text-sm font-black">
                 New Update Available <Sparkles size={13} className="text-amber-200" />
               </h3>
-              <p className="text-[10px] font-medium text-indigo-50/90">Version {currentVersion}</p>
+              <p className="text-[10px] font-medium text-indigo-50/90">Version {updateVersion}</p>
             </div>
           </div>
 
           <div className="p-4">
             <p className="mb-2 text-[9px] font-black uppercase tracking-[0.14em] text-slate-400">What&apos;s new</p>
             <ul className="mb-4 space-y-1.5">
-              {WHATS_NEW.map((item) => (
-                <li key={item} className="flex items-start gap-2 text-[11px] leading-4 text-slate-600">
+              {updateItems.map((item, index) => (
+                <li key={`${index}-${item}`} className="flex items-start gap-2 text-[11px] leading-4 text-slate-600">
                   <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-teal-600" />
                   <span>{item}</span>
                 </li>
@@ -2271,7 +2302,7 @@ setServiceDirectory(filteredWithUrls);
             </ul>
             <button
               onClick={() => {
-                localStorage.setItem("smart_akshaya_app_version", currentVersion);
+                localStorage.setItem("smart_akshaya_app_version", updateCommit);
                 setShowUpdateBubble(false);
                 window.location.reload();
               }}
