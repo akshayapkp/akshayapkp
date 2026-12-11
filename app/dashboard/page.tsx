@@ -42,6 +42,17 @@ import {
   Sparkles,
   Clock,
   CalendarDays,
+  Calculator,
+  Camera,
+  IdCard,
+  Languages,
+  Ruler,
+  ScanText,
+  FileEdit,
+  FileSignature,
+  PenLine,
+  Files,
+  UserCheck,
 } from "lucide-react";
 
 interface WalletItem {
@@ -80,6 +91,26 @@ const isRecentlyAdded = (addedOn?: string) => {
   if (!Number.isFinite(added)) return false;
   const days = (Date.now() - added) / (1000 * 60 * 60 * 24);
   return days >= 0 && days <= 21;
+};
+
+/** Pick a distinctive icon per Quick Launch tool instead of a single generic one. */
+const getToolIcon = (tool: QuickLinkItem) => {
+  const key = `${tool.id} ${tool.name} ${tool.url}`.toLowerCase();
+  if (key.includes("percentage") || key.includes("sslc")) return Calculator;
+  if (key.includes("photo")) return Camera;
+  if (key.includes("passport")) return IdCard;
+  if (key.includes("translator")) return Languages;
+  if (key.includes("pdf")) return FileText;
+  if (key.includes("converter")) return Ruler;
+  if (key.includes("image to text") || key.includes("image-to-text")) return ScanText;
+  if (key.includes("resume")) return FileEdit;
+  if (key.includes("income")) return FileSignature;
+  if (key.includes("affidavit") || key.includes("application writer") || key.includes("application-writer")) return PenLine;
+  if (key.includes("gazette")) return ScrollText;
+  if (key.includes("service document")) return Files;
+  if (key.includes("name check") || key.includes("name-change")) return UserCheck;
+  if (key.includes("status")) return ClipboardCheck;
+  return FileText;
 };
 
 // Short, human-readable list of what changed in the current app version.
@@ -2373,7 +2404,7 @@ setServiceDirectory(filteredWithUrls);
         </div>
 
         <div className="dashboard-stat-grid grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="group flex h-[78px] items-center justify-between gap-2 rounded-2xl border border-white/80 bg-white/85 p-3 shadow-[0_10px_35px_rgba(15,23,42,0.07)] backdrop-blur-xl transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(15,23,42,0.11)]">
+          <div className="premium-tilt group flex h-[78px] items-center justify-between gap-2 rounded-2xl border border-white/80 bg-white/85 p-3 shadow-[0_10px_35px_rgba(15,23,42,0.07)] backdrop-blur-xl transition-shadow duration-200 hover:shadow-[0_18px_45px_rgba(15,23,42,0.11)]">
             <div>
               <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">Today's Entries</p>
               <p className="mt-0.5 text-lg font-bold leading-none">{todayEntriesCount}</p>
@@ -2383,7 +2414,7 @@ setServiceDirectory(filteredWithUrls);
             </div>
           </div>
 
-          <div className="group flex h-[78px] items-center justify-between gap-2 rounded-2xl border border-white/80 bg-white/85 p-3 shadow-[0_10px_35px_rgba(15,23,42,0.07)] backdrop-blur-xl transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(15,23,42,0.11)]">
+          <div className="premium-tilt group flex h-[78px] items-center justify-between gap-2 rounded-2xl border border-white/80 bg-white/85 p-3 shadow-[0_10px_35px_rgba(15,23,42,0.07)] backdrop-blur-xl transition-shadow duration-200 hover:shadow-[0_18px_45px_rgba(15,23,42,0.11)]">
             <div>
               <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">Completed Today</p>
               <p className="mt-0.5 text-lg font-bold leading-none">{completedTodayCount}</p>
@@ -2393,7 +2424,7 @@ setServiceDirectory(filteredWithUrls);
             </div>
           </div>
 
-          <div className="group flex h-[78px] items-center justify-between gap-2 rounded-2xl border border-white/80 bg-white/85 p-3 shadow-[0_10px_35px_rgba(15,23,42,0.07)] backdrop-blur-xl transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(15,23,42,0.11)]">
+          <div className="premium-tilt group flex h-[78px] items-center justify-between gap-2 rounded-2xl border border-white/80 bg-white/85 p-3 shadow-[0_10px_35px_rgba(15,23,42,0.07)] backdrop-blur-xl transition-shadow duration-200 hover:shadow-[0_18px_45px_rgba(15,23,42,0.11)]">
             <div>
               <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">Total Cash Collection</p>
               <p className="mt-0.5 text-lg font-bold leading-none">₹{totalCashCollection.toFixed(2)}</p>
@@ -2405,7 +2436,7 @@ setServiceDirectory(filteredWithUrls);
 
           <div
             onClick={() => setShowWalletDetails(!showWalletDetails)}
-            className="group flex h-[78px] cursor-pointer items-center justify-between gap-2 rounded-2xl border border-white/80 bg-white/85 p-3 shadow-[0_10px_35px_rgba(15,23,42,0.07)] backdrop-blur-xl transition-all duration-200 hover:-translate-y-1 hover:border-fuchsia-300/60 hover:shadow-[0_18px_45px_rgba(15,23,42,0.11)]"
+            className="premium-tilt group flex h-[78px] cursor-pointer items-center justify-between gap-2 rounded-2xl border border-white/80 bg-white/85 p-3 shadow-[0_10px_35px_rgba(15,23,42,0.07)] backdrop-blur-xl transition-shadow duration-200 hover:border-fuchsia-300/60 hover:shadow-[0_18px_45px_rgba(15,23,42,0.11)]"
           >
             <div>
               <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400 flex items-center gap-1">
@@ -2439,7 +2470,17 @@ setServiceDirectory(filteredWithUrls);
           </div>
         )}
 
-        <div className="dashboard-quick-launch rounded-3xl border border-white/80 bg-white/85 p-4 shadow-[0_12px_40px_rgba(15,23,42,0.07)] backdrop-blur-xl">
+        <div className="dashboard-quick-launch relative overflow-hidden rounded-3xl border border-white/80 bg-white/85 p-4 shadow-[0_12px_40px_rgba(15,23,42,0.07)] backdrop-blur-xl">
+          <div
+            className="pointer-events-none absolute inset-0 opacity-70"
+            aria-hidden="true"
+            style={{
+              backgroundImage:
+                "radial-gradient(circle at 1px 1px, rgba(79,70,229,0.09) 1px, transparent 0)",
+              backgroundSize: "20px 20px",
+            }}
+          />
+          <div className="relative">
           <div className="flex items-center justify-between mb-2.5">
             <div>
               <h4 className="font-bold text-slate-800">Quick Launch Tools</h4>
@@ -2489,6 +2530,7 @@ setServiceDirectory(filteredWithUrls);
               const isAadhaarNameCheckTool = isInternalTool && (tool.url === "aadhaar-name-check-modal");
               const isStatusCenter = isInternalTool && (tool.url === "status-center");
               const showNewBadge = isRecentlyAdded(tool.addedOn);
+              const ToolIcon = getToolIcon(tool);
               return (
                 <div
                   key={`${tool.id}-${index}`}
@@ -2528,21 +2570,28 @@ setServiceDirectory(filteredWithUrls);
                     }}
                     target={tool.isInternal ? "_self" : "_blank"}
                     rel="noopener noreferrer"
-                    className={`dashboard-tool-card flex h-24 flex-col justify-between p-3 bg-gradient-to-br ${
+                    className={`dashboard-tool-card premium-tilt premium-enter group relative flex h-28 flex-col justify-between overflow-hidden p-3 bg-gradient-to-br ${
                       tool.bgColor || "from-indigo-500 to-violet-600"
-                    } text-white rounded-2xl shadow-[0_12px_30px_rgba(15,23,42,0.14)] hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(15,23,42,0.18)] transition-all duration-200 ${
+                    } text-white rounded-2xl shadow-[0_12px_30px_rgba(15,23,42,0.14)] transition-shadow duration-200 hover:shadow-[0_18px_40px_rgba(15,23,42,0.22)] ${
                       isCustomizing ? "ring-2 ring-indigo-400 ring-offset-2 opacity-95" : ""
                     }`}
+                    style={{ animationDelay: `${(index % 10) * 45}ms` }}
                   >
-                    <div className="flex justify-between items-start">
-                      <FileText size={19} />
+                    <span
+                      className="pointer-events-none absolute -right-5 -top-5 h-16 w-16 rounded-full bg-white/10 blur-xl transition-transform duration-300 group-hover:scale-125"
+                      aria-hidden="true"
+                    />
+                    <div className="relative flex items-start justify-between">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20 backdrop-blur-sm">
+                        <ToolIcon size={18} />
+                      </span>
                       {isCustomizing ? (
                         <GripHorizontal size={20} className="text-white/80" />
                       ) : (
                         !tool.isInternal && <ExternalLink size={16} className="opacity-75" />
                       )}
                     </div>
-                    <div>
+                    <div className="relative">
                       <span className="text-sm font-bold block truncate">{tool.name}</span>
       <span className="text-xs opacity-80">
   {(
@@ -2568,6 +2617,7 @@ setServiceDirectory(filteredWithUrls);
                 </div>
               );
             })}
+          </div>
           </div>
         </div>
 
