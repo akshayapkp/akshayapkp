@@ -86,7 +86,7 @@ export async function POST(request: Request) {
         const displayId = String(body.displayId || "");
         const incoming = body.settings && typeof body.settings === "object" ? body.settings : {};
         const settings = {
-          transition: ["fade","none"].includes(incoming.transition) ? incoming.transition : "fade",
+          transition: ["fade","slide-left","slide-right","slide-up","zoom","none"].includes(incoming.transition) ? incoming.transition : "fade",
           default_duration_seconds: Math.max(3, Math.min(600, Number(incoming.default_duration_seconds) || 10)),
           refresh_seconds: Math.max(15, Math.min(300, Number(incoming.refresh_seconds) || 45)),
           fit_mode: "blur-contain",
