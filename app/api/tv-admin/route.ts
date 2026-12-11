@@ -160,7 +160,7 @@ export async function POST(request: Request) {
     const form = await request.formData();
     if (form.get("action") !== "upload-ad") return NextResponse.json({ success: false, message: "Unsupported upload action." }, { status: 400 });
     const displayId = String(form.get("displayId") || "");
-    const title = String(form.get("title") || "").trim().slice(0, 180);
+    const title = String(form.get("title") || "").trim().slice(0, 180) || (form.get("file") instanceof File ? (form.get("file") as File).name.replace(/\.[^.]+$/, "").slice(0, 180) : "Poster");
     const file = form.get("file");
     if (!displayId || !(file instanceof File)) return NextResponse.json({ success: false, message: "TV display and image are required." }, { status: 400 });
     if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > MAX_BYTES || file.size < 1) {
