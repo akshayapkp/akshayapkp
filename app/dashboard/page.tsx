@@ -1223,7 +1223,10 @@ export default function DashboardPage() {
 
     const checkForAppUpdates = async () => {
       try {
-        const response = await fetch("/api/app-updates", { cache: "no-store" });
+        const acceptedSha = localStorage.getItem("smart_akshaya_app_version") || "";
+        const updateUrl = new URL("/api/app-updates", window.location.origin);
+        if (acceptedSha) updateUrl.searchParams.set("since", acceptedSha);
+        const response = await fetch(updateUrl.toString(), { cache: "no-store" });
         if (!response.ok) return;
         const data = await response.json();
         if (!active || !data?.success || !data?.hasUpdate || !data?.latestSha) return;
