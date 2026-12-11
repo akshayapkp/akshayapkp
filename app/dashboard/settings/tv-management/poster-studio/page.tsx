@@ -42,7 +42,7 @@ export default function TVPosterStudioPage() {
     try {
       const dataUrl = await toPng(canvasRef.current, {
         pixelRatio: 2, cacheBust: true, backgroundColor: "#071a3a",
-        width: 960, height: 540, canvasWidth: 1920, canvasHeight: 1080,
+        width: 960, height: 540,
       });
       const anchor = document.createElement("a");
       anchor.href = dataUrl;
