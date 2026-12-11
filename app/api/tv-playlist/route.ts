@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   }
   try {
     const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data, error } = await db.schema("private").rpc("get_tv_playlist", { p_token: token });
+    const { data, error } = await db.rpc("get_tv_playlist", { p_token: token });
     if (error) throw error;
     const result = data && typeof data === "object" ? data : { active: false, advertisements: [] };
     return NextResponse.json(result, { headers: { "Cache-Control": "no-store, max-age=0" } });
