@@ -2567,8 +2567,15 @@ setServiceDirectory(filteredWithUrls);
                       aria-hidden="true"
                     />
                     <div className="relative flex items-start justify-between">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20 backdrop-blur-sm">
-                        <ToolIcon size={18} className="text-white opacity-100 drop-shadow-[0_1px_2px_rgba(15,23,42,0.35)]" stroke="currentColor" strokeWidth={2.25} />
+                      <span className="relative z-20 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/30">
+                        <ToolIcon
+                          size={19}
+                          aria-hidden="true"
+                          className="relative z-30 block shrink-0 text-white"
+                          color="#FFFFFF"
+                          strokeWidth={2.4}
+                          style={{ opacity: 1, visibility: "visible", filter: "drop-shadow(0 1px 2px rgba(15,23,42,.45))" }}
+                        />
                       </span>
                       {isCustomizing ? (
                         <GripHorizontal size={20} className="text-white/80" />
