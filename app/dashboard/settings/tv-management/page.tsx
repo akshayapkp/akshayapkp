@@ -142,6 +142,16 @@ export default function TVManagementSettingsPage() {
     } catch (error) { setMessage(error instanceof Error ? error.message : "Poster update failed."); }
     finally { setBusy(false); }
   }
+  async function restorePoster(id: string) {
+    setBusy(true);
+    try {
+      const response = await fetch("/api/tv-admin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "restore-ad", id }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || "Poster restore failed.");
+      await load(); setMessage("Poster restore ചെയ്തു. ഇത് Unlimited ആയി വീണ്ടും active ആക്കി.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Poster restore failed."); }
+    finally { setBusy(false); }
+  }
   async function removePoster(id: string) {
     if (!window.confirm("ഈ poster Storage-ൽ നിന്നും സ്ഥിരമായി delete ചെയ്യണോ?")) return;
     setBusy(true);
@@ -206,7 +216,7 @@ export default function TVManagementSettingsPage() {
         <section className="mt-6 rounded-3xl border border-white bg-white/85 p-5 shadow-xl shadow-slate-200/50 backdrop-blur-xl sm:p-7">
           <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-black text-slate-900">Poster Library</h2><p className="text-xs text-slate-500">Each poster has its own duration and validity.</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">{overview.advertisements.length} posters</span></div>
           <div className="mt-5 space-y-3">
-            {overview.advertisements.filter(ad=>!activeDisplay || ad.display_id===activeDisplay.id).map(ad=><div key={ad.id} className="flex flex-col gap-3 rounded-2xl border border-slate-100 p-3 sm:flex-row sm:items-center"><img src={ad.public_url} alt={ad.title} className="h-20 w-32 rounded-xl bg-slate-100 object-contain"/><div className="min-w-0 flex-1"><b className="block truncate text-sm text-slate-800">{ad.title}</b><div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500"><span>{ad.duration_seconds}s per slide</span><span>{ad.validity_type==="unlimited" ? "Unlimited" : ad.expires_at ? "Expires "+new Date(ad.expires_at).toLocaleDateString("en-IN") : "Validity set"}</span><span className="capitalize">{ad.status.replace("_"," ")}</span></div></div><div className="flex items-center gap-1">{ad.status==="active" ? <button disabled={busy} onClick={()=>void updatePoster(ad.id,"paused")} className="rounded-xl p-2 text-amber-600 hover:bg-amber-50" title="Pause poster"><Pause size={16}/></button> : ad.status==="paused" ? <button disabled={busy} onClick={()=>void updatePoster(ad.id,"active")} className="rounded-xl p-2 text-emerald-600 hover:bg-emerald-50" title="Resume poster"><Play size={16}/></button> : null}<button disabled={busy} onClick={()=>void removePoster(ad.id)} className="rounded-xl p-2 text-rose-600 hover:bg-rose-50" title="Delete poster"><Trash2 size={17}/></button></div></div>)}
+            {overview.advertisements.filter(ad=>!activeDisplay || ad.display_id===activeDisplay.id).map(ad=><div key={ad.id} className="flex flex-col gap-3 rounded-2xl border border-slate-100 p-3 sm:flex-row sm:items-center"><img src={ad.public_url} alt={ad.title} className="h-20 w-32 rounded-xl bg-slate-100 object-contain"/><div className="min-w-0 flex-1"><b className="block truncate text-sm text-slate-800">{ad.title}</b><div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500"><span>{ad.duration_seconds}s per slide</span><span>{ad.validity_type==="unlimited" ? "Unlimited" : ad.expires_at ? "Expires "+new Date(ad.expires_at).toLocaleDateString("en-IN") : "Validity set"}</span><span className="capitalize">{ad.status.replace("_"," ")}</span></div></div><div className="flex items-center gap-1">{ad.status==="active" ? <button disabled={busy} onClick={()=>void updatePoster(ad.id,"paused")} className="rounded-xl p-2 text-amber-600 hover:bg-amber-50" title="Pause poster"><Pause size={16}/></button> : ad.status==="pending_delete" ? <button disabled={busy} onClick={()=>void restorePoster(ad.id)} className="rounded-xl p-2 text-emerald-600 hover:bg-emerald-50" title="Restore during grace period"><Play size={16}/></button> : !["deleted","pending_delete"].includes(ad.status) ? <button disabled={busy} onClick={()=>void updatePoster(ad.id,"active")} className="rounded-xl p-2 text-emerald-600 hover:bg-emerald-50" title="Resume poster"><Play size={16}/></button> : null}<button disabled={busy} onClick={()=>void removePoster(ad.id)} className="rounded-xl p-2 text-rose-600 hover:bg-rose-50" title="Delete poster"><Trash2 size={17}/></button></div></div>)}
             {!overview.advertisements.length && <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-400">ഇതുവരെ poster upload ചെയ്തിട്ടില്ല.</div>}
           </div>
         </section>
