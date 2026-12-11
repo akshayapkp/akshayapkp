@@ -62,7 +62,6 @@ grant all on public.tv_display_settings to service_role;
 grant all on public.tv_advertisements to service_role;
 
 -- TV clients can only retrieve the active playlist using a high-entropy display token.
-drop function if exists private.get_tv_playlist(text);
 create or replace function public.get_tv_playlist(p_token text)
 returns jsonb
 language plpgsql
