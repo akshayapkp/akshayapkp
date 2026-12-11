@@ -131,6 +131,7 @@ export default function HomePage() {
   const [statusMessage, setStatusMessage] = useState("");
   const [featuredIndex, setFeaturedIndex] = useState(0);
   const [featuredPaused, setFeaturedPaused] = useState(false);
+  const [tvPosters, setTvPosters] = useState<HomepagePoster[]>([]);
   const [receiptBusy, setReceiptBusy] = useState(false);
   const [receiptMessage, setReceiptMessage] = useState("");
   const [homepageSettings, setHomepageSettings] = useState<HomepageSettings>({
@@ -171,8 +172,19 @@ export default function HomePage() {
     }
   }
 
-  const whatsappNumber = homepageSettings.contact.whatsapp.replace(/\D/g, "") || homepageSettings.contact.mobile.replace(/\D/g, "") || process.env.NEXT_PUBLIC_AKSHAYA_WHATSAPP || "917XXXXXXXXX";
-  const featuredServices = homepageSettings.posters.length ? homepageSettings.posters : defaultFeaturedServices;
+  const normalizeWhatsAppNumber = (value: string) => {
+    let digits = String(value || "").replace(/\D/g, "");
+    if (digits.length === 10) digits = "91" + digits;
+    else if (digits.length === 11 && digits.startsWith("0")) digits = "91" + digits.slice(1);
+    return digits;
+  };
+  const whatsappNumber = normalizeWhatsAppNumber(homepageSettings.contact.whatsapp) || normalizeWhatsAppNumber(homepageSettings.contact.mobile) || normalizeWhatsAppNumber(process.env.NEXT_PUBLIC_AKSHAYA_WHATSAPP || "") || "917XXXXXXXXX";
+  const homepagePosters = homepageSettings.posters;
+  const visibleFeaturedServices: HomepagePoster[] = [
+    ...homepagePosters,
+    ...tvPosters.filter(tv => !homepagePosters.some(home => home.id === tv.id)),
+  ];
+  const sliderItems = visibleFeaturedServices.length ? visibleFeaturedServices : defaultFeaturedServices;
 
   useEffect(() => {
     let cancelled = false;
@@ -226,12 +238,43 @@ export default function HomePage() {
   }, [services, search, selectedCategory]);
 
   useEffect(() => {
-    if (featuredPaused || featuredServices.length < 2) return;
+    let cancelled = false;
+    const loadTVPosters = async () => {
+      try {
+        const response = await fetch("/api/tv-public-playlist", { cache: "no-store" });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (cancelled) return;
+        const items = Array.isArray(data?.advertisements) ? data.advertisements : [];
+        setTvPosters(items.map((item: any) => ({
+          id: "tv-" + String(item.id),
+          title: String(item.title || "Akshaya PKP Notice"),
+          subtitle: String(item.subtitle || ""),
+          image: String(item.image_url || ""),
+          serviceName: "",
+          apply: false,
+        })).filter((item: HomepagePoster) => item.image));
+      } catch {
+        // Keep regular homepage posters visible if the TV playlist is unavailable.
+      }
+    };
+    void loadTVPosters();
+    const refreshTimer = window.setInterval(() => void loadTVPosters(), 45000);
+    return () => { cancelled = true; window.clearInterval(refreshTimer); };
+  }, []);
+
+  useEffect(() => {
+    const count = sliderItems.length;
+    setFeaturedIndex(current => count ? current % count : 0);
+  }, [sliderItems.length]);
+
+  useEffect(() => {
+    if (featuredPaused || sliderItems.length < 2) return;
     const timer = window.setInterval(() => {
-      setFeaturedIndex(current => (current + 1) % featuredServices.length);
+      setFeaturedIndex(current => (current + 1) % sliderItems.length);
     }, 3800);
     return () => window.clearInterval(timer);
-  }, [featuredPaused]);
+  }, [featuredPaused, sliderItems.length]);
 
   function normalizeServiceKey(value: string) {
     return value.toLowerCase().replace(/[^a-z0-9\u0D00-\u0D7F]+/g, "");
@@ -468,7 +511,7 @@ export default function HomePage() {
       <p className="nhSub">പുതിയതായി ലഭിക്കുന്ന സേവനങ്ങൾ ഇവിടെ കാണാം.</p>
       <div className="nhViewport" onMouseEnter={() => setFeaturedPaused(true)} onMouseLeave={() => setFeaturedPaused(false)}>
         <div className="nhTrack" style={{ transform: `translateX(-${featuredIndex * 100}%)` }}>
-          {featuredServices.map((item) => (
+          {sliderItems.map((item) => (
             <div className="nhPoster" key={item.id}>
               <img src={item.image} alt={item.title} />
               <div className="nhOverlay">
@@ -480,7 +523,7 @@ export default function HomePage() {
         </div>
       </div>
       <div className="nhDots">
-        {featuredServices.map((item, i) => <button key={item.id} aria-label={item.title} className={i === featuredIndex ? "on" : ""} onClick={() => setFeaturedIndex(i)} />)}
+        {sliderItems.map((item, i) => <button key={item.id} aria-label={item.title} className={i === featuredIndex ? "on" : ""} onClick={() => setFeaturedIndex(i)} />)}
       </div>
     </section>
 
@@ -640,7 +683,7 @@ export default function HomePage() {
             {homepageSettings.contact.whatsapp && (
               <div>
                 <MessageCircle/>
-                <a href={"https://wa.me/" + homepageSettings.contact.whatsapp.replace(/\D/g, "")} target="_blank" rel="noopener noreferrer">WhatsApp: {homepageSettings.contact.whatsapp}</a>
+                <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer">WhatsApp: {homepageSettings.contact.whatsapp}</a>
               </div>
             )}
             {homepageSettings.contact.mobile && (
