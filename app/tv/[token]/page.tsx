@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
-import { supabase } from "@/lib/supabase";
 
 type Advertisement = {
   id: string;
@@ -28,12 +27,12 @@ export default function TVDisplayPage() {
 
   const refresh = useCallback(async () => {
     if (!token) return;
-    const { data, error: queryError } = await supabase.rpc("get_tv_playlist", { p_token: token });
-    if (queryError) {
+    const response = await fetch("/api/tv-playlist?token=" + encodeURIComponent(token), { cache: "no-store" });
+    if (!response.ok) {
       setError("ടിവി പ്ലേലിസ്റ്റ് ലഭ്യമാക്കാൻ കഴിഞ്ഞില്ല. ഇന്റർനെറ്റ് കണക്ഷൻ പരിശോധിക്കുക.");
       return;
     }
-    const next = data as Playlist;
+    const next = await response.json() as Playlist;
     setPlaylist(next);
     setError("");
     setLoaded(true);
