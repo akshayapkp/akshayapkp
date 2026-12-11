@@ -28,6 +28,7 @@ export default function AttendanceScanPage() {
   const [loadError, setLoadError] = useState("");
   const [message, setMessage] = useState("");
   const [token, setToken] = useState("");
+  const [actionCompletedThisScan, setActionCompletedThisScan] = useState(false);
 
   useEffect(() => {
     setToken(new URLSearchParams(window.location.search).get("token") || "");
@@ -71,7 +72,8 @@ export default function AttendanceScanPage() {
         next.push({ ...payload.attendance, id: key, date: payload.attendance.date, source: "qr" });
         localStorage.setItem("staff_attendance_logs", JSON.stringify(next));
       }
-      setMessage(action === "login" ? "Login successfully recorded." : "Logout successfully recorded.");
+      setActionCompletedThisScan(true);
+      setMessage(action === "login" ? "Login successfully recorded. Please scan the office QR again for Logout." : "Logout successfully recorded. Attendance completed.");
     } catch (e) { setMessage(e instanceof Error ? e.message : "Something went wrong."); }
     finally { setSaving(false); }
   };
@@ -97,9 +99,12 @@ export default function AttendanceScanPage() {
             <p className="mt-1">{attendance.lateMinutes > 0 ? attendance.lateMinutes + " minutes late" : "On time"}</p>
             {attendance.logoutTime !== "--" && <><p className="mt-2 font-extrabold">LOGOUT · {attendance.logoutTime}</p><p>{attendance.earlyLogoutMinutes > 0 ? attendance.earlyLogoutMinutes + " minutes early" : "On time"}</p></>}
           </div>}
-          <button type="button" onClick={mark} disabled={!selectedStaff || saving || loading || !token || Boolean(attendance?.logoutTime && attendance.logoutTime !== "--")} className="mt-5 h-14 w-full rounded-2xl bg-gradient-to-r from-indigo-600 via-teal-600 to-amber-500 px-5 text-base font-black text-white shadow-lg disabled:cursor-not-allowed disabled:opacity-50">
+          {!actionCompletedThisScan && <button type="button" onClick={mark} disabled={!selectedStaff || saving || loading || !token || Boolean(attendance?.logoutTime && attendance.logoutTime !== "--")} className="mt-5 h-14 w-full rounded-2xl bg-gradient-to-r from-indigo-600 via-teal-600 to-amber-500 px-5 text-base font-black text-white shadow-lg disabled:cursor-not-allowed disabled:opacity-50">
             {saving ? "Checking location…" : action === "login" ? "LOGIN" : "LOGOUT"}
-          </button>
+          </button>}
+          {actionCompletedThisScan && <div role="status" className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center text-sm font-bold text-emerald-800">
+            {action === "logout" ? "Attendance completed. Thank you!" : "Login recorded. Please scan the office QR code again to Logout."}
+          </div>}
           {!token && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800">QR Code ലഭ്യമല്ല. ഓഫീസിൽ സ്ഥാപിച്ചിരിക്കുന്ന സ്ഥിരം QR Code സ്കാൻ ചെയ്യുക.</p>}
           {message && <p role="status" className="mt-3 rounded-xl bg-slate-100 p-3 text-sm font-semibold text-slate-700">{message}</p>}
           {attendance && <p className="mt-3 text-center text-xs text-slate-500">{selectedStaff?.name} • {displayDate(attendance.date)}</p>}
