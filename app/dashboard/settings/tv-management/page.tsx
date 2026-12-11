@@ -3,18 +3,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
-import { ArrowLeft, Copy, ExternalLink, ImagePlus, MonitorPlay, Plus, RefreshCw, ShieldCheck, Trash2, Tv2, UploadCloud } from "lucide-react";
+import { ArrowLeft, Copy, ExternalLink, ImagePlus, MonitorPlay, Plus, RefreshCw, ShieldCheck, Trash2, Tv2, UploadCloud, Pause, Play, Palette, Save } from "lucide-react";
 
 type Display = { id: string; display_name: string; is_active: boolean; last_seen_at?: string | null };
 type Ad = { id: string; display_id: string; title: string; public_url: string; duration_seconds: number; status: string; validity_type: string; expires_at?: string | null; expiry_action: string; created_at: string };
-type Overview = { displays: Display[]; advertisements: Ad[] };
+type DisplaySettings = { display_id: string; settings: { transition?: string; default_duration_seconds?: number; refresh_seconds?: number; grace_period_days?: number } };
+type Overview = { displays: Display[]; advertisements: Ad[]; displaySettings?: DisplaySettings[] };
 
 const inputClass = "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm font-semibold text-slate-800 outline-none transition focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100";
 const buttonClass = "inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50";
 
 export default function TVManagementSettingsPage() {
   const router = useRouter();
-  const [overview, setOverview] = useState<Overview>({ displays: [], advertisements: [] });
+  const [overview, setOverview] = useState<Overview>({ displays: [], advertisements: [], displaySettings: [] });
+  const [displaySettings, setDisplaySettings] = useState({ transition: "fade", default_duration_seconds: 10, refresh_seconds: 45, grace_period_days: 3 });
   const [displayId, setDisplayId] = useState("");
   const [displayName, setDisplayName] = useState("Akshaya PKP Office TV");
   const [displayUrl, setDisplayUrl] = useState("");
@@ -36,6 +38,9 @@ export default function TVManagementSettingsPage() {
     const result = await response.json();
     if (!response.ok) throw new Error(result.message || "TV settings load failed.");
     setOverview(result);
+    const selectedId = displayId || result.displays?.[0]?.id;
+    const storedSettings = result.displaySettings?.find((item: DisplaySettings) => item.display_id === selectedId)?.settings;
+    if (storedSettings) setDisplaySettings({ transition: storedSettings.transition || "fade", default_duration_seconds: storedSettings.default_duration_seconds || 10, refresh_seconds: storedSettings.refresh_seconds || 45, grace_period_days: storedSettings.grace_period_days ?? 3 });
     if (!displayId && result.displays?.[0]) setDisplayId(result.displays[0].id);
   };
 
@@ -89,6 +94,29 @@ export default function TVManagementSettingsPage() {
     finally { setBusy(false); }
   }
 
+  async function saveDisplaySettings() {
+    if (!activeDisplay) return;
+    setBusy(true);
+    try {
+      const response = await fetch("/api/tv-admin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "update-settings", displayId: activeDisplay.id, settings: displaySettings }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || "Settings save failed.");
+      setMessage("TV settings save ചെയ്തു.");
+      await load();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Settings save failed."); }
+    finally { setBusy(false); }
+  }
+
+  async function updatePoster(id: string, status: string) {
+    setBusy(true);
+    try {
+      const response = await fetch("/api/tv-admin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "update-ad", id, status }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || "Poster update failed.");
+      await load();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Poster update failed."); }
+    finally { setBusy(false); }
+  }
   async function removePoster(id: string) {
     if (!window.confirm("ഈ poster Storage-ൽ നിന്നും സ്ഥിരമായി delete ചെയ്യണോ?")) return;
     setBusy(true);
@@ -109,7 +137,7 @@ export default function TVManagementSettingsPage() {
         <button onClick={() => router.push("/dashboard/settings")} className="mb-5 inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-slate-900"><ArrowLeft size={16}/> Settings</button>
         <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
           <div><div className="inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-white/80 px-3 py-1.5 text-[10px] font-black uppercase tracking-[.16em] text-cyan-800"><Tv2 size={13}/> TV Management</div><h1 className="mt-3 text-3xl font-black tracking-tight text-slate-900 sm:text-4xl">Office TV Advertisement</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Upload posters, set individual display duration and validity, and run a full-screen slideshow on your Smart TV.</p></div>
-          <button onClick={() => void load().catch(e=>setMessage(e.message))} className="inline-flex items-center gap-2 rounded-xl border border-white bg-white/80 px-4 py-3 text-sm font-bold text-slate-700 shadow-sm"><RefreshCw size={16}/> Refresh</button>
+          <div className="flex flex-wrap gap-2"><button onClick={() => router.push("/dashboard/settings/tv-management/poster-studio")} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-sm"><Palette size={16}/> Poster Studio</button><button onClick={() => void load().catch(e=>setMessage(e.message))} className="inline-flex items-center gap-2 rounded-xl border border-white bg-white/80 px-4 py-3 text-sm font-bold text-slate-700 shadow-sm"><RefreshCw size={16}/> Refresh</button></div>
         </div>
 
         <section className="mb-6 grid gap-4 md:grid-cols-3">
@@ -123,7 +151,17 @@ export default function TVManagementSettingsPage() {
             {activeDisplay && <div className="mt-5 rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4"><div className="flex items-center gap-2 text-sm font-black text-emerald-800"><ShieldCheck size={17}/> {activeDisplay.display_name}</div><p className="mt-1 text-xs text-emerald-700">Status: {activeDisplay.is_active ? "Active" : "Disabled"} · Last connected: {activeDisplay.last_seen_at ? new Date(activeDisplay.last_seen_at).toLocaleString("en-IN") : "Not connected yet"}</p></div>}
             {displayToken && displayUrl && <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 text-center"><div className="mx-auto w-fit rounded-xl bg-white p-3"><QRCodeSVG value={displayUrl} size={180} level="H" includeMargin/></div><p className="mt-3 text-xs font-bold text-slate-600">TV browser-ൽ QR scan ചെയ്യുക അല്ലെങ്കിൽ link തുറക്കുക</p><div className="mt-3 break-all rounded-xl bg-slate-50 p-3 text-left text-xs text-slate-600">{displayUrl}</div><button onClick={()=>void navigator.clipboard.writeText(displayUrl)} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white"><Copy size={14}/> Copy TV Link</button><p className="mt-2 text-[10px] text-amber-700">ഈ pairing token രഹസ്യമായി സൂക്ഷിക്കുക. നഷ്ടപ്പെട്ടാൽ പുതിയ token generate ചെയ്യുക.</p></div>}
             <div className="mt-5"><label className="mb-2 block text-xs font-black uppercase tracking-wider text-slate-500">Select TV display</label><select className={inputClass} value={activeDisplay?.id || ""} onChange={e=>setDisplayId(e.target.value)}><option value="">No display created</option>{overview.displays.map(d=><option key={d.id} value={d.id}>{d.display_name}</option>)}</select></div>
-            <div className="mt-4 flex items-start gap-3 rounded-2xl bg-sky-50 p-4 text-xs leading-5 text-sky-800"><ExternalLink size={16} className="mt-0.5 shrink-0"/> TV-യിൽ link ഒരിക്കൽ തുറന്ന് full-screen ആക്കിയാൽ മതി. Poster മാറ്റങ്ങൾ 45 സെക്കൻഡിനുള്ളിൽ സ്വയം sync ചെയ്യും.</div>
+            {activeDisplay && <div className="mt-5 border-t border-slate-100 pt-5">
+              <h3 className="text-sm font-black text-slate-800">TV Display Settings</h3>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <label className="text-xs font-bold text-slate-500">Default slide duration<select className={inputClass+" mt-2"} value={displaySettings.default_duration_seconds} onChange={e=>setDisplaySettings(s=>({...s,default_duration_seconds:Number(e.target.value)}))}>{[5,8,10,12,15,20,30,45,60].map(v=><option key={v} value={v}>{v} seconds</option>)}</select></label>
+                <label className="text-xs font-bold text-slate-500">Auto sync interval<select className={inputClass+" mt-2"} value={displaySettings.refresh_seconds} onChange={e=>setDisplaySettings(s=>({...s,refresh_seconds:Number(e.target.value)}))}>{[15,30,45,60,90,120,180,300].map(v=><option key={v} value={v}>{v} seconds</option>)}</select></label>
+                <label className="text-xs font-bold text-slate-500">Delete recovery period<select className={inputClass+" mt-2"} value={displaySettings.grace_period_days} onChange={e=>setDisplaySettings(s=>({...s,grace_period_days:Number(e.target.value)}))}>{[0,1,2,3,5,7,14,30].map(v=><option key={v} value={v}>{v} days</option>)}</select></label>
+                <label className="text-xs font-bold text-slate-500">Transition<select className={inputClass+" mt-2"} value={displaySettings.transition} onChange={e=>setDisplaySettings(s=>({...s,transition:e.target.value}))}><option value="fade">Smooth fade</option><option value="none">No transition</option></select></label>
+              </div>
+              <button disabled={busy} onClick={()=>void saveDisplaySettings()} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-cyan-600 px-4 py-2.5 text-xs font-black text-white"><Save size={14}/> Save TV Settings</button>
+            </div>}
+            <div className="mt-4 flex items-start gap-3 rounded-2xl bg-sky-50 p-4 text-xs leading-5 text-sky-800"><ExternalLink size={16} className="mt-0.5 shrink-0"/> TV-യിൽ link ഒരിക്കൽ തുറന്ന് full-screen ആക്കിയാൽ മതി. Poster മാറ്റങ്ങൾ തിരഞ്ഞെടുത്ത sync interval-ൽ സ്വയം sync ചെയ്യും.</div>
           </section>
 
           <section className="rounded-3xl border border-white bg-white/85 p-5 shadow-xl shadow-slate-200/50 backdrop-blur-xl sm:p-7">
@@ -143,7 +181,7 @@ export default function TVManagementSettingsPage() {
         <section className="mt-6 rounded-3xl border border-white bg-white/85 p-5 shadow-xl shadow-slate-200/50 backdrop-blur-xl sm:p-7">
           <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-black text-slate-900">Poster Library</h2><p className="text-xs text-slate-500">Each poster has its own duration and validity.</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">{overview.advertisements.length} posters</span></div>
           <div className="mt-5 space-y-3">
-            {overview.advertisements.filter(ad=>!activeDisplay || ad.display_id===activeDisplay.id).map(ad=><div key={ad.id} className="flex flex-col gap-3 rounded-2xl border border-slate-100 p-3 sm:flex-row sm:items-center"><img src={ad.public_url} alt={ad.title} className="h-20 w-32 rounded-xl bg-slate-100 object-contain"/><div className="min-w-0 flex-1"><b className="block truncate text-sm text-slate-800">{ad.title}</b><div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500"><span>{ad.duration_seconds}s per slide</span><span>{ad.validity_type==="unlimited" ? "Unlimited" : ad.expires_at ? "Expires "+new Date(ad.expires_at).toLocaleDateString("en-IN") : "Validity set"}</span><span className="capitalize">{ad.status.replace("_"," ")}</span></div></div><button disabled={busy} onClick={()=>void removePoster(ad.id)} className="rounded-xl p-2 text-rose-600 hover:bg-rose-50" title="Delete poster"><Trash2 size={17}/></button></div>)}
+            {overview.advertisements.filter(ad=>!activeDisplay || ad.display_id===activeDisplay.id).map(ad=><div key={ad.id} className="flex flex-col gap-3 rounded-2xl border border-slate-100 p-3 sm:flex-row sm:items-center"><img src={ad.public_url} alt={ad.title} className="h-20 w-32 rounded-xl bg-slate-100 object-contain"/><div className="min-w-0 flex-1"><b className="block truncate text-sm text-slate-800">{ad.title}</b><div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500"><span>{ad.duration_seconds}s per slide</span><span>{ad.validity_type==="unlimited" ? "Unlimited" : ad.expires_at ? "Expires "+new Date(ad.expires_at).toLocaleDateString("en-IN") : "Validity set"}</span><span className="capitalize">{ad.status.replace("_"," ")}</span></div></div><div className="flex items-center gap-1">{ad.status==="active" ? <button disabled={busy} onClick={()=>void updatePoster(ad.id,"paused")} className="rounded-xl p-2 text-amber-600 hover:bg-amber-50" title="Pause poster"><Pause size={16}/></button> : ad.status==="paused" ? <button disabled={busy} onClick={()=>void updatePoster(ad.id,"active")} className="rounded-xl p-2 text-emerald-600 hover:bg-emerald-50" title="Resume poster"><Play size={16}/></button> : null}<button disabled={busy} onClick={()=>void removePoster(ad.id)} className="rounded-xl p-2 text-rose-600 hover:bg-rose-50" title="Delete poster"><Trash2 size={17}/></button></div></div>)}
             {!overview.advertisements.length && <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-400">ഇതുവരെ poster upload ചെയ്തിട്ടില്ല.</div>}
           </div>
         </section>
