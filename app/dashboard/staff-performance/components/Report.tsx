@@ -68,68 +68,47 @@ export default function StaffPerformanceReport({
     bills: new Set(reportRows.map(r=>String(r.id || `${r.staffName}|${r.date}|${r.customerName}`))).size,
   }), [reportRows]);
 
-  const presentDays = useMemo(() => {
-    /*
-     * Attendance count must come from the actual dashboard attendance logs.
-     * performanceRecords can contain billing/performance rows for a day even
-     * when the staff member was not marked Present, so counting those rows
-     * inflated Present from 13 to 15.
-     */
+  const monthlyAttendance = useMemo(() => {
     const wanted = String(selectedStaff || "All").trim().toLowerCase();
+    const rows = attendanceRecords.filter((record) => {
+      const key = dateKey(record.date || record.timestamp);
+      const staff = String(record.staffName || "").trim().toLowerCase();
+      const loginTime = String(record.loginTime || "").trim();
+      return Boolean(
+        key &&
+        key >= appliedFrom &&
+        key <= appliedTo &&
+        (wanted === "all" || staff === wanted) &&
+        loginTime &&
+        loginTime !== "--"
+      );
+    });
 
-    try {
-      const raw =
-        typeof window !== "undefined"
-          ? localStorage.getItem("staff_attendance_logs")
-          : null;
-
-      const logs = raw ? JSON.parse(raw) : [];
-
-      if (Array.isArray(logs) && logs.length > 0) {
-        const presentDates = new Set<string>();
-
-        logs.forEach((log: any) => {
-          if (!log || !log.staffName) return;
-
-          const staff = String(log.staffName).trim().toLowerCase();
-          if (wanted !== "all" && staff !== wanted) return;
-
-          const key = dateKey(log.timestamp || log.date);
-          if (!key) return;
-
-          const loginTime = String(log.loginTime || "").trim();
-          if (!loginTime || loginTime === "--") return;
-
-          if (key >= appliedFrom && key <= appliedTo) {
-            presentDates.add(key);
-          }
-        });
-
-        return presentDates.size;
-      }
-    } catch (error) {
-      console.error("Failed to calculate report attendance:", error);
-    }
-
-    // Fallback for older data that does not have staff_attendance_logs.
-    return new Set(
-      attendanceRecords
-        .filter((r) => {
-          const key = dateKey(r.date || r.timestamp);
-          const staff = String(r.staffName || "").trim().toLowerCase();
-          const loginTime = String(r.loginTime || "").trim();
-
-          return (
-            key >= appliedFrom &&
-            key <= appliedTo &&
-            (wanted === "all" || staff === wanted) &&
-            loginTime !== "" &&
-            loginTime !== "--"
-          );
-        })
-        .map((r) => dateKey(r.date || r.timestamp))
-    ).size;
+    // Count one attendance per staff per local date, preferring the first
+    // record for a staff/day to avoid duplicate local/cloud sync rows.
+    const unique = new Map<string, PerformanceRecord>();
+    rows.forEach((record) => {
+      const key = dateKey(record.date || record.timestamp);
+      const staff = String(record.staffName || "").trim().toLowerCase();
+      const identity = `${staff}|${key}`;
+      if (!unique.has(identity)) unique.set(identity, record);
+    });
+    const dailyRows = [...unique.values()].sort((a, b) =>
+      dateKey(a.date || a.timestamp).localeCompare(dateKey(b.date || b.timestamp))
+    );
+    const lateRows = dailyRows.filter((r) => Number(r.lateMinutes || 0) > 0);
+    const earlyRows = dailyRows.filter((r) => Number(r.earlyLogoutMinutes || 0) > 0);
+    return {
+      rows: dailyRows,
+      presentDays: dailyRows.length,
+      lateDays: lateRows.length,
+      totalLateMinutes: lateRows.reduce((sum, r) => sum + Math.max(0, Number(r.lateMinutes || 0)), 0),
+      earlyDays: earlyRows.length,
+      totalEarlyMinutes: earlyRows.reduce((sum, r) => sum + Math.max(0, Number(r.earlyLogoutMinutes || 0)), 0),
+    };
   }, [attendanceRecords, selectedStaff, appliedFrom, appliedTo]);
+
+  const presentDays = monthlyAttendance.presentDays;
 
   const workingDays = useMemo(() => {
     const start = new Date(`${appliedFrom}T00:00:00`);
@@ -194,6 +173,10 @@ export default function StaffPerformanceReport({
       ["Days Present", String(presentDays)],
       ["Days Absent", String(Math.max(workingDays - presentDays, 0))],
       ["Attendance", `${attendancePercent}%`],
+      ["Late Days", String(monthlyAttendance.lateDays)],
+      ["Total Late", `${monthlyAttendance.totalLateMinutes} min`],
+      ["Early Logout Days", String(monthlyAttendance.earlyDays)],
+      ["Total Early", `${monthlyAttendance.totalEarlyMinutes} min`],
     ];
 
     doc.setFontSize(9);
@@ -213,7 +196,7 @@ export default function StaffPerformanceReport({
       doc.setFont("helvetica", "bold");
       doc.text(value, x + boxW - 4, yy, { align: "right" });
     });
-    y += 64;
+    y += 78;
 
     doc.setTextColor(30, 41, 59);
     doc.setFont("helvetica", "bold");
@@ -290,6 +273,57 @@ export default function StaffPerformanceReport({
       pageHeight - 8
     );
 
+    addPageIfNeeded(24);
+    y += 4;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(30, 41, 59);
+    doc.text("Daily Attendance Details", margin, y);
+    y += 7;
+    const attendanceCols = [
+      { title: "DATE", x: margin, w: 34 },
+      { title: "STAFF", x: margin + 34, w: 42 },
+      { title: "LOGIN", x: margin + 76, w: 30 },
+      { title: "LOGOUT", x: margin + 106, w: 30 },
+      { title: "LATE (MIN)", x: margin + 136, w: 22 },
+      { title: "EARLY (MIN)", x: margin + 158, w: 24 },
+    ];
+    const drawAttendanceHeader = () => {
+      doc.setFillColor(236, 253, 245);
+      doc.setDrawColor(167, 243, 208);
+      doc.rect(margin, y - 5, pageWidth - margin * 2, 8, "FD");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7);
+      doc.setTextColor(71, 85, 105);
+      attendanceCols.forEach((col) => doc.text(col.title, col.x + 1, y));
+      y += 8;
+    };
+    drawAttendanceHeader();
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7);
+    monthlyAttendance.rows.forEach((record) => {
+      addPageIfNeeded(9);
+      if (y === 18) drawAttendanceHeader();
+      const key = dateKey(record.date || record.timestamp);
+      const values = [
+        key ? new Date(`${key}T00:00:00`).toLocaleDateString("en-GB") : "--",
+        String(record.staffName || "--").slice(0, 22),
+        String(record.loginTime || "--"),
+        String(record.logoutTime || "--"),
+        String(Math.max(0, Number(record.lateMinutes || 0))),
+        String(Math.max(0, Number(record.earlyLogoutMinutes || 0))),
+      ];
+      doc.setTextColor(51, 65, 85);
+      attendanceCols.forEach((col, i) => doc.text(values[i], col.x + 1, y));
+      doc.setDrawColor(226, 232, 240);
+      doc.line(margin, y + 2, pageWidth - margin, y + 2);
+      y += 7;
+    });
+    if (monthlyAttendance.rows.length === 0) {
+      doc.setFontSize(8);
+      doc.text("No attendance records found for this period.", margin, y);
+    }
+
     doc.save(`staff-performance-${appliedFrom}-to-${appliedTo}.pdf`);
   };
 
@@ -339,6 +373,10 @@ export default function StaffPerformanceReport({
         <div className="flex flex-wrap items-center gap-3">
           <div className="rounded-xl border border-indigo-100 bg-white px-4 py-2 font-bold"><span className="text-indigo-600">{totals.bills}</span> Bills</div>
           <div className="rounded-xl border border-indigo-100 bg-white px-4 py-2 font-bold"><span className="text-indigo-600">{presentDays}</span> Days Present</div>
+          <div className="rounded-xl border border-amber-100 bg-white px-4 py-2 font-bold"><span className="text-amber-600">{monthlyAttendance.lateDays}</span> Late Days</div>
+          <div className="rounded-xl border border-amber-100 bg-white px-4 py-2 font-bold"><span className="text-amber-600">{monthlyAttendance.totalLateMinutes}</span> Late Minutes</div>
+          <div className="rounded-xl border border-rose-100 bg-white px-4 py-2 font-bold"><span className="text-rose-600">{monthlyAttendance.earlyDays}</span> Early Logout Days</div>
+          <div className="rounded-xl border border-rose-100 bg-white px-4 py-2 font-bold"><span className="text-rose-600">{monthlyAttendance.totalEarlyMinutes}</span> Early Minutes</div>
         </div>
 
         <button type="button" onClick={downloadPdf} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-indigo-500/20">
@@ -352,6 +390,19 @@ export default function StaffPerformanceReport({
             <div className="rounded-xl border border-indigo-100 bg-white p-3 text-center"><b className="block text-2xl text-indigo-500">{workingDays}</b><span className="text-xs font-bold text-slate-500">WORKING DAYS</span></div>
             <div className="rounded-xl border border-indigo-100 bg-white p-3 text-center"><b className="block text-2xl text-rose-500">{Math.max(workingDays - presentDays, 0)}</b><span className="text-xs font-bold text-slate-500">ABSENT</span></div>
             <div className="rounded-xl border border-indigo-100 bg-white p-3 text-center"><b className="block text-2xl text-indigo-500">{attendancePercent}%</b><span className="text-xs font-bold text-slate-500">ATTENDANCE %</span></div>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-emerald-100 bg-white/80 p-5">
+          <h3 className="mb-3 font-black text-slate-700">Daily Attendance Details</h3>
+          <div className="overflow-x-auto rounded-xl border border-emerald-100">
+            <table className="w-full min-w-[720px] text-sm">
+              <thead className="bg-emerald-50"><tr>{["DATE","STAFF","LOGIN","LOGOUT","LATE (MIN)","EARLY LOGOUT (MIN)"].map(h=><th key={h} className="px-3 py-2 text-left text-xs font-black text-slate-500">{h}</th>)}</tr></thead>
+              <tbody>
+                {monthlyAttendance.rows.map((r, i) => { const k = dateKey(r.date || r.timestamp); return <tr key={r.id || `${r.staffName}-${k}-${i}`} className="border-t border-emerald-50"><td className="px-3 py-2">{k ? new Date(`${k}T00:00:00`).toLocaleDateString("en-GB") : "--"}</td><td className="px-3 py-2 font-semibold">{r.staffName}</td><td className="px-3 py-2">{r.loginTime || "--"}</td><td className="px-3 py-2">{r.logoutTime || "--"}</td><td className="px-3 py-2">{Math.max(0, Number(r.lateMinutes || 0))}</td><td className="px-3 py-2">{Math.max(0, Number(r.earlyLogoutMinutes || 0))}</td></tr>; })}
+                {monthlyAttendance.rows.length === 0 && <tr><td colSpan={6} className="px-3 py-5 text-center text-slate-400">No attendance records for this period.</td></tr>}
+              </tbody>
+            </table>
           </div>
         </div>
 
