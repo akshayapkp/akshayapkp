@@ -17,6 +17,10 @@ export default function TVAdvertisementUploadPage() {
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [duration, setDuration] = useState("10");
+  const [validity, setValidity] = useState("unlimited");
+  const [days, setDays] = useState("30");
+  const [expiryDate, setExpiryDate] = useState("");
+  const [expiryAction, setExpiryAction] = useState("delete");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [ready, setReady] = useState(false);
@@ -46,6 +50,8 @@ export default function TVAdvertisementUploadPage() {
   async function upload(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!file || !displayId) { setMessage("Poster ചിത്രം തിരഞ്ഞെടുക്കുക."); return; }
+    if (validity === "days" && (!Number.isInteger(Number(days)) || Number(days) < 1 || Number(days) > 3650)) { setMessage("കാലാവധി 1 മുതൽ 3650 ദിവസം വരെ നൽകുക."); return; }
+    if (validity === "date" && !expiryDate) { setMessage("Expiry date തിരഞ്ഞെടുക്കുക."); return; }
     setBusy(true); setMessage("Poster upload ചെയ്യുന്നു…");
     try {
       const form = new FormData();
@@ -53,6 +59,10 @@ export default function TVAdvertisementUploadPage() {
       form.set("displayId", displayId);
       form.set("title", title.trim() || file.name.replace(/\.[^.]+$/, ""));
       form.set("durationSeconds", duration);
+      form.set("validityType", validity);
+      form.set("days", days);
+      form.set("expiryDate", expiryDate);
+      form.set("expiryAction", expiryAction);
       form.set("file", file);
       const response = await fetch("/api/tv-admin", { method: "POST", body: form, credentials: "same-origin" });
       const result = await response.json();
@@ -89,6 +99,10 @@ export default function TVAdvertisementUploadPage() {
                 <input id="staff-tv-poster" type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={e=>{const selected=e.target.files?.[0]||null;setFile(selected);if(selected)setTitle(selected.name.replace(/\.[^.]+$/, ""));}}/>
               </label>
               <label className="block text-xs font-bold text-slate-500">TV-യിൽ കാണിക്കുന്ന സമയം<select className={field+" mt-2"} value={duration} onChange={e=>setDuration(e.target.value)}>{[5,8,10,12,15,20,30,45,60].map(v=><option key={v} value={v}>{v} seconds</option>)}</select></label>
+              <label className="block text-xs font-bold text-slate-500">Poster കാലാവധി<select className={field+" mt-2"} value={validity} onChange={e=>setValidity(e.target.value)}><option value="unlimited">Unlimited — കാലാവധി ഇല്ല</option><option value="days">Custom days — ദിവസങ്ങൾ തിരഞ്ഞെടുക്കുക</option><option value="date">Specific date — അവസാന തീയതി തിരഞ്ഞെടുക്കുക</option></select></label>
+              {validity === "days" && <label className="block text-xs font-bold text-slate-500">എത്ര ദിവസം കാണിക്കണം?<input type="number" min="1" max="3650" className={field+" mt-2"} value={days} onChange={e=>setDays(e.target.value)} /><span className="mt-1 block text-[11px] font-normal text-slate-400">1 മുതൽ 3650 ദിവസം വരെ നൽകാം.</span></label>}
+              {validity === "date" && <label className="block text-xs font-bold text-slate-500">അവസാന തീയതി (India time)<input type="date" min={new Date().toLocaleDateString("en-CA")} className={field+" mt-2"} value={expiryDate} onChange={e=>setExpiryDate(e.target.value)} /></label>}
+              {validity !== "unlimited" && <label className="block text-xs font-bold text-slate-500">കാലാവധി കഴിഞ്ഞാൽ എന്ത് ചെയ്യണം?<select className={field+" mt-2"} value={expiryAction} onChange={e=>setExpiryAction(e.target.value)}><option value="delete">TV-യിൽ നിന്ന് മാറ്റി 3 ദിവസത്തിന് ശേഷം Storage-ൽ നിന്നും Auto Delete</option><option value="hide">TV-യിൽ നിന്ന് മാത്രം മാറ്റുക (ഫയൽ സൂക്ഷിക്കുക)</option><option value="archive">Archive ചെയ്യുക (ഫയൽ സൂക്ഷിക്കുക)</option></select></label>}
               <button type="submit" disabled={busy || !file || !displayId} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-600 px-5 py-3.5 text-sm font-black text-white shadow-lg shadow-cyan-600/15 disabled:opacity-50"><UploadCloud size={17}/>{busy ? "Uploading…" : "Upload Poster"}</button>
             </form>
           )}
