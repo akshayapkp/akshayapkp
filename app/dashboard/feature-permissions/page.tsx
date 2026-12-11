@@ -173,6 +173,13 @@ const initialPermissions: PermissionItem[] = [
   staffAccess: false,
   onlineStaffAccess: false,
 },
+{
+  id: "24",
+  featureName: "TV Advertisement Management",
+  accountantAccess: false,
+  staffAccess: false,
+  onlineStaffAccess: false,
+},
 ];
 
 export default function FeaturePermissionsPage() {
