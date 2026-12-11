@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import { ShieldAlert, RefreshCw, Check, Settings2 } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
 
 interface PermissionItem {
   id: string;
@@ -179,88 +178,63 @@ const initialPermissions: PermissionItem[] = [
 export default function FeaturePermissionsPage() {
   const [permissions, setPermissions] = useState<PermissionItem[]>(initialPermissions);
 
-  // Permissions are stored centrally in Supabase so every computer/browser
-  // sees the same Staff/Accountant access settings.
+  // Permissions are read and saved through an admin-only server API.
+  // The service-role key never reaches the browser.
+  const persistPermissions = async (nextPermissions: PermissionItem[]) => {
+    const response = await fetch("/api/feature-permissions", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ permissions: nextPermissions }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(result.error || "Could not save feature permissions.");
+    }
+  };
+
   useEffect(() => {
     let cancelled = false;
 
     const loadPermissions = async () => {
       try {
-        const { data, error } = await supabase
-          .from("feature_permissions")
-          .select("permissions")
-          .eq("id", 1)
-          .maybeSingle();
-
-        if (error) throw error;
-
-        if (!cancelled && data?.permissions) {
-          const storedPermissions = Array.isArray(data.permissions)
-            ? (data.permissions as PermissionItem[])
-            : [];
-
-          // Keep existing saved permissions, while automatically adding any
-          // newly introduced features (such as Latest Billed Entry).
-          const savedPermissions = initialPermissions.map((defaultItem) => {
-            const existingItem = storedPermissions.find(
-              (item) =>
-                String(item.featureName || "").trim().toLowerCase() ===
-                defaultItem.featureName.trim().toLowerCase()
-            );
-            return existingItem
-              ? { ...defaultItem, ...existingItem, featureName: defaultItem.featureName }
-              : defaultItem;
-          });
-
-          setPermissions(savedPermissions);
-          localStorage.setItem(
-            "role_feature_permissions",
-            JSON.stringify(savedPermissions)
-          );
-
-          // Persist newly added feature definitions to Supabase without
-          // changing the user's existing access choices.
-          if (storedPermissions.length !== savedPermissions.length) {
-            await supabase
-              .from("feature_permissions")
-              .upsert(
-                {
-                  id: 1,
-                  permissions: savedPermissions,
-                  updated_at: new Date().toISOString(),
-                },
-                { onConflict: "id" }
-              );
-          }
-          return;
+        const response = await fetch("/api/feature-permissions", {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(result.error || "Could not load feature permissions.");
         }
 
-        // First-time setup: create the central permissions row.
-        const { error: insertError } = await supabase
-          .from("feature_permissions")
-          .upsert(
-            {
-              id: 1,
-              permissions: initialPermissions,
-              updated_at: new Date().toISOString(),
-            },
-            { onConflict: "id" }
-          );
+        const storedPermissions = Array.isArray(result.permissions)
+          ? (result.permissions as PermissionItem[])
+          : [];
 
-        if (insertError) throw insertError;
+        const savedPermissions = storedPermissions.length
+          ? initialPermissions.map((defaultItem) => {
+              const existingItem = storedPermissions.find(
+                (item) =>
+                  String(item.featureName || "").trim().toLowerCase() ===
+                  defaultItem.featureName.trim().toLowerCase()
+              );
+              return existingItem
+                ? { ...defaultItem, ...existingItem, featureName: defaultItem.featureName }
+                : defaultItem;
+            })
+          : initialPermissions;
 
-        if (!cancelled) {
-          setPermissions(initialPermissions);
-          localStorage.setItem(
-            "role_feature_permissions",
-            JSON.stringify(initialPermissions)
-          );
+        if (cancelled) return;
+        setPermissions(savedPermissions);
+        localStorage.setItem("role_feature_permissions", JSON.stringify(savedPermissions));
+
+        // Create the central row on first use and persist newly added features.
+        if (!storedPermissions.length || storedPermissions.length !== savedPermissions.length) {
+          await persistPermissions(savedPermissions);
         }
       } catch (error) {
         console.error("Error loading central feature permissions:", error);
-
-        // Keep the existing local cache as a fallback if Supabase is
-        // temporarily unavailable.
         if (!cancelled) {
           try {
             const cached = localStorage.getItem("role_feature_permissions");
@@ -273,7 +247,6 @@ export default function FeaturePermissionsPage() {
     };
 
     loadPermissions();
-
     return () => {
       cancelled = true;
     };
@@ -283,59 +256,36 @@ export default function FeaturePermissionsPage() {
     id: string,
     roleType: 'accountantAccess' | 'staffAccess' | 'onlineStaffAccess'
   ) => {
-    const updated = permissions.map((item) => {
-      if (item.id === id) {
-        return { ...item, [roleType]: !item[roleType] };
-      }
-      return item;
-    });
+    const previous = permissions;
+    const updated = permissions.map((item) =>
+      item.id === id ? { ...item, [roleType]: !item[roleType] } : item
+    );
 
-    // Update the UI immediately.
     setPermissions(updated);
     localStorage.setItem("role_feature_permissions", JSON.stringify(updated));
 
-    const { error } = await supabase
-      .from("feature_permissions")
-      .upsert(
-        {
-          id: 1,
-          permissions: updated,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "id" }
-      );
-
-    if (error) {
+    try {
+      await persistPermissions(updated);
+    } catch (error) {
       console.error("Error saving central feature permissions:", error);
-      alert(
-        "Permissions could not be saved to the central database. Please check your internet connection and Supabase permissions."
-      );
+      setPermissions(previous);
+      localStorage.setItem("role_feature_permissions", JSON.stringify(previous));
+      alert(error instanceof Error ? error.message : "Permissions could not be saved.");
     }
   };
 
   const handleReset = async () => {
+    const previous = permissions;
     setPermissions(initialPermissions);
-    localStorage.setItem(
-      "role_feature_permissions",
-      JSON.stringify(initialPermissions)
-    );
+    localStorage.setItem("role_feature_permissions", JSON.stringify(initialPermissions));
 
-    const { error } = await supabase
-      .from("feature_permissions")
-      .upsert(
-        {
-          id: 1,
-          permissions: initialPermissions,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "id" }
-      );
-
-    if (error) {
+    try {
+      await persistPermissions(initialPermissions);
+    } catch (error) {
       console.error("Error resetting central feature permissions:", error);
-      alert(
-        "Permissions reset locally, but the central database update failed."
-      );
+      setPermissions(previous);
+      localStorage.setItem("role_feature_permissions", JSON.stringify(previous));
+      alert(error instanceof Error ? error.message : "Permissions reset could not be saved.");
     }
   };
 
