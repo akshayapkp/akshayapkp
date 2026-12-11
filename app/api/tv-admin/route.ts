@@ -41,13 +41,15 @@ export async function GET(request: Request) {
   if (auth.response) return auth.response;
   try {
     const db = database();
-    const [{ data: displays, error: displayError }, { data: advertisements, error: adError }] = await Promise.all([
+    const [{ data: displays, error: displayError }, { data: advertisements, error: adError }, { data: displaySettings, error: settingsError }] = await Promise.all([
       db.from("tv_displays").select("id,display_name,is_active,last_seen_at,created_at").order("created_at", { ascending: false }),
       db.from("tv_advertisements").select("id,display_id,title,public_url,duration_seconds,status,validity_type,expires_at,expiry_action,created_at").order("sort_order").order("created_at", { ascending: false }),
+      db.from("tv_display_settings").select("display_id,settings"),
     ]);
     if (displayError) throw displayError;
     if (adError) throw adError;
-    return NextResponse.json({ displays: displays || [], advertisements: advertisements || [] }, { headers: { "Cache-Control": "no-store" } });
+    if (settingsError) throw settingsError;
+    return NextResponse.json({ displays: displays || [], advertisements: advertisements || [], displaySettings: displaySettings || [] }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("TV admin GET:", error);
     return NextResponse.json({ success: false, message: error instanceof Error ? error.message : "Could not load TV settings." }, { status: 500 });
@@ -79,6 +81,25 @@ export async function POST(request: Request) {
         const { error } = await db.from("tv_displays").update({ token_hash: hashToken(token), updated_at: new Date().toISOString() }).eq("id", id);
         if (error) throw error;
         return NextResponse.json({ success: true, token, url: new URL(request.url).origin + "/tv/" + token });
+      }
+      if (body.action === "update-settings") {
+        const displayId = String(body.displayId || "");
+        const incoming = body.settings && typeof body.settings === "object" ? body.settings : {};
+        const settings = {
+          transition: ["fade","none"].includes(incoming.transition) ? incoming.transition : "fade",
+          default_duration_seconds: Math.max(3, Math.min(600, Number(incoming.default_duration_seconds) || 10)),
+          refresh_seconds: Math.max(15, Math.min(300, Number(incoming.refresh_seconds) || 45)),
+          fit_mode: "blur-contain",
+          grace_period_days: Math.max(0, Math.min(30, Number(incoming.grace_period_days ?? 3))),
+        };
+        const { error } = await db.from("tv_display_settings").upsert({ display_id: displayId, settings, updated_at: new Date().toISOString() }, { onConflict: "display_id" });
+        if (error) throw error;
+        return NextResponse.json({ success: true, settings });
+      }
+      if (body.action === "set-display-active") {
+        const { error } = await db.from("tv_displays").update({ is_active: Boolean(body.isActive), updated_at: new Date().toISOString() }).eq("id", String(body.displayId || ""));
+        if (error) throw error;
+        return NextResponse.json({ success: true });
       }
       if (body.action === "update-ad") {
         const id = String(body.id || "");
