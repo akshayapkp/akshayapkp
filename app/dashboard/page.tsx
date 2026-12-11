@@ -2245,8 +2245,8 @@ setServiceDirectory(filteredWithUrls);
           </section>
         </div>
       )}
-      {showUpdateBubble && (
-        <div className="premium-enter fixed bottom-6 right-6 z-[9999] w-[18rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[22px] border border-white/70 bg-white/95 shadow-[0_24px_60px_rgba(15,23,42,0.28)] backdrop-blur-xl">
+      {showUpdateBubble && typeof document !== "undefined" && createPortal((
+        <div role="dialog" aria-label="New update available" className="premium-enter pointer-events-auto fixed bottom-6 right-6 z-[2147483000] w-[18rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[22px] border border-white/70 bg-white/95 shadow-[0_24px_60px_rgba(15,23,42,0.32)] backdrop-blur-xl">
           <div className="flex items-center gap-3 bg-gradient-to-br from-indigo-600 via-teal-600 to-amber-500 px-4 py-4 text-white">
             <div className="premium-tilt flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25">
               <Rocket size={18} />
@@ -2281,7 +2281,7 @@ setServiceDirectory(filteredWithUrls);
             </button>
           </div>
         </div>
-      )}
+      ), document.body)}
 
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
         <div className="absolute -left-24 -top-24 h-80 w-80 rounded-full bg-indigo-500/10 blur-3xl" />
@@ -2568,7 +2568,7 @@ setServiceDirectory(filteredWithUrls);
                     />
                     <div className="relative flex items-start justify-between">
                       <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20 backdrop-blur-sm">
-                        <ToolIcon size={18} />
+                        <ToolIcon size={18} className="text-white opacity-100 drop-shadow-[0_1px_2px_rgba(15,23,42,0.35)]" stroke="currentColor" strokeWidth={2.25} />
                       </span>
                       {isCustomizing ? (
                         <GripHorizontal size={20} className="text-white/80" />
