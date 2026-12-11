@@ -62,11 +62,8 @@ grant all on public.tv_display_settings to service_role;
 grant all on public.tv_advertisements to service_role;
 
 -- TV clients can only retrieve the active playlist using a high-entropy display token.
-create schema if not exists private;
-grant usage on schema private to service_role;
-
-drop function if exists public.get_tv_playlist(text);
-create or replace function private.get_tv_playlist(p_token text)
+drop function if exists private.get_tv_playlist(text);
+create or replace function public.get_tv_playlist(p_token text)
 returns jsonb
 language plpgsql
 security definer
@@ -120,8 +117,8 @@ begin
 end;
 $$;
 
-revoke all on function private.get_tv_playlist(text) from public, anon, authenticated;
-grant execute on function private.get_tv_playlist(text) to service_role;
+revoke all on function public.get_tv_playlist(text) from public, anon, authenticated;
+grant execute on function public.get_tv_playlist(text) to service_role;
 
 -- Marks expired ads so they disappear from the TV immediately.
 -- Actual Storage object deletion is performed by the protected Vercel Cron API
