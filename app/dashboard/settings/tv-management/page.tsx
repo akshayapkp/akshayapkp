@@ -85,7 +85,7 @@ export default function TVManagementSettingsPage() {
       const form = new FormData();
       form.set("action", "upload-ad");
       form.set("displayId", activeDisplay.id);
-      form.set("title", title.trim() || file.name.replace(/\\.[^.]+$/, ""));
+      form.set("title", title.trim() || file.name.replace(/\.[^.]+$/, ""));
       form.set("durationSeconds", duration);
       form.set("validityType", validity);
       form.set("days", days);
@@ -209,7 +209,7 @@ export default function TVManagementSettingsPage() {
               {validity==="days" && <label className="block"><span className="mb-2 block text-xs font-bold text-slate-500">Valid for how many days?</span><input type="number" min="1" max="3650" className={inputClass} value={days} onChange={e=>setDays(e.target.value)}/><p className="mt-1 text-[11px] text-slate-400">20, 30, 60, 90 days or any custom duration.</p></label>}
               {validity==="date" && <label className="block"><span className="mb-2 block text-xs font-bold text-slate-500">Expiry date (India time)</span><input type="date" min={new Date().toISOString().slice(0,10)} className={inputClass} value={expiryDate} onChange={e=>setExpiryDate(e.target.value)}/></label>}
               {validity!=="unlimited" && <label className="block"><span className="mb-2 block text-xs font-bold text-slate-500">After expiry</span><select className={inputClass} value={expiryAction} onChange={e=>setExpiryAction(e.target.value)}><option value="delete">Remove from TV and auto-delete after 3-day recovery period</option><option value="hide">Remove from TV only (keep file)</option><option value="archive">Archive poster (keep file)</option></select></label>}
-              <label className="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-cyan-200 bg-cyan-50/40 p-5"><ImagePlus size={20} className="text-cyan-700"/><span className="min-w-0 flex-1"><b className="block text-sm text-slate-800">{file?.name || "Choose poster image"}</b><small className="text-xs text-slate-500">JPG, PNG, WebP · maximum 12 MB</small></span><input id="tv-poster-file" type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={e=>{ const selected=e.target.files?.[0] || null; setFile(selected); if(selected) setTitle(selected.name.replace(/\\.[^.]+$/, "")); }}/></label>
+              <label className="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-cyan-200 bg-cyan-50/40 p-5"><ImagePlus size={20} className="text-cyan-700"/><span className="min-w-0 flex-1"><b className="block text-sm text-slate-800">{file?.name || "Choose poster image"}</b><small className="text-xs text-slate-500">JPG, PNG, WebP · maximum 12 MB</small></span><input id="tv-poster-file" type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={e=>{ const selected=e.target.files?.[0] || null; setFile(selected); if(selected) setTitle(selected.name.replace(/\.[^.]+$/, "")); }}/></label>
               <button type="submit" disabled={busy || !activeDisplay} className={buttonClass}><UploadCloud size={16}/> Upload Poster</button>
             </form>
           </section>
