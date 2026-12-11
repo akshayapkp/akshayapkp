@@ -1,74 +1,95 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-// Public repository release discovery. The deployed SHA is the baseline;
-// commits added to the same deployed branch are shown as pending updates.
-export async function GET() {
-  const deployedSha = process.env.VERCEL_GIT_COMMIT_SHA || "";
-  const branch = process.env.VERCEL_GIT_COMMIT_REF || "";
+const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
+const SHA_PATTERN = /^[a-f0-9]{40}$/i;
 
-  if (!deployedSha || !branch) {
+type CommitNote = {
+  sha: string;
+  message: string;
+  date: string | null;
+};
+
+function commitNote(item: any): CommitNote | null {
+  const sha = String(item?.sha || "").slice(0, 40);
+  const message = String(item?.commit?.message || "Akshaya PKP update")
+    .split("\n")[0]
+    .trim()
+    .slice(0, 180);
+  if (!SHA_PATTERN.test(sha) || !message) return null;
+  return {
+    sha,
+    message,
+    date: item?.commit?.committer?.date || item?.commit?.author?.date || null,
+  };
+}
+
+async function githubJson(url: string) {
+  const response = await fetch(url, {
+    headers: {
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+    },
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new Error("GitHub release lookup failed");
+  return response.json();
+}
+
+export async function GET(request: NextRequest) {
+  const deployedSha = process.env.VERCEL_GIT_COMMIT_SHA || "";
+  if (!SHA_PATTERN.test(deployedSha)) {
     return NextResponse.json(
       { success: false, reason: "deployment_metadata_unavailable" },
-      { headers: { "Cache-Control": "no-store, max-age=0" } }
+      { status: 503, headers: NO_STORE }
     );
   }
 
   try {
-    const compareUrl = new URL(
-      `https://api.github.com/repos/akshayapkp/akshayapkp/compare/${encodeURIComponent(deployedSha)}...${encodeURIComponent(branch)}`
-    );
-    const response = await fetch(compareUrl, {
-      headers: {
-        Accept: "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-      },
-      cache: "no-store",
-      signal: AbortSignal.timeout(8000),
-    });
+    const since = request.nextUrl.searchParams.get("since") || "";
+    let updates: CommitNote[] = [];
 
-    if (!response.ok) {
-      return NextResponse.json(
-        { success: false, reason: "release_check_unavailable" },
-        { headers: { "Cache-Control": "no-store, max-age=0" } }
+    // Compare the currently deployed commit against the last version this
+    // browser explicitly accepted, not against the moving branch head.
+    if (SHA_PATTERN.test(since) && since !== deployedSha) {
+      const comparison = await githubJson(
+        `https://api.github.com/repos/akshayapkp/akshayapkp/compare/${since}...${deployedSha}`
       );
+      updates = (Array.isArray(comparison.commits) ? comparison.commits : [])
+        .map(commitNote)
+        .filter((item: CommitNote | null): item is CommitNote => Boolean(item))
+        .slice(-12)
+        .reverse();
+    } else if (!SHA_PATTERN.test(since)) {
+      // First visit (or an older version marker): show the deployed release's
+      // own commit message so the initial update notice is not silently skipped.
+      const deployedCommit = await githubJson(
+        `https://api.github.com/repos/akshayapkp/akshayapkp/commits/${deployedSha}`
+      );
+      const note = commitNote(deployedCommit);
+      if (note) updates = [note];
     }
 
-    const comparison = await response.json();
-    const commits = Array.isArray(comparison.commits) ? comparison.commits : [];
-    const updates = commits
-      .map((item: any) => ({
-        sha: String(item.sha || "").slice(0, 40),
-        message: String(item.commit?.message || "Website update")
-          .split("\\n")[0]
-          .trim()
-          .slice(0, 180),
-        date: item.commit?.committer?.date || item.commit?.author?.date || null,
-      }))
-      .filter((item: any) => item.sha && item.message)
-      .slice(-12)
-      .reverse();
-
-    const latestSha = String(comparison.head_commit?.id || comparison.merge_base_commit?.sha || deployedSha);
-    const hasUpdate = comparison.status === "ahead" && latestSha !== deployedSha;
+    const hasUpdate = deployedSha !== since && updates.length > 0;
 
     return NextResponse.json(
       {
         success: true,
         hasUpdate,
         deployedSha,
-        latestSha,
-        version: latestSha.slice(0, 7),
+        latestSha: deployedSha,
+        version: deployedSha.slice(0, 7),
         updates,
       },
-      { headers: { "Cache-Control": "no-store, max-age=0" } }
+      { headers: NO_STORE }
     );
   } catch {
     return NextResponse.json(
       { success: false, reason: "release_check_failed" },
-      { headers: { "Cache-Control": "no-store, max-age=0" } }
+      { status: 503, headers: NO_STORE }
     );
   }
 }
