@@ -14,7 +14,7 @@ type Contact = {
 };
 
 const DISTRICTS = ["Thiruvananthapuram","Kollam","Pathanamthitta","Alappuzha","Kottayam","Idukki","Ernakulam","Thrissur","Palakkad","Malappuram","Kozhikode","Wayanad","Kannur","Kasaragod"];
-const CATEGORIES = ["Police Station","Village Office","Taluk / Revenue Office","RDO Office","Akshaya Centre","Government Office","Panchayat / Municipality","Health / Medical","Emergency","Other"];
+const CATEGORIES = ["Police Station","Police Control Room","Village Office","Taluk / Revenue Office","RDO Office","Collectorate / District Office","Akshaya Centre","Civil Supplies Office","Taluk Supply Office","Panchayat / Municipality","District Panchayat","Government Office","Government Hospital","PHC / CHC","Fire & Rescue","Health / Medical","Emergency","Other"];
 
 export default function SmartContactsPage() {
   const [contacts, setContacts] = useState<Contact[]>([]);
