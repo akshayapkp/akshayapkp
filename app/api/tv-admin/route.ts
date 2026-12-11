@@ -73,7 +73,7 @@ export async function POST(request: Request) {
         const { error: settingsError } = await db.from("tv_display_settings").insert({ display_id: display.id });
         if (settingsError) throw settingsError;
         const origin = new URL(request.url).origin;
-        return NextResponse.json({ success: true, display, token, url: origin + "/tv/" + token });
+        return NextResponse.json({ success: true, display, url: origin + "/tv" });
       }
       if (body.action === "rotate-token") {
         const id = String(body.displayId || "");
