@@ -94,6 +94,31 @@ export default function TVManagementSettingsPage() {
     finally { setBusy(false); }
   }
 
+  async function rotateDisplayToken() {
+    if (!activeDisplay) return;
+    if (!window.confirm("പഴയ TV link ഇനി പ്രവർത്തിക്കില്ല. പുതിയ QR/link സൃഷ്ടിക്കണോ?")) return;
+    setBusy(true);
+    try {
+      const response = await fetch("/api/tv-admin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "rotate-token", displayId: activeDisplay.id }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || "Could not rotate TV link.");
+      setDisplayToken(result.token); setDisplayUrl(result.url);
+      setMessage("പുതിയ TV link തയ്യാറായി. TV-യിൽ പഴയ link മാറ്റി പുതിയ link തുറക്കുക.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not rotate TV link."); }
+    finally { setBusy(false); }
+  }
+
+  async function setDisplayActive(isActive: boolean) {
+    if (!activeDisplay) return;
+    setBusy(true);
+    try {
+      const response = await fetch("/api/tv-admin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "set-display-active", displayId: activeDisplay.id, isActive }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || "TV status update failed.");
+      await load();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "TV status update failed."); }
+    finally { setBusy(false); }
+  }
   async function saveDisplaySettings() {
     if (!activeDisplay) return;
     setBusy(true);
@@ -148,7 +173,7 @@ export default function TVManagementSettingsPage() {
           <section className="rounded-3xl border border-white bg-white/85 p-5 shadow-xl shadow-slate-200/50 backdrop-blur-xl sm:p-7">
             <div className="flex items-center gap-3"><div className="rounded-2xl bg-indigo-50 p-3 text-indigo-700"><MonitorPlay size={22}/></div><div><h2 className="text-lg font-black text-slate-900">TV Display Pairing</h2><p className="text-xs text-slate-500">Create a private link for your office TV</p></div></div>
             <div className="mt-5 flex gap-2"><input className={inputClass} value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Display name"/><button onClick={()=>void createDisplay()} disabled={busy} className={buttonClass}><Plus size={16}/> Create</button></div>
-            {activeDisplay && <div className="mt-5 rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4"><div className="flex items-center gap-2 text-sm font-black text-emerald-800"><ShieldCheck size={17}/> {activeDisplay.display_name}</div><p className="mt-1 text-xs text-emerald-700">Status: {activeDisplay.is_active ? "Active" : "Disabled"} · Last connected: {activeDisplay.last_seen_at ? new Date(activeDisplay.last_seen_at).toLocaleString("en-IN") : "Not connected yet"}</p></div>}
+            {activeDisplay && <div className="mt-5 rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4"><div className="flex items-center gap-2 text-sm font-black text-emerald-800"><ShieldCheck size={17}/> {activeDisplay.display_name}</div><p className="mt-1 text-xs text-emerald-700">Status: {activeDisplay.is_active ? "Active" : "Disabled"} · Last connected: {activeDisplay.last_seen_at ? new Date(activeDisplay.last_seen_at).toLocaleString("en-IN") : "Not connected yet"}</p><div className="mt-3 flex flex-wrap gap-2"><button disabled={busy} onClick={()=>void setDisplayActive(!activeDisplay.is_active)} className="rounded-lg border border-emerald-200 bg-white px-3 py-2 text-[11px] font-bold text-emerald-800">{activeDisplay.is_active ? "Disable TV" : "Enable TV"}</button><button disabled={busy} onClick={()=>void rotateDisplayToken()} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] font-bold text-slate-700">Generate new QR / Link</button></div></div>}
             {displayToken && displayUrl && <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 text-center"><div className="mx-auto w-fit rounded-xl bg-white p-3"><QRCodeSVG value={displayUrl} size={180} level="H" includeMargin/></div><p className="mt-3 text-xs font-bold text-slate-600">TV browser-ൽ QR scan ചെയ്യുക അല്ലെങ്കിൽ link തുറക്കുക</p><div className="mt-3 break-all rounded-xl bg-slate-50 p-3 text-left text-xs text-slate-600">{displayUrl}</div><button onClick={()=>void navigator.clipboard.writeText(displayUrl)} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white"><Copy size={14}/> Copy TV Link</button><p className="mt-2 text-[10px] text-amber-700">ഈ pairing token രഹസ്യമായി സൂക്ഷിക്കുക. നഷ്ടപ്പെട്ടാൽ പുതിയ token generate ചെയ്യുക.</p></div>}
             <div className="mt-5"><label className="mb-2 block text-xs font-black uppercase tracking-wider text-slate-500">Select TV display</label><select className={inputClass} value={activeDisplay?.id || ""} onChange={e=>setDisplayId(e.target.value)}><option value="">No display created</option>{overview.displays.map(d=><option key={d.id} value={d.id}>{d.display_name}</option>)}</select></div>
             {activeDisplay && <div className="mt-5 border-t border-slate-100 pt-5">
