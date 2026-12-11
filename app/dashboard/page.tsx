@@ -2160,7 +2160,7 @@ setServiceDirectory(filteredWithUrls);
       }
       const localBills = JSON.parse(localStorage.getItem('smart_akshaya_bills') || '[]');
       if (Array.isArray(localBills)) {
-        const updatedLocalBills = localBills.map((item: any) => todayCreditIds.has(identity(item)) ? { ...item, creditVerified: true, creditVerifiedAt: verifiedAt, creditVerifiedBy: currentUser.username } : item);
+        const updatedLocalBills = localBills.map((item: any) => creditIdsToVerify.has(identity(item)) ? { ...item, creditVerified: true, creditVerifiedAt: verifiedAt, creditVerifiedBy: currentUser.username } : item);
         localStorage.setItem('smart_akshaya_bills', JSON.stringify(updatedLocalBills));
       }
       setPendingCreditBills((items) => items.map((item: any) => ({ ...item, creditVerified: true, creditVerifiedAt: verifiedAt, creditVerifiedBy: currentUser.username })));
