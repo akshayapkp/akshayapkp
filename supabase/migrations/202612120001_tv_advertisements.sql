@@ -164,7 +164,5 @@ on conflict (id) do update set
   file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
 
-drop policy if exists "TV advertisement images are publicly readable" on storage.objects;
-create policy "TV advertisement images are publicly readable"
-on storage.objects for select to public
-using (bucket_id = 'tv-advertisements');
+-- Public buckets serve known object URLs without a broad object-list policy.
+-- Upload and delete remain server-only through the service-role API.
