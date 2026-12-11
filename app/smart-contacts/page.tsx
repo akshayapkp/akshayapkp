@@ -9,7 +9,7 @@ type Contact = {
   id: string; name: string; name_ml: string | null; category: string; district: string;
   taluk: string | null; local_body: string | null; address: string | null;
   phone_numbers: string[]; whatsapp: string | null; keywords: string[] | null;
-  source_url: string | null; verified: boolean; last_verified_at: string | null;
+  source_url: string | null; location_url: string | null; verified: boolean; last_verified_at: string | null;
 };
 
 const DISTRICTS = ["All Districts","Thiruvananthapuram","Kollam","Pathanamthitta","Alappuzha","Kottayam","Idukki","Ernakulam","Thrissur","Palakkad","Malappuram","Kozhikode","Wayanad","Kannur","Kasaragod"];
@@ -58,6 +58,7 @@ export default function SmartContactsPage() {
     catch { setCopied("Copy not available"); }
   }
   const digits = (value: string) => value.replace(/[^0-9+]/g,"");
+  const mapLink = (c: Contact) => c.location_url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([c.name,c.address,c.local_body,c.taluk,c.district,"Kerala"].filter(Boolean).join(", "))}`;
 
   return <main className="min-h-screen bg-[#f4f8ff] px-3 py-5 text-slate-800 dark:bg-[#071225] dark:text-slate-100 sm:px-6">
     <div className="mx-auto max-w-6xl">
@@ -81,7 +82,8 @@ export default function SmartContactsPage() {
         <div className="grid gap-3 md:grid-cols-2">{filtered.map(c=><article key={c.id} className="rounded-2xl border border-white/80 bg-white p-4 shadow-[0_8px_28px_rgba(31,64,120,.07)] dark:border-white/10 dark:bg-white/[.06]">
           <div className="flex items-start justify-between gap-3"><div><span className="rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 dark:bg-indigo-400/10 dark:text-indigo-200">{c.category}</span><h2 className="mt-2 text-lg font-extrabold">{c.name}</h2>{c.name_ml&&<p className="text-sm text-slate-500">{c.name_ml}</p>}</div><button onClick={()=>toggleFavorite(c.id)} aria-label="Toggle favourite" className="rounded-xl p-2 text-amber-500 hover:bg-amber-50"><Star size={19} fill={favorites.includes(c.id)?"currentColor":"none"}/></button></div>
           <p className="mt-2 text-xs text-slate-500">{[c.taluk,c.district,c.local_body].filter(Boolean).join(" • ")}</p>{c.address&&<p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{c.address}</p>}
-          <div className="mt-3 space-y-2">{(c.phone_numbers||[]).map((n,i)=><div key={i} className="flex flex-wrap items-center gap-2"><a href={`tel:${digits(n)}`} className="mr-auto inline-flex items-center gap-2 font-bold text-slate-800 dark:text-white"><Phone size={15}/>{n}</a><button onClick={()=>copyNumber(n)} className="rounded-lg bg-slate-100 p-2 text-slate-600 dark:bg-white/10 dark:text-slate-200" title="Copy"><Copy size={15}/></button><a href={`tel:${digits(n)}`} className="rounded-lg bg-emerald-600 p-2 text-white" title="Call"><Phone size={15}/></a></div>)}</div>
+          <div className="mt-3 space-y-2">{(c.phone_numbers||[]).map((n,i)=><div key={i} className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-2 dark:bg-white/[.04]"><span className="mr-auto min-w-[115px] font-bold text-slate-800 dark:text-white">{n}</span><a href={`tel:${digits(n)}`} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white" aria-label={`Call ${n}`}><Phone size={14}/> Call</a><button onClick={()=>copyNumber(n)} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-200 px-3 py-2 text-xs font-bold text-slate-700 dark:bg-white/10 dark:text-slate-100" title="Copy number"><Copy size={14}/> Copy</button></div>)}</div>
+          <div className="mt-3 flex flex-wrap gap-2"><a href={mapLink(c)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 dark:bg-indigo-400/10 dark:text-indigo-200"><MapPin size={15}/> Location / Maps</a></div>
           {c.whatsapp&&<a href={`https://wa.me/${digits(c.whatsapp)}`} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"><MessageCircle size={15}/> WhatsApp</a>}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] dark:border-white/10">{c.verified?<span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-300"><ShieldCheck size={14}/> Verified {c.last_verified_at?new Date(c.last_verified_at).toLocaleDateString("en-IN"):""}</span>:<span className="font-semibold text-amber-700 dark:text-amber-300">Not verified — confirm before use</span>}{c.source_url&&<a href={c.source_url} target="_blank" rel="noreferrer" className="text-indigo-600 underline dark:text-indigo-300">Source</a>}</div>
         </article>)}</div>}
