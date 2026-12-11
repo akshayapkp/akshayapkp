@@ -79,7 +79,7 @@ begin
 
   select * into v_display
   from public.tv_displays
-  where token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex')
+  where token_hash = encode(digest(p_token, 'sha256'), 'hex')
     and is_active = true
   limit 1;
 
