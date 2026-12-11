@@ -69,6 +69,7 @@ export default function TVDisplayPage() {
 
   return (
     <main className="relative h-[100dvh] w-screen overflow-hidden bg-black text-white" onDoubleClick={enterFullscreen}>
+      <style jsx global>{`@keyframes tvSlideFade { from { opacity: .15; } to { opacity: 1; } } .tv-slide-fade { animation: tvSlideFade .65s ease-out both; }`}</style>
       <div className="absolute inset-0">
         <img src={current.image_url} alt="" className="h-full w-full scale-110 object-cover opacity-70 blur-3xl" />
         <div className="absolute inset-0 bg-black/25" />
@@ -78,7 +79,7 @@ export default function TVDisplayPage() {
           key={current.id}
           src={current.image_url}
           alt={current.title}
-          className="relative z-10 max-h-full max-w-full object-contain"
+          className={"relative z-10 max-h-full max-w-full object-contain " + (playlist?.settings?.transition === "fade" ? "tv-slide-fade" : "")}
           style={{ width: "100%", height: "100%" }}
           draggable={false}
         />
