@@ -1,0 +1,161 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { createHash, randomBytes } from "node:crypto";
+import { getResumeSession } from "@/lib/resume-auth";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+const BUCKET = "tv-advertisements";
+const MAX_BYTES = 12 * 1024 * 1024;
+
+function database() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) throw new Error("TV Advertisement server is not configured. Add SUPABASE_SERVICE_ROLE_KEY in Vercel.");
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+function hashToken(token: string) { return createHash("sha256").update(token).digest("hex"); }
+function expiryFor(type: string, days: string, date: string): string | null {
+  if (type === "unlimited") return null;
+  if (type === "days") {
+    const count = Number(days);
+    if (!Number.isInteger(count) || count < 1 || count > 3650) throw new Error("Validity days must be between 1 and 3650.");
+    return new Date(Date.now() + count * 86400000).toISOString();
+  }
+  if (type === "date") {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Please choose a valid expiry date.");
+    // The selected date remains valid through 11:59:59 PM in India (UTC+05:30).
+    return new Date(Date.parse(date + "T18:29:59.999Z")).toISOString();
+  }
+  throw new Error("Invalid validity option.");
+}
+async function requireAdmin() {
+  const session = await getResumeSession();
+  if (!session) return { session: null, response: NextResponse.json({ success: false, message: "Please sign in again." }, { status: 401 }) };
+  if (session.role.toLowerCase() !== "admin") return { session, response: NextResponse.json({ success: false, message: "Admin access required." }, { status: 403 }) };
+  return { session, response: null };
+}
+
+export async function GET(request: Request) {
+  const auth = await requireAdmin();
+  if (auth.response) return auth.response;
+  try {
+    const db = database();
+    const [{ data: displays, error: displayError }, { data: advertisements, error: adError }] = await Promise.all([
+      db.from("tv_displays").select("id,display_name,is_active,last_seen_at,created_at").order("created_at", { ascending: false }),
+      db.from("tv_advertisements").select("id,display_id,title,public_url,duration_seconds,status,validity_type,expires_at,expiry_action,created_at").order("sort_order").order("created_at", { ascending: false }),
+    ]);
+    if (displayError) throw displayError;
+    if (adError) throw adError;
+    return NextResponse.json({ displays: displays || [], advertisements: advertisements || [] }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    console.error("TV admin GET:", error);
+    return NextResponse.json({ success: false, message: error instanceof Error ? error.message : "Could not load TV settings." }, { status: 500 });
+  }
+}
+
+export async function POST(request: Request) {
+  const auth = await requireAdmin();
+  if (auth.response) return auth.response;
+  try {
+    const db = database();
+    const contentType = request.headers.get("content-type") || "";
+    if (contentType.includes("application/json")) {
+      const body = await request.json();
+      if (body.action === "create-display") {
+        const displayName = String(body.displayName || "Akshaya PKP TV").trim().slice(0, 100);
+        if (!displayName) return NextResponse.json({ success: false, message: "TV name is required." }, { status: 400 });
+        const token = randomBytes(32).toString("base64url");
+        const { data: display, error } = await db.from("tv_displays").insert({ display_name: displayName, token_hash: hashToken(token) }).select("id,display_name,is_active,last_seen_at").single();
+        if (error) throw error;
+        const { error: settingsError } = await db.from("tv_display_settings").insert({ display_id: display.id });
+        if (settingsError) throw settingsError;
+        const origin = new URL(request.url).origin;
+        return NextResponse.json({ success: true, display, token, url: origin + "/tv/" + token });
+      }
+      if (body.action === "rotate-token") {
+        const id = String(body.displayId || "");
+        const token = randomBytes(32).toString("base64url");
+        const { error } = await db.from("tv_displays").update({ token_hash: hashToken(token), updated_at: new Date().toISOString() }).eq("id", id);
+        if (error) throw error;
+        return NextResponse.json({ success: true, token, url: new URL(request.url).origin + "/tv/" + token });
+      }
+      if (body.action === "update-ad") {
+        const id = String(body.id || "");
+        const patch: Record<string, unknown> = {};
+        if (body.status && ["active","paused","hidden","archived"].includes(body.status)) patch.status = body.status;
+        if (body.durationSeconds !== undefined) {
+          const seconds = Number(body.durationSeconds);
+          if (!Number.isInteger(seconds) || seconds < 3 || seconds > 600) throw new Error("Slide duration must be 3–600 seconds.");
+          patch.duration_seconds = seconds;
+        }
+        patch.updated_at = new Date().toISOString();
+        const { error } = await db.from("tv_advertisements").update(patch).eq("id", id);
+        if (error) throw error;
+        return NextResponse.json({ success: true });
+      }
+      return NextResponse.json({ success: false, message: "Unsupported TV action." }, { status: 400 });
+    }
+
+    const form = await request.formData();
+    if (form.get("action") !== "upload-ad") return NextResponse.json({ success: false, message: "Unsupported upload action." }, { status: 400 });
+    const displayId = String(form.get("displayId") || "");
+    const title = String(form.get("title") || "").trim().slice(0, 180);
+    const file = form.get("file");
+    if (!displayId || !title || !(file instanceof File)) return NextResponse.json({ success: false, message: "TV display, title and image are required." }, { status: 400 });
+    if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > MAX_BYTES || file.size < 1) {
+      return NextResponse.json({ success: false, message: "Use JPG, PNG or WebP images up to 12 MB." }, { status: 400 });
+    }
+    const durationSeconds = Number(form.get("durationSeconds") || 10);
+    if (!Number.isInteger(durationSeconds) || durationSeconds < 3 || durationSeconds > 600) throw new Error("Slide duration must be 3–600 seconds.");
+    const validityType = String(form.get("validityType") || "unlimited");
+    const expiresAt = expiryFor(validityType, String(form.get("days") || ""), String(form.get("expiryDate") || ""));
+    const expiryAction = String(form.get("expiryAction") || "delete");
+    if (!["delete","hide","archive"].includes(expiryAction)) throw new Error("Invalid expiry action.");
+    const { data: display, error: displayError } = await db.from("tv_displays").select("id").eq("id", displayId).maybeSingle();
+    if (displayError || !display) throw new Error("Selected TV display was not found.");
+    const id = randomBytes(16).toString("hex");
+    const path = "originals/" + displayId + "/" + id + "." + (file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg");
+    const bytes = Buffer.from(await file.arrayBuffer());
+    const { error: uploadError } = await db.storage.from(BUCKET).upload(path, bytes, { contentType: file.type, cacheControl: "31536000", upsert: false });
+    if (uploadError) throw uploadError;
+    const { data: publicData } = db.storage.from(BUCKET).getPublicUrl(path);
+    const { error: insertError } = await db.from("tv_advertisements").insert({
+      display_id: displayId, title, original_path: path, display_path: path,
+      public_url: publicData.publicUrl, duration_seconds: durationSeconds,
+      validity_type: validityType, expires_at: expiresAt, expiry_action: expiryAction,
+      grace_period_days: 3, status: "active",
+    });
+    if (insertError) {
+      await db.storage.from(BUCKET).remove([path]);
+      throw insertError;
+    }
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("TV admin POST:", error);
+    return NextResponse.json({ success: false, message: error instanceof Error ? error.message : "TV action failed." }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  const auth = await requireAdmin();
+  if (auth.response) return auth.response;
+  try {
+    const body = await request.json();
+    const db = database();
+    const { data: ad, error } = await db.from("tv_advertisements").select("id,original_path,display_path").eq("id", String(body.id || "")).maybeSingle();
+    if (error) throw error;
+    if (!ad) return NextResponse.json({ success: false, message: "Poster not found." }, { status: 404 });
+    const paths = Array.from(new Set([ad.original_path, ad.display_path].filter(Boolean)));
+    if (paths.length) {
+      const { error: storageError } = await db.storage.from(BUCKET).remove(paths);
+      if (storageError) throw storageError;
+    }
+    const { error: deleteError } = await db.from("tv_advertisements").delete().eq("id", ad.id);
+    if (deleteError) throw deleteError;
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("TV admin DELETE:", error);
+    return NextResponse.json({ success: false, message: error instanceof Error ? error.message : "Poster delete failed." }, { status: 500 });
+  }
+}

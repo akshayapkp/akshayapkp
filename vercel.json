@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/tv-expiry",
+      "schedule": "30 0 * * *"
+    }
+  ]
+}
