@@ -407,7 +407,7 @@ export default function StaffPerformanceReport({
         </div>
 
         <div className="rounded-2xl border border-indigo-100 bg-white/80 p-5">
-          <h3 className="mb-3 font-black text-slate-700">{monthLabel}</h3>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h3 className="font-black text-slate-700">{monthLabel}</h3><div className="flex flex-wrap gap-3 text-xs font-bold"><span className="inline-flex items-center gap-1.5"><i className="h-3 w-3 rounded-sm bg-emerald-200"/> Present</span><span className="inline-flex items-center gap-1.5"><i className="h-3 w-3 rounded-sm bg-rose-200"/> Absent</span><span className="inline-flex items-center gap-1.5"><i className="h-3 w-3 rounded-sm border border-slate-200 bg-white"/> Sunday / Future / Outside range</span></div></div>
           <div className="overflow-hidden rounded-xl border border-indigo-100">
             <div className="grid grid-cols-7 bg-indigo-50 text-center text-xs font-black text-slate-500">{["SUN","MON","TUE","WED","THU","FRI","SAT"].map(x=><div key={x} className="p-2">{x}</div>)}</div>
             <div className="grid grid-cols-7">
@@ -415,7 +415,20 @@ export default function StaffPerformanceReport({
                 const d=new Date(`${appliedFrom}T00:00:00`); const first=new Date(d.getFullYear(),d.getMonth(),1); const days=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
                 const cells: React.ReactNode[] = [];
                 for(let i=0;i<first.getDay();i++) cells.push(<div key={`e${i}`} className="min-h-10 border-t border-indigo-50 bg-slate-50/50"/>);
-                for(let n=1;n<=days;n++){const k=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(n).padStart(2,"0")}`; const has=daily.some(([dk])=>dk===k); cells.push(<div key={k} className={`min-h-10 border-t border-indigo-50 p-2 text-xs font-bold ${has?"bg-amber-100":"bg-white"}`}>{n}</div>);}
+                for(let n=1;n<=days;n++){
+                  const k=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(n).padStart(2,"0")}`;
+                  const dayDate = new Date(`${k}T00:00:00`);
+                  const isInRange = k >= appliedFrom && k <= appliedTo;
+                  const isFuture = dayDate > new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+                  const isWorkingDay = dayDate.getDay() !== 0;
+                  const isPresent = monthlyAttendance.rows.some((r) => dateKey(r.date || r.timestamp) === k);
+                  const colorClass = !isInRange || isFuture || !isWorkingDay
+                    ? "bg-white text-slate-500"
+                    : isPresent
+                      ? "bg-emerald-100 text-emerald-800"
+                      : "bg-rose-100 text-rose-700";
+                  cells.push(<div key={k} title={isPresent ? "Present" : isInRange && !isFuture && isWorkingDay ? "Absent" : "Not in selected working range"} className={`min-h-10 border-t border-indigo-50 p-2 text-xs font-bold ${colorClass}`}>{n}</div>);
+                }
                 return cells;
               })()}
             </div>
