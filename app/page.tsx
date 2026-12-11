@@ -599,6 +599,16 @@ export default function HomePage() {
       {!loading && filtered.length === 0 && <div className="nhEmpty">സേവനം കണ്ടെത്താനായില്ല. മറ്റൊരു പേര് Search ചെയ്യൂ.</div>}
     </section>
 
+    <section className="nhWrap nhSec">
+      <Link href="/smart-contacts" className="nhGlass" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,padding:"18px 22px",borderRadius:22,textDecoration:"none",color:"inherit"}}>
+        <div style={{display:"flex",alignItems:"center",gap:14}}>
+          <span style={{display:"grid",placeItems:"center",width:48,height:48,borderRadius:16,background:"linear-gradient(135deg,#4f46e5,#0d9488)",color:"#fff",fontSize:22}}>☎</span>
+          <span><strong style={{display:"block",fontSize:18}}>Smart Contacts</strong><small style={{display:"block",opacity:.72,marginTop:3}}>സർക്കാർ ഓഫീസുകൾ, പോലീസ് സ്റ്റേഷൻ, വില്ലേജ് ഓഫീസ്, അക്ഷയ കേന്ദ്രങ്ങൾ</small></span>
+        </div>
+        <span style={{fontWeight:800,color:"#4f46e5"}}>തിരയുക →</span>
+      </Link>
+    </section>
+
     <section id="status" className="nhWrap nhSec">
       <div className="nhStatus nhGlass">
         <span className="nhTag">അപേക്ഷാ സ്റ്റാറ്റസ്</span>
