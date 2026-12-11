@@ -101,6 +101,16 @@ export async function POST(request: Request) {
         if (error) throw error;
         return NextResponse.json({ success: true });
       }
+      if (body.action === "restore-ad") {
+        const id = String(body.id || "");
+        const { error } = await db.from("tv_advertisements").update({
+          status: "active", validity_type: "unlimited", expires_at: null,
+          deletion_status: "restored", delete_after: null, deleted_at: null,
+          updated_at: new Date().toISOString(),
+        }).eq("id", id).eq("deletion_status", "pending");
+        if (error) throw error;
+        return NextResponse.json({ success: true });
+      }
       if (body.action === "update-ad") {
         const id = String(body.id || "");
         const patch: Record<string, unknown> = {};
