@@ -328,6 +328,9 @@ export default function DashboardLayout({
           return false;
         }
 
+        // Smart Contacts is a shared read-only directory for every staff role.
+        if (menu.permissionKey === "Smart Contacts") return true;
+
         const permission = permissions.find(
           (p: any) => p.featureName === menu.permissionKey
         );
