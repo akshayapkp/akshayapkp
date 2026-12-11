@@ -118,9 +118,9 @@ const getToolIcon = (tool: QuickLinkItem) => {
 // ships, so the "Update Available" bubble tells staff something real
 // instead of a generic "new version" message.
 const WHATS_NEW: string[] = [
-  "New indigo • teal • amber theme across the homepage, dashboard and tools",
-  "Smoother glass-style cards with subtle 3D hover motion",
-  "Redesigned attendance pop-up and update notice",
+  "Quick Launch tool icons now stay clearly visible in white without hovering",
+  "The update notice stays fixed on the screen while the dashboard scrolls",
+  "Update notice now lists the exact changes included in this release",
 ];
 
 const CENTRAL_STORAGE_ROW_ID = 999999;
@@ -1269,7 +1269,7 @@ export default function DashboardPage() {
   const draggedOverItemIndex = useRef<number | null>(null);
 
   // Bump this (and WHATS_NEW above) whenever a new redesign/feature ships.
-  const currentVersion = "1.1.0";
+  const currentVersion = "1.1.1";
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const notificationRef = useRef<HTMLDivElement>(null);
   const notificationButtonRef = useRef<HTMLButtonElement>(null);
