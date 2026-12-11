@@ -30,6 +30,7 @@ import {
   Smartphone,
   Menu,
   ChevronRight,
+  Tv2,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import {
@@ -156,6 +157,13 @@ const allMenuItems: MenuItem[] = [
     permissionKey: "Quick Hub",
   },
 
+  {
+    name: "TV Advertisement",
+    path: "/dashboard/tv-advertisement-upload",
+    icon: Tv2,
+    section: "System",
+    permissionKey: "TV Advertisement Management",
+  },
   {
     name: "Settings",
     path: "/dashboard/settings",
