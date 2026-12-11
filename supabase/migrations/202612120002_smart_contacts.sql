@@ -13,6 +13,7 @@ create table if not exists public.smart_contacts (
   whatsapp text,
   keywords text[] not null default '{}',
   source_url text,
+  location_url text,
   verified boolean not null default false,
   active boolean not null default true,
   last_verified_at timestamptz,
@@ -33,3 +34,6 @@ create policy "Public can read active smart contacts" on public.smart_contacts
 -- Writes intentionally have no public/anon policy. Admin CRUD must be routed through a
 -- server-side authorization layer; the site's current browser localStorage login is not
 -- a secure identity boundary and must not be used to authorize database writes.
+
+-- Safe for databases where the table was created before the location field was added.
+alter table public.smart_contacts add column if not exists location_url text;
