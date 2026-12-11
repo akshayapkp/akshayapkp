@@ -79,13 +79,13 @@ export default function TVManagementSettingsPage() {
 
   async function uploadPoster(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!activeDisplay || !file || !title.trim()) { setMessage("TV, poster title, image എന്നിവ നൽകുക."); return; }
+    if (!activeDisplay || !file) { setMessage("TV display, image എന്നിവ തിരഞ്ഞെടുക്കുക."); return; }
     setBusy(true); setMessage("Poster upload ചെയ്യുന്നു…");
     try {
       const form = new FormData();
       form.set("action", "upload-ad");
       form.set("displayId", activeDisplay.id);
-      form.set("title", title.trim());
+      form.set("title", title.trim() || file.name.replace(/\\.[^.]+$/, ""));
       form.set("durationSeconds", duration);
       form.set("validityType", validity);
       form.set("days", days);
@@ -194,7 +194,7 @@ export default function TVManagementSettingsPage() {
                 <label className="text-xs font-bold text-slate-500">Default slide duration<select className={inputClass+" mt-2"} value={displaySettings.default_duration_seconds} onChange={e=>setDisplaySettings(s=>({...s,default_duration_seconds:Number(e.target.value)}))}>{[5,8,10,12,15,20,30,45,60].map(v=><option key={v} value={v}>{v} seconds</option>)}</select></label>
                 <label className="text-xs font-bold text-slate-500">Auto sync interval<select className={inputClass+" mt-2"} value={displaySettings.refresh_seconds} onChange={e=>setDisplaySettings(s=>({...s,refresh_seconds:Number(e.target.value)}))}>{[15,30,45,60,90,120,180,300].map(v=><option key={v} value={v}>{v} seconds</option>)}</select></label>
                 <label className="text-xs font-bold text-slate-500">Delete recovery period<select className={inputClass+" mt-2"} value={displaySettings.grace_period_days} onChange={e=>setDisplaySettings(s=>({...s,grace_period_days:Number(e.target.value)}))}>{[0,1,2,3,5,7,14,30].map(v=><option key={v} value={v}>{v} days</option>)}</select></label>
-                <label className="text-xs font-bold text-slate-500">Transition<select className={inputClass+" mt-2"} value={displaySettings.transition} onChange={e=>setDisplaySettings(s=>({...s,transition:e.target.value}))}><option value="fade">Smooth fade</option><option value="none">No transition</option></select></label>
+                <label className="text-xs font-bold text-slate-500">Transition<select className={inputClass+" mt-2"} value={displaySettings.transition} onChange={e=>setDisplaySettings(s=>({...s,transition:e.target.value}))}><option value="fade">Smooth Fade</option><option value="slide-left">Slide Left</option><option value="slide-right">Slide Right</option><option value="slide-up">Slide Up</option><option value="zoom">Zoom In</option><option value="none">No Transition</option></select></label>
               </div>
               <button disabled={busy} onClick={()=>void saveDisplaySettings()} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-cyan-600 px-4 py-2.5 text-xs font-black text-white"><Save size={14}/> Save TV Settings</button>
             </div>}
@@ -204,12 +204,12 @@ export default function TVManagementSettingsPage() {
           <section className="rounded-3xl border border-white bg-white/85 p-5 shadow-xl shadow-slate-200/50 backdrop-blur-xl sm:p-7">
             <div className="flex items-center gap-3"><div className="rounded-2xl bg-cyan-50 p-3 text-cyan-700"><UploadCloud size={22}/></div><div><h2 className="text-lg font-black text-slate-900">Upload Advertisement</h2><p className="text-xs text-slate-500">Landscape, portrait or any image size supported</p></div></div>
             <form onSubmit={uploadPoster} className="mt-5 space-y-4">
-              <input className={inputClass} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Poster title (e.g. Scholarship Application)" required/>
+              <input className={inputClass} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Poster name (auto-filled from file name)"/>
               <div className="grid gap-3 sm:grid-cols-2"><label className="block"><span className="mb-2 block text-xs font-bold text-slate-500">Display duration</span><select className={inputClass} value={duration} onChange={e=>setDuration(e.target.value)}>{[5,8,10,12,15,20,30,45,60].map(v=><option key={v} value={v}>{v} seconds</option>)}</select></label><label className="block"><span className="mb-2 block text-xs font-bold text-slate-500">Poster validity</span><select className={inputClass} value={validity} onChange={e=>setValidity(e.target.value)}><option value="unlimited">Unlimited</option><option value="days">Custom number of days</option><option value="date">Until a specific date</option></select></label></div>
               {validity==="days" && <label className="block"><span className="mb-2 block text-xs font-bold text-slate-500">Valid for how many days?</span><input type="number" min="1" max="3650" className={inputClass} value={days} onChange={e=>setDays(e.target.value)}/><p className="mt-1 text-[11px] text-slate-400">20, 30, 60, 90 days or any custom duration.</p></label>}
               {validity==="date" && <label className="block"><span className="mb-2 block text-xs font-bold text-slate-500">Expiry date (India time)</span><input type="date" min={new Date().toISOString().slice(0,10)} className={inputClass} value={expiryDate} onChange={e=>setExpiryDate(e.target.value)}/></label>}
               {validity!=="unlimited" && <label className="block"><span className="mb-2 block text-xs font-bold text-slate-500">After expiry</span><select className={inputClass} value={expiryAction} onChange={e=>setExpiryAction(e.target.value)}><option value="delete">Remove from TV and auto-delete after 3-day recovery period</option><option value="hide">Remove from TV only (keep file)</option><option value="archive">Archive poster (keep file)</option></select></label>}
-              <label className="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-cyan-200 bg-cyan-50/40 p-5"><ImagePlus size={20} className="text-cyan-700"/><span className="min-w-0 flex-1"><b className="block text-sm text-slate-800">{file?.name || "Choose poster image"}</b><small className="text-xs text-slate-500">JPG, PNG, WebP · maximum 12 MB</small></span><input id="tv-poster-file" type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={e=>setFile(e.target.files?.[0] || null)}/></label>
+              <label className="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-cyan-200 bg-cyan-50/40 p-5"><ImagePlus size={20} className="text-cyan-700"/><span className="min-w-0 flex-1"><b className="block text-sm text-slate-800">{file?.name || "Choose poster image"}</b><small className="text-xs text-slate-500">JPG, PNG, WebP · maximum 12 MB</small></span><input id="tv-poster-file" type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={e=>{ const selected=e.target.files?.[0] || null; setFile(selected); if(selected) setTitle(selected.name.replace(/\\.[^.]+$/, "")); }}/></label>
               <button type="submit" disabled={busy || !activeDisplay} className={buttonClass}><UploadCloud size={16}/> Upload Poster</button>
             </form>
           </section>
