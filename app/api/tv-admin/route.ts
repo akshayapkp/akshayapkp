@@ -29,18 +29,45 @@ function expiryFor(type: string, days: string, date: string): string | null {
   }
   throw new Error("Invalid validity option.");
 }
-async function requireAdmin() {
+async function authorizeTVAccess() {
   const session = await getResumeSession();
-  if (!session) return { session: null, response: NextResponse.json({ success: false, message: "Please sign in again." }, { status: 401 }) };
-  if (session.role.toLowerCase() !== "admin") return { session, response: NextResponse.json({ success: false, message: "Admin access required." }, { status: 403 }) };
-  return { session, response: null };
+  if (!session) return { session: null, db: null, isAdmin: false, canUpload: false, response: NextResponse.json({ success: false, message: "Please sign in again." }, { status: 401 }) };
+  const db = database();
+  const role = String(session.role || "").trim().toLowerCase();
+  const isAdmin = role === "admin";
+  if (isAdmin) return { session, db, isAdmin: true, canUpload: true, response: null };
+
+  const { data, error } = await db.from("feature_permissions").select("permissions").eq("id", 1).maybeSingle();
+  if (error) {
+    console.error("[tv-admin] permission lookup failed:", error);
+    return { session, db, isAdmin: false, canUpload: false, response: NextResponse.json({ success: false, message: "TV upload permission could not be verified." }, { status: 503 }) };
+  }
+  const item = Array.isArray(data?.permissions)
+    ? data.permissions.find((entry: any) => String(entry?.featureName || "").trim().toLowerCase() === "tv advertisement management")
+    : null;
+  const canUpload = role === "accountant"
+    ? Boolean(item?.accountantAccess)
+    : ["online_staff", "online staff", "onlinestaff"].includes(role)
+      ? Boolean(item?.onlineStaffAccess)
+      : Boolean(item?.staffAccess);
+  if (!canUpload) return { session, db, isAdmin: false, canUpload: false, response: NextResponse.json({ success: false, message: "TV Advertisement Upload permission ഇല്ല. Admin-നോട് permission enable ചെയ്യാൻ ആവശ്യപ്പെടുക." }, { status: 403 }) };
+  return { session, db, isAdmin: false, canUpload: true, response: null };
 }
 
 export async function GET(request: Request) {
-  const auth = await requireAdmin();
+  const auth = await authorizeTVAccess();
   if (auth.response) return auth.response;
   try {
-    const db = database();
+    const db = auth.db!;
+    if (!auth.isAdmin) {
+      const [{ data: displays, error: displayError }, { data: advertisements, error: adError }] = await Promise.all([
+        db.from("tv_displays").select("id,display_name,is_active").eq("is_active", true).order("created_at", { ascending: false }),
+        db.from("tv_advertisements").select("id,display_id,title,public_url,duration_seconds,status,validity_type,expires_at,expiry_action,created_at").eq("status", "active").order("sort_order").order("created_at", { ascending: false }),
+      ]);
+      if (displayError) throw displayError;
+      if (adError) throw adError;
+      return NextResponse.json({ displays: displays || [], advertisements: advertisements || [], displaySettings: [] }, { headers: { "Cache-Control": "no-store" } });
+    }
     const [{ data: displays, error: displayError }, { data: advertisements, error: adError }, { data: displaySettings, error: settingsError }] = await Promise.all([
       db.from("tv_displays").select("id,display_name,is_active,last_seen_at,created_at").order("created_at", { ascending: false }),
       db.from("tv_advertisements").select("id,display_id,title,public_url,duration_seconds,status,validity_type,expires_at,expiry_action,created_at").order("sort_order").order("created_at", { ascending: false }),
@@ -57,13 +84,14 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireAdmin();
+  const auth = await authorizeTVAccess();
   if (auth.response) return auth.response;
   try {
-    const db = database();
+    const db = auth.db!;
     const contentType = request.headers.get("content-type") || "";
     if (contentType.includes("application/json")) {
       const body = await request.json();
+      if (!auth.isAdmin) return NextResponse.json({ success: false, message: "Admin access required for TV settings changes." }, { status: 403 });
       if (body.action === "create-display") {
         const displayName = String(body.displayName || "Akshaya PKP TV").trim().slice(0, 100);
         if (!displayName) return NextResponse.json({ success: false, message: "TV name is required." }, { status: 400 });
@@ -128,12 +156,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, message: "Unsupported TV action." }, { status: 400 });
     }
 
+    if (!auth.canUpload) return NextResponse.json({ success: false, message: "TV upload permission required." }, { status: 403 });
     const form = await request.formData();
     if (form.get("action") !== "upload-ad") return NextResponse.json({ success: false, message: "Unsupported upload action." }, { status: 400 });
     const displayId = String(form.get("displayId") || "");
     const title = String(form.get("title") || "").trim().slice(0, 180);
     const file = form.get("file");
-    if (!displayId || !title || !(file instanceof File)) return NextResponse.json({ success: false, message: "TV display, title and image are required." }, { status: 400 });
+    if (!displayId || !(file instanceof File)) return NextResponse.json({ success: false, message: "TV display and image are required." }, { status: 400 });
     if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > MAX_BYTES || file.size < 1) {
       return NextResponse.json({ success: false, message: "Use JPG, PNG or WebP images up to 12 MB." }, { status: 400 });
     }
@@ -171,11 +200,12 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const auth = await requireAdmin();
+  const auth = await authorizeTVAccess();
   if (auth.response) return auth.response;
+  if (!auth.isAdmin) return NextResponse.json({ success: false, message: "Admin access required for poster deletion." }, { status: 403 });
   try {
     const body = await request.json();
-    const db = database();
+    const db = auth.db!;
     const { data: ad, error } = await db.from("tv_advertisements").select("id,original_path,display_path").eq("id", String(body.id || "")).maybeSingle();
     if (error) throw error;
     if (!ad) return NextResponse.json({ success: false, message: "Poster not found." }, { status: 404 });
