@@ -1747,69 +1747,54 @@ setServiceDirectory(filteredWithUrls);
           const normalizeStaffValue = (value: unknown) =>
             String(value ?? "")
               .trim()
-              .replace(/\s+/g, " ")
+              .replace(/\\s+/g, " ")
               .toLowerCase();
 
+          const isAdminUser = String(parsed.role || "").trim().toLowerCase() === "admin";
           const loggedInUserValues = [
             parsed.username,
             parsed.name,
             parsed.fullName,
             parsed.displayName,
             parsed.staffName,
-          ]
-            .map(normalizeStaffValue)
-            .filter(Boolean);
+          ].map(normalizeStaffValue).filter(Boolean);
 
           if (Array.isArray(savedCreditBills)) {
-            const ownPendingCredits = savedCreditBills
+            const outstandingCredits = savedCreditBills
+              .filter((bill: any) => Number(bill?.owedAmount || 0) > 0)
               .filter((bill: any) => {
-                if (Number(bill?.owedAmount || 0) <= 0) return false;
-
+                if (isAdminUser) return true;
                 const billStaffValues = [
-                  bill?.staffName,
-                  bill?.staff,
-                  bill?.staffUsername,
-                  bill?.username,
-                  bill?.createdBy,
-                  bill?.employeeName,
-                ]
-                  .map((value) => {
-                    if (value && typeof value === "object") {
-                      return [
-                        value.username,
-                        value.name,
-                        value.fullName,
-                        value.displayName,
-                        value.staffName,
-                      ]
-                        .map(normalizeStaffValue)
-                        .filter(Boolean);
-                    }
-                    return [normalizeStaffValue(value)].filter(Boolean);
-                  })
-                  .flat();
-                return billStaffValues.some((billStaff: string) =>
-                  loggedInUserValues.includes(billStaff)
-                );
+                  bill?.staffName, bill?.staff, bill?.staffUsername,
+                  bill?.username, bill?.createdBy, bill?.employeeName,
+                ].flatMap((value) => {
+                  if (value && typeof value === "object") {
+                    return [value.username, value.name, value.fullName, value.displayName, value.staffName]
+                      .map(normalizeStaffValue).filter(Boolean);
+                  }
+                  return [normalizeStaffValue(value)].filter(Boolean);
+                });
+                return billStaffValues.some((billStaff: string) => loggedInUserValues.includes(billStaff));
               })
               .sort((a: any, b: any) => {
-                const aTime = new Date(
-                  a?.dateTime || a?.date || a?.createdAt || 0
-                ).getTime();
-                const bTime = new Date(
-                  b?.dateTime || b?.date || b?.createdAt || 0
-                ).getTime();
-                return Number.isFinite(aTime) && Number.isFinite(bTime)
-                  ? bTime - aTime
-                  : 0;
+                const aTime = new Date(a?.dateTime || a?.date || a?.createdAt || 0).getTime();
+                const bTime = new Date(b?.dateTime || b?.date || b?.createdAt || 0).getTime();
+                return Number.isFinite(aTime) && Number.isFinite(bTime) ? bTime - aTime : 0;
               });
 
-            // Keep the logged-in staff member's complete outstanding credit list (all dates, not just today/month).
-            setPendingCreditBills(ownPendingCredits);
+            setPendingCreditBills(outstandingCredits);
             setShowAllCreditBills(false);
-            if (ownPendingCredits.some((bill: any) => bill?.creditVerified !== true)) setShowCreditVerificationPopup(true);
+            setCreditVerifyMessage("");
+            // Show the popup only when this account has outstanding credits
+            // that have not yet been verified. Admin sees all staff credits.
+            if (outstandingCredits.some((bill: any) => bill?.creditVerified !== true)) {
+              setShowCreditVerificationPopup(true);
+            } else {
+              setShowCreditVerificationPopup(false);
+            }
           } else {
             setPendingCreditBills([]);
+            setShowCreditVerificationPopup(false);
           }
         } catch {
           setPendingCreditBills([]);
@@ -2216,9 +2201,9 @@ setServiceDirectory(filteredWithUrls);
           <section role='dialog' aria-modal='true' aria-labelledby='staff-credit-title' className='premium-enter relative w-full max-w-md overflow-hidden rounded-[26px] border border-white/80 bg-white/95 shadow-[0_30px_80px_rgba(15,23,42,0.32)]'>
             <header className='relative bg-gradient-to-br from-indigo-600 via-teal-600 to-amber-500 px-5 py-5 pr-14 text-white'>
               <button type='button' aria-label='Close credit verification' title='Close' onClick={() => setShowCreditVerificationPopup(false)} className='absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border border-white/30 bg-white/15 text-xl font-bold text-white transition hover:bg-white/25'>×</button>
-              <p className='text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/75'>Staff Credit Summary</p>
-              <h2 id='staff-credit-title' className='mt-1 text-xl font-black tracking-tight'>Your Credit List</h2>
-              <p className='mt-1 text-xs font-medium text-white/85'>{currentUser.username} · {pendingCreditBills.length} credit bill{pendingCreditBills.length === 1 ? '' : 's'}</p>
+              <p className='text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/75'>{String(currentUser.role).toLowerCase() === 'admin' ? 'All Staff Credit Summary' : 'Staff Credit Summary'}</p>
+              <h2 id='staff-credit-title' className='mt-1 text-xl font-black tracking-tight'>{String(currentUser.role).toLowerCase() === 'admin' ? 'All Staff Credit List' : 'Your Credit List'}</h2>
+              <p className='mt-1 text-xs font-medium text-white/85'>{String(currentUser.role).toLowerCase() === 'admin' ? 'All staff' : currentUser.username} · {pendingCreditBills.length} pending credit bill{pendingCreditBills.length === 1 ? '' : 's'}</p>
             </header>
             <div className='max-h-[58vh] space-y-3 overflow-y-auto p-4 sm:p-5'>
               {pendingCreditBills.slice(0, showAllCreditBills ? pendingCreditBills.length : 3).map((bill: any, index: number) => {
