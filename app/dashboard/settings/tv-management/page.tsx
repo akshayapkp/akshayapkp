@@ -45,6 +45,19 @@ export default function TVManagementSettingsPage() {
   };
 
   useEffect(() => {
+    if (!displayId) return;
+    const stored = overview.displaySettings?.find(item => item.display_id === displayId)?.settings;
+    if (!stored) return;
+    setDisplaySettings({
+      transition: stored.transition || "fade",
+      default_duration_seconds: stored.default_duration_seconds || 10,
+      refresh_seconds: stored.refresh_seconds || 45,
+      grace_period_days: stored.grace_period_days ?? 3,
+    });
+    setDuration(String(stored.default_duration_seconds || 10));
+  }, [displayId, overview.displaySettings]);
+
+  useEffect(() => {
     const user = JSON.parse(localStorage.getItem("loggedInUser") || "{}");
     if (String(user.role || "").toLowerCase() !== "admin") { router.replace("/dashboard"); return; }
     setAdminChecked(true);
