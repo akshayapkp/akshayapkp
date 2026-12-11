@@ -141,11 +141,13 @@ export async function POST(request: Request) {
     const { error: uploadError } = await db.storage.from(BUCKET).upload(path, bytes, { contentType: file.type, cacheControl: "31536000", upsert: false });
     if (uploadError) throw uploadError;
     const { data: publicData } = db.storage.from(BUCKET).getPublicUrl(path);
+    const { data: savedSettings } = await db.from("tv_display_settings").select("settings").eq("display_id", displayId).maybeSingle();
+    const gracePeriodDays = Math.max(0, Math.min(30, Number(savedSettings?.settings?.grace_period_days ?? 3)));
     const { error: insertError } = await db.from("tv_advertisements").insert({
       display_id: displayId, title, original_path: path, display_path: path,
       public_url: publicData.publicUrl, duration_seconds: durationSeconds,
       validity_type: validityType, expires_at: expiresAt, expiry_action: expiryAction,
-      grace_period_days: 3, status: "active",
+      grace_period_days: gracePeriodDays, status: "active",
     });
     if (insertError) {
       await db.storage.from(BUCKET).remove([path]);
