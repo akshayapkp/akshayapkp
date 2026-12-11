@@ -51,9 +51,20 @@ export default function PublicTVDisplayPage() {
 
   return (
     <main className="relative h-[100dvh] w-screen overflow-hidden bg-black text-white" onDoubleClick={enterFullscreen}>
-      <style jsx global>{`@keyframes tvSlideFade { from { opacity: .15; } to { opacity: 1; } } .tv-slide-fade { animation: tvSlideFade .65s ease-out both; }`}</style>
+      <style jsx global>{`
+        @keyframes tvSlideFade { from { opacity: .15; } to { opacity: 1; } }
+        @keyframes tvSlideLeft { from { opacity: .35; transform: translateX(100%); } to { opacity: 1; transform: translateX(0); } }
+        @keyframes tvSlideRight { from { opacity: .35; transform: translateX(-100%); } to { opacity: 1; transform: translateX(0); } }
+        @keyframes tvSlideUp { from { opacity: .35; transform: translateY(100%); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes tvZoomIn { from { opacity: .2; transform: scale(.72); } to { opacity: 1; transform: scale(1); } }
+        .tv-transition-fade { animation: tvSlideFade .7s ease-out both; }
+        .tv-transition-slide-left { animation: tvSlideLeft .8s ease-out both; }
+        .tv-transition-slide-right { animation: tvSlideRight .8s ease-out both; }
+        .tv-transition-slide-up { animation: tvSlideUp .8s ease-out both; }
+        .tv-transition-zoom { animation: tvZoomIn .8s ease-out both; }
+      `}</style>
       <div className="absolute inset-0"><img src={current.image_url} alt="" className="h-full w-full scale-110 object-cover opacity-70 blur-3xl"/><div className="absolute inset-0 bg-black/25"/></div>
-      <div className="absolute inset-0 flex items-center justify-center p-0"><img key={current.id} src={current.image_url} alt={current.title} className={"relative z-10 max-h-full max-w-full object-contain " + (playlist?.settings?.transition === "fade" ? "tv-slide-fade" : "")} style={{ width: "100%", height: "100%" }} draggable={false}/></div>
+      <div className="absolute inset-0 flex items-center justify-center p-0"><img key={current.id} src={current.image_url} alt={current.title} className={"relative z-10 max-h-full max-w-full object-contain " + (playlist?.settings?.transition && playlist.settings.transition !== "none" ? "tv-transition-" + playlist.settings.transition : "")} style={{ width: "100%", height: "100%" }} draggable={false}/></div>
       <button onClick={enterFullscreen} className="absolute bottom-4 right-4 z-20 rounded-full bg-black/40 px-3 py-2 text-[11px] text-white/60 opacity-0 transition hover:opacity-100 focus:opacity-100">Full screen</button>
       {error && <div className="absolute left-4 top-4 rounded-xl bg-black/60 px-3 py-2 text-xs text-amber-200">{error}</div>}
     </main>
