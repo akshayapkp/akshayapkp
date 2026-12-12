@@ -6,6 +6,8 @@ import { getResumeSession } from "@/lib/resume-auth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const ADMIN_ONLY_KEYS = new Set(["managedServices", "deletedBillIds", "expensesData", "customerApplications", "role_feature_permissions"]);
+
 const ALLOWED_KEYS = new Set([
   "managedServices",
   "managedWallets",
@@ -100,6 +102,10 @@ export async function POST(request: Request) {
   const input = body?.records;
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     return NextResponse.json({ error: "records must be an object of arrays." }, { status: 400 });
+  }
+  const requestedKeys = Object.keys(input);
+  if (requestedKeys.some((key) => ADMIN_ONLY_KEYS.has(key)) && session.role.toLowerCase() !== "admin") {
+    return NextResponse.json({ error: "Admin access required for one or more requested data groups." }, { status: 403 });
   }
 
   const rows: Array<{ storage_key: string; record_id: string; payload: unknown[]; updated_at: string; updated_by: string }> = [];
