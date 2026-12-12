@@ -32,7 +32,20 @@ export default function SmartContactsPage() {
 
   async function loadContacts() {
     setLoading(true); setError("");
-    const { data, error } = await supabase.from("smart_contacts").select("*").eq("active", true).order("name");
+    // Supabase/PostgREST commonly caps a single response at 1,000 rows.
+    // Fetch every page so large district directories are not silently truncated.
+    const pageSize = 1000;
+    const allRows: Contact[] = [];
+    let offset = 0;
+    let error: { code?: string; message?: string } | null = null;
+    while (true) {
+      const result = await supabase.from("smart_contacts").select("*").eq("active", true).order("name").range(offset, offset + pageSize - 1);
+      if (result.error) { error = result.error; break; }
+      const batch = (result.data || []) as Contact[];
+      allRows.push(...batch);
+      if (batch.length < pageSize) break;
+      offset += pageSize;
+    }
     if (error) {
       console.error("Smart Contacts load error:", error);
       const message = error.message || "";
@@ -47,7 +60,7 @@ export default function SmartContactsPage() {
       }
       setContacts([]);
     }
-    else setContacts((data || []) as Contact[]);
+    else setContacts(allRows);
     setLoading(false);
   }
   useEffect(() => {
