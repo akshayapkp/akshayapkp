@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
   const code = params.get("code"); const state = params.get("state");
   if (!code || !state || state !== request.cookies.get("akp_google_oauth_state")?.value) return NextResponse.redirect(new URL("/dashboard/data-backup?drive=oauth-failed", request.url));
   try {
-    const config = googleOAuthConfig();
+    const config = googleOAuthConfig(request.nextUrl.origin);
     const verifier = request.cookies.get("akp_google_oauth_verifier")?.value;
     if (!verifier) throw new Error("OAuth verifier missing.");
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ code, client_id: config.clientId, client_secret: config.clientSecret, redirect_uri: config.redirectUri, grant_type: "authorization_code", code_verifier: verifier }) });
@@ -19,6 +19,8 @@ export async function GET(request: NextRequest) {
     const userResponse = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", { headers: { Authorization: `Bearer ${tokens.access_token}` } });
     const user = await userResponse.json();
     if (!userResponse.ok || !user.email) throw new Error("Could not verify Google account email.");
+    const allowedEmail = process.env.GOOGLE_DRIVE_ALLOWED_EMAIL?.trim().toLowerCase();
+    if (allowedEmail && user.email.toLowerCase() !== allowedEmail) throw new Error("ഈ Google അക്കൗണ്ടിന് Backup access അനുവദിച്ചിട്ടില്ല.");
     const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
     const { error } = await db.from("google_drive_backup_connection").upsert({ id: true, google_email: user.email, refresh_token_encrypted: encryptGoogleToken(tokens.refresh_token), updated_at: new Date().toISOString() }, { onConflict: "id" });
     if (error) throw error;
