@@ -97,6 +97,18 @@ export async function GET() {
         });
       }
     }
+
+    const deletedWalletIds = new Set((records.deletedWalletIds || []).map((value) => String(value)));
+    if (deletedWalletIds.size) {
+      records.managedWallets = records.managedWallets.filter((item: any) => !deletedWalletIds.has(String(item?.id ?? "")));
+    }
+
+    const deletedExpenseIds = new Set((records.deletedExpenseIds || []).map((value) => String(value)));
+    if (deletedExpenseIds.size) {
+      records.expensesData = records.expensesData.filter((item: any) => !deletedExpenseIds.has(String(item?.id ?? "")));
+      records.walletTransactions = records.walletTransactions.filter((item: any) => !deletedExpenseIds.has(String(item?.expenseId ?? "")));
+    }
+
     return NextResponse.json({ records }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Shared storage read failed", error);
