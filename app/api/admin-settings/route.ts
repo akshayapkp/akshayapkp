@@ -8,7 +8,12 @@ const ROW_ID = 999999;
 const STORAGE_KEY = "__smart_akshaya_shared_storage__";
 
 async function context() {
-  const session = await getResumeSession();
+  let session;
+  try { session = await getResumeSession(); }
+  catch (error) {
+    console.error("[settings-api] Session check failed:", error);
+    return { response: NextResponse.json({ error: "Login session could not be verified. Check RESUME_SESSION_SECRET and sign in again." }, { status: 503 }) };
+  }
   if (!session) return { response: NextResponse.json({ error: "Please sign in again." }, { status: 401 }) };
   if (String(session.role).toLowerCase() !== "admin") return { response: NextResponse.json({ error: "Admin access required." }, { status: 403 }) };
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -23,7 +28,8 @@ export async function GET() {
   const { data, error } = await auth.db.from("feature_permissions").select("permissions,updated_at").eq("id", ROW_ID).maybeSingle();
   if (error) {
     console.error("[admin-settings] GET failed:", error);
-    return NextResponse.json({ error: "Settings load ചെയ്യാൻ കഴിഞ്ഞില്ല." }, { status: 500 });
+    const detail = error instanceof Error ? error.message : String(error);
+    return NextResponse.json({ error: "Settings read failed: " + detail.slice(0, 300) }, { status: 500 });
   }
   return NextResponse.json({ data: data?.permissions?.data ?? {}, updatedAt: data?.updated_at ?? null }, { headers: { "Cache-Control": "no-store" } });
 }
@@ -44,6 +50,7 @@ export async function PUT(request: Request) {
     return NextResponse.json({ success: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("[admin-settings] PUT failed:", error);
-    return NextResponse.json({ error: "Settings save ചെയ്യാൻ കഴിഞ്ഞില്ല." }, { status: 500 });
+    const detail = error instanceof Error ? error.message : String(error);
+    return NextResponse.json({ error: "Settings save failed: " + detail.slice(0, 300) }, { status: 500 });
   }
 }
