@@ -56,7 +56,10 @@ export default function SettingsPage() {
       try {
         const response = await fetch("/api/homepage-settings", { cache: "no-store" });
         const payload = await response.json();
-        if (!response.ok) throw new Error(payload.error || "Homepage settings load failed.");
+        if (!response.ok) {
+          const diagnostic = payload.diagnostic ? JSON.stringify(payload.diagnostic) : "";
+          throw new Error([payload.error || "Homepage settings load failed.", diagnostic].filter(Boolean).join(" "));
+        }
         const saved = payload.homepageSettings || {};
         setSettings({
           ...DEFAULT_SETTINGS,
@@ -68,7 +71,10 @@ export default function SettingsPage() {
         });
         const serviceResponse = await fetch("/api/admin-settings", { cache: "no-store" });
         const servicePayload = await serviceResponse.json();
-        if (!serviceResponse.ok) throw new Error(servicePayload.error || "Settings load failed.");
+        if (!serviceResponse.ok) {
+          const diagnostic = servicePayload.diagnostic ? JSON.stringify(servicePayload.diagnostic) : "";
+          throw new Error([servicePayload.error || "Settings load failed.", diagnostic].filter(Boolean).join(" "));
+        }
         const serviceData = servicePayload.data || {};
         const managed = Array.isArray(serviceData.managedServices) ? serviceData.managedServices : [];
         if (managed.length) setServices(managed.filter((s: ServiceItem) => serviceName(s)));
@@ -94,7 +100,10 @@ export default function SettingsPage() {
         body: JSON.stringify({ homepageSettings: next }),
       });
       const result = await response.json();
-      if (!response.ok || !result.success) throw new Error(result.error || "Homepage settings save failed.");
+      if (!response.ok || !result.success) {
+        const diagnostic = result.diagnostic ? JSON.stringify(result.diagnostic) : "";
+        throw new Error([result.error || "Homepage settings save failed.", diagnostic].filter(Boolean).join(" "));
+      }
       localStorage.setItem("homepageSettings", JSON.stringify(next));
       setSettings(next);
       setMessage("Settings saved successfully.");
