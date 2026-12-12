@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { hashPassword, supabase } from "@/lib/supabase";
 import { getLocalDateKey } from "@/lib/session-date";
@@ -33,6 +33,20 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
 
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/session", { cache: "no-store" })
+      .then(async response => response.ok ? response.json() : null)
+      .then(session => {
+        if (!active || !session?.authenticated) return;
+        localStorage.setItem("loggedInUser", JSON.stringify({ username: session.username, role: session.role }));
+        if (!localStorage.getItem("akshayaLastActivity")) localStorage.setItem("akshayaLastActivity", String(Date.now()));
+        router.replace("/dashboard");
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [router]);
+
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (isSigningIn) return;
@@ -54,6 +68,7 @@ export default function LoginPage() {
       // Authorization for server APIs uses the HttpOnly signed cookie.
       localStorage.setItem("loggedInUser", JSON.stringify({ username: result.username, role: result.role }));
       localStorage.setItem("loginSessionDate", getLocalDateKey());
+      localStorage.setItem("akshayaLastActivity", String(Date.now()));
       router.push("/dashboard");
     } catch (error) {
       console.error("Login request failed:", error);
