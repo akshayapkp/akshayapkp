@@ -102,7 +102,6 @@ export default function AppServicesPage() {
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || result.diagnostic || "Load failed");
         if (!cancelled) setApplications(Array.isArray(result.applications) ? result.applications : []);
-      }
       } catch (error) {
         console.error("App Services load error:", error);
         if (!cancelled) setMessage("Customer applications load ചെയ്യാൻ കഴിഞ്ഞില്ല.");
