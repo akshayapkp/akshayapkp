@@ -29,9 +29,6 @@ type HomepageSettings = {
   serviceConfigs: Record<string, { fields: string[]; documents: string[] }>;
 };
 
-const CENTRAL_STORAGE_ROW_ID = 999999;
-const HOMEPAGE_SETTINGS_ROW_ID = 999998;
-const CENTRAL_STORAGE_KEY = "__smart_akshaya_shared_storage__";
 
 const iconFor = (name: string) => {
   const n = name.toLowerCase();
