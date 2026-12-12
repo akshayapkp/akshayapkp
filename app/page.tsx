@@ -513,7 +513,14 @@ export default function HomePage() {
         <div className="nhTrack" style={{ transform: `translateX(-${featuredIndex * 100}%)` }}>
           {sliderItems.map((item) => (
             <div className={item.id.startsWith("tv-") ? "nhPoster nhTvPoster" : "nhPoster"} key={item.id}>
-              <img src={item.image} alt={item.id.startsWith("tv-") ? "Advertisement" : item.title} />
+              {item.id.startsWith("tv-") ? (
+                <>
+                  <img className="nhTvPosterBg" src={item.image} alt="" aria-hidden="true" />
+                  <img className="nhTvPosterFg" src={item.image} alt="Advertisement" />
+                </>
+              ) : (
+                <img src={item.image} alt={item.title} />
+              )}
               {!item.id.startsWith("tv-") && (
                 <div className="nhOverlay">
                   <div><span>New Service</span><h3>{item.title}</h3><p>{item.subtitle}</p></div>
