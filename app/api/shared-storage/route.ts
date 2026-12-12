@@ -6,7 +6,7 @@ import { getResumeSession } from "@/lib/resume-auth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const ADMIN_ONLY_KEYS = new Set(["managedServices", "deletedBillIds", "expensesData", "customerApplications", "role_feature_permissions"]);
+const ADMIN_ONLY_KEYS = new Set(["expensesData", "customerApplications", "role_feature_permissions"]);
 
 const ALLOWED_KEYS = new Set([
   "managedServices",
@@ -115,6 +115,9 @@ export async function POST(request: Request) {
   try {
     const db = dbClient();
     for (const [key, incoming] of Object.entries(input)) {
+      // Staff can submit a shared snapshot that includes the service catalogue,
+      // but only Admin may change that catalogue through the server API.
+      if (key === "managedServices" && session.role.toLowerCase() !== "admin") continue;
       if (!ALLOWED_KEYS.has(key) || !Array.isArray(incoming) || incoming.length > 50000) {
         return NextResponse.json({ error: `Invalid shared storage key or array: ${key}` }, { status: 400 });
       }
