@@ -512,12 +512,14 @@ export default function HomePage() {
       <div className="nhViewport" onMouseEnter={() => setFeaturedPaused(true)} onMouseLeave={() => setFeaturedPaused(false)}>
         <div className="nhTrack" style={{ transform: `translateX(-${featuredIndex * 100}%)` }}>
           {sliderItems.map((item) => (
-            <div className="nhPoster" key={item.id}>
-              <img src={item.image} alt={item.title} />
-              <div className="nhOverlay">
-                <div><span>New Service</span><h3>{item.title}</h3><p>{item.subtitle}</p></div>
-                {item.apply !== false && <button type="button" className="nhBtn nhB1" onClick={() => applyFeatured(item)}>Apply Now <ArrowRight size={16}/></button>}
-              </div>
+            <div className={item.id.startsWith("tv-") ? "nhPoster nhTvPoster" : "nhPoster"} key={item.id}>
+              <img src={item.image} alt={item.id.startsWith("tv-") ? "Advertisement" : item.title} />
+              {!item.id.startsWith("tv-") && (
+                <div className="nhOverlay">
+                  <div><span>New Service</span><h3>{item.title}</h3><p>{item.subtitle}</p></div>
+                  {item.apply !== false && <button type="button" className="nhBtn nhB1" onClick={() => applyFeatured(item)}>Apply Now <ArrowRight size={16}/></button>}
+                </div>
+              )}
             </div>
           ))}
         </div>
