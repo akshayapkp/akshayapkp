@@ -7,6 +7,20 @@ export const dynamic = "force-dynamic";
 const ROW_ID = 999999;
 const STORAGE_KEY = "__smart_akshaya_shared_storage__";
 
+function safeErrorDetail(error: unknown) {
+  if (error && typeof error === "object") {
+    const e = error as Record<string, unknown>;
+    const info: Record<string, string> = {};
+    for (const field of ["message", "code", "details", "hint", "status", "statusCode"]) {
+      const value = e[field];
+      if (value !== undefined && value !== null && String(value)) info[field] = String(value).slice(0, 500);
+    }
+    if (Object.keys(info).length) return info;
+    try { return JSON.parse(JSON.stringify(error)); } catch { return { message: "Unknown database error object" }; }
+  }
+  return { message: String(error) };
+}
+
 async function context() {
   let session;
   try { session = await getResumeSession(); }
