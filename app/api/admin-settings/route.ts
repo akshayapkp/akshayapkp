@@ -28,8 +28,8 @@ export async function GET() {
   const { data, error } = await auth.db.from("feature_permissions").select("permissions,updated_at").eq("id", ROW_ID).maybeSingle();
   if (error) {
     console.error("[admin-settings] GET failed:", error);
-    const detail = error instanceof Error ? error.message : String(error);
-    return NextResponse.json({ error: "Settings read failed: " + detail.slice(0, 300) }, { status: 500 });
+    const detail = safeErrorDetail(error);
+    return NextResponse.json({ error: "Settings read failed.", diagnostic: detail }, { status: 500 });
   }
   return NextResponse.json({ data: data?.permissions?.data ?? {}, updatedAt: data?.updated_at ?? null }, { headers: { "Cache-Control": "no-store" } });
 }
@@ -50,7 +50,7 @@ export async function PUT(request: Request) {
     return NextResponse.json({ success: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("[admin-settings] PUT failed:", error);
-    const detail = error instanceof Error ? error.message : String(error);
-    return NextResponse.json({ error: "Settings save failed: " + detail.slice(0, 300) }, { status: 500 });
+    const detail = safeErrorDetail(error);
+    return NextResponse.json({ error: "Settings save failed.", diagnostic: detail }, { status: 500 });
   }
 }
