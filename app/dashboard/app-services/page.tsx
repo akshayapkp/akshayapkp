@@ -98,19 +98,11 @@ export default function AppServicesPage() {
       setMessage("");
 
       try {
-        const { data, error } = await supabase
-          .from("feature_permissions")
-          .select("permissions")
-          .eq("id", CENTRAL_STORAGE_ROW_ID)
-          .maybeSingle();
-
-        if (error) throw error;
-
-        const stored = Array.isArray(data?.permissions?.data?.customerApplications)
-          ? (data.permissions.data.customerApplications as CustomerApplication[])
-          : [];
-
-        if (!cancelled) setApplications(stored);
+        const response = await fetch("/api/customer-applications", { cache: "no-store" });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || result.diagnostic || "Load failed");
+        if (!cancelled) setApplications(Array.isArray(result.applications) ? result.applications : []);
+      }
       } catch (error) {
         console.error("App Services load error:", error);
         if (!cancelled) setMessage("Customer applications load ചെയ്യാൻ കഴിഞ്ഞില്ല.");
@@ -157,61 +149,16 @@ export default function AppServicesPage() {
     setMessage("");
 
     try {
-      const { data, error } = await supabase
-        .from("feature_permissions")
-        .select("permissions")
-        .eq("id", CENTRAL_STORAGE_ROW_ID)
-        .maybeSingle();
-
-      if (error) throw error;
-
-      const permissions =
-        data?.permissions && typeof data.permissions === "object"
-          ? data.permissions
-          : { storageKey: CENTRAL_STORAGE_KEY, data: {} };
-
-      const stored = Array.isArray(permissions?.data?.customerApplications)
-        ? (permissions.data.customerApplications as CustomerApplication[])
-        : applications;
-
-      const updatedApplications = stored.map((item) =>
-        item.applicationNumber === application.applicationNumber
-          ? {
-              ...item,
-              status: application.status,
-              note: application.note?.trim() || "",
-              updatedAt: new Date().toISOString(),
-            }
-          : item
-      );
-
-      const updatedPermissions = {
-        storageKey: permissions.storageKey || CENTRAL_STORAGE_KEY,
-        data: {
-          ...(permissions.data || {}),
-          customerApplications: updatedApplications,
-        },
-      };
-
-      const { error: saveError } = await supabase
-        .from("feature_permissions")
-        .upsert(
-          {
-            id: CENTRAL_STORAGE_ROW_ID,
-            permissions: updatedPermissions,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: "id" }
-        );
-
-      if (saveError) throw saveError;
-
-      setApplications(updatedApplications);
-      localStorage.setItem(
-        "akshaya_customer_applications",
-        JSON.stringify(updatedApplications)
-      );
+      const response = await fetch("/api/customer-applications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ applicationNumber: application.applicationNumber, status: application.status, note: application.note || "" }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || result.diagnostic || "Update failed");
+      setApplications(current => current.map(item => item.applicationNumber === application.applicationNumber ? { ...item, updatedAt: new Date().toISOString() } : item));
       setMessage(`Application ${application.applicationNumber} updated.`);
+    }
     } catch (error) {
       console.error("App Services save error:", error);
       setMessage("Status / note save ചെയ്യാൻ കഴിഞ്ഞില്ല. വീണ്ടും ശ്രമിക്കുക.");
@@ -231,54 +178,12 @@ export default function AppServicesPage() {
     setMessage("");
 
     try {
-      const { data, error } = await supabase
-        .from("feature_permissions")
-        .select("permissions")
-        .eq("id", CENTRAL_STORAGE_ROW_ID)
-        .maybeSingle();
-
-      if (error) throw error;
-
-      const permissions =
-        data?.permissions && typeof data.permissions === "object"
-          ? data.permissions
-          : { storageKey: CENTRAL_STORAGE_KEY, data: {} };
-
-      const stored = Array.isArray(permissions?.data?.customerApplications)
-        ? (permissions.data.customerApplications as CustomerApplication[])
-        : applications;
-
-      const updatedApplications = stored.filter(
-        (item) => item.applicationNumber !== applicationNumber
-      );
-
-      const updatedPermissions = {
-        storageKey: permissions.storageKey || CENTRAL_STORAGE_KEY,
-        data: {
-          ...(permissions.data || {}),
-          customerApplications: updatedApplications,
-        },
-      };
-
-      const { error: saveError } = await supabase
-        .from("feature_permissions")
-        .upsert(
-          {
-            id: CENTRAL_STORAGE_ROW_ID,
-            permissions: updatedPermissions,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: "id" }
-        );
-
-      if (saveError) throw saveError;
-
-      setApplications(updatedApplications);
-      localStorage.setItem(
-        "akshaya_customer_applications",
-        JSON.stringify(updatedApplications)
-      );
+      const response = await fetch("/api/customer-applications?number=" + encodeURIComponent(applicationNumber), { method: "DELETE" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || result.diagnostic || "Delete failed");
+      setApplications(current => current.filter(item => item.applicationNumber !== applicationNumber));
       setMessage(`Application ${applicationNumber} deleted.`);
+    }
     } catch (error) {
       console.error("App Services delete error:", error);
       setMessage("Application delete ചെയ്യാൻ കഴിഞ്ഞില്ല. വീണ്ടും ശ്രമിക്കുക.");
