@@ -214,86 +214,68 @@ export default function ServiceManagementPage() {
     }
   };
 
-const fetchServices = () => {
-  console.log("=== fetchServices START ===");
-
-  if (typeof window === "undefined") return;
-
+const persistServices = async (next: ServiceItem[]) => {
+  localStorage.setItem("managedServices", JSON.stringify(next));
+  setServices(next);
   try {
-    const data = localStorage.getItem("managedServices");
-
-    console.log("Current managedServices:", data);
-    console.log("Default services count:", initialServices.length);
-
-    let storedServices: ServiceItem[] = [];
-
-    if (data) {
-      const parsed = JSON.parse(data);
-
-      if (Array.isArray(parsed)) {
-        storedServices = parsed;
-      }
-    }
-
-    /*
-     * Keep existing saved services/edits.
-     * Add any missing default services from initialServices.
-     */
-    const storedById = new Map(
-      storedServices.map((service: ServiceItem) => [
-        String(service.id),
-        service,
-      ])
-    );
-
-    const storedByName = new Map(
-      storedServices.map((service: ServiceItem) => [
-        service.name.trim().toLowerCase(),
-        service,
-      ])
-    );
-
-    const mergedServices: ServiceItem[] = [...storedServices];
-
-    initialServices.forEach((defaultService) => {
-      const existsById = storedById.has(String(defaultService.id));
-      const existsByName = storedByName.has(
-        defaultService.name.trim().toLowerCase()
-      );
-
-      if (!existsById && !existsByName) {
-        mergedServices.push(defaultService);
-      }
+    const response = await fetch("/api/admin-settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ data: { managedServices: next } }),
     });
+    const result = await response.json();
+    if (!response.ok || !result.success) {
+      console.error("Could not sync managed services to shared database:", result);
+      alert("Services ഈ കമ്പ്യൂട്ടറിൽ സേവ് ചെയ്തു. പക്ഷേ Shared Database-ലേക്ക് Sync ആയില്ല. വീണ്ടും ശ്രമിക്കുക.");
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error("Managed services sync failed:", error);
+    alert("Services local ആയി സേവ് ചെയ്തു. Shared Database connection ലഭ്യമല്ല.");
+    return false;
+  }
+};
 
-    /*
-     * If old/corrupted localStorage contained only a small
-     * subset of the default service list, repair it automatically.
-     */
-    if (
-      storedServices.length === 0 ||
-      mergedServices.length !== storedServices.length
-    ) {
-      localStorage.setItem(
-        "managedServices",
-        JSON.stringify(mergedServices)
-      );
+const fetchServices = async () => {
+  if (typeof window === "undefined") return;
+  try {
+    const localRaw = localStorage.getItem("managedServices");
+    let localServices: ServiceItem[] = [];
+    try {
+      const parsed = localRaw ? JSON.parse(localRaw) : [];
+      if (Array.isArray(parsed)) localServices = parsed;
+    } catch { localServices = []; }
+
+    let sharedServices: ServiceItem[] = [];
+    try {
+      const response = await fetch("/api/admin-settings", { cache: "no-store" });
+      const result = await response.json();
+      if (response.ok && Array.isArray(result.data?.managedServices)) {
+        sharedServices = result.data.managedServices;
+      }
+    } catch (error) {
+      console.warn("Shared services unavailable; using this browser's saved list.", error);
     }
 
-    console.log(
-      "Final managedServices count:",
-      mergedServices.length
-    );
+    // The shared list is authoritative once initialized. On first migration,
+    // preserve this admin browser's existing local list and append missing defaults.
+    const base = sharedServices.length ? sharedServices : localServices;
+    const byId = new Map(base.map(service => [String(service.id), service]));
+    const byName = new Map(base.map(service => [String(service.name || "").trim().toLowerCase(), service]));
+    const merged = [...base];
+    initialServices.forEach(service => {
+      if (!byId.has(String(service.id)) && !byName.has(service.name.trim().toLowerCase())) merged.push(service);
+    });
+    setServices(merged);
+    localStorage.setItem("managedServices", JSON.stringify(merged));
 
-    setServices(mergedServices);
+    if (!sharedServices.length && merged.length) {
+      // One-time migration from the admin browser to the shared server record.
+      await persistServices(merged);
+    }
   } catch (error) {
     console.error("Error loading managedServices:", error);
-
-    localStorage.setItem(
-      "managedServices",
-      JSON.stringify(initialServices)
-    );
-
     setServices(initialServices);
   }
 };
@@ -316,7 +298,7 @@ useEffect(() => {
     setTimeout(() => setIsRefreshing(false), 600);
   };
 
-  const handleSubmitService = (e: React.FormEvent) => {
+  const handleSubmitService = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName) {
       alert("Please enter a service name!");
@@ -340,8 +322,7 @@ useEffect(() => {
         return service;
       });
 
-      localStorage.setItem('managedServices', JSON.stringify(updatedServices));
-      setServices(updatedServices);
+      await persistServices(updatedServices);
     } else {
       const newService: ServiceItem = {
         id: Date.now().toString(),
@@ -356,8 +337,7 @@ useEffect(() => {
       };
 
       const updatedServices = [newService, ...services];
-      localStorage.setItem('managedServices', JSON.stringify(updatedServices));
-      setServices(updatedServices);
+      await persistServices(updatedServices);
     }
 
     handleCloseModal();
@@ -396,7 +376,7 @@ useEffect(() => {
     setEditingServiceId(null);
   };
 
-  const handleTogglePin = (id: string) => {
+  const handleTogglePin = async (id: string) => {
     const updatedServices = services.map(service => {
       if (service.id === id) {
         const newPinState = !service.isPinned;
@@ -404,15 +384,13 @@ useEffect(() => {
       }
       return service;
     });
-    localStorage.setItem('managedServices', JSON.stringify(updatedServices));
-    setServices(updatedServices);
+    void persistServices(updatedServices);
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (confirm("Are you sure you want to delete this service?")) {
       const updated = services.filter(s => s.id !== id);
-      localStorage.setItem('managedServices', JSON.stringify(updated));
-      setServices(updated);
+      await persistServices(updated);
     }
   };
 
