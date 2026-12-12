@@ -45,6 +45,7 @@ export async function GET() {
     const records: Record<string, unknown[]> = {};
     const identities: Record<string, Set<string>> = {};
     for (const key of ALLOWED_KEYS) {
+      if (key === "role_feature_permissions" && session.role.toLowerCase() !== "admin") continue;
       records[key] = [];
       identities[key] = new Set<string>();
     }
@@ -65,12 +66,14 @@ export async function GET() {
       if (error) throw error;
       for (const row of data ?? []) {
         if (!ALLOWED_KEYS.has(row.storage_key)) continue;
+        if (row.storage_key === "role_feature_permissions" && session.role.toLowerCase() !== "admin") continue;
         const items = row.record_id === "__snapshot__" && Array.isArray(row.payload)
           ? row.payload as unknown[]
           : [row.payload];
         for (const item of items) {
           const key = row.storage_key;
           const itemIdentity = identity(item);
+          if (!identities[key]) continue;
           if (!identities[key].has(itemIdentity)) {
             identities[key].add(itemIdentity);
             records[key].push(item);
