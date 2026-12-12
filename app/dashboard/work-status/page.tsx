@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { WorkItem } from "./types";
-import { supabase } from "@/lib/supabase";
 import { getWorks, updateWork, deleteWork } from "./storage";
 
 type WorkStatus =
@@ -21,8 +20,6 @@ type WorkStatus =
   | "Delivered";
 
 type CustomerApplication = { applicationNumber: string; service: string; audience: string; customer: Record<string, string>; documentNames: string[]; submittedAt: string; status: string; };
-const CENTRAL_STORAGE_ROW_ID = 999999;
-const CENTRAL_STORAGE_KEY = "__smart_akshaya_shared_storage__";
 const APPLICATION_STATUSES = ["Submitted", "Under Review", "Processing", "Approved", "Ready for Collection", "Rejected", "Completed"];
 
 export default function WorkStatusPage() {
