@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/tv-expiry",
       "schedule": "30 0 * * *"
+    },
+    {
+      "path": "/api/cron/google-drive-backup",
+      "schedule": "30 20 * * *"
     }
   ]
 }
