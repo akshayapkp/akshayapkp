@@ -73,19 +73,20 @@ export async function GET() {
     for (const bucket of buckets ?? []) {
       // List first-level objects. Nested folders are traversed recursively below.
       const walk = async (prefix: string): Promise<void> => {
-        const { data: entries, error } = await db.storage.from(bucket.name).list(prefix, { limit: 1000 });
-        if (error) throw new Error(`Storage listing failed for ${bucket.name}/${prefix}: ${error.message}`);
-        for (const entry of entries ?? []) {
-          const path = prefix ? `${prefix}/${entry.name}` : entry.name;
-          if (entry.id === null) {
-            await walk(path);
-            continue;
+        for (let offset = 0; ; offset += 1000) {
+          const { data: entries, error } = await db.storage.from(bucket.name).list(prefix, { limit: 1000, offset });
+          if (error) throw new Error(`Storage listing failed for ${bucket.name}/${prefix}: ${error.message}`);
+          const page = entries ?? [];
+          for (const entry of page) {
+            const path = prefix ? `${prefix}/${entry.name}` : entry.name;
+            if (entry.id === null) { await walk(path); continue; }
+            const { data: file, error: downloadError } = await db.storage.from(bucket.name).download(path);
+            if (downloadError) throw new Error(`Storage download failed for ${bucket.name}/${path}: ${downloadError.message}`);
+            const bytes = await file.arrayBuffer();
+            zip.file(`storage/${bucket.name}/${path}`, bytes);
+            storageManifest.push({ bucket: bucket.name, path, bytes: bytes.byteLength });
           }
-          const { data: file, error: downloadError } = await db.storage.from(bucket.name).download(path);
-          if (downloadError) throw new Error(`Storage download failed for ${bucket.name}/${path}: ${downloadError.message}`);
-          const bytes = await file.arrayBuffer();
-          zip.file(`storage/${bucket.name}/${path}`, bytes);
-          storageManifest.push({ bucket: bucket.name, path, bytes: bytes.byteLength });
+          if (page.length < 1000) break;
         }
       };
       await walk("");
