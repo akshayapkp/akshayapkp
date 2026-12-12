@@ -47,7 +47,13 @@ export async function PUT(request: Request) {
     }
     const { data: existing, error: readError } = await auth.db.from("feature_permissions").select("permissions").eq("id", HOMEPAGE_ROW_ID).maybeSingle();
     if (readError) throw readError;
-    const permissions = existing?.permissions && typeof existing.permissions === "object" ? existing.permissions : { storageKey: "__smart_akshaya_shared_storage__", data: {} };
+    let currentPermissions = existing?.permissions;
+    if (!currentPermissions) {
+      const { data: legacy, error: legacyError } = await auth.db.from("feature_permissions").select("permissions").eq("id", LEGACY_ROW_ID).maybeSingle();
+      if (legacyError) throw legacyError;
+      currentPermissions = legacy?.permissions;
+    }
+    const permissions = currentPermissions && typeof currentPermissions === "object" ? currentPermissions : { storageKey: "__smart_akshaya_shared_storage__", data: {} };
     const updated = { ...permissions, data: { ...(permissions.data || {}), homepageSettings: settings } };
     const { error } = await auth.db.from("feature_permissions").upsert(
       { id: HOMEPAGE_ROW_ID, permissions: updated, updated_at: new Date().toISOString() },
