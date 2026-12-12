@@ -123,8 +123,6 @@ const WHATS_NEW: string[] = [
   "Update notice now lists the exact changes included in this release",
 ];
 
-const CENTRAL_STORAGE_ROW_ID = 999999;
-const CENTRAL_STORAGE_KEY = "__smart_akshaya_shared_storage__";
 
 interface LatestEntry {
   billId: string;
