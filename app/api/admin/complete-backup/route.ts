@@ -114,7 +114,9 @@ export async function GET() {
       "",
       "This archive is a data export, not a one-click restore package. It excludes Supabase Auth users, database roles, environment variables, signing secrets, staff passwords, attendance QR token hashes, TV display token hashes, and external Google Drive files.",
       "Never restore directly over Production without a separate tested recovery plan."
-    ].join("\n"));\n\n    zip.file("manifest.json", JSON.stringify({
+    ].join("\n"));
+
+    zip.file("manifest.json", JSON.stringify({
       product: "Akshaya PKP",
       formatVersion: 1,
       exportedAt,
