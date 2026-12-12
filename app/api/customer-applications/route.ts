@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { getResumeSession } from "@/lib/resume-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,6 +10,78 @@ function database() {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw new Error("Application database is not configured.");
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+
+async function requireAdmin() {
+  const session = await getResumeSession();
+  if (!session) return { response: NextResponse.json({ error: "Please sign in again." }, { status: 401 }) };
+  if (String(session.role).toLowerCase() !== "admin") return { response: NextResponse.json({ error: "Admin access required." }, { status: 403 }) };
+  return { session };
+}
+
+export async function GET() {
+  const auth = await requireAdmin();
+  if ("response" in auth) return auth.response;
+  try {
+    const db = database();
+    const { data, error } = await db.from("customer_service_applications")
+      .select("application_number,service,audience,customer,document_names,submitted_at,status,note,updated_at")
+      .order("submitted_at", { ascending: false });
+    if (error) throw error;
+    return NextResponse.json({ applications: (data || []).map(row => ({
+      applicationNumber: row.application_number,
+      service: row.service,
+      audience: row.audience,
+      customer: row.customer,
+      documentNames: row.document_names || [],
+      submittedAt: row.submitted_at,
+      status: row.status,
+      note: row.note || "",
+      updatedAt: row.updated_at,
+    })) }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    console.error("[customer-applications] Admin list failed:", error);
+    return NextResponse.json({ error: "Customer applications could not be loaded.", diagnostic: error instanceof Error ? error.message : "Unknown database error" }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: Request) {
+  const auth = await requireAdmin();
+  if ("response" in auth) return auth.response;
+  try {
+    const body = await request.json();
+    const number = String(body?.applicationNumber || "").replace(/\\D/g, "").slice(0, 4);
+    if (number.length !== 4) return NextResponse.json({ error: "Invalid application number." }, { status: 400 });
+    const { data, error } = await database().from("customer_service_applications")
+      .update({ status: String(body?.status || "Submitted").slice(0, 80), note: String(body?.note || "").slice(0, 1000), updated_at: new Date().toISOString() })
+      .eq("application_number", number)
+      .select("application_number")
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return NextResponse.json({ error: "Application not found." }, { status: 404 });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("[customer-applications] Admin update failed:", error);
+    return NextResponse.json({ error: "Application update failed.", diagnostic: error instanceof Error ? error.message : "Unknown database error" }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  const auth = await requireAdmin();
+  if ("response" in auth) return auth.response;
+  try {
+    const number = new URL(request.url).searchParams.get("number")?.replace(/\\D/g, "").slice(0, 4) || "";
+    if (number.length !== 4) return NextResponse.json({ error: "Invalid application number." }, { status: 400 });
+    const { data, error } = await database().from("customer_service_applications")
+      .delete().eq("application_number", number).select("application_number").maybeSingle();
+    if (error) throw error;
+    if (!data) return NextResponse.json({ error: "Application not found." }, { status: 404 });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("[customer-applications] Admin delete failed:", error);
+    return NextResponse.json({ error: "Application delete failed.", diagnostic: error instanceof Error ? error.message : "Unknown database error" }, { status: 500 });
+  }
 }
 
 export async function POST(request: Request) {
