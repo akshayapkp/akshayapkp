@@ -69,7 +69,30 @@ export default function TVDisplayPage() {
 
   return (
     <main className="relative h-[100dvh] w-screen overflow-hidden bg-black text-white" onDoubleClick={enterFullscreen}>
-      <style jsx global>{`@keyframes tvSlideFade { from { opacity: .15; } to { opacity: 1; } } .tv-slide-fade { animation: tvSlideFade .65s ease-out both; }`}</style>
+      <style jsx global>{`
+        @keyframes tvFade { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes tvZoomIn { from { opacity: .15; transform: scale(.72); } to { opacity: 1; transform: scale(1); } }
+        @keyframes tvZoomOut { from { opacity: .1; transform: scale(1.22); } to { opacity: 1; transform: scale(1); } }
+        @keyframes tvSlideLeft { from { opacity: .2; transform: translateX(100%); } to { opacity: 1; transform: translateX(0); } }
+        @keyframes tvSlideRight { from { opacity: .2; transform: translateX(-100%); } to { opacity: 1; transform: translateX(0); } }
+        @keyframes tvSlideUp { from { opacity: .2; transform: translateY(100%); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes tvSlideDown { from { opacity: .2; transform: translateY(-100%); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes tvFlip { from { opacity: 0; transform: perspective(1200px) rotateY(-75deg) scale(.88); } to { opacity: 1; transform: perspective(1200px) rotateY(0) scale(1); } }
+        @keyframes tvRotate { from { opacity: 0; transform: rotate(-9deg) scale(.78); } to { opacity: 1; transform: rotate(0) scale(1); } }
+        @keyframes tvBlur { from { opacity: .15; filter: blur(18px); transform: scale(1.04); } to { opacity: 1; filter: blur(0); transform: scale(1); } }
+        @keyframes tvSoftZoom { from { opacity: .35; transform: scale(.92); filter: blur(5px); } to { opacity: 1; transform: scale(1); filter: blur(0); } }
+        .tv-transition-fade { animation: tvFade .85s ease-out both; }
+        .tv-transition-zoom { animation: tvZoomIn 1s cubic-bezier(.2,.75,.25,1) both; }
+        .tv-transition-zoom-out { animation: tvZoomOut 1s cubic-bezier(.2,.75,.25,1) both; }
+        .tv-transition-slide-left { animation: tvSlideLeft .9s cubic-bezier(.2,.75,.25,1) both; }
+        .tv-transition-slide-right { animation: tvSlideRight .9s cubic-bezier(.2,.75,.25,1) both; }
+        .tv-transition-slide-up { animation: tvSlideUp .9s cubic-bezier(.2,.75,.25,1) both; }
+        .tv-transition-slide-down { animation: tvSlideDown .9s cubic-bezier(.2,.75,.25,1) both; }
+        .tv-transition-flip { animation: tvFlip 1s ease-out both; backface-visibility: hidden; }
+        .tv-transition-rotate { animation: tvRotate .95s ease-out both; }
+        .tv-transition-blur { animation: tvBlur 1s ease-out both; }
+        .tv-transition-soft-zoom { animation: tvSoftZoom 1.15s ease-out both; }
+      `}</style>
       <div className="absolute inset-0">
         <img src={current.image_url} alt="" className="h-full w-full scale-110 object-cover opacity-70 blur-3xl" />
         <div className="absolute inset-0 bg-black/25" />
@@ -79,7 +102,7 @@ export default function TVDisplayPage() {
           key={current.id}
           src={current.image_url}
           alt={current.title}
-          className={"relative z-10 max-h-full max-w-full object-contain " + (playlist?.settings?.transition === "fade" ? "tv-slide-fade" : "")}
+          className={"relative z-10 max-h-full max-w-full object-contain " + (playlist?.settings?.transition && playlist.settings.transition !== "none" ? "tv-transition-" + playlist.settings.transition : "")}
           style={{ width: "100%", height: "100%" }}
           draggable={false}
         />
