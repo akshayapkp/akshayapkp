@@ -46,6 +46,15 @@ export async function syncLocalSharedKeys(keys: string[]): Promise<boolean> {
     return false;
   }
 
+  const readLocalIds = (key: string) => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(key) || "[]");
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch { return []; }
+  };
+  const deletedWalletIds = new Set([...(Array.isArray(remote.deletedWalletIds) ? remote.deletedWalletIds : []), ...readLocalIds("deletedWalletIds")].map(String));
+  const deletedExpenseIds = new Set([...(Array.isArray(remote.deletedExpenseIds) ? remote.deletedExpenseIds : []), ...readLocalIds("deletedExpenseIds")].map(String));
+
   for (const key of keys) {
     if (!SHARED_STORAGE_KEYS.has(key)) continue;
     try {
@@ -57,11 +66,18 @@ export async function syncLocalSharedKeys(keys: string[]): Promise<boolean> {
       const cloudRows = Array.isArray(remote[key]) ? remote[key] : [];
       for (const item of cloudRows) merged.set(identity(item), item);
       for (const item of parsed) merged.set(identity(item), item);
+      let mergedRows = Array.from(merged.values());
+      if (key === "managedWallets" && deletedWalletIds.size) {
+        mergedRows = mergedRows.filter((item: any) => !deletedWalletIds.has(String(item?.id ?? "")));
+      }
+      if ((key === "expensesData" || key === "walletTransactions") && deletedExpenseIds.size) {
+        mergedRows = mergedRows.filter((item: any) => !deletedExpenseIds.has(String(key === "expensesData" ? item?.id ?? "" : item?.expenseId ?? "")));
+      }
 
       const response = await fetch("/api/shared-storage", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ records: { [key]: Array.from(merged.values()) } }),
+        body: JSON.stringify({ records: { [key]: mergedRows } }),
       });
       if (!response.ok) {
         allSaved = false;
