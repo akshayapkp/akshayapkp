@@ -121,7 +121,7 @@ export default function DataBackupPage() {
           <div className="flex items-center gap-2 font-semibold text-slate-900"><CloudUpload size={19}/> പഴയ Browser Data Migration</div>
           <p className="text-sm text-slate-600">ഈ browser-ൽ നിലവിലുള്ള Customers, Services, Wallets, Transactions, Bills, Expenses, Attendance തുടങ്ങിയ local records സുരക്ഷിതമായി Cloud-ലേക്ക് import ചെയ്യും.</p>
           <div className="rounded-xl bg-slate-50 p-3 text-sm">കണ്ടെത്തിയ local records: <strong>{localTotal}</strong></div>
-          <button disabled={busy || !snapshot} onClick={migrateBrowserData} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"><CloudUpload size={17}/> Cloud-ലേക്ക് Import ചെയ്യുക</button>
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">Relational Database Migration തയ്യാറാക്കിക്കൊണ്ടിരിക്കുകയാണ്. പഴയ Import നടപടി ഇപ്പോൾ താൽക്കാലികമായി നിർത്തിയിരിക്കുന്നു; ഇത് പഴയ shared-records table-ലേക്കാണ് ഡാറ്റ അയക്കുന്നത്, പുതിയ 16 relational tables-ലേക്കല്ല. പരിശോധന പൂർത്തിയാകുന്നതുവരെ Import ലഭ്യമല്ല. Browser data മാറ്റുകയോ delete ചെയ്യുകയോ ചെയ്യുന്നില്ല.</div><button disabled className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-300 px-4 py-3 text-sm font-semibold text-slate-600 cursor-not-allowed"><CloudUpload size={17}/> Relational Import തയ്യാറാകുന്നു</button>
         </article>
         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
           <div className="flex items-center gap-2 font-semibold text-slate-900"><Archive size={19}/> Complete ZIP Backup</div>
