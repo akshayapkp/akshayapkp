@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import SessionActivity from "./session-activity";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -25,6 +26,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning className="bg-[#eef4ff]">
       <body suppressHydrationWarning className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-300">
+        <SessionActivity />
         {children}
       </body>
     </html>
