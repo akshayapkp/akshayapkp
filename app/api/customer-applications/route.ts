@@ -20,7 +20,12 @@ async function requireAdmin() {
   return { session };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const number = new URL(request.url).searchParams.get("number");
+  return number ? lookupApplication(request) : listApplications();
+}
+
+async function listApplications() {
   const auth = await requireAdmin();
   if ("response" in auth) return auth.response;
   try {
@@ -51,7 +56,7 @@ export async function PATCH(request: Request) {
   if ("response" in auth) return auth.response;
   try {
     const body = await request.json();
-    const number = String(body?.applicationNumber || "").replace(/\\D/g, "").slice(0, 4);
+    const number = String(body?.applicationNumber || "").replace(/\D/g, "").slice(0, 4);
     if (number.length !== 4) return NextResponse.json({ error: "Invalid application number." }, { status: 400 });
     const { data, error } = await database().from("customer_service_applications")
       .update({ status: String(body?.status || "Submitted").slice(0, 80), note: String(body?.note || "").slice(0, 1000), updated_at: new Date().toISOString() })
@@ -71,7 +76,7 @@ export async function DELETE(request: Request) {
   const auth = await requireAdmin();
   if ("response" in auth) return auth.response;
   try {
-    const number = new URL(request.url).searchParams.get("number")?.replace(/\\D/g, "").slice(0, 4) || "";
+    const number = new URL(request.url).searchParams.get("number")?.replace(/\D/g, "").slice(0, 4) || "";
     if (number.length !== 4) return NextResponse.json({ error: "Invalid application number." }, { status: 400 });
     const { data, error } = await database().from("customer_service_applications")
       .delete().eq("application_number", number).select("application_number").maybeSingle();
@@ -120,8 +125,8 @@ export async function POST(request: Request) {
   }
 }
 
-export async function GET(request: Request) {
-  const number = new URL(request.url).searchParams.get("number")?.replace(/\\D/g, "").slice(0, 4) || "";
+async function lookupApplication(request: Request) {
+  const number = new URL(request.url).searchParams.get("number")?.replace(/\D/g, "").slice(0, 4) || "";
   if (number.length !== 4) return NextResponse.json({ error: "Enter a valid 4-digit application number." }, { status: 400 });
   try {
     const db = database();
