@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 const ALLOWED_KEYS = new Set([
   "managedServices", "managedWallets", "walletTransactions", "managedCustomers",
   "savedBillsList", "serviceEntries", "smart_akshaya_bills", "performanceRecords",
-  "billedServicesData", "deletedBillIds", "expensesData", "staff_attendance_logs",
+  "billedServicesData", "deletedBillIds", "deletedWalletIds", "deletedExpenseIds", "expensesData", "staff_attendance_logs",
 ]);
 
 function database() {
