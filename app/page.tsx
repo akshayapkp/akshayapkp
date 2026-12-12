@@ -380,39 +380,22 @@ export default function HomePage() {
       return;
     }
     try {
-      const { data, error } = await supabase.from("feature_permissions").select("permissions").eq("id", CENTRAL_STORAGE_ROW_ID).maybeSingle();
-      if (error) throw error;
-      const permissions = data?.permissions && typeof data.permissions === "object" ? data.permissions : { storageKey: CENTRAL_STORAGE_KEY, data: {} };
-      const stored = Array.isArray(permissions?.data?.customerApplications) ? permissions.data.customerApplications as CustomerApplication[] : [];
-      const used = new Set(stored.map(a => String(a.applicationNumber).padStart(4, "0")));
-      let next = 1;
-      while (next <= 9999 && used.has(String(next).padStart(4, "0"))) next++;
-      if (next > 9999) throw new Error("Application number limit reached.");
-      const generated = String(next).padStart(4, "0");
-      const application: CustomerApplication = {
-        applicationNumber: generated,
-        service: serviceName(selected),
-        audience,
-        customer: { ...form },
-        documentNames: [],
-        submittedAt: new Date().toISOString(),
-        status: "Submitted",
-      };
-      const updatedApplications = [application, ...stored].slice(0, 5000);
-      const updatedPermissions = {
-        storageKey: permissions.storageKey || CENTRAL_STORAGE_KEY,
-        data: { ...(permissions.data || {}), customerApplications: updatedApplications },
-      };
-      const { error: saveError } = await supabase.from("feature_permissions").upsert(
-        { id: CENTRAL_STORAGE_ROW_ID, permissions: updatedPermissions, updated_at: new Date().toISOString() },
-        { onConflict: "id" }
-      );
-      if (saveError) throw saveError;
-      localStorage.setItem("akshaya_customer_applications", JSON.stringify(updatedApplications));
-      setApplicationNumber(generated);
+      const response = await fetch("/api/customer-applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ service: serviceName(selected), audience, customer: form }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success || !result.application?.applicationNumber) {
+        console.error("Customer application submit failed:", result);
+        throw new Error(result.error || result.diagnostic || "Application could not be saved.");
+      }
+      const saved = result.application as CustomerApplication;
+      setApplicationNumber(saved.applicationNumber);
       setShowApplicationPopup(true);
-    } catch {
-      setSubmitError("അപേക്ഷ നമ്പർ സൃഷ്ടിക്കാൻ കഴിഞ്ഞില്ല. കുറച്ച് കഴിഞ്ഞ് വീണ്ടും Submit ചെയ്യുക.");
+    } catch (error) {
+      console.error("[homepage] Application submit failed:", error);
+      setSubmitError(error instanceof Error ? error.message : "അപേക്ഷ Save ചെയ്യാൻ കഴിഞ്ഞില്ല. വീണ്ടും ശ്രമിക്കുക.");
     }
   }
 
@@ -426,12 +409,10 @@ export default function HomePage() {
     }
     setStatusLoading(true);
     try {
-      const { data, error } = await supabase.from("feature_permissions").select("permissions").eq("id", CENTRAL_STORAGE_ROW_ID).maybeSingle();
-      if (error) throw error;
-      const stored = Array.isArray(data?.permissions?.data?.customerApplications) ? data.permissions.data.customerApplications as CustomerApplication[] : [];
-      const found = stored.find(a => String(a.applicationNumber).padStart(4, "0") === number);
-      if (found) setStatusResult(found);
-      else setStatusMessage("ഈ അപേക്ഷ നമ്പർ കണ്ടെത്താനായില്ല.");
+      const response = await fetch("/api/customer-applications?number=" + encodeURIComponent(number), { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Status lookup failed.");
+      setStatusResult(result.application as CustomerApplication);
     } catch {
       setStatusMessage("Status പരിശോധിക്കാൻ ഇപ്പോൾ സാധിക്കുന്നില്ല. കുറച്ച് കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക.");
     } finally {
