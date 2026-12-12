@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { syncLocalSharedKeys } from "@/lib/shared-storage-client";
 import { Search, Calendar, Plus, Pencil, Trash2, Receipt, X } from "lucide-react";
 
 interface ExpenseItem {
@@ -134,6 +135,7 @@ export default function ExpensesPage() {
   const saveExpensesToStorage = (data: ExpenseItem[]) => {
     setExpenses(data);
     localStorage.setItem("expensesData", JSON.stringify(data));
+    void syncLocalSharedKeys(["expensesData"]);
   };
 
   const resetForm = () => {
@@ -224,6 +226,8 @@ export default function ExpensesPage() {
         localStorage.setItem("managedWallets", JSON.stringify(walletList));
         localStorage.setItem("walletTransactions", JSON.stringify(remainingTransactions));
         saveExpensesToStorage(updated);
+      void syncLocalSharedKeys(["managedWallets", "walletTransactions", "expensesData"]);
+        void syncLocalSharedKeys(["managedWallets", "walletTransactions", "expensesData"]);
       } else {
         selectedWallet.currentBalance = Number(
           (Number(selectedWallet.currentBalance || 0) - parsedAmount).toFixed(2)
@@ -264,6 +268,7 @@ export default function ExpensesPage() {
         localStorage.setItem("managedWallets", JSON.stringify(walletList));
         localStorage.setItem("walletTransactions", JSON.stringify(transactionList));
         saveExpensesToStorage([newExpense, ...expenses]);
+        void syncLocalSharedKeys(["managedWallets", "walletTransactions", "expensesData"]);
       }
 
       setWallets(
@@ -337,8 +342,17 @@ export default function ExpensesPage() {
         console.error("Error restoring wallet balance after expense deletion:", error);
       }
 
+      let deletedIds: string[] = [];
+      try {
+        const parsed = JSON.parse(localStorage.getItem("deletedExpenseIds") || "[]");
+        if (Array.isArray(parsed)) deletedIds = parsed.map(String);
+      } catch { deletedIds = []; }
+      if (!deletedIds.includes(String(id))) deletedIds.push(String(id));
+      localStorage.setItem("deletedExpenseIds", JSON.stringify(deletedIds));
+
       const updated = expenses.filter((item) => item.id !== id);
       saveExpensesToStorage(updated);
+      void syncLocalSharedKeys(["expensesData", "walletTransactions", "deletedExpenseIds"]);
     }
   };
 

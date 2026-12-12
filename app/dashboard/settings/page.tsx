@@ -249,12 +249,14 @@ export default function SettingsPage() {
                 ["forms","Service Forms","Customer fields and required documents","Manage service forms",FileCog,"blue"],
                 ["appearance","Appearance","Homepage colours and visual theme","Customize theme",Palette,"emerald"],
                 ["tv","TV Management","Office TV slideshow, advertisements, poster validity and auto-delete","Manage TV display",MonitorPlay,"indigo"],
+                ["backup","Data Backup & Migration","Cloud ZIP backup and import old browser records","Open backup tools",ShieldCheck,"cyan"],
               ].map(([key,title,desc,sub,Icon,tone]) => (
                 <button
                   key={String(key)}
                   type="button"
                   onClick={() => {
                     if (key === "tv") router.push("/dashboard/settings/tv-management");
+                    else if (key === "backup") router.push("/dashboard/data-backup");
                     else if (key === "staff") router.push("/dashboard/staff-management");
                     else if (key === "permissions") router.push("/dashboard/feature-permissions");
                     else setTab(key as any);

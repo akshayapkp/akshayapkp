@@ -5,7 +5,6 @@ import React, { useState, useEffect, Suspense, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter, useSearchParams } from 'next/navigation';
 import QuickReceiptScan from "./components/QuickReceiptScan";
-import { supabase } from '@/lib/supabase';
 import { 
   User, Phone, Search, Plus, Trash2, 
   ReceiptText, CreditCard, Calculator, Printer, Share2, QrCode, Lock, ShieldCheck, X, Palette
@@ -53,9 +52,6 @@ const DEFAULT_STAFF_MEMBERS: StaffUser[] = [
   { id: '5', name: 'SAHLA', pin: '1234', role: 'Staff' },
 ];
 
-const CENTRAL_STORAGE_ROW_ID = 999999;
-const CENTRAL_STORAGE_VERSION = 1;
-const CENTRAL_STORAGE_KEY = "__smart_akshaya_shared_storage__";
 
 const createUniqueBillId = (prefix: string): string => {
   const randomPart =
@@ -75,6 +71,8 @@ const SHARED_STORAGE_KEYS = [
   "smart_akshaya_bills",
   "performanceRecords",
   "billedServicesData",
+  "deletedWalletIds",
+  "deletedExpenseIds",
 ] as const;
 
 type SharedStorageKey = (typeof SHARED_STORAGE_KEYS)[number];
@@ -183,79 +181,25 @@ type CentralLoadResult = {
 
 const loadCentralSharedStore = async (): Promise<CentralLoadResult> => {
   try {
-    // Supabase is only a shared-sync layer. The billing page must never fail
-    // just because the central row is temporarily unavailable.
-    const { data, error } = await supabase
-      .from("feature_permissions")
-      .select("id, permissions")
-      .eq("id", CENTRAL_STORAGE_ROW_ID)
-      .limit(1);
-
-    if (error) {
-      return { ok: false, exists: false, store: null };
-    }
-
-    const row = Array.isArray(data) && data.length > 0 ? data[0] : null;
-    if (!row) {
-      return { ok: true, exists: false, store: null };
-    }
-
-    const payload = row.permissions as any;
-    if (!payload || typeof payload !== "object") {
-      return { ok: true, exists: true, store: null };
-    }
-
-    // Accept the current storage key. If the row was created before the
-    // shared-storage migration, keep its data only when it has the expected
-    // shape; otherwise the current browser data can safely initialize it.
-    if (payload.storageKey && payload.storageKey !== CENTRAL_STORAGE_KEY) {
-      return { ok: true, exists: true, store: null };
-    }
-
-    const remoteStore = payload.data as SharedStorage | undefined;
-    if (!remoteStore || typeof remoteStore !== "object") {
-      return { ok: true, exists: true, store: null };
-    }
-
-    return { ok: true, exists: true, store: remoteStore };
+    const response = await fetch("/api/shared-storage", { cache: "no-store" });
+    if (!response.ok) return { ok: false, exists: false, store: null };
+    const result = await response.json();
+    const records = result?.records;
+    if (!records || typeof records !== "object") return { ok: true, exists: false, store: null };
+    return { ok: true, exists: true, store: records as SharedStorage };
   } catch {
-    // Keep localStorage as the safe fallback.
     return { ok: false, exists: false, store: null };
   }
 };
 
 const saveCentralSharedStore = async (store: SharedStorage): Promise<boolean> => {
   try {
-    const { error } = await supabase
-      .from("feature_permissions")
-      .update({
-        permissions: {
-          storageKey: CENTRAL_STORAGE_KEY,
-          version: CENTRAL_STORAGE_VERSION,
-          data: store,
-        },
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", CENTRAL_STORAGE_ROW_ID);
-
-    if (!error) return true;
-
-    // If the central row was removed, recreate it. This fallback is also
-    // silent so a temporary RLS/network problem never becomes a Next.js
-    // runtime overlay.
-    const { error: insertError } = await supabase
-      .from("feature_permissions")
-      .insert({
-        id: CENTRAL_STORAGE_ROW_ID,
-        permissions: {
-          storageKey: CENTRAL_STORAGE_KEY,
-          version: CENTRAL_STORAGE_VERSION,
-          data: store,
-        },
-        updated_at: new Date().toISOString(),
-      });
-
-    return !insertError;
+    const response = await fetch("/api/shared-storage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ records: store }),
+    });
+    return response.ok;
   } catch {
     return false;
   }
@@ -282,6 +226,11 @@ const syncCentralStorage = async (): Promise<SharedStorage> => {
       key,
     );
   }
+
+  const deletedWalletIds = new Set((merged.deletedWalletIds || []).map(String));
+  merged.managedWallets = (merged.managedWallets || []).filter((wallet: any) => !deletedWalletIds.has(String(wallet?.id ?? "")));
+  const deletedExpenseIds = new Set((merged.deletedExpenseIds || []).map(String));
+  merged.walletTransactions = (merged.walletTransactions || []).filter((tx: any) => !deletedExpenseIds.has(String(tx?.expenseId ?? "")));
 
   writeLocalSharedStore(merged);
 
@@ -314,6 +263,11 @@ const pushCurrentLocalStorageToCentral = async () => {
       key,
     );
   }
+
+  const deletedWalletIds = new Set((merged.deletedWalletIds || []).map(String));
+  merged.managedWallets = (merged.managedWallets || []).filter((wallet: any) => !deletedWalletIds.has(String(wallet?.id ?? "")));
+  const deletedExpenseIds = new Set((merged.deletedExpenseIds || []).map(String));
+  merged.walletTransactions = (merged.walletTransactions || []).filter((tx: any) => !deletedExpenseIds.has(String(tx?.expenseId ?? "")));
 
   writeLocalSharedStore(merged);
   await saveCentralSharedStore(merged);

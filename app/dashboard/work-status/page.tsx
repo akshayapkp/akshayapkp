@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { WorkItem } from "./types";
-import { supabase } from "@/lib/supabase";
 import { getWorks, updateWork, deleteWork } from "./storage";
 
 type WorkStatus =
@@ -21,8 +20,6 @@ type WorkStatus =
   | "Delivered";
 
 type CustomerApplication = { applicationNumber: string; service: string; audience: string; customer: Record<string, string>; documentNames: string[]; submittedAt: string; status: string; };
-const CENTRAL_STORAGE_ROW_ID = 999999;
-const CENTRAL_STORAGE_KEY = "__smart_akshaya_shared_storage__";
 const APPLICATION_STATUSES = ["Submitted", "Under Review", "Processing", "Approved", "Ready for Collection", "Rejected", "Completed"];
 
 export default function WorkStatusPage() {
@@ -49,8 +46,10 @@ const [previewReceipt, setPreviewReceipt] = useState<{
     async function loadCustomerApplications() {
       setApplicationsLoading(true);
       try {
-        const { data } = await supabase.from("feature_permissions").select("permissions").eq("id", CENTRAL_STORAGE_ROW_ID).maybeSingle();
-        const stored = Array.isArray(data?.permissions?.data?.customerApplications) ? data.permissions.data.customerApplications as CustomerApplication[] : [];
+        const response = await fetch("/api/shared-storage", { cache: "no-store" });
+        if (!response.ok) throw new Error("Shared applications could not be loaded.");
+        const result = await response.json();
+        const stored = Array.isArray(result?.records?.customerApplications) ? result.records.customerApplications as CustomerApplication[] : [];
         if (!cancelled) setCustomerApplications(stored);
       } finally {
         if (!cancelled) setApplicationsLoading(false);
@@ -115,21 +114,22 @@ const [previewReceipt, setPreviewReceipt] = useState<{
     );
     setCustomerApplications(updated);
     try {
-      const { data, error } = await supabase.from("feature_permissions").select("permissions").eq("id", CENTRAL_STORAGE_ROW_ID).maybeSingle();
-      if (error) throw error;
-      const permissions = data?.permissions && typeof data.permissions === "object" ? data.permissions : { storageKey: CENTRAL_STORAGE_KEY, data: {} };
-      const updatedPermissions = {
-        storageKey: permissions.storageKey || CENTRAL_STORAGE_KEY,
-        data: { ...(permissions.data || {}), customerApplications: updated },
-      };
-      await supabase.from("feature_permissions").upsert(
-        { id: CENTRAL_STORAGE_ROW_ID, permissions: updatedPermissions, updated_at: new Date().toISOString() },
-        { onConflict: "id" }
-      );
+      const readResponse = await fetch("/api/shared-storage", { cache: "no-store" });
+      if (!readResponse.ok) throw new Error("Shared storage could not be read.");
+      const result = await readResponse.json();
+      const records = result?.records || {};
+      records.customerApplications = updated;
+      const writeResponse = await fetch("/api/shared-storage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ records }),
+      });
+      if (!writeResponse.ok) throw new Error("Application status could not be saved.");
     } catch {
       alert("Status save ചെയ്യാൻ കഴിഞ്ഞില്ല. വീണ്ടും ശ്രമിക്കുക.");
-      const { data } = await supabase.from("feature_permissions").select("permissions").eq("id", CENTRAL_STORAGE_ROW_ID).maybeSingle();
-      const stored = Array.isArray(data?.permissions?.data?.customerApplications) ? data.permissions.data.customerApplications as CustomerApplication[] : [];
+      const response = await fetch("/api/shared-storage", { cache: "no-store" });
+      const result = response.ok ? await response.json() : {};
+      const stored = Array.isArray(result?.records?.customerApplications) ? result.records.customerApplications as CustomerApplication[] : [];
       setCustomerApplications(stored);
     }
   };

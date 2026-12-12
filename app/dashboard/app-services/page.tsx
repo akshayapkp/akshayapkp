@@ -17,8 +17,6 @@ type CustomerApplication = {
   updatedAt?: string;
 };
 
-const CENTRAL_STORAGE_ROW_ID = 999999;
-const CENTRAL_STORAGE_KEY = "__smart_akshaya_shared_storage__";
 
 const APPLICATION_STATUSES = [
   "Submitted",

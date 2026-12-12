@@ -3,10 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Calendar, Search, ShieldAlert } from "lucide-react";
 import { PerformanceRecord } from "../types";
-import { supabase } from "@/lib/supabase";
 
-const CENTRAL_STORAGE_ROW_ID = 999999;
-const CENTRAL_STORAGE_KEY = "__smart_akshaya_shared_storage__";
 
 type SharedStorage = Record<string, any[]>;
 
@@ -32,17 +29,10 @@ const mergeSharedArrays = (remote: any[] = [], local: any[] = []): any[] => {
 
 const loadCentralSharedStore = async (): Promise<SharedStorage | null> => {
   try {
-    const { data, error } = await supabase
-      .from("feature_permissions")
-      .select("id, permissions")
-      .eq("id", CENTRAL_STORAGE_ROW_ID)
-      .limit(1);
-    if (error) return null;
-
-    const row = Array.isArray(data) ? data[0] : null;
-    const payload = row?.permissions as any;
-    if (!payload || payload.storageKey !== CENTRAL_STORAGE_KEY) return null;
-    return payload.data && typeof payload.data === "object" ? payload.data as SharedStorage : null;
+    const response = await fetch("/api/shared-storage", { cache: "no-store" });
+    if (!response.ok) return null;
+    const result = await response.json();
+    return result?.records && typeof result.records === "object" ? result.records as SharedStorage : null;
   } catch {
     return null;
   }

@@ -123,8 +123,6 @@ const WHATS_NEW: string[] = [
   "Update notice now lists the exact changes included in this release",
 ];
 
-const CENTRAL_STORAGE_ROW_ID = 999999;
-const CENTRAL_STORAGE_KEY = "__smart_akshaya_shared_storage__";
 
 interface LatestEntry {
   billId: string;
@@ -155,33 +153,16 @@ const readLocalArray = (key: string): any[] => {
 
 const loadCentralDashboardStore = async (): Promise<Record<string, any[]> | null> => {
   try {
-    // Central storage is only a shared-sync layer. The dashboard must never
-    // crash or open the Next.js error overlay when the row is unavailable,
-    // blocked by RLS, or temporarily unreachable. Local storage remains the
-    // safe fallback inside refreshLatestEntry().
-    const { data, error } = await supabase
-      .from("feature_permissions")
-      .select("id, permissions")
-      .eq("id", CENTRAL_STORAGE_ROW_ID)
-      .limit(1);
-
-    if (error || !Array.isArray(data) || data.length === 0) {
-      return null;
-    }
-
-    const payload = data[0]?.permissions;
-    if (!payload || typeof payload !== "object") return null;
-    if (payload.storageKey && payload.storageKey !== CENTRAL_STORAGE_KEY) return null;
-
-    return payload.data && typeof payload.data === "object"
-      ? payload.data as Record<string, any[]>
+    const response = await fetch("/api/shared-storage", { cache: "no-store" });
+    if (!response.ok) return null;
+    const result = await response.json();
+    return result?.records && typeof result.records === "object"
+      ? result.records as Record<string, any[]>
       : null;
   } catch {
-    // Never surface a central-storage read problem to the UI.
     return null;
   }
 };
-
 
 /* Status Center embedded tools: no iframe, no nested Dashboard/sidebar. */
 type CertificateOption = {
@@ -1745,34 +1726,23 @@ setServiceDirectory(filteredWithUrls);
 
             void (async () => {
               try {
-                const { data: centralRow, error: centralReadError } = await supabase
-                  .from("feature_permissions")
-                  .select("permissions")
-                  .eq("id", CENTRAL_STORAGE_ROW_ID)
-                  .maybeSingle();
-
-                const centralPermissions = centralRow?.permissions as any;
-                const remoteBills = centralPermissions?.data?.smart_akshaya_bills;
-
-                if (!centralReadError && Array.isArray(remoteBills)) {
+                const readResponse = await fetch("/api/shared-storage", { cache: "no-store" });
+                if (!readResponse.ok) return;
+                const shared = await readResponse.json();
+                const records = shared?.records || {};
+                const remoteBills = records.smart_akshaya_bills;
+                if (Array.isArray(remoteBills)) {
                   const cleanedRemoteBills = remoteBills.filter(
                     (bill: any) => !isOldDemoCreditBill(bill)
                   );
-
                   if (cleanedRemoteBills.length !== remoteBills.length) {
-                    await supabase
-                      .from("feature_permissions")
-                      .update({
-                        permissions: {
-                          ...centralPermissions,
-                          data: {
-                            ...(centralPermissions.data || {}),
-                            smart_akshaya_bills: cleanedRemoteBills,
-                          },
-                        },
-                        updated_at: new Date().toISOString(),
-                      })
-                      .eq("id", CENTRAL_STORAGE_ROW_ID);
+                    records.smart_akshaya_bills = cleanedRemoteBills;
+                    const writeResponse = await fetch("/api/shared-storage", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ records }),
+                    });
+                    if (!writeResponse.ok) throw new Error("Shared credit cleanup could not be saved.");
                   }
                 }
               } catch (cleanupError) {
@@ -2168,14 +2138,19 @@ setServiceDirectory(filteredWithUrls);
     const creditIdsToVerify = new Set(pendingCreditBills.map(identity));
     const verifiedAt = new Date().toISOString();
     try {
-      const { data: centralRow, error: readError } = await supabase.from('feature_permissions').select('permissions').eq('id', CENTRAL_STORAGE_ROW_ID).maybeSingle();
-      if (readError) throw readError;
-      const centralPermissions = (centralRow?.permissions || {}) as any;
-      const remoteBills = centralPermissions?.data?.smart_akshaya_bills;
+      const readResponse = await fetch("/api/shared-storage", { cache: "no-store" });
+      if (!readResponse.ok) throw new Error("Shared storage could not be read.");
+      const shared = await readResponse.json();
+      const records = shared?.records || {};
+      const remoteBills = records.smart_akshaya_bills;
       if (Array.isArray(remoteBills)) {
-        const updatedRemoteBills = remoteBills.map((item: any) => creditIdsToVerify.has(identity(item)) ? { ...item, creditVerified: true, creditVerifiedAt: verifiedAt, creditVerifiedBy: currentUser.username } : item);
-        const { error: writeError } = await supabase.from('feature_permissions').update({ permissions: { ...centralPermissions, data: { ...(centralPermissions.data || {}), smart_akshaya_bills: updatedRemoteBills } }, updated_at: verifiedAt }).eq('id', CENTRAL_STORAGE_ROW_ID);
-        if (writeError) throw writeError;
+        records.smart_akshaya_bills = remoteBills.map((item: any) => creditIdsToVerify.has(identity(item)) ? { ...item, creditVerified: true, creditVerifiedAt: verifiedAt, creditVerifiedBy: currentUser.username } : item);
+        const writeResponse = await fetch("/api/shared-storage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ records }),
+        });
+        if (!writeResponse.ok) throw new Error("Credit verification could not be saved to shared storage.");
       }
       const localBills = JSON.parse(localStorage.getItem('smart_akshaya_bills') || '[]');
       if (Array.isArray(localBills)) {
