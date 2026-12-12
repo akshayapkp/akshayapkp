@@ -41,6 +41,7 @@
 .nhTrack{display:flex;transition:transform .6s ease}
 .nhPoster{min-width:100%;height:300px;position:relative;overflow:hidden;background:linear-gradient(135deg,var(--p),var(--s))}
 .nhPoster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.nhPoster.nhTvPoster img{object-fit:contain}
 .nhOverlay{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:26px;color:#fff;background:linear-gradient(0deg,rgba(15,23,42,.72),transparent 65%)}
 .nhOverlay span{font-size:12px;font-weight:700;opacity:.9}.nhOverlay h3{font-size:26px}.nhOverlay p{opacity:.9}
 .nhDots{display:flex;gap:8px;margin-top:14px;justify-content:center}
