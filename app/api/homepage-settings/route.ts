@@ -8,7 +8,12 @@ const HOMEPAGE_ROW_ID = 999998;
 const LEGACY_ROW_ID = 999999;
 
 async function adminContext() {
-  const session = await getResumeSession();
+  let session;
+  try { session = await getResumeSession(); }
+  catch (error) {
+    console.error("[settings-api] Session check failed:", error);
+    return { response: NextResponse.json({ error: "Login session could not be verified. Check RESUME_SESSION_SECRET and sign in again." }, { status: 503 }) };
+  }
   if (!session) return { response: NextResponse.json({ error: "Please sign in again." }, { status: 401 }) };
   if (String(session.role).toLowerCase() !== "admin") return { response: NextResponse.json({ error: "Admin access required." }, { status: 403 }) };
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -32,7 +37,8 @@ export async function GET() {
     return NextResponse.json({ homepageSettings: permissions?.data?.homepageSettings ?? null }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("[homepage-settings] GET failed:", error);
-    return NextResponse.json({ error: "Could not load homepage settings." }, { status: 500 });
+    const detail = error instanceof Error ? error.message : String(error);
+    return NextResponse.json({ error: "Homepage settings read failed: " + detail.slice(0, 300) }, { status: 500 });
   }
 }
 
@@ -63,6 +69,7 @@ export async function PUT(request: Request) {
     return NextResponse.json({ success: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("[homepage-settings] PUT failed:", error);
-    return NextResponse.json({ error: "Could not save homepage settings." }, { status: 500 });
+    const detail = error instanceof Error ? error.message : String(error);
+    return NextResponse.json({ error: "Homepage settings save failed: " + detail.slice(0, 300) }, { status: 500 });
   }
 }
