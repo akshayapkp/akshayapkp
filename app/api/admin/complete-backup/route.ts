@@ -108,7 +108,7 @@ export async function GET() {
     }, null, 2));
 
     const blob = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE", compressionOptions: { level: 5 } });
-    return new Response(blob, {
+    return new Response(blob as unknown as BodyInit, {
       status: 200,
       headers: {
         "Content-Type": "application/zip",
