@@ -3,10 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Calendar, Search, ShieldAlert } from "lucide-react";
 import { PerformanceRecord } from "../types";
-import { supabase } from "@/lib/supabase";
 
-const CENTRAL_STORAGE_ROW_ID = 999999;
-const CENTRAL_STORAGE_KEY = "__smart_akshaya_shared_storage__";
 
 type SharedStorage = Record<string, any[]>;
 
