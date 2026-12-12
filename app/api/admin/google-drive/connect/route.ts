@@ -1,13 +1,13 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { randomBytes, createHash } from "node:crypto";
 import { getResumeSession } from "@/lib/resume-auth";
 import { googleOAuthConfig } from "@/lib/google-drive";
 export const runtime = "nodejs";
-export async function GET() {
+export async function GET(request: NextRequest) {
   const session = await getResumeSession();
   if (!session || session.role.toLowerCase() !== "admin") return NextResponse.json({ error: "Admin access required." }, { status: 403 });
   try {
-    const config = googleOAuthConfig();
+    const config = googleOAuthConfig(request.nextUrl.origin);
     const state = randomBytes(32).toString("base64url");
     const verifier = randomBytes(48).toString("base64url");
     const challenge = createHash("sha256").update(verifier).digest("base64url");
