@@ -57,6 +57,31 @@ export default function DataBackupPage() {
     } catch { setMessage("Cloud status ലഭ്യമല്ല. Internet connection പരിശോധിക്കുക."); }
   }
 
+
+  function exportBrowserData() {
+    if (!snapshot) return;
+    const exportedAt = new Date().toISOString();
+    const payload = {
+      format: "akshaya-pkp-local-data-export",
+      version: 1,
+      exportedAt,
+      source: "Data Backup & Migration",
+      note: "Whitelisted business records only. Login details, staff PINs/passwords, tokens, and browser session data are intentionally excluded.",
+      counts: Object.fromEntries(KEYS.map((key) => [key, snapshot[key].length])),
+      records: snapshot,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `AkshayaPKP-Local-Data-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setMessage("ഈ browser-ലെ സുരക്ഷിത Local Data JSON download ചെയ്തു. ഫയൽ മാറ്റം വരുത്താതെ സൂക്ഷിക്കുക; ഓരോ കമ്പ്യൂട്ടറിലും വേർതിരിച്ച് Export എടുക്കണം.");
+  }
+
   async function createBackup() {
     setBusy(true); setMessage("Supabase ഡാറ്റയും Storage ഫയലുകളും ZIP ആക്കുന്നു...");
     try {
@@ -113,10 +138,19 @@ export default function DataBackupPage() {
       <button onClick={() => router.push("/dashboard/settings")} className="inline-flex items-center gap-2 text-sm text-slate-600 hover:text-slate-900"><ArrowLeft size={16}/> Settings-ലേക്ക് മടങ്ങുക</button>
       <header className="space-y-2">
         <div className="flex items-center gap-3"><div className="rounded-2xl bg-blue-50 p-3 text-blue-700"><Database size={24}/></div><div><h1 className="text-2xl font-bold text-slate-900">Data Backup & Migration</h1><p className="text-sm text-slate-500">Akshaya PKP — Admin tools</p></div></div>
-        <p className="text-sm leading-6 text-slate-600">പഴയ browser data Supabase-ലേക്ക് മാറ്റാനും Cloud database + Storage files ZIP ആയി download ചെയ്യാനും ഇവിടെ കഴിയും.</p>
+        <p className="text-sm leading-6 text-slate-600">ഓരോ കമ്പ്യൂട്ടറിലുമുള്ള പഴയ Browser Data ആദ്യം സുരക്ഷിതമായി JSON ആയി Export ചെയ്യുക. Cloud Database + Storage Backup ZIP ആയും download ചെയ്യാം.</p>
       </header>
 
       <section className="grid gap-4 md:grid-cols-2">
+
+        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+          <div className="flex items-center gap-2 font-semibold text-slate-900"><Download size={19}/> Local Browser Data Export</div>
+          <p className="text-sm text-slate-600">ഈ കമ്പ്യൂട്ടറിലെ Customers, Services, Wallets, Transactions, Bills, Expenses, Attendance തുടങ്ങിയ അനുവദിച്ച business records JSON ഫയലായി download ചെയ്യും.</p>
+          <div className="rounded-xl bg-slate-50 p-3 text-sm">Export ചെയ്യാവുന്ന records: <strong>{localTotal}</strong></div>
+          <button disabled={busy || !snapshot} onClick={exportBrowserData} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"><Download size={17}/> Export Local Data (JSON)</button>
+          <p className="text-xs leading-5 text-slate-500">Staff PIN/password, login/session വിവരങ്ങൾ, tokens, API secrets എന്നിവ Export-ൽ ഉൾപ്പെടില്ല. ഇത് download മാത്രം ചെയ്യുന്നു; Browser-ലോ Database-ലോ മാറ്റമില്ല.</p>
+        </article>
+
         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
           <div className="flex items-center gap-2 font-semibold text-slate-900"><CloudUpload size={19}/> പഴയ Browser Data Migration</div>
           <p className="text-sm text-slate-600">ഈ browser-ൽ നിലവിലുള്ള Customers, Services, Wallets, Transactions, Bills, Expenses, Attendance തുടങ്ങിയ local records സുരക്ഷിതമായി Cloud-ലേക്ക് import ചെയ്യും.</p>
