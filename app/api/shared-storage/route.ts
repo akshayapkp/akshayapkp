@@ -61,7 +61,8 @@ export async function GET() {
       const { data, error } = await db
         .from("akshaya_shared_records")
         .select("storage_key, record_id, payload, updated_at")
-        .order("updated_at", { ascending: true })
+        .order("storage_key", { ascending: true })
+        .order("record_id", { ascending: true })
         .range(from, from + 499);
       if (error) throw error;
       for (const row of data ?? []) {
