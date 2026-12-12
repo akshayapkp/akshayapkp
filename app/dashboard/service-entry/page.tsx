@@ -5,7 +5,6 @@ import React, { useState, useEffect, Suspense, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter, useSearchParams } from 'next/navigation';
 import QuickReceiptScan from "./components/QuickReceiptScan";
-import { supabase } from '@/lib/supabase';
 import { 
   User, Phone, Search, Plus, Trash2, 
   ReceiptText, CreditCard, Calculator, Printer, Share2, QrCode, Lock, ShieldCheck, X, Palette
@@ -53,9 +52,6 @@ const DEFAULT_STAFF_MEMBERS: StaffUser[] = [
   { id: '5', name: 'SAHLA', pin: '1234', role: 'Staff' },
 ];
 
-const CENTRAL_STORAGE_ROW_ID = 999999;
-const CENTRAL_STORAGE_VERSION = 1;
-const CENTRAL_STORAGE_KEY = "__smart_akshaya_shared_storage__";
 
 const createUniqueBillId = (prefix: string): string => {
   const randomPart =
