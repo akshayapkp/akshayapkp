@@ -89,7 +89,6 @@ export async function GET() {
     const { data: buckets, error: bucketError } = await db.storage.listBuckets();
     if (bucketError) throw bucketError;
     for (const bucket of buckets ?? []) {
-      // List first-level objects. Nested folders are traversed recursively below.
       const walk = async (prefix: string): Promise<void> => {
         for (let offset = 0; ; offset += 1000) {
           const { data: entries, error } = await db.storage.from(bucket.name).list(prefix, { limit: 1000, offset });
@@ -97,7 +96,10 @@ export async function GET() {
           const page = entries ?? [];
           for (const entry of page) {
             const path = prefix ? `${prefix}/${entry.name}` : entry.name;
-            if (entry.id === null) { await walk(path); continue; }
+            if (entry.id === null) {
+              await walk(path);
+              continue;
+            }
             const { data: file, error: downloadError } = await db.storage.from(bucket.name).download(path);
             if (downloadError) throw new Error(`Storage download failed for ${bucket.name}/${path}: ${downloadError.message}`);
             const bytes = await file.arrayBuffer();
