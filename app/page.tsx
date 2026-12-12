@@ -202,8 +202,10 @@ export default function HomePage() {
             serviceConfigs: savedSettings.serviceConfigs || {},
           }));
         }
-        const serviceRow = await supabase.from("feature_permissions").select("permissions").eq("id", CENTRAL_STORAGE_ROW_ID).maybeSingle();
-        const central = serviceRow.data?.permissions?.data?.managedServices;
+        const serviceResponse = await fetch("/api/admin-settings", { cache: "no-store" });
+        const servicePayload = await serviceResponse.json();
+        if (!serviceResponse.ok) throw new Error(servicePayload.error || "Service list could not be loaded.");
+        const central = servicePayload.data?.managedServices;
         const list = Array.isArray(central) && central.length ? central : localList;
         if (!cancelled) setServices(list.filter((s: ServiceItem) => serviceName(s)));
       } catch {
@@ -700,12 +702,6 @@ export default function HomePage() {
           <h2>അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ്</h2>
           <p className="nhSub">സേവനം സംബന്ധിച്ച സംശയങ്ങൾക്കായി ഞങ്ങളെ ബന്ധപ്പെടാം.</p>
           <div className="nhPts">
-            {homepageSettings.contact.whatsapp && (
-              <div>
-                <MessageCircle/>
-                <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer">WhatsApp: {homepageSettings.contact.whatsapp}</a>
-              </div>
-            )}
             {homepageSettings.contact.mobile && (
               <div>
                 <Phone/>
