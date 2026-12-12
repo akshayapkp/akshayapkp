@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { supabase } from "@/lib/supabase";
 import { deleteHomepagePoster, uploadHomepagePoster } from "@/lib/homepage-poster-storage";
 import { ArrowLeft, ImagePlus, Palette, Save, Settings2, Trash2, Upload, X, UsersRound, ShieldCheck, Home, LayoutGrid, FileCog, MonitorPlay } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -28,13 +27,6 @@ const DEFAULT_SETTINGS = {
 
 function serviceName(s: ServiceItem) {
   return String(s.name || s.title || s.serviceName || "").trim();
-}
-
-async function readShared() {
-  const { data, error } = await supabase.from("feature_permissions").select("permissions").eq("id", ROW_ID).maybeSingle();
-  if (error) throw error;
-  const permissions = data?.permissions && typeof data.permissions === "object" ? data.permissions : { storageKey: STORAGE_KEY, data: {} };
-  return permissions;
 }
 
 export default function SettingsPage() {
@@ -74,8 +66,10 @@ export default function SettingsPage() {
           posters: Array.isArray(saved.posters) ? saved.posters : [],
           serviceConfigs: saved.serviceConfigs || {},
         });
-        const serviceRow = await supabase.from("feature_permissions").select("permissions").eq("id", ROW_ID).maybeSingle();
-        const serviceData = serviceRow.data?.permissions?.data || {};
+        const serviceResponse = await fetch("/api/admin-settings", { cache: "no-store" });
+        const servicePayload = await serviceResponse.json();
+        if (!serviceResponse.ok) throw new Error(servicePayload.error || "Settings load failed.");
+        const serviceData = servicePayload.data || {};
         const managed = Array.isArray(serviceData.managedServices) ? serviceData.managedServices : [];
         if (managed.length) setServices(managed.filter((s: ServiceItem) => serviceName(s)));
         else {
@@ -132,10 +126,10 @@ export default function SettingsPage() {
     const name = newServiceName.trim();
     if (!name) { setMessage("പുതിയ service name നൽകുക."); return; }
     try {
-      const { data, error } = await supabase.from("feature_permissions").select("permissions").eq("id", ROW_ID).maybeSingle();
-      if (error) throw error;
-      const permissions = data?.permissions && typeof data.permissions === "object" ? data.permissions : { storageKey: STORAGE_KEY, data: {} };
-      const current = Array.isArray(permissions?.data?.managedServices) ? permissions.data.managedServices : [];
+      const readResponse = await fetch("/api/admin-settings", { cache: "no-store" });
+      const readPayload = await readResponse.json();
+      if (!readResponse.ok) throw new Error(readPayload.error || "Settings load failed.");
+      const current = Array.isArray(readPayload.data?.managedServices) ? readPayload.data.managedServices : [];
       const existing = current.find((s: ServiceItem) => serviceName(s).toLowerCase() === name.toLowerCase());
       if (existing) {
         setServices(current.filter((s: ServiceItem) => serviceName(s)));
@@ -143,13 +137,17 @@ export default function SettingsPage() {
         setShowNewService(false); setNewServiceName(""); setMessage("ഈ service ഇതിനകം ഉണ്ട്."); return;
       }
       const created = { id: "custom-" + Date.now(), name, title: name };
-      const updatedPermissions = { storageKey: permissions.storageKey || STORAGE_KEY, data: { ...(permissions.data || {}), managedServices: [created, ...current] } };
-      const { error: saveError } = await supabase.from("feature_permissions").upsert({ id: ROW_ID, permissions: updatedPermissions, updated_at: new Date().toISOString() }, { onConflict: "id" });
-      if (saveError) throw saveError;
+      const saveResponse = await fetch("/api/admin-settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data: { managedServices: [created, ...current] } }),
+      });
+      const savePayload = await saveResponse.json();
+      if (!saveResponse.ok || !savePayload.success) throw new Error(savePayload.error || "Settings save failed.");
       setServices([created, ...current].filter((s: ServiceItem) => serviceName(s)));
       setPoster(p => ({ ...p, serviceName: name }));
       setShowNewService(false); setNewServiceName(""); setMessage("പുതിയ service ചേർത്തു. ഇനി Service Forms-ൽ fields/documents set ചെയ്യാം.");
-    } catch (e) { console.error(e); setMessage("പുതിയ service save ചെയ്യാൻ കഴിഞ്ഞില്ല."); }
+    } catch (e) { console.error(e); setMessage(e instanceof Error ? "പുതിയ service save ചെയ്യാൻ കഴിഞ്ഞില്ല: " + e.message : "പുതിയ service save ചെയ്യാൻ കഴിഞ്ഞില്ല."); }
   }
 
   async function addPoster() {
