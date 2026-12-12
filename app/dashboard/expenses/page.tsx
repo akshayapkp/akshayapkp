@@ -342,8 +342,17 @@ export default function ExpensesPage() {
         console.error("Error restoring wallet balance after expense deletion:", error);
       }
 
+      let deletedIds: string[] = [];
+      try {
+        const parsed = JSON.parse(localStorage.getItem("deletedExpenseIds") || "[]");
+        if (Array.isArray(parsed)) deletedIds = parsed.map(String);
+      } catch { deletedIds = []; }
+      if (!deletedIds.includes(String(id))) deletedIds.push(String(id));
+      localStorage.setItem("deletedExpenseIds", JSON.stringify(deletedIds));
+
       const updated = expenses.filter((item) => item.id !== id);
       saveExpensesToStorage(updated);
+      void syncLocalSharedKeys(["expensesData", "walletTransactions", "deletedExpenseIds"]);
     }
   };
 
