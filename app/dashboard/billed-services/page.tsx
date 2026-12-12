@@ -18,6 +18,8 @@ const SHARED_STORAGE_KEYS = [
   "performanceRecords",
   "billedServicesData",
   "deletedBillIds",
+  "deletedWalletIds",
+  "deletedExpenseIds",
 ] as const;
 
 type SharedStorageKey = (typeof SHARED_STORAGE_KEYS)[number];
@@ -90,9 +92,20 @@ const refreshBilledServicesFromCentral = async () => {
   const localDeleted = readSharedArray('deletedBillIds').map(String);
   const deletedIds = Array.from(new Set([...remoteDeleted, ...localDeleted]));
 
+  const deletedWalletIds = new Set([...(Array.isArray(remoteStore.deletedWalletIds) ? remoteStore.deletedWalletIds : []), ...readSharedArray("deletedWalletIds")].map(String));
+  const deletedExpenseIds = new Set([...(Array.isArray(remoteStore.deletedExpenseIds) ? remoteStore.deletedExpenseIds : []), ...readSharedArray("deletedExpenseIds")].map(String));
+
   for (const key of SHARED_STORAGE_KEYS) {
     if (key === 'deletedBillIds') {
       localStorage.setItem(key, JSON.stringify(deletedIds));
+      continue;
+    }
+    if (key === 'deletedWalletIds') {
+      localStorage.setItem(key, JSON.stringify(Array.from(deletedWalletIds)));
+      continue;
+    }
+    if (key === 'deletedExpenseIds') {
+      localStorage.setItem(key, JSON.stringify(Array.from(deletedExpenseIds)));
       continue;
     }
     const remote = Array.isArray(remoteStore[key]) ? remoteStore[key] : [];
@@ -101,6 +114,12 @@ const refreshBilledServicesFromCentral = async () => {
 
     if (deletedIds.length) {
       merged = merged.filter((item: any) => !deletedIds.includes(String(item?.billId || item?.billID || item?.invoiceId || item?.id || '')));
+    }
+    if (key === "managedWallets" && deletedWalletIds.size) {
+      merged = merged.filter((item: any) => !deletedWalletIds.has(String(item?.id ?? "")));
+    }
+    if (key === "walletTransactions" && deletedExpenseIds.size) {
+      merged = merged.filter((item: any) => !deletedExpenseIds.has(String(item?.expenseId ?? "")));
     }
     localStorage.setItem(key, JSON.stringify(merged));
   }
