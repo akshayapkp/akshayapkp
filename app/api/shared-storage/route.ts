@@ -139,6 +139,7 @@ export async function POST(request: Request) {
         for (const item of incoming) {
           const stableIdentity = identity(item);
           if (existingIds.has(stableIdentity)) continue;
+          existingIds.add(stableIdentity);
           const recordId = "record:" + createHash("sha256").update(stableIdentity).digest("hex");
           rows.push({
             storage_key: key,
