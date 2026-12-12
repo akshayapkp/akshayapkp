@@ -62,12 +62,20 @@ const serviceCategory = (name: string) => {
 };
 
 
+const maskName = (name: string) => {
+  const value = String(name || "").trim();
+  if (!value) return "—";
+  const chars = Array.from(value);
+  if (chars.length <= 2) return chars[0] + "*".repeat(Math.max(1, chars.length - 1));
+  return chars.slice(0, 2).join("") + "*".repeat(Math.max(2, chars.length - 4)) + chars.slice(-2).join("");
+};
+
 const maskMobile = (mobile: string) => {
   const digits = String(mobile || "").replace(/\D/g, "");
   if (!digits) return "—";
   const local = digits.slice(-10);
-  const lastThree = local.slice(-3);
-  return local.length >= 3 ? `+91 XXX XXX ${lastThree}` : `+91 XXX XXX ${lastThree}`;
+  if (local.length <= 4) return "*".repeat(Math.max(0, local.length - 2)) + local.slice(-2);
+  return local.slice(0, 2) + "*".repeat(Math.max(4, local.length - 4)) + local.slice(-2);
 };
 
 function getFlow(name: string): { audiences: string[]; fields: FieldKey[]; docs: string[] } {
@@ -374,9 +382,12 @@ export default function HomePage() {
       setSubmitError("ദയവായി ആർക്കാണ് സേവനം എന്ന് തിരഞ്ഞെടുക്കുക.");
       return;
     }
-    const missingFields = flow.fields.filter((key) => !String(form[key] || "").trim());
-    if (missingFields.length > 0) {
-      setSubmitError("ദയവായി ആവശ്യമായ എല്ലാ വിവരങ്ങളും പൂരിപ്പിക്കുക.");
+    if (!String(form.name || "").trim()) {
+      setSubmitError("ദയവായി പേര് നൽകുക.");
+      return;
+    }
+    if (!String(form.mobile || "").trim()) {
+      setSubmitError("ദയവായി മൊബൈൽ നമ്പർ നൽകുക.");
       return;
     }
     try {
@@ -624,7 +635,7 @@ export default function HomePage() {
         {statusResult && (
           <div className="nhRes">
             <div><span>അപേക്ഷ നമ്പർ</span><strong>{statusResult.applicationNumber}</strong></div>
-            <div><span>പേര്</span><strong>{statusResult.customer?.name || "—"}</strong></div>
+            <div><span>പേര്</span><strong>{maskName(statusResult.customer?.name || "")}</strong></div>
             <div><span>മൊബൈൽ</span><strong>{maskMobile(statusResult.customer?.mobile || "")}</strong></div>
             <div><span>സേവനം</span><strong>{statusResult.service}</strong></div>
             <div><span>നിലവിലെ സ്ഥിതി</span><strong>{statusResult.status}</strong></div>
