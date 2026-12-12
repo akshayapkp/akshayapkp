@@ -71,6 +71,8 @@ const SHARED_STORAGE_KEYS = [
   "smart_akshaya_bills",
   "performanceRecords",
   "billedServicesData",
+  "deletedWalletIds",
+  "deletedExpenseIds",
 ] as const;
 
 type SharedStorageKey = (typeof SHARED_STORAGE_KEYS)[number];
@@ -225,6 +227,11 @@ const syncCentralStorage = async (): Promise<SharedStorage> => {
     );
   }
 
+  const deletedWalletIds = new Set((merged.deletedWalletIds || []).map(String));
+  merged.managedWallets = (merged.managedWallets || []).filter((wallet: any) => !deletedWalletIds.has(String(wallet?.id ?? "")));
+  const deletedExpenseIds = new Set((merged.deletedExpenseIds || []).map(String));
+  merged.walletTransactions = (merged.walletTransactions || []).filter((tx: any) => !deletedExpenseIds.has(String(tx?.expenseId ?? "")));
+
   writeLocalSharedStore(merged);
 
   // Initialize/update the central row only after a successful read. This
@@ -256,6 +263,11 @@ const pushCurrentLocalStorageToCentral = async () => {
       key,
     );
   }
+
+  const deletedWalletIds = new Set((merged.deletedWalletIds || []).map(String));
+  merged.managedWallets = (merged.managedWallets || []).filter((wallet: any) => !deletedWalletIds.has(String(wallet?.id ?? "")));
+  const deletedExpenseIds = new Set((merged.deletedExpenseIds || []).map(String));
+  merged.walletTransactions = (merged.walletTransactions || []).filter((tx: any) => !deletedExpenseIds.has(String(tx?.expenseId ?? "")));
 
   writeLocalSharedStore(merged);
   await saveCentralSharedStore(merged);
