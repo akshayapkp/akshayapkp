@@ -37,18 +37,26 @@ async function adminContext() {
 }
 
 export async function GET() {
-  const auth = await adminContext();
-  if ("response" in auth) return auth.response;
+  // Customer homepage needs the public service catalogue; do not expose admin-only settings.
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return NextResponse.json({ error: "Service catalogue is not configured." }, { status: 503 });
   try {
-    const { data, error } = await auth.db.from("akshaya_shared_records").select("payload,updated_at").eq("storage_key", STORAGE_KEY).eq("record_id", RECORD_ID).maybeSingle();
+    const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error } = await db.from("akshaya_shared_records")
+      .select("payload,updated_at")
+      .eq("storage_key", STORAGE_KEY)
+      .eq("record_id", RECORD_ID)
+      .maybeSingle();
     if (error) throw error;
-    return NextResponse.json({ data: data?.payload ?? {}, updatedAt: data?.updated_at ?? null }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ data: data?.payload ?? {}, updatedAt: data?.updated_at ?? null }, {
+      headers: { "Cache-Control": "no-store, max-age=0" },
+    });
   } catch (error) {
-    console.error("[admin-settings] GET failed:", error);
-    return NextResponse.json({ error: "Settings read failed.", diagnostic: safeErrorDetail(error) }, { status: 500 });
+    console.error("[admin-settings] Public GET failed:", error);
+    return NextResponse.json({ error: "Service catalogue read failed.", diagnostic: safeErrorDetail(error) }, { status: 500 });
   }
 }
-
 export async function PUT(request: Request) {
   const auth = await adminContext();
   if ("response" in auth) return auth.response;
