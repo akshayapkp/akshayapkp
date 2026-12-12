@@ -184,7 +184,7 @@ export default function HomePage() {
     ...homepagePosters,
     ...tvPosters.filter(tv => !homepagePosters.some(home => home.id === tv.id)),
   ];
-  const sliderItems = visibleFeaturedServices.length ? visibleFeaturedServices : defaultFeaturedServices;
+  const sliderItems = visibleFeaturedServices;
 
   useEffect(() => {
     let cancelled = false;
@@ -509,31 +509,37 @@ export default function HomePage() {
     <section className="nhWrap nhSec">
       <h2>പുതിയ സേവനങ്ങളും അറിയിപ്പുകളും</h2>
       <p className="nhSub">പുതിയതായി ലഭിക്കുന്ന സേവനങ്ങൾ ഇവിടെ കാണാം.</p>
-      <div className="nhViewport" onMouseEnter={() => setFeaturedPaused(true)} onMouseLeave={() => setFeaturedPaused(false)}>
-        <div className="nhTrack" style={{ transform: `translateX(-${featuredIndex * 100}%)` }}>
-          {sliderItems.map((item) => (
-            <div className={item.id.startsWith("tv-") ? "nhPoster nhTvPoster" : "nhPoster"} key={item.id}>
-              {item.id.startsWith("tv-") ? (
-                <>
-                  <img className="nhTvPosterBg" src={item.image} alt="" aria-hidden="true" />
-                  <img className="nhTvPosterFg" src={item.image} alt="Advertisement" />
-                </>
-              ) : (
-                <img src={item.image} alt={item.title} />
-              )}
-              {!item.id.startsWith("tv-") && (
-                <div className="nhOverlay">
-                  <div><span>New Service</span><h3>{item.title}</h3><p>{item.subtitle}</p></div>
-                  {item.apply !== false && <button type="button" className="nhBtn nhB1" onClick={() => applyFeatured(item)}>Apply Now <ArrowRight size={16}/></button>}
+      {sliderItems.length > 0 ? (
+        <>
+          <div className="nhViewport" onMouseEnter={() => setFeaturedPaused(true)} onMouseLeave={() => setFeaturedPaused(false)}>
+            <div className="nhTrack" style={{ transform: `translateX(-${featuredIndex * 100}%)` }}>
+              {sliderItems.map((item) => (
+                <div className={item.id.startsWith("tv-") ? "nhPoster nhTvPoster" : "nhPoster"} key={item.id}>
+                  {item.id.startsWith("tv-") ? (
+                    <>
+                      <img className="nhTvPosterBg" src={item.image} alt="" aria-hidden="true" />
+                      <img className="nhTvPosterFg" src={item.image} alt="Advertisement" />
+                    </>
+                  ) : (
+                    <img src={item.image} alt={item.title} />
+                  )}
+                  {!item.id.startsWith("tv-") && (
+                    <div className="nhOverlay">
+                      <div><span>New Service</span><h3>{item.title}</h3><p>{item.subtitle}</p></div>
+                      {item.apply !== false && <button type="button" className="nhBtn nhB1" onClick={() => applyFeatured(item)}>Apply Now <ArrowRight size={16}/></button>}
+                    </div>
+                  )}
                 </div>
-              )}
+              ))}
             </div>
-          ))}
-        </div>
-      </div>
-      <div className="nhDots">
-        {sliderItems.map((item, i) => <button key={item.id} aria-label={item.title} className={i === featuredIndex ? "on" : ""} onClick={() => setFeaturedIndex(i)} />)}
-      </div>
+          </div>
+          <div className="nhDots">
+            {sliderItems.map((item, i) => <button key={item.id} aria-label={item.title} className={i === featuredIndex ? "on" : ""} onClick={() => setFeaturedIndex(i)} />)}
+          </div>
+        </>
+      ) : (
+        <div className="nhNoPosters" aria-live="polite">പുതിയ പോസ്റ്ററുകൾ ലഭ്യമല്ല.</div>
+      )}
     </section>
 
     <section className="nhWrap nhSec">
