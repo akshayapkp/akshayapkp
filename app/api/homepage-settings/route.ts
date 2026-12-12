@@ -37,18 +37,27 @@ async function adminContext() {
 }
 
 export async function GET() {
-  const auth = await adminContext();
-  if ("response" in auth) return auth.response;
+  // Public homepage settings contain only contact details, theme and poster metadata.
+  // Read is public so the customer homepage can load them without an admin session.
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return NextResponse.json({ error: "Homepage settings database is not configured." }, { status: 503 });
   try {
-    const { data, error } = await auth.db.from("akshaya_shared_records").select("payload,updated_at").eq("storage_key", STORAGE_KEY).eq("record_id", RECORD_ID).maybeSingle();
+    const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error } = await db.from("akshaya_shared_records")
+      .select("payload,updated_at")
+      .eq("storage_key", STORAGE_KEY)
+      .eq("record_id", RECORD_ID)
+      .maybeSingle();
     if (error) throw error;
-    return NextResponse.json({ homepageSettings: data?.payload ?? null, updatedAt: data?.updated_at ?? null }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ homepageSettings: data?.payload ?? null, updatedAt: data?.updated_at ?? null }, {
+      headers: { "Cache-Control": "no-store, max-age=0" },
+    });
   } catch (error) {
-    console.error("[homepage-settings] GET failed:", error);
+    console.error("[homepage-settings] Public GET failed:", error);
     return NextResponse.json({ error: "Homepage settings read failed.", diagnostic: safeErrorDetail(error) }, { status: 500 });
   }
 }
-
 export async function PUT(request: Request) {
   const auth = await adminContext();
   if ("response" in auth) return auth.response;
