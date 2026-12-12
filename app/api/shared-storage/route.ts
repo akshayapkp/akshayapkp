@@ -19,6 +19,8 @@ const ALLOWED_KEYS = new Set([
   "performanceRecords",
   "billedServicesData",
   "deletedBillIds",
+  "deletedWalletIds",
+  "deletedExpenseIds",
   "expensesData",
   "staff_attendance_logs",
   "customerApplications",
