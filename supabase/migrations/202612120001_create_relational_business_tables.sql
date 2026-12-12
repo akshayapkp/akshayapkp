@@ -78,6 +78,7 @@ create table if not exists public.bill_items (
   created_at timestamptz not null default now()
 );
 create index if not exists bill_items_bill_id_idx on public.bill_items (bill_id);
+create unique index if not exists bill_items_legacy_identity_idx on public.bill_items (bill_id, legacy_id) where legacy_id is not null;
 
 create table if not exists public.bill_payments (
   id uuid primary key default gen_random_uuid(),
@@ -93,6 +94,7 @@ create table if not exists public.bill_payments (
 );
 create index if not exists bill_payments_bill_id_idx on public.bill_payments (bill_id);
 create index if not exists bill_payments_paid_at_idx on public.bill_payments (paid_at desc);
+create unique index if not exists bill_payments_legacy_identity_idx on public.bill_payments (bill_id, legacy_id) where legacy_id is not null;
 
 create table if not exists public.service_entries (
   id uuid primary key default gen_random_uuid(),
@@ -291,7 +293,6 @@ begin
   end loop;
 end $$;
 
-comment on schema public is 'Akshaya PKP business data includes normalized relational tables; application access is restricted to server-side authenticated routes.';
 comment on table public.customers is 'Normalized customer master. legacy_payload preserves source fields during migration.';
 comment on table public.bills is 'Normalized bill headers. Monetary values use numeric(14,2) to avoid floating-point rounding.';
 comment on table public.bill_items is 'Normalized bill line items linked to bill headers.';
