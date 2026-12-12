@@ -34,12 +34,7 @@ import {
   ContactRound,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import {
-  clearLoginSession,
-  getMillisecondsUntilNextMidnight,
-  getLocalDateKey,
-  isSessionFromToday,
-} from "@/lib/session-date";
+import { clearLoginSession, getLocalDateKey } from "@/lib/session-date";
 
 
 interface MenuItem {
@@ -239,15 +234,11 @@ export default function DashboardLayout({
 
     const expireSession = () => {
       clearLoginSession();
+      localStorage.removeItem("akshayaLastActivity");
+      fetch("/api/auth/logout", { method: "POST", keepalive: true }).catch(() => {});
       router.replace("/login");
     };
 
-    if (!isSessionFromToday()) {
-      expireSession();
-      return;
-    }
-
-    const midnightTimer = window.setTimeout(expireSession, getMillisecondsUntilNextMidnight());
     const handleCrossTabLogout = (event: StorageEvent) => {
       if (event.key === "loggedInUser" && !event.newValue) router.replace("/login");
     };
@@ -255,6 +246,22 @@ export default function DashboardLayout({
     window.addEventListener("storage", handleCrossTabLogout);
 
     const loadLayout = async () => {
+      // Verify the signed HttpOnly session cookie before rendering protected pages.
+      try {
+        const sessionResponse = await fetch("/api/auth/session", { cache: "no-store" });
+        if (!sessionResponse.ok) {
+          expireSession();
+          return;
+        }
+        const session = await sessionResponse.json();
+        localStorage.setItem("loggedInUser", JSON.stringify({ username: session.username, role: session.role }));
+        if (!localStorage.getItem("loginSessionDate")) localStorage.setItem("loginSessionDate", getLocalDateKey());
+        if (!localStorage.getItem("akshayaLastActivity")) localStorage.setItem("akshayaLastActivity", String(Date.now()));
+      } catch {
+        expireSession();
+        return;
+      }
+
       // Theme Loader from LocalStorage
       const savedTheme = localStorage.getItem("theme");
       if (savedTheme === "dark") {
@@ -364,11 +371,44 @@ export default function DashboardLayout({
 
     return () => {
       cancelled = true;
-      window.clearTimeout(midnightTimer);
       window.removeEventListener("storage", handleCrossTabLogout);
     };
   }, [pathname, router]);
 
+
+  useEffect(() => {
+    const IDLE_LIMIT_MS = 60 * 60 * 1000;
+    let lastWrite = 0;
+    const readLastActivity = () => Number(localStorage.getItem("akshayaLastActivity") || "0");
+    const markActivity = () => {
+      const now = Date.now();
+      if (now - lastWrite < 5000) return;
+      lastWrite = now;
+      localStorage.setItem("akshayaLastActivity", String(now));
+    };
+    const expireIfIdle = () => {
+      const lastActivity = readLastActivity();
+      if (!lastActivity || Date.now() - lastActivity >= IDLE_LIMIT_MS) {
+        clearLoginSession();
+        localStorage.removeItem("akshayaLastActivity");
+        fetch("/api/auth/logout", { method: "POST", keepalive: true }).catch(() => {});
+        router.replace("/login");
+      }
+    };
+    const activityEvents: Array<keyof WindowEventMap> = ["pointerdown", "keydown", "touchstart", "scroll", "click"];
+    activityEvents.forEach(event => window.addEventListener(event, markActivity, { passive: true }));
+    const timer = window.setInterval(expireIfIdle, 15000);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === "akshayaLastActivity") expireIfIdle();
+    };
+    window.addEventListener("storage", onStorage);
+    expireIfIdle();
+    return () => {
+      activityEvents.forEach(event => window.removeEventListener(event, markActivity));
+      window.clearInterval(timer);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [router]);
 
   useEffect(() => {
     const writerMode = pathname === "/dashboard/affidavit-writer";
