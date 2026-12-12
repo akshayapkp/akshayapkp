@@ -7,6 +7,21 @@ export const dynamic = "force-dynamic";
 const HOMEPAGE_ROW_ID = 999998;
 const LEGACY_ROW_ID = 999999;
 
+function safeErrorDetail(error: unknown) {
+  if (error && typeof error === "object") {
+    const e = error as Record<string, unknown>;
+    const fields = ["message", "code", "details", "hint", "status", "statusCode"];
+    const info: Record<string, string> = {};
+    for (const field of fields) {
+      const value = e[field];
+      if (value !== undefined && value !== null && String(value)) info[field] = String(value).slice(0, 500);
+    }
+    if (Object.keys(info).length) return info;
+    try { return JSON.parse(JSON.stringify(error)); } catch { return { message: "Unknown database error object" }; }
+  }
+  return { message: String(error) };
+}
+
 async function adminContext() {
   let session;
   try { session = await getResumeSession(); }
@@ -37,8 +52,8 @@ export async function GET() {
     return NextResponse.json({ homepageSettings: permissions?.data?.homepageSettings ?? null }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("[homepage-settings] GET failed:", error);
-    const detail = error instanceof Error ? error.message : String(error);
-    return NextResponse.json({ error: "Homepage settings read failed: " + detail.slice(0, 300) }, { status: 500 });
+    const detail = safeErrorDetail(error);
+    return NextResponse.json({ error: "Homepage settings read failed.", diagnostic: detail }, { status: 500 });
   }
 }
 
@@ -69,7 +84,7 @@ export async function PUT(request: Request) {
     return NextResponse.json({ success: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("[homepage-settings] PUT failed:", error);
-    const detail = error instanceof Error ? error.message : String(error);
-    return NextResponse.json({ error: "Homepage settings save failed: " + detail.slice(0, 300) }, { status: 500 });
+    const detail = safeErrorDetail(error);
+    return NextResponse.json({ error: "Homepage settings save failed.", diagnostic: detail }, { status: 500 });
   }
 }
