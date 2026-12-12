@@ -388,7 +388,11 @@ export default function DashboardLayout({
     };
     const expireIfIdle = () => {
       const lastActivity = readLastActivity();
-      if (!lastActivity || Date.now() - lastActivity >= IDLE_LIMIT_MS) {
+      if (!lastActivity) {
+        localStorage.setItem("akshayaLastActivity", String(Date.now()));
+        return;
+      }
+      if (Date.now() - lastActivity >= IDLE_LIMIT_MS) {
         clearLoginSession();
         localStorage.removeItem("akshayaLastActivity");
         fetch("/api/auth/logout", { method: "POST", keepalive: true }).catch(() => {});
