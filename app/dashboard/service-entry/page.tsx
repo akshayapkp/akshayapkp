@@ -1448,6 +1448,112 @@ function ServiceEntryForm() {
 
     await pushCurrentLocalStorageToCentral();
 
+    // First-slice normalized sync. Legacy local/shared save remains the primary
+    // flow; a relational failure must never make staff complete the bill twice.
+    try {
+      const customerRows = JSON.parse(localStorage.getItem("managedCustomers") || "[]");
+      const relationalCustomer = Array.isArray(customerRows)
+        ? customerRows.find((entry: any) =>
+            String(entry?.mobile || "") === String(mobile || "") &&
+            String(entry?.name || "").toLowerCase() === String(customerName || "").toLowerCase()
+          )
+        : null;
+      const completedEntries = entriesWithoutThisBill.filter(
+        (entry: any) => String(entry.billId || "") === String(billId)
+      );
+      const performanceRow = existingRecords.find(
+        (record: any) => String(record.billId || "") === String(billId)
+      );
+      const relationalPayload = {
+        customer: relationalCustomer && customerName.trim() && mobile.trim() ? {
+          legacy_id: String(relationalCustomer.id || ""),
+          name: String(relationalCustomer.name || customerName),
+          mobile: String(relationalCustomer.mobile || mobile),
+          email: String(relationalCustomer.email || ""),
+          address: String(relationalCustomer.address || ""),
+          remarks: String(relationalCustomer.remarks || ""),
+          total_paid: Number(relationalCustomer.totalPaid || 0),
+          gpay_paid: Number(relationalCustomer.gpayPaid || 0),
+          cash_paid: Number(relationalCustomer.cashPaid || 0),
+          balance: Number(relationalCustomer.balance || 0),
+          legacy_payload: relationalCustomer,
+        } : null,
+        bill: {
+          legacy_id: String(billId),
+          customer_name: customerName || "Walk-in",
+          customer_mobile: mobile || "",
+          staff_name: currentStaff,
+          business_date: billCreatedAt.slice(0, 10),
+          billed_at: billCreatedAt,
+          total_amount: Number(totalAmount),
+          received_amount: Number(totalPaid),
+          cash_received: Number(cash),
+          gpay_amount: Number(gpay),
+          pending_amount: Number(balance),
+          status: Number(balance) > 0 ? "credit" : "completed",
+          legacy_payload: { billDate, billTimestamp, previousBalance: Number(previousBalance) },
+        },
+        items: items.map((item, index) => ({
+          legacy_id: String(item.id || index),
+          service_name: String(item.name),
+          quantity: Number(item.qty) || 1,
+          service_charge: Number(item.srvChg) || 0,
+          department_charge: Number(item.walletChg) || 0,
+          wallet_name: item.wallet || "",
+          wallet_charge: Number(item.walletChg) || 0,
+          line_total: Number(((Number(item.walletChg) + Number(item.srvChg)) * (Number(item.qty) || 1)).toFixed(2)),
+          status: item.status,
+          legacy_payload: item,
+        })),
+        service_entries: completedEntries.map((entry: any, index: number) => ({
+          legacy_id: String(entry.id || (String(billId) + ":entry:" + index)),
+          ordinal: String(index),
+          entry_date: billCreatedAt.slice(0, 10),
+          occurred_at: String(entry.createdAt || billCreatedAt),
+          customer_name: String(entry.customerName || customerName || "Walk-in"),
+          customer_mobile: String(entry.customerPhone || mobile || ""),
+          service_name: String(entry.serviceName || ""),
+          staff_name: String(entry.staffName || currentStaff),
+          quantity: Number(entry.quantity) || 1,
+          amount: Number(entry.totalAmount) || 0,
+          status: String(entry.status || ""),
+          legacy_payload: entry,
+        })),
+        performance: performanceRow ? {
+          legacy_id: String(performanceRow.id || ("PERF-" + billId)),
+          performance_date: billCreatedAt.slice(0, 10),
+          occurred_at: String(performanceRow.timestamp || billCreatedAt),
+          staff_name: String(performanceRow.staffName || currentStaff),
+          customer_name: String(performanceRow.customerName || customerName || "Walk-in"),
+          phone: String(performanceRow.phone || mobile || ""),
+          total_services: Number(performanceRow.totalServices) || 0,
+          department_fee: Number(performanceRow.departmentFee) || 0,
+          service_charge: Number(performanceRow.serviceCharge) || 0,
+          total_amount: Number(performanceRow.totalAmount) || 0,
+          cash_amount: Number(performanceRow.cashAmount) || 0,
+          gpay_upi_amount: Number(performanceRow.gpayUpiAmount) || 0,
+          opening_balance: Number(performanceRow.openingBalance) || 0,
+          commission: Number(performanceRow.commission) || 0,
+          login_time: String(performanceRow.loginTime || ""),
+          logout_time: String(performanceRow.logoutTime || ""),
+          legacy_payload: performanceRow,
+        } : null,
+      };
+      const relationalResponse = await fetch("/api/relational-bill-sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(relationalPayload),
+      });
+      if (!relationalResponse.ok) {
+        const result = await relationalResponse.json().catch(() => ({}));
+        console.error("Relational bill sync warning:", result?.error || relationalResponse.statusText);
+        alert("ബിൽ പഴയ രീതിയിൽ സേവ് ചെയ്തിട്ടുണ്ട്. Relational database sync പൂർത്തിയായില്ല. ദയവായി ബിൽ വീണ്ടും Complete ചെയ്യരുത്; Admin-നെ അറിയിക്കുക.");
+      }
+    } catch (syncError) {
+      console.error("Relational bill sync warning:", syncError);
+      alert("ബിൽ പഴയ രീതിയിൽ സേവ് ചെയ്തിട്ടുണ്ട്. Relational database sync പൂർത്തിയായില്ല. ദയവായി ബിൽ വീണ്ടും Complete ചെയ്യരുത്; Admin-നെ അറിയിക്കുക.");
+    }
+
     setLastCompletedBill({
       billId,
       customerName,
