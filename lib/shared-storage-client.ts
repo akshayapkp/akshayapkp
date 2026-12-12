@@ -15,15 +15,35 @@ const SHARED_STORAGE_KEYS = new Set([
   "role_feature_permissions",
 ]);
 
+const identity = (item: unknown): string => {
+  if (item === null || typeof item !== "object") return "value:" + JSON.stringify(item);
+  const record = item as Record<string, unknown>;
+  const id = record.id ?? record.billId ?? record.billID ?? record.invoiceId ?? record.staffId ?? record.applicationNumber;
+  if (id !== undefined && id !== null && String(id).trim()) return "id:" + String(id);
+  return "value:" + JSON.stringify(item);
+};
+
 /**
- * Best-effort cloud sync for legacy pages that still use localStorage as their
- * immediate UI cache. The server API is authenticated and writes to
- * akshaya_shared_records; local UI actions are not blocked by transient sync
- * failures.
+ * Best-effort cloud sync for legacy pages that use localStorage as their
+ * immediate UI cache. Merge the latest cloud snapshot first so a stale browser
+ * cannot wipe records created on another device. Local values win for matching
+ * IDs; records missing locally are retained (deletions need explicit tombstones).
  */
 export async function syncLocalSharedKeys(keys: string[]): Promise<boolean> {
   if (typeof window === "undefined") return false;
   let allSaved = true;
+
+  let remote: Record<string, unknown[]> = {};
+  try {
+    const response = await fetch("/api/shared-storage", { cache: "no-store" });
+    if (response.ok) {
+      const result = await response.json();
+      remote = result?.records && typeof result.records === "object" ? result.records : {};
+    }
+  } catch (error) {
+    console.warn("Could not read shared cloud data before sync; local data was not uploaded.", error);
+    return false;
+  }
 
   for (const key of keys) {
     if (!SHARED_STORAGE_KEYS.has(key)) continue;
@@ -32,10 +52,15 @@ export async function syncLocalSharedKeys(keys: string[]): Promise<boolean> {
       const parsed = raw ? JSON.parse(raw) : [];
       if (!Array.isArray(parsed)) continue;
 
+      const merged = new Map<string, unknown>();
+      const cloudRows = Array.isArray(remote[key]) ? remote[key] : [];
+      for (const item of cloudRows) merged.set(identity(item), item);
+      for (const item of parsed) merged.set(identity(item), item);
+
       const response = await fetch("/api/shared-storage", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ records: { [key]: parsed } }),
+        body: JSON.stringify({ records: { [key]: Array.from(merged.values()) } }),
       });
       if (!response.ok) {
         allSaved = false;
