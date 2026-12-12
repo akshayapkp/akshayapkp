@@ -12,7 +12,6 @@ const SHARED_STORAGE_KEYS = new Set([
   "expensesData",
   "staff_attendance_logs",
   "customerApplications",
-  "role_feature_permissions",
 ]);
 
 const identity = (item: unknown): string => {
