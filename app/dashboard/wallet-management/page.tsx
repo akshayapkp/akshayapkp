@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { syncLocalSharedKeys } from "@/lib/shared-storage-client";
 import PrototypeOperationsPanel from "@/app/dashboard/components/PrototypeOperationsPanel";
 import CashCounterTool from "@/app/dashboard/tools/CashCounterTool";
 import {
@@ -99,6 +100,7 @@ export default function WalletManagementPage() {
   const saveWalletsToStorage = (updatedWallets: WalletItem[]) => {
     setWallets(updatedWallets);
     localStorage.setItem("managedWallets", JSON.stringify(updatedWallets));
+    void syncLocalSharedKeys(["managedWallets"]);
   };
 
   const saveTransactionToHistory = (newTx: TransactionItem) => {
@@ -115,6 +117,7 @@ export default function WalletManagementPage() {
 
     txList.unshift(formattedTx);
     localStorage.setItem("walletTransactions", JSON.stringify(txList));
+    void syncLocalSharedKeys(["walletTransactions"]);
     setTransactions(txList);
   };
 
