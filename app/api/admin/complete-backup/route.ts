@@ -58,8 +58,12 @@ export async function GET() {
       for (let from = 0; ; from += 500) {
         const { data, error } = await db.from(table).select(columns).range(from, from + 499);
         if (error) throw new Error(`Backup failed for ${table}: ${error.message}`);
-        const page = data ?? [];
-        rows.push(...page);
+        const page = (data ?? []) as unknown[];
+        for (const item of page) {
+          if (item !== null && typeof item === "object" && !Array.isArray(item)) {
+            rows.push(item as Record<string, unknown>);
+          }
+        }
         if (page.length < 500) break;
         if (rows.length > 100000) throw new Error(`Backup safety limit reached for ${table}; use a database-native export for very large tables.`);
       }
