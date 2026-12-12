@@ -61,11 +61,6 @@ const serviceCategory = (name: string) => {
   return "Other";
 };
 
-const defaultFeaturedServices = [
-  { id: "demo-aadhaar", title: "Aadhaar Services", subtitle: "Update • Correction • Enrolment", image: "/demo-posters/aadhaar-update.svg", serviceName: "", apply: true },
-  { id: "demo-pan", title: "PAN Card Service", subtitle: "New PAN • Correction • Reprint", image: "/demo-posters/pan-card.svg", serviceName: "", apply: true },
-  { id: "demo-passport", title: "Passport Services", subtitle: "New Passport • Renewal • Support", image: "/demo-posters/passport.svg", serviceName: "", apply: true },
-];
 
 const maskMobile = (mobile: string) => {
   const digits = String(mobile || "").replace(/\D/g, "");
