@@ -80,9 +80,9 @@ export default function SmartContactsPage() {
 
   return <main className="min-h-screen bg-[#f4f8ff] px-3 py-5 text-slate-800 dark:bg-[#071225] dark:text-slate-100 sm:px-6">
     <div className="mx-auto max-w-6xl">
-      <div className="mb-5 flex items-center justify-between gap-3">
+      <div className="mb-5 flex items-center justify-between gap-3"><div className="flex items-center gap-2"><Link href="/dashboard/smart-contacts/import" className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-700">Bulk Import</Link>
         <Link href="/" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold shadow-sm dark:border-white/10 dark:bg-white/5"><ArrowLeft size={16}/> Home</Link>
-        <button onClick={loadContacts} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-white/5"><RefreshCw size={15}/> Refresh</button>
+        <button onClick={loadContacts} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-white/5"><RefreshCw size={15}/> Refresh</button></div>
       </div>
       <section className="mb-6 rounded-3xl border border-white/70 bg-white/85 p-5 shadow-[0_18px_60px_rgba(31,64,120,.09)] backdrop-blur-xl dark:border-white/10 dark:bg-white/[.06] sm:p-7">
         <div className="flex items-center gap-3"><div className="rounded-2xl bg-gradient-to-br from-indigo-600 to-teal-500 p-3 text-white"><ContactRound size={25}/></div><div><p className="text-xs font-bold uppercase tracking-[.18em] text-indigo-600 dark:text-teal-300">Akshaya PKP Directory</p><h1 className="text-2xl font-black sm:text-3xl">Smart Contacts</h1></div></div>
