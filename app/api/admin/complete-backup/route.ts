@@ -34,6 +34,10 @@ const SAFE_SELECT: Record<string, string> = {
   tv_displays: "id,display_name,is_active,last_seen_at,created_at,updated_at",
 };
 
+const ORDER_BY: Record<string, string> = {
+  tv_display_settings: "display_id",
+};
+
 function dbClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -58,7 +62,13 @@ export async function GET() {
       const rows: Record<string, unknown>[] = [];
       const columns = SAFE_SELECT[table] || "*";
       for (let from = 0; ; from += 500) {
-        const { data, error } = await db.from(table).select(columns).range(from, from + 499);
+        let query = db.from(table).select(columns);
+        if (table === "akshaya_shared_records") {
+          query = query.order("storage_key", { ascending: true }).order("record_id", { ascending: true });
+        } else {
+          query = query.order(ORDER_BY[table] || "id", { ascending: true });
+        }
+        const { data, error } = await query.range(from, from + 499);
         if (error) throw new Error(`Backup failed for ${table}: ${error.message}`);
         const page = (data ?? []) as unknown[];
         for (const item of page) {
