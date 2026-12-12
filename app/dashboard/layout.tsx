@@ -31,6 +31,7 @@ import {
   Menu,
   ChevronRight,
   Tv2,
+  ContactRound,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import {
@@ -148,6 +149,13 @@ const allMenuItems: MenuItem[] = [
     icon: UserCheck,
     section: "System",
     permissionKey: "Customer Details",
+  },
+  {
+    name: "Smart Contacts",
+    path: "/dashboard/smart-contacts",
+    icon: ContactRound,
+    section: "Main",
+    permissionKey: "Smart Contacts",
   },
   {
     name: "Quick Hub",
@@ -319,6 +327,9 @@ export default function DashboardLayout({
         if (menu.permissionKey === "Feature Permissions") {
           return false;
         }
+
+        // Smart Contacts is a shared read-only directory for every staff role.
+        if (menu.permissionKey === "Smart Contacts") return true;
 
         const permission = permissions.find(
           (p: any) => p.featureName === menu.permissionKey
