@@ -37,16 +37,18 @@ export async function GET() {
   const session = await getResumeSession();
   if (!session || session.role.toLowerCase() !== "admin") return NextResponse.json({ error: "Admin access required." }, { status: 403 });
   try {
-    const { data, error } = await database().from("akshaya_shared_records")
-      .select("storage_key,record_id,updated_at")
-      .in("storage_key", Array.from(ALLOWED_KEYS))
-      .order("updated_at", { ascending: false })
-      .limit(5000);
-    if (error) throw error;
+    const db = database();
     const counts: Record<string, number> = {};
-    for (const key of ALLOWED_KEYS) counts[key] = 0;
-    for (const row of data ?? []) counts[row.storage_key] = (counts[row.storage_key] || 0) + 1;
-    return NextResponse.json({ success: true, counts, existingRecords: data?.length ?? 0 }, { headers: { "Cache-Control": "no-store" } });
+    let existingRecords = 0;
+    for (const key of ALLOWED_KEYS) {
+      const { count, error } = await db.from("akshaya_shared_records")
+        .select("record_id", { count: "exact", head: true })
+        .eq("storage_key", key);
+      if (error) throw error;
+      counts[key] = count ?? 0;
+      existingRecords += count ?? 0;
+    }
+    return NextResponse.json({ success: true, counts, existingRecords }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Migration status failed:", error);
     return NextResponse.json({ error: "Could not read migration status." }, { status: 500 });
@@ -66,7 +68,7 @@ export async function POST(request: Request) {
   }
   if (JSON.stringify(records).length > 1_000_000) return NextResponse.json({ error: "Batch is too large. Send smaller batches." }, { status: 413 });
 
-  const rows = records.filter((item: any) => item && typeof item === "object" && !Array.isArray(item)).map((item: any) => ({
+  const rows = records.filter((item: any) => item !== null && item !== undefined && typeof item !== "function").map((item: any) => ({
     storage_key: key,
     record_id: identity(item, key),
     payload: item,
