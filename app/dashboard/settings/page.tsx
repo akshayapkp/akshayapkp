@@ -62,10 +62,10 @@ export default function SettingsPage() {
 
     (async () => {
       try {
-        const primary = await supabase.from("feature_permissions").select("permissions").eq("id", HOMEPAGE_ROW_ID).maybeSingle();
-        const permissions = primary.data?.permissions ? primary.data.permissions : await readShared();
-        const data = permissions?.data || {};
-        const saved = data.homepageSettings || {};
+        const response = await fetch("/api/homepage-settings", { cache: "no-store" });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "Homepage settings load failed.");
+        const saved = payload.homepageSettings || {};
         setSettings({
           ...DEFAULT_SETTINGS,
           ...saved,
@@ -94,22 +94,18 @@ export default function SettingsPage() {
   async function saveSettings(next = settings) {
     setSaving(true); setMessage("");
     try {
-      const primary = await supabase.from("feature_permissions").select("permissions").eq("id", HOMEPAGE_ROW_ID).maybeSingle();
-      const permissions = primary.data?.permissions ? primary.data.permissions : await readShared();
-      const updated = {
-        storageKey: permissions.storageKey || STORAGE_KEY,
-        data: { ...(permissions.data || {}), homepageSettings: next },
-      };
-      const { error } = await supabase.from("feature_permissions").upsert(
-        { id: HOMEPAGE_ROW_ID, permissions: updated, updated_at: new Date().toISOString() },
-        { onConflict: "id" }
-      );
-      if (error) throw error;
+      const response = await fetch("/api/homepage-settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ homepageSettings: next }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "Homepage settings save failed.");
       localStorage.setItem("homepageSettings", JSON.stringify(next));
       setSettings(next);
       setMessage("Settings saved successfully.");
     } catch (e) {
-      console.error(e); setMessage("Settings save ചെയ്യാൻ കഴിഞ്ഞില്ല.");
+      console.error(e); setMessage(e instanceof Error ? "Settings save ചെയ്യാൻ കഴിഞ്ഞില്ല: " + e.message : "Settings save ചെയ്യാൻ കഴിഞ്ഞില്ല.");
     } finally { setSaving(false); }
   }
 
