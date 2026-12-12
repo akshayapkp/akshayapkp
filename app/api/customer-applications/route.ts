@@ -53,7 +53,7 @@ export async function GET(request: Request) {
   try {
     const db = database();
     const { data, error } = await db.from("customer_service_applications")
-      .select("application_number,service,audience,submitted_at,status,note,updated_at")
+      .select("application_number,service,audience,customer,submitted_at,status,note,updated_at")
       .eq("application_number", number).maybeSingle();
     if (error) throw error;
     if (!data) return NextResponse.json({ error: "ഈ അപേക്ഷ നമ്പർ കണ്ടെത്താനായില്ല." }, { status: 404 });
@@ -61,6 +61,7 @@ export async function GET(request: Request) {
       applicationNumber: data.application_number,
       service: data.service,
       audience: data.audience,
+      customer: data.customer,
       submittedAt: data.submitted_at,
       status: data.status,
       note: data.note,
