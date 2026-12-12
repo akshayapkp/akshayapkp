@@ -83,6 +83,18 @@ export async function GET() {
       }
       if (!data || data.length < 500) break;
     }
+
+    // Keep soft-deleted bills hidden even when an older migrated row still
+    // exists in the append-only legacy records.
+    const deletedBillIds = new Set((records.deletedBillIds || []).map((value) => String(value)));
+    if (deletedBillIds.size) {
+      for (const key of ["savedBillsList", "serviceEntries", "smart_akshaya_bills", "performanceRecords", "billedServicesData"]) {
+        records[key] = records[key].filter((item: any) => {
+          const id = String(item?.billId || item?.billID || item?.invoiceId || item?.id || "");
+          return !deletedBillIds.has(id);
+        });
+      }
+    }
     return NextResponse.json({ records }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Shared storage read failed", error);
