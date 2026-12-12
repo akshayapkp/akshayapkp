@@ -7,7 +7,7 @@ import { ArrowLeft, Archive, CloudUpload, Database, Download, RefreshCw, ShieldC
 const KEYS = [
   "managedServices", "managedWallets", "walletTransactions", "managedCustomers",
   "savedBillsList", "serviceEntries", "smart_akshaya_bills", "performanceRecords",
-  "billedServicesData", "deletedBillIds", "expensesData", "staff_attendance_logs",
+  "billedServicesData", "deletedBillIds", "deletedWalletIds", "deletedExpenseIds", "expensesData", "staff_attendance_logs",
 ] as const;
 
 type KeyName = typeof KEYS[number];
