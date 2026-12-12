@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { supabase } from "@/lib/supabase";
 import { ArrowLeft, Search, Phone, MessageCircle, Copy, MapPin, ShieldCheck, Star, RefreshCw, ContactRound } from "lucide-react";
 
 type Contact = {
@@ -31,37 +30,27 @@ export default function SmartContactsPage() {
   const [copied, setCopied] = useState("");
 
   async function loadContacts() {
-    setLoading(true); setError("");
-    // Supabase/PostgREST commonly caps a single response at 1,000 rows.
-    // Fetch every page so large district directories are not silently truncated.
-    const pageSize = 1000;
-    const allRows: Contact[] = [];
-    let offset = 0;
-    let error: { code?: string; message?: string } | null = null;
-    while (true) {
-      const result = await supabase.from("smart_contacts").select("*").eq("active", true).order("name").range(offset, offset + pageSize - 1);
-      if (result.error) { error = result.error; break; }
-      const batch = (result.data || []) as Contact[];
-      allRows.push(...batch);
-      if (batch.length < pageSize) break;
-      offset += pageSize;
-    }
-    if (error) {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/smart-contacts", { cache: "no-store" });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Unable to load contacts.");
+      setContacts(Array.isArray(payload.contacts) ? payload.contacts as Contact[] : []);
+    } catch (error) {
       console.error("Smart Contacts load error:", error);
-      const message = error.message || "";
-      if (error.code === "42P01" || /relation .*smart_contacts.* does not exist/i.test(message)) {
+      const message = error instanceof Error ? error.message : "Connection failed.";
+      if (/smart_contacts.*does not exist|relation .*not exist/i.test(message)) {
         setError("Smart Contacts database table കണ്ടെത്താനായില്ല. Supabase SQL Editor-ൽ smart_contacts migration run ചെയ്യുക.");
-      } else if (error.code === "PGRST205" || /schema cache/i.test(message)) {
-        setError("smart_contacts table Supabase API-യിൽ ലഭ്യമല്ല. Migration run ചെയ്ത ശേഷം Supabase schema cache refresh ചെയ്ത് വീണ്ടും ശ്രമിക്കുക.");
       } else if (/permission denied|row-level security|not allowed/i.test(message)) {
-        setError("Smart Contacts വായിക്കാൻ Supabase permission/RLS policy അനുവദിക്കുന്നില്ല. Public active-contacts SELECT policy പരിശോധിക്കുക.");
+        setError("Smart Contacts വായിക്കാൻ database permission അനുവദിക്കുന്നില്ല. Supabase policy പരിശോധിക്കുക.");
       } else {
-        setError("കോൺടാക്ടുകൾ ലോഡ് ചെയ്യാനായില്ല: " + (message || "Supabase connection പരിശോധിക്കുക."));
+        setError("കോൺടാക്ടുകൾ ലോഡ് ചെയ്യാനായില്ല: " + message);
       }
       setContacts([]);
+    } finally {
+      setLoading(false);
     }
-    else setContacts(allRows);
-    setLoading(false);
   }
   useEffect(() => {
     loadContacts();
