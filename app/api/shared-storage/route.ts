@@ -6,7 +6,7 @@ import { getResumeSession } from "@/lib/resume-auth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const ADMIN_ONLY_KEYS = new Set(["expensesData", "customerApplications", "role_feature_permissions"]);
+const ADMIN_ONLY_KEYS = new Set(["role_feature_permissions"]);
 
 const ALLOWED_KEYS = new Set([
   "managedServices",
