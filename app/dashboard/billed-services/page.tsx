@@ -2,15 +2,11 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase } from '@/lib/supabase';
 import { 
   Search, Download, Briefcase, ChevronDown, ChevronUp, 
   Pencil, Trash2, Calendar, RefreshCw, Phone
 } from "lucide-react";
 
-const CENTRAL_STORAGE_ROW_ID = 999999;
-const CENTRAL_STORAGE_VERSION = 1;
-const CENTRAL_STORAGE_KEY = "__smart_akshaya_shared_storage__";
 const SHARED_STORAGE_KEYS = [
   "managedServices",
   "managedWallets",
