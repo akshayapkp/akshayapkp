@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { getResumeSession } from "@/lib/resume-auth";
 
@@ -39,19 +40,42 @@ export async function GET() {
 
   try {
     const db = dbClient();
-    const { data, error } = await db
-      .from("akshaya_shared_records")
-      .select("storage_key, record_id, payload, updated_at")
-      .eq("record_id", "__snapshot__")
-      .order("updated_at", { ascending: true });
-    if (error) throw error;
-
     const records: Record<string, unknown[]> = {};
-    for (const key of ALLOWED_KEYS) records[key] = [];
-    for (const row of data ?? []) {
-      if (ALLOWED_KEYS.has(row.storage_key) && Array.isArray(row.payload)) {
-        records[row.storage_key] = row.payload;
+    const identities: Record<string, Set<string>> = {};
+    for (const key of ALLOWED_KEYS) {
+      records[key] = [];
+      identities[key] = new Set<string>();
+    }
+    const identity = (item: unknown) => {
+      if (item === null || typeof item !== "object") return "value:" + JSON.stringify(item);
+      const record = item as Record<string, unknown>;
+      const stable = record.id ?? record.billId ?? record.billID ?? record.invoiceId ?? record.staffId ?? record.applicationNumber;
+      if (stable !== undefined && stable !== null && String(stable).trim()) return "id:" + String(stable);
+      return "value:" + JSON.stringify(item);
+    };
+
+    for (let from = 0; ; from += 500) {
+      const { data, error } = await db
+        .from("akshaya_shared_records")
+        .select("storage_key, record_id, payload, updated_at")
+        .order("updated_at", { ascending: true })
+        .range(from, from + 499);
+      if (error) throw error;
+      for (const row of data ?? []) {
+        if (!ALLOWED_KEYS.has(row.storage_key)) continue;
+        const items = row.record_id === "__snapshot__" && Array.isArray(row.payload)
+          ? row.payload as unknown[]
+          : [row.payload];
+        for (const item of items) {
+          const key = row.storage_key;
+          const itemIdentity = identity(item);
+          if (!identities[key].has(itemIdentity)) {
+            identities[key].add(itemIdentity);
+            records[key].push(item);
+          }
+        }
       }
+      if (!data || data.length < 500) break;
     }
     return NextResponse.json({ records }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
@@ -89,18 +113,21 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: `Invalid shared storage key or array: ${key}` }, { status: 400 });
       }
 
-      let value = incoming as unknown[];
+      const serialized = JSON.stringify(incoming);
+      totalBytes += Buffer.byteLength(serialized, "utf8");
+      if (totalBytes > 4 * 1024 * 1024) {
+        return NextResponse.json({ error: "Shared storage update exceeds the 4 MB safety limit." }, { status: 413 });
+      }
+
       if (body?.mode === "merge") {
-        const { data: existingRow, error: readError } = await db
+        const { data: snapshot, error: readError } = await db
           .from("akshaya_shared_records")
           .select("payload")
           .eq("storage_key", key)
           .eq("record_id", "__snapshot__")
           .maybeSingle();
         if (readError) throw readError;
-
-        const existing = Array.isArray(existingRow?.payload) ? existingRow.payload as unknown[] : [];
-        const merged = new Map<string, unknown>();
+        const existing = Array.isArray(snapshot?.payload) ? snapshot.payload as unknown[] : [];
         const identity = (item: unknown) => {
           if (item === null || typeof item !== "object") return "value:" + JSON.stringify(item);
           const record = item as Record<string, unknown>;
@@ -108,26 +135,28 @@ export async function POST(request: Request) {
           if (stable !== undefined && stable !== null && String(stable).trim()) return "id:" + String(stable);
           return "value:" + JSON.stringify(item);
         };
-        for (const item of existing) merged.set(identity(item), item);
+        const existingIds = new Set(existing.map(identity));
         for (const item of incoming) {
-          const keyForItem = identity(item);
-          if (!merged.has(keyForItem)) merged.set(keyForItem, item);
+          const stableIdentity = identity(item);
+          if (existingIds.has(stableIdentity)) continue;
+          const recordId = "record:" + createHash("sha256").update(stableIdentity).digest("hex");
+          rows.push({
+            storage_key: key,
+            record_id: recordId,
+            payload: item as unknown[],
+            updated_at: now,
+            updated_by: session.username,
+          });
         }
-        value = Array.from(merged.values());
+      } else {
+        rows.push({
+          storage_key: key,
+          record_id: "__snapshot__",
+          payload: incoming,
+          updated_at: now,
+          updated_by: session.username,
+        });
       }
-
-      const serialized = JSON.stringify(value);
-      totalBytes += Buffer.byteLength(serialized, "utf8");
-      if (totalBytes > 4 * 1024 * 1024) {
-        return NextResponse.json({ error: "Shared storage update exceeds the 4 MB safety limit." }, { status: 413 });
-      }
-      rows.push({
-        storage_key: key,
-        record_id: "__snapshot__",
-        payload: value,
-        updated_at: now,
-        updated_by: session.username,
-      });
     }
 
     if (rows.length === 0) return NextResponse.json({ saved: 0 });
@@ -135,7 +164,7 @@ export async function POST(request: Request) {
       .from("akshaya_shared_records")
       .upsert(rows, { onConflict: "storage_key,record_id" });
     if (error) throw error;
-    return NextResponse.json({ saved: rows.length, updatedAt: now }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ saved: rows.length, updatedAt: now, mode: body?.mode === "merge" ? "merge" : "snapshot" }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Shared storage write failed", error);
     return NextResponse.json({ error: "Shared storage is temporarily unavailable." }, { status: 503 });
