@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import JSZip from "jszip";
+import { createHash } from "node:crypto";
 import { getResumeSession } from "@/lib/resume-auth";
 
 export const runtime = "nodejs";
@@ -51,6 +52,7 @@ export async function GET() {
     const zip = new JSZip();
     const exportedAt = new Date().toISOString();
     const tableManifest: Record<string, number> = {};
+    const checksums: Record<string, string> = {};
 
     for (const table of TABLES) {
       const rows: Record<string, unknown>[] = [];
@@ -68,7 +70,9 @@ export async function GET() {
         if (rows.length > 100000) throw new Error(`Backup safety limit reached for ${table}; use a database-native export for very large tables.`);
       }
       tableManifest[table] = rows.length;
-      zip.file(`database/${table}.json`, JSON.stringify(rows, null, 2));
+      const tableJson = JSON.stringify(rows, null, 2);
+      zip.file(`database/${table}.json`, tableJson);
+      checksums[`database/${table}.json`] = createHash("sha256").update(tableJson, "utf8").digest("hex");
     }
 
     const storageManifest: Array<{ bucket: string; path: string; bytes: number }> = [];
@@ -88,6 +92,7 @@ export async function GET() {
             if (downloadError) throw new Error(`Storage download failed for ${bucket.name}/${path}: ${downloadError.message}`);
             const bytes = await file.arrayBuffer();
             zip.file(`storage/${bucket.name}/${path}`, bytes);
+            checksums[`storage/${bucket.name}/${path}`] = createHash("sha256").update(Buffer.from(bytes)).digest("hex");
             storageManifest.push({ bucket: bucket.name, path, bytes: bytes.byteLength });
           }
           if (page.length < 1000) break;
@@ -96,13 +101,27 @@ export async function GET() {
       await walk("");
     }
 
-    zip.file("manifest.json", JSON.stringify({
+    zip.file("RESTORE-GUIDE.md", [
+      "# Akshaya PKP Backup Restore Guide",
+      "",
+      "1. Keep this ZIP unchanged as the original backup.",
+      "2. Create or choose a separate Supabase test project before attempting a restore.",
+      "3. Recreate the required schema and migrations in that project first.",
+      "4. Import each JSON file under database/ into its matching public table, respecting foreign keys and unique constraints.",
+      "5. Upload each file under storage/<bucket>/ to the matching Supabase Storage bucket and path.",
+      "6. Verify row counts against manifest.json and calculate SHA-256 hashes against the checksums map.",
+      "7. Test login, customer records, service entry, billing, wallet balances, attendance, and TV display before considering the restore complete.",
+      "",
+      "This archive is a data export, not a one-click restore package. It excludes Supabase Auth users, database roles, environment variables, signing secrets, staff passwords, attendance QR token hashes, TV display token hashes, and external Google Drive files.",
+      "Never restore directly over Production without a separate tested recovery plan."
+    ].join("\n"));\n\n    zip.file("manifest.json", JSON.stringify({
       product: "Akshaya PKP",
       formatVersion: 1,
       exportedAt,
       projectRef: process.env.NEXT_PUBLIC_SUPABASE_URL?.match(/^https:\/\/([^.]+)/)?.[1] || "unknown",
       tables: tableManifest,
       storageFiles: storageManifest,
+      checksums,
       excluded: ["staff.password", "staff_attendance_settings.permanent_qr_token", "staff_attendance_settings.permanent_qr_token_hash", "staff_attendance_qr_tokens.token_hash", "tv_displays.token_hash", "environment variables and signing secrets"],
       notes: ["This archive contains public-schema data and Supabase Storage objects.", "It does not contain Supabase Auth users, database roles, secrets, environment variables, or external Google Drive files.", "Restore into a separate test project first; this archive is not a one-click restore package."]
     }, null, 2));
