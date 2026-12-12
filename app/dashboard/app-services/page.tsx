@@ -157,7 +157,6 @@ export default function AppServicesPage() {
       if (!response.ok) throw new Error(result.error || result.diagnostic || "Update failed");
       setApplications(current => current.map(item => item.applicationNumber === application.applicationNumber ? { ...item, updatedAt: new Date().toISOString() } : item));
       setMessage(`Application ${application.applicationNumber} updated.`);
-    }
     } catch (error) {
       console.error("App Services save error:", error);
       setMessage("Status / note save ചെയ്യാൻ കഴിഞ്ഞില്ല. വീണ്ടും ശ്രമിക്കുക.");
@@ -182,7 +181,6 @@ export default function AppServicesPage() {
       if (!response.ok) throw new Error(result.error || result.diagnostic || "Delete failed");
       setApplications(current => current.filter(item => item.applicationNumber !== applicationNumber));
       setMessage(`Application ${applicationNumber} deleted.`);
-    }
     } catch (error) {
       console.error("App Services delete error:", error);
       setMessage("Application delete ചെയ്യാൻ കഴിഞ്ഞില്ല. വീണ്ടും ശ്രമിക്കുക.");
