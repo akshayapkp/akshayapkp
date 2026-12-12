@@ -178,7 +178,7 @@ export default function HomePage() {
     else if (digits.length === 11 && digits.startsWith("0")) digits = "91" + digits.slice(1);
     return digits;
   };
-  const whatsappNumber = normalizeWhatsAppNumber(homepageSettings.contact.whatsapp) || normalizeWhatsAppNumber(homepageSettings.contact.mobile) || normalizeWhatsAppNumber(process.env.NEXT_PUBLIC_AKSHAYA_WHATSAPP || "") || "917XXXXXXXXX";
+  const whatsappNumber = normalizeWhatsAppNumber(homepageSettings.contact.whatsapp) || normalizeWhatsAppNumber(homepageSettings.contact.mobile) || normalizeWhatsAppNumber(process.env.NEXT_PUBLIC_AKSHAYA_WHATSAPP || "");
   const homepagePosters = homepageSettings.posters;
   const visibleFeaturedServices: HomepagePoster[] = [
     ...homepagePosters,
@@ -193,10 +193,10 @@ export default function HomePage() {
       try {
         const local = typeof window !== "undefined" ? JSON.parse(localStorage.getItem("managedServices") || "[]") : [];
         const localList = Array.isArray(local) ? local : [];
-        const primary = await supabase.from("feature_permissions").select("permissions").eq("id", HOMEPAGE_SETTINGS_ROW_ID).maybeSingle();
-        const legacy = primary.data?.permissions ? primary.data.permissions : (await supabase.from("feature_permissions").select("permissions").eq("id", CENTRAL_STORAGE_ROW_ID).maybeSingle()).data?.permissions;
-        const payload = legacy;
-        const savedSettings = payload?.data?.homepageSettings;
+        const homepageResponse = await fetch("/api/homepage-settings", { cache: "no-store" });
+        const homepagePayload = await homepageResponse.json();
+        if (!homepageResponse.ok) throw new Error(homepagePayload.error || "Homepage settings could not be loaded.");
+        const savedSettings = homepagePayload.homepageSettings;
         if (savedSettings) {
           setHomepageSettings(prev => ({
             ...prev,
@@ -491,7 +491,7 @@ export default function HomePage() {
           <div className="nhCta">
             <a href="#services" className="nhBtn nhB1">സേവനം തിരഞ്ഞെടുക്കൂ</a>
             <a href="#status" className="nhBtn nhB2">അപേക്ഷാ സ്റ്റാറ്റസ്</a>
-            <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" className="nhBtn"><MessageCircle size={18}/> WhatsApp</a>
+            {whatsappNumber && <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" className="nhBtn"><MessageCircle size={18}/> WhatsApp</a>}
           </div>
         </div>
         <div className="nhScene" aria-hidden="true">
@@ -736,7 +736,7 @@ export default function HomePage() {
         <div className="nhBox nhGlass">
           <h3>നേരിട്ട് സഹായം വേണോ?</h3>
           <p>നിങ്ങളുടെ സേവനം തിരഞ്ഞെടുക്കൂ, വിവരങ്ങൾ നൽകൂ, തുടർന്ന് WhatsApp വഴി ഞങ്ങളുമായി ബന്ധപ്പെടൂ.</p>
-          <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" className="nhBtn nhWa"><MessageCircle size={20}/> WhatsApp ബന്ധപ്പെടുക</a>
+          {whatsappNumber && <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" className="nhBtn nhWa"><MessageCircle size={20}/> WhatsApp ബന്ധപ്പെടുക</a>}
         </div>
       </div>
     </section>
@@ -745,9 +745,9 @@ export default function HomePage() {
       <p className="nhFoot">© {new Date().getFullYear()} അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ് · എല്ലാ അവകാശങ്ങളും സംരക്ഷിതം</p>
     </footer>
 
-    <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" className="nhFab" aria-label="WhatsApp ൽ ബന്ധപ്പെടുക">
+    {whatsappNumber && <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" className="nhFab" aria-label="WhatsApp ൽ ബന്ധപ്പെടുക">
       <MessageCircle size={26}/>
-    </a>
+    </a>}
 
     {receiptMessage && <div role="status" aria-live="polite" style={{position:"fixed",right:14,bottom:14,zIndex:100,background:"#10213f",color:"#fff",padding:"11px 14px",borderRadius:12,maxWidth:320,fontSize:13,boxShadow:"0 10px 30px #10213f33"}}>{receiptBusy ? "ഫോട്ടോ പ്രോസസ് ചെയ്യുന്നു..." : receiptMessage}<button type="button" onClick={()=>setReceiptMessage("")} aria-label="Close" style={{marginLeft:10,color:"#fff",fontWeight:800}}>×</button></div>}
     {selected && flow && <div className={styles.modalOverlay} onMouseDown={e => { if (e.target === e.currentTarget) closeService(); }}>
