@@ -82,28 +82,55 @@ export async function POST(request: Request) {
   let totalBytes = 0;
   const now = new Date().toISOString();
 
-  for (const [key, value] of Object.entries(input)) {
-    if (!ALLOWED_KEYS.has(key) || !Array.isArray(value) || value.length > 50000) {
-      return NextResponse.json({ error: `Invalid shared storage key or array: ${key}` }, { status: 400 });
-    }
-    const serialized = JSON.stringify(value);
-    totalBytes += Buffer.byteLength(serialized, "utf8");
-    if (totalBytes > 4 * 1024 * 1024) {
-      return NextResponse.json({ error: "Shared storage update exceeds the 4 MB safety limit." }, { status: 413 });
-    }
-    rows.push({
-      storage_key: key,
-      record_id: "__snapshot__",
-      payload: value,
-      updated_at: now,
-      updated_by: session.username,
-    });
-  }
-
-  if (rows.length === 0) return NextResponse.json({ saved: 0 });
-
   try {
     const db = dbClient();
+    for (const [key, incoming] of Object.entries(input)) {
+      if (!ALLOWED_KEYS.has(key) || !Array.isArray(incoming) || incoming.length > 50000) {
+        return NextResponse.json({ error: `Invalid shared storage key or array: ${key}` }, { status: 400 });
+      }
+
+      let value = incoming as unknown[];
+      if (body?.mode === "merge") {
+        const { data: existingRow, error: readError } = await db
+          .from("akshaya_shared_records")
+          .select("payload")
+          .eq("storage_key", key)
+          .eq("record_id", "__snapshot__")
+          .maybeSingle();
+        if (readError) throw readError;
+
+        const existing = Array.isArray(existingRow?.payload) ? existingRow.payload as unknown[] : [];
+        const merged = new Map<string, unknown>();
+        const identity = (item: unknown) => {
+          if (item === null || typeof item !== "object") return "value:" + JSON.stringify(item);
+          const record = item as Record<string, unknown>;
+          const stable = record.id ?? record.billId ?? record.billID ?? record.invoiceId ?? record.staffId ?? record.applicationNumber;
+          if (stable !== undefined && stable !== null && String(stable).trim()) return "id:" + String(stable);
+          return "value:" + JSON.stringify(item);
+        };
+        for (const item of existing) merged.set(identity(item), item);
+        for (const item of incoming) {
+          const keyForItem = identity(item);
+          if (!merged.has(keyForItem)) merged.set(keyForItem, item);
+        }
+        value = Array.from(merged.values());
+      }
+
+      const serialized = JSON.stringify(value);
+      totalBytes += Buffer.byteLength(serialized, "utf8");
+      if (totalBytes > 4 * 1024 * 1024) {
+        return NextResponse.json({ error: "Shared storage update exceeds the 4 MB safety limit." }, { status: 413 });
+      }
+      rows.push({
+        storage_key: key,
+        record_id: "__snapshot__",
+        payload: value,
+        updated_at: now,
+        updated_by: session.username,
+      });
+    }
+
+    if (rows.length === 0) return NextResponse.json({ saved: 0 });
     const { error } = await db
       .from("akshaya_shared_records")
       .upsert(rows, { onConflict: "storage_key,record_id" });
