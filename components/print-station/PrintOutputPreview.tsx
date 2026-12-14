@@ -94,7 +94,7 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
         const positions=vertical?[[a4[0]/2-width/2,a4[1]-margin-height],[a4[0]/2-width/2,a4[1]-margin-height*2-gap]]:[[a4[0]/2-width-gap/2,a4[1]-margin-height],[a4[0]/2+gap/2,a4[1]-margin-height]];
         for(const [idx,img] of [frontImage,backImage].entries()){
           const [x,y]=positions[idx]; page.drawImage(img,{x,y,width,height});
-          if(cutLines) page.drawRectangle({x,y,width,height,borderWidth:0.4,borderDashArray:[3,2],borderColor:{r:0.35,g:0.35,b:0.35}});
+          if(cutLines) page.drawRectangle({x,y,width,height,borderWidth:0.4,borderDashArray:[3,2],borderColor:rgb(0.35,0.35,0.35)});
         }
       }
       const bytes=await pdf.save(); const blob=new Blob([bytes],{type:"application/pdf"}); const url=URL.createObjectURL(blob);
