@@ -56,7 +56,9 @@ export default function SmartScanPage() {
         }
         setProgress(Math.round(((index + 1) / items.length) * 100));
       }
-      const blob = new Blob([await output.save()], { type: "application/pdf" });
+      const pdfBytes = await output.save();
+      const pdfBuffer = new Uint8Array(pdfBytes).buffer as ArrayBuffer;
+      const blob = new Blob([pdfBuffer], { type: "application/pdf" });
       const url = URL.createObjectURL(blob); const anchor = document.createElement("a");
       anchor.href = url; anchor.download = "akshaya-scan.pdf"; anchor.click(); URL.revokeObjectURL(url);
       setMessage("PDF വിജയകരമായി തയ്യാറാക്കി ഡൗൺലോഡ് ചെയ്തു.");
