@@ -97,7 +97,7 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
           if(cutLines) page.drawRectangle({x,y,width,height,borderWidth:0.4,borderDashArray:[3,2],borderColor:rgb(0.35,0.35,0.35)});
         }
       }
-      const bytes=await pdf.save(); const blob=new Blob([bytes],{type:"application/pdf"}); const url=URL.createObjectURL(blob);
+      const bytes=await pdf.save(); const safeBytes=new Uint8Array(bytes.byteLength); safeBytes.set(bytes); const blob=new Blob([safeBytes.buffer],{type:"application/pdf"}); const url=URL.createObjectURL(blob);
       const a=document.createElement("a");a.href=url;a.download=isPassport?`passport-${passportPack}-photos-4x6.pdf`:`${service}-id-output-a4.pdf`;a.click();URL.revokeObjectURL(url);
     } catch(e) { setExportError(e instanceof Error?e.message:"Could not create print PDF."); }
     finally { setExporting(false); }
