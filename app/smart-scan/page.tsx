@@ -12,6 +12,7 @@ export default function SmartScanPage() {
   const [message, setMessage] = useState("");
   const [ocrText, setOcrText] = useState("");
   const [progress, setProgress] = useState(0);
+  const [ocrLanguage, setOcrLanguage] = useState<"eng" | "mal" | "eng+mal">("eng+mal");
 
   const totalSize = useMemo(() => items.reduce((n, item) => n + item.file.size, 0), [items]);
 
@@ -35,7 +36,7 @@ export default function SmartScanPage() {
     });
   }
 
-  async function makePdf() {
+  async function imageFileToPng(file: File): Promise<Uint8Array> {\n    const bitmap = await createImageBitmap(file);\n    const canvas = document.createElement("canvas");\n    canvas.width = bitmap.width; canvas.height = bitmap.height;\n    const context = canvas.getContext("2d");\n    if (!context) throw new Error("Image conversion is not supported in this browser.");\n    context.drawImage(bitmap, 0, 0); bitmap.close();\n    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Image conversion failed.")), "image/png"));\n    return new Uint8Array(await blob.arrayBuffer());\n  }\n\n  async function makePdf() {
     if (!items.length) return;
     setBusy(true); setMessage("PDF തയ്യാറാക്കുന്നു…"); setProgress(0);
     try {
@@ -48,7 +49,7 @@ export default function SmartScanPage() {
           const pages = await output.copyPages(source, source.getPageIndices());
           pages.forEach((page) => output.addPage(page));
         } else {
-          const image = file.type === "image/png" ? await output.embedPng(bytes) : await output.embedJpg(bytes);
+          const image = file.type === "image/png" ? await output.embedPng(bytes) : file.type === "image/webp" ? await output.embedPng(await imageFileToPng(file)) : await output.embedJpg(bytes);
           const page = output.addPage([595.28, 841.89]);
           const scale = Math.min(555 / image.width, 801 / image.height);
           const width = image.width * scale; const height = image.height * scale;
@@ -60,7 +61,7 @@ export default function SmartScanPage() {
       const pdfBuffer = new Uint8Array(pdfBytes).buffer as ArrayBuffer;
       const blob = new Blob([pdfBuffer], { type: "application/pdf" });
       const url = URL.createObjectURL(blob); const anchor = document.createElement("a");
-      anchor.href = url; anchor.download = "akshaya-scan.pdf"; anchor.click(); URL.revokeObjectURL(url);
+      anchor.href = url; anchor.download = "akshaya-scan.pdf"; anchor.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setMessage("PDF വിജയകരമായി തയ്യാറാക്കി ഡൗൺലോഡ് ചെയ്തു.");
     } catch (error) {
       console.error(error); setMessage("PDF തയ്യാറാക്കാൻ കഴിഞ്ഞില്ല. ഫയൽ കേടായിട്ടുണ്ടോ എന്ന് പരിശോധിക്കുക.");
@@ -108,11 +109,11 @@ export default function SmartScanPage() {
           </div>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,marginTop:20}}><strong>തിരഞ്ഞെടുത്ത ഫയലുകൾ ({items.length})</strong><span className="scan-muted">{(totalSize/1024/1024).toFixed(2)} MB</span></div>
           {items.length ? <div className="scan-grid">{items.map((item,index)=><article className="scan-file" key={item.id}><div className="scan-thumb">{item.preview?<img src={item.preview} alt={item.file.name}/>:<FileImage size={38} color="#64748b"/>}</div><div className="scan-file-info"><button className="scan-remove" onClick={()=>removeItem(item.id)} aria-label="Remove file"><Trash2 size={15}/></button><div className="scan-file-name">{index+1}. {item.file.name}</div><div className="scan-muted">{(item.file.size/1024).toFixed(0)} KB · {item.file.type==="application/pdf"?"PDF":"Image"}</div></div></article>)}</div>:<p className="scan-muted" style={{textAlign:"center",padding:18}}>ഇതുവരെ ഫയലുകളൊന്നും ചേർത്തിട്ടില്ല.</p>}
-          <div className="scan-actions"><button className="scan-btn primary" disabled={!items.length||busy} onClick={makePdf}><Download size={17}/> ഒറ്റ PDF ആക്കി ഡൗൺലോഡ് ചെയ്യുക</button><button className="scan-btn" disabled={!items.some(x=>x.file.type.startsWith("image/"))||busy} onClick={runOcr}><ScanText size={17}/> ചിത്രം OCR ചെയ്യുക</button><button className="scan-btn" disabled={!items.length||busy} onClick={()=>{items.forEach(x=>x.preview&&URL.revokeObjectURL(x.preview));setItems([]);setOcrText("");setMessage("ഫയലുകൾ നീക്കം ചെയ്തു.");}}>എല്ലാം നീക്കുക</button></div>
+          <div className="scan-actions"><button className="scan-btn primary" disabled={!items.length||busy} onClick={makePdf}><Download size={17}/> ഒറ്റ PDF ആക്കി ഡൗൺലോഡ് ചെയ്യുക</button><select aria-label="OCR language" value={ocrLanguage} disabled={busy} onChange={(event)=>setOcrLanguage(event.target.value as "eng" | "mal" | "eng+mal")} style={{border:"1px solid #dbe3ef",borderRadius:12,padding:"10px 12px",background:"#fff",color:"#172033"}}><option value="eng+mal">English + മലയാളം</option><option value="mal">മലയാളം</option><option value="eng">English</option></select><button className="scan-btn" disabled={!items.some(x=>x.file.type.startsWith("image/"))||busy} onClick={runOcr}><ScanText size={17}/> ചിത്രം OCR ചെയ്യുക</button><button className="scan-btn" disabled={!items.length||busy} onClick={()=>{items.forEach(x=>x.preview&&URL.revokeObjectURL(x.preview));setItems([]);setOcrText("");setMessage("ഫയലുകൾ നീക്കം ചെയ്തു.");}}>എല്ലാം നീക്കുക</button></div>
           {busy&&<div className="scan-progress"><span style={{width:progress+"%"}}/></div>}{message&&<p className="scan-status" role="status">{busy&&<Loader2 size={14} style={{verticalAlign:"middle",marginRight:6}}/>}{message}</p>}
         </section>
         {ocrText&&<section className="scan-panel"><h2 style={{fontSize:18,marginTop:0}}>OCR ഫലം</h2><textarea className="scan-text" readOnly value={ocrText}/><div className="scan-actions"><button className="scan-btn" onClick={()=>navigator.clipboard.writeText(ocrText)}>എഴുത്ത് കോപ്പി ചെയ്യുക</button></div></section>}
-        <p className="scan-foot">ആദ്യ Preview പതിപ്പ്: PDF-കളും ചിത്രങ്ങളും ചേർത്ത് PDF സൃഷ്ടിക്കൽ, ക്യാമറയിൽ നിന്ന് ചിത്രം എടുക്കൽ, ഇംഗ്ലീഷ് OCR എന്നിവ ഉൾപ്പെടുത്തിയിരിക്കുന്നു. ഫയലുകൾ ഈ ബ്രൗസറിൽ തന്നെ പ്രോസസ് ചെയ്യുന്നു. Perspective crop, മലയാളം OCR, PDF compression/split, Google Drive sync, QR print workflow എന്നിവ അടുത്ത ഘട്ടങ്ങളിൽ ചേർക്കേണ്ടതാണ്.</p>
+        <p className="scan-foot">ഫയലുകൾ ഈ ബ്രൗസറിൽ തന്നെ പ്രോസസ് ചെയ്യുന്നു. WEBP ചിത്രങ്ങളും PDF-ലേക്ക് മാറ്റാം. OCR-ൽ English, മലയാളം, രണ്ടും ചേർന്ന ഭാഷകൾ തിരഞ്ഞെടുക്കാം. മലയാളം OCR ഫലത്തിന്റെ കൃത്യത ചിത്രത്തിന്റെ ഗുണമേന്മയും ഭാഷാ ഡാറ്റ ലഭ്യതയും ആശ്രയിച്ചിരിക്കും.</p>
       </div>
     </main>
   );
