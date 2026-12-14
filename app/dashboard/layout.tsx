@@ -32,6 +32,7 @@ import {
   ChevronRight,
   Tv2,
   ContactRound,
+  Printer,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { clearLoginSession, getLocalDateKey } from "@/lib/session-date";
@@ -166,6 +167,13 @@ const allMenuItems: MenuItem[] = [
     icon: Tv2,
     section: "System",
     permissionKey: "TV Advertisement Management",
+  },
+  {
+    name: "Print Station",
+    path: "/dashboard/print-station",
+    icon: Printer,
+    section: "System",
+    permissionKey: "Print Station",
   },
   {
     name: "Settings",
