@@ -1,0 +1,1 @@
+alter table if exists public.print_station_jobs add column if not exists order_id text, add column if not exists payment_method text, add column if not exists payment_status text default 'pending', add column if not exists document_options jsonb;
