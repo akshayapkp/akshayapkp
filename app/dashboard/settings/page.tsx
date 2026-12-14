@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { deleteHomepagePoster, uploadHomepagePoster } from "@/lib/homepage-poster-storage";
-import { ArrowLeft, ImagePlus, Palette, Save, Settings2, Trash2, Upload, X, UsersRound, ShieldCheck, Home, LayoutGrid, FileCog, MonitorPlay } from "lucide-react";
+import { ArrowLeft, ImagePlus, Palette, Save, Settings2, Trash2, Upload, X, UsersRound, ShieldCheck, Home, LayoutGrid, FileCog, MonitorPlay, ScanLine } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 const ROW_ID = 999999;
@@ -249,12 +249,14 @@ export default function SettingsPage() {
                 ["forms","Service Forms","Customer fields and required documents","Manage service forms",FileCog,"blue"],
                 ["appearance","Appearance","Homepage colours and visual theme","Customize theme",Palette,"emerald"],
                 ["tv","TV Management","Office TV slideshow, advertisements, poster validity and auto-delete","Manage TV display",MonitorPlay,"indigo"],
+                ["smartscan","Smart Scan & Print Station","Customer scan tools and admin print workflow","Open Smart Scan",ScanLine,"sky"],
               ].map(([key,title,desc,sub,Icon,tone]) => (
                 <button
                   key={String(key)}
                   type="button"
                   onClick={() => {
-                    if (key === "tv") router.push("/dashboard/settings/tv-management");
+                    if (key === "smartscan") router.push("/smart-scan");
+                    else if (key === "tv") router.push("/dashboard/settings/tv-management");
                     else if (key === "staff") router.push("/dashboard/staff-management");
                     else if (key === "permissions") router.push("/dashboard/feature-permissions");
                     else setTab(key as any);
