@@ -9,7 +9,7 @@ export async function GET(){
   const url=process.env.SUPABASE_URL||process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key=process.env.SUPABASE_SERVICE_ROLE_KEY||process.env.SUPABASE_SECRET_KEY;
   if(!url||!key) throw new Error("Supabase server credentials are not configured.");
-  const {data,error}=await createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}}).schema("private").from("print_station_jobs").select("*").order("created_at",{ascending:false}).limit(100);
+  const {data,error}=await createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}}).schema("public").from("print_station_jobs").select("*").order("created_at",{ascending:false}).limit(100);
   if(error) throw error;
   return NextResponse.json({jobs:data||[]});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Could not load print jobs."},{status:500});}
