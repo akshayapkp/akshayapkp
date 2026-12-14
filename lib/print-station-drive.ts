@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 import { getResumeSession } from "@/lib/resume-auth";
 
-const SCHEMA = "private";
+const SCHEMA = "public";
 const TABLE = "print_station_drive_connection";
 
 export async function requirePrintStationAdmin() {
