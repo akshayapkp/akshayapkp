@@ -464,7 +464,7 @@ export default function HomePage() {
       <div className="nhWrap"><nav className="nhNav nhGlass">
         <Link href="/" className="nhBrand"><img src="/akshaya-logo.png" alt="Akshaya"/><div><strong>അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ്</strong><small>ഡിജിറ്റൽ സേവന കേന്ദ്രം</small></div></Link>
         <div className="nhLinks">
-          <a href="#services">സേവനങ്ങൾ</a><a href="#status">അപേക്ഷാ സ്റ്റാറ്റസ്</a><a href="#contact">ബന്ധപ്പെടുക</a>
+          <a href="#services">സേവനങ്ങൾ</a><a href="/smart-scan">Smart Scan</a><a href="#status">അപേക്ഷാ സ്റ്റാറ്റസ്</a><a href="#contact">ബന്ധപ്പെടുക</a>
           <label className="nhCam" title="Receipt photo to text" style={{ cursor: receiptBusy ? "wait" : "pointer", opacity: receiptBusy ? 0.55 : 1 }}><Camera size={17}/><input type="file" accept="image/*" capture="environment" disabled={receiptBusy} onChange={e => { const file = e.target.files?.[0]; void handleReceiptCamera(file); e.currentTarget.value = ""; }} style={{ display: "none" }} aria-label="Receipt camera"/></label>
           <Link href="/login" className="nhBtn nhB1">Official Login</Link>
         </div>
