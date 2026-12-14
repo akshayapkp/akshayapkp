@@ -1,7 +1,7 @@
 "use client";
 import React,{useEffect,useMemo,useRef,useState} from "react";
 import {PDFDocument} from "pdf-lib";
-import {ArrowLeft,ArrowRight,Camera,Image as ImageIcon,FileText,FolderOpen,CloudUpload,Trash2,CheckCircle2,RotateCw,Crop,SlidersHorizontal,Scissors,Grid3X3,Minus,Plus,History,ShoppingBag,QrCode,ShieldCheck,Wallet,Loader2,Edit3,RefreshCw} from "lucide-react";
+import {ArrowLeft,ArrowRight,Camera,Image as ImageIcon,FileText,FolderOpen,CloudUpload,Trash2,CheckCircle2,RotateCw,Crop,SlidersHorizontal,Scissors,Grid3X3,Minus,Plus,History,ShoppingBag,QrCode,ShieldCheck,Wallet,Loader2,Edit3,RefreshCw,MapPin} from "lucide-react";
 type Service={id:string;name:string;price:number;unit?:string;group?:string};
 type Doc={id:string;file:File;pages:number;selected:number[];colour:"bw"|"colour";sides:"single"|"double";copies:number;rotate:number;filter:string};
 const defaults:Service[]=[{id:"a4",name:"A4",price:.8,unit:"page",group:"PRINT DOCUMENTS"},{id:"a3",name:"A3",price:3,unit:"page",group:"PRINT DOCUMENTS"},{id:"legal",name:"Legal",price:2,unit:"page",group:"PRINT DOCUMENTS"},{id:"pvc",name:"PVC ID Card",price:50,unit:"card",group:"PHOTOS & ID"},{id:"laminated",name:"Laminated ID Card",price:30,unit:"card",group:"PHOTOS & ID"},{id:"mini",name:"Mini Print / Collage",price:15,unit:"sheet",group:"PHOTOS & ID"},{id:"idcopy",name:"ID Card Copy",price:5,unit:"sheet",group:"PHOTOS & ID"},{id:"passport",name:"Passport Photo",price:50,unit:"set",group:"PHOTOS & ID"},{id:"binding",name:"Thermal Binding",price:60,unit:"book",group:"BINDING"}];
