@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 import { getResumeSession } from "@/lib/resume-auth";
 
 const SCHEMA = "private";
@@ -13,17 +13,16 @@ export async function requirePrintStationAdmin() {
 }
 
 function db() {
-  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const url = process.env.PRINT_STATION_SUPABASE_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
   if (!url || !key) throw new Error("Supabase server URL and service role key are required.");
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }).schema(SCHEMA);
 }
 
 function encryptionKey() {
-  const raw = process.env.GOOGLE_DRIVE_TOKEN_ENCRYPTION_KEY || "";
-  const key = /^[a-f0-9]{64}$/i.test(raw) ? Buffer.from(raw, "hex") : Buffer.from(raw, "base64");
-  if (key.length !== 32) throw new Error("GOOGLE_DRIVE_TOKEN_ENCRYPTION_KEY must be a base64 or hex encoded 32-byte key.");
-  return key;
+  const sessionSecret = process.env.RESUME_SESSION_SECRET;
+  if (!sessionSecret || sessionSecret.length < 32) throw new Error("RESUME_SESSION_SECRET must be configured before connecting Google Drive.");
+  return createHmac("sha256", sessionSecret).update("akshaya-print-station-drive-token-v1").digest();
 }
 
 export function encryptDriveToken(value: string) {
