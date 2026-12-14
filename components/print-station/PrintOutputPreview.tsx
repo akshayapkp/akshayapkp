@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { PDFDocument } from "pdf-lib";
 
 type PrintDoc = { id: string; file: File; cardSide?: "front" | "back"; rotate?: number; colour?: "bw" | "colour" };
 type Props = {
@@ -47,6 +48,60 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
   const count = isPassport ? Number(passportPack) : 2;
   const cardWidth = idSize === "biggest" ? "48%" : idSize === "big" ? "40%" : "32%";
   const ordered = useMemo(() => isIdCopy && idLayout === "one-below" ? "flex-col" : "flex-row", [isIdCopy, idLayout]);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+  async function exportPrintPdf() {
+    setExporting(true); setExportError("");
+    try {
+      const pdf = await PDFDocument.create();
+      const a4 = [595.28, 841.89] as const;
+      const passportSheet = [432, 288] as const;
+      const page = pdf.addPage(isPassport ? [...passportSheet] : [...a4]);
+      const margin = isPassport ? 14 : 24;
+      const embed = async (file?: File) => {
+        if (!file) return null;
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        if (file.type === "image/png") return pdf.embedPng(bytes);
+        if (file.type === "image/jpeg") return pdf.embedJpg(bytes);
+        if (file.type === "image/webp") {
+          const image = new Image(); const url = URL.createObjectURL(file);
+          try { image.src = url; await new Promise<void>((resolve,reject)=>{image.onload=()=>resolve();image.onerror=()=>reject(new Error("Could not read image."));});
+            const canvas=document.createElement("canvas"); canvas.width=image.naturalWidth; canvas.height=image.naturalHeight;
+            const ctx=canvas.getContext("2d"); if(!ctx) throw new Error("Image conversion unavailable."); ctx.drawImage(image,0,0);
+            const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(v=>v?resolve(v):reject(new Error("Image conversion failed.")),"image/jpeg",0.96));
+            return pdf.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+          } finally { URL.revokeObjectURL(url); }
+        }
+        throw new Error("Print PDF supports JPG, PNG or WEBP images for this studio.");
+      };
+      if (isPassport) {
+        const image = await embed(photo?.file); if (!image) throw new Error("Upload a passport photo first.");
+        const width = 35 / 25.4 * 72, height = 45 / 25.4 * 72;
+        const gap = 5, columns = 2, rows = Number(passportPack) === 8 ? 4 : 2;
+        for (let i=0;i<Number(passportPack);i++) {
+          const col=i%columns,row=Math.floor(i/columns);
+          const x=margin+col*(width+gap),y=passportSheet[1]-margin-height-row*(height+gap);
+          page.drawImage(image,{x,y,width,height});
+          if(cutLines) page.drawRectangle({x,y,width,height,borderWidth:0.35,borderDashArray:[2,2],borderColor:{r:0.35,g:0.35,b:0.35}});
+        }
+      } else {
+        if (!front?.file || !back?.file) throw new Error("Upload both Front and Back images first.");
+        const frontImage=await embed(front.file),backImage=await embed(back.file);
+        if(!frontImage||!backImage) throw new Error("Both card images are required.");
+        const dimensions = idSize === "biggest" ? [110,70] : idSize === "big" ? [100,63] : [85.6,54];
+        const width=dimensions[0]/25.4*72,height=dimensions[1]/25.4*72,gap=12;
+        const vertical=isIdCopy&&idLayout==="one-below";
+        const positions=vertical?[[a4[0]/2-width/2,a4[1]-margin-height],[a4[0]/2-width/2,a4[1]-margin-height*2-gap]]:[[a4[0]/2-width-gap/2,a4[1]-margin-height],[a4[0]/2+gap/2,a4[1]-margin-height]];
+        for(const [idx,img] of [frontImage,backImage].entries()){
+          const [x,y]=positions[idx]; page.drawImage(img,{x,y,width,height});
+          if(cutLines) page.drawRectangle({x,y,width,height,borderWidth:0.4,borderDashArray:[3,2],borderColor:{r:0.35,g:0.35,b:0.35}});
+        }
+      }
+      const bytes=await pdf.save(); const blob=new Blob([bytes],{type:"application/pdf"}); const url=URL.createObjectURL(blob);
+      const a=document.createElement("a");a.href=url;a.download=isPassport?`passport-${passportPack}-photos-4x6.pdf`:`${service}-id-output-a4.pdf`;a.click();URL.revokeObjectURL(url);
+    } catch(e) { setExportError(e instanceof Error?e.message:"Could not create print PDF."); }
+    finally { setExporting(false); }
+  }
 
   return <section className="my-4 rounded-2xl border bg-slate-50 p-3">
     <div className="mb-2 flex items-center justify-between gap-2">
@@ -69,6 +124,8 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
         </div>
       </div>}
     </div>
+    <button type="button" onClick={exportPrintPdf} disabled={exporting} className="mt-3 w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-black text-white disabled:opacity-60">{exporting ? "Preparing print PDF…" : isPassport ? "Download 4 × 6 inch Passport PDF" : "Download A4 ID Print PDF"}</button>
+    {exportError && <p role="alert" className="mt-2 text-xs text-rose-600">{exportError}</p>}
     <p className="mt-2 text-center text-[11px] text-slate-500">
       {isPassport ? `${count} passport photos · 3.5 × 4.5 cm target size` : `ID sides · ${idLayout === "one-below" ? "one below" : "side by side"} · ${idSize} output`}
     </p>
