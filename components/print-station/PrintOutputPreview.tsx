@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, rgb } from "pdf-lib";
 
 type PrintDoc = { id: string; file: File; cardSide?: "front" | "back"; rotate?: number; colour?: "bw" | "colour" };
 type Props = {
@@ -82,7 +82,7 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
           const col=i%columns,row=Math.floor(i/columns);
           const x=margin+col*(width+gap),y=passportSheet[1]-margin-height-row*(height+gap);
           page.drawImage(image,{x,y,width,height});
-          if(cutLines) page.drawRectangle({x,y,width,height,borderWidth:0.35,borderDashArray:[2,2],borderColor:{r:0.35,g:0.35,b:0.35}});
+          if(cutLines) page.drawRectangle({x,y,width,height,borderWidth:0.35,borderDashArray:[2,2],borderColor:rgb(0.35,0.35,0.35)});
         }
       } else {
         if (!front?.file || !back?.file) throw new Error("Upload both Front and Back images first.");
