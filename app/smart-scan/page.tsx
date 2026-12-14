@@ -36,7 +36,18 @@ export default function SmartScanPage() {
     });
   }
 
-  async function imageFileToPng(file: File): Promise<Uint8Array> {\n    const bitmap = await createImageBitmap(file);\n    const canvas = document.createElement("canvas");\n    canvas.width = bitmap.width; canvas.height = bitmap.height;\n    const context = canvas.getContext("2d");\n    if (!context) throw new Error("Image conversion is not supported in this browser.");\n    context.drawImage(bitmap, 0, 0); bitmap.close();\n    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Image conversion failed.")), "image/png"));\n    return new Uint8Array(await blob.arrayBuffer());\n  }\n\n  async function makePdf() {
+  async function imageFileToPng(file: File): Promise<Uint8Array> {
+    const bitmap = await createImageBitmap(file);
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width; canvas.height = bitmap.height;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Image conversion is not supported in this browser.");
+    context.drawImage(bitmap, 0, 0); bitmap.close();
+    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Image conversion failed.")), "image/png"));
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+
+  async function makePdf() {
     if (!items.length) return;
     setBusy(true); setMessage("PDF തയ്യാറാക്കുന്നു…"); setProgress(0);
     try {
