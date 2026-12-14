@@ -85,10 +85,13 @@ export default function SmartScanPage() {
     setBusy(true); setMessage("ചിത്രത്തിലെ എഴുത്ത് തിരിച്ചറിയുന്നു…"); setOcrText("");
     try {
       const { createWorker } = await import("tesseract.js");
-      const worker = await createWorker("eng");
-      const result = await worker.recognize(imageItem.file);
-      setOcrText(result.data.text.trim());
-      await worker.terminate();
+      const worker = await createWorker(ocrLanguage);
+      try {
+        const result = await worker.recognize(imageItem.file);
+        setOcrText(result.data.text.trim());
+      } finally {
+        await worker.terminate();
+      }
       setMessage("OCR പൂർത്തിയായി. തിരിച്ചറിഞ്ഞ എഴുത്ത് താഴെ കാണാം.");
     } catch (error) {
       console.error(error); setMessage("OCR പൂർത്തിയാക്കാനായില്ല. വീണ്ടും ശ്രമിക്കുക.");
