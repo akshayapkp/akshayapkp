@@ -1,0 +1,86 @@
+import "server-only";
+import { createClient } from "@supabase/supabase-js";
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { getResumeSession } from "@/lib/resume-auth";
+
+const SCHEMA = "private";
+const TABLE = "print_station_drive_connection";
+
+export async function requirePrintStationAdmin() {
+  const session = await getResumeSession();
+  if (!session || session.role.toLowerCase() !== "admin") return null;
+  return session;
+}
+
+function db() {
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key) throw new Error("Supabase server URL and service role key are required.");
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }).schema(SCHEMA);
+}
+
+function encryptionKey() {
+  const raw = process.env.GOOGLE_DRIVE_TOKEN_ENCRYPTION_KEY || "";
+  const key = /^[a-f0-9]{64}$/i.test(raw) ? Buffer.from(raw, "hex") : Buffer.from(raw, "base64");
+  if (key.length !== 32) throw new Error("GOOGLE_DRIVE_TOKEN_ENCRYPTION_KEY must be a base64 or hex encoded 32-byte key.");
+  return key;
+}
+
+export function encryptDriveToken(value: string) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", encryptionKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
+  return [iv.toString("base64url"), cipher.getAuthTag().toString("base64url"), encrypted.toString("base64url")].join(".");
+}
+
+export function decryptDriveToken(value: string) {
+  const [iv, tag, ciphertext] = value.split(".");
+  if (!iv || !tag || !ciphertext) throw new Error("Stored Google Drive token is invalid.");
+  const decipher = createDecipheriv("aes-256-gcm", encryptionKey(), Buffer.from(iv, "base64url"));
+  decipher.setAuthTag(Buffer.from(tag, "base64url"));
+  return Buffer.concat([decipher.update(Buffer.from(ciphertext, "base64url")), decipher.final()]).toString("utf8");
+}
+
+export async function getDriveConnection() {
+  const { data, error } = await db().from(TABLE).select("*").eq("id", "akshaya-pkp").maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function saveDriveConnection(input: {
+  email: string; accountId?: string; refreshToken: string; folderId: string; folderName: string;
+}) {
+  const { error } = await db().from(TABLE).upsert({
+    id: "akshaya-pkp",
+    google_email: input.email,
+    google_account_id: input.accountId || null,
+    refresh_token_ciphertext: encryptDriveToken(input.refreshToken),
+    drive_folder_id: input.folderId,
+    drive_folder_name: input.folderName,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: "id" });
+  if (error) throw error;
+}
+
+export async function removeDriveConnection() {
+  const { error } = await db().from(TABLE).delete().eq("id", "akshaya-pkp");
+  if (error) throw error;
+}
+
+export async function getDriveAccessToken() {
+  const connection = await getDriveConnection();
+  if (!connection) throw new Error("Google Drive is not connected.");
+  const refreshToken = decryptDriveToken(connection.refresh_token_ciphertext);
+  const clientId = process.env.GOOGLE_DRIVE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_DRIVE_CLIENT_SECRET;
+  if (!clientId || !clientSecret) throw new Error("Google Drive OAuth client settings are missing.");
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: refreshToken, grant_type: "refresh_token" }),
+    cache: "no-store",
+  });
+  const payload = await response.json();
+  if (!response.ok || !payload.access_token) throw new Error("Google Drive authorization expired. Reconnect Google Drive.");
+  return { accessToken: payload.access_token as string, connection };
+}
