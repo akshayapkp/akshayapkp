@@ -6,7 +6,7 @@ export const dynamic="force-dynamic";
 export async function GET(){
  if(!await requirePrintStationAdmin()) return NextResponse.json({error:"Admin access required."},{status:403});
  try{
-  const url=process.env.SUPABASE_URL||process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const url=process.env.PRINT_STATION_SUPABASE_URL||process.env.SUPABASE_URL||process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key=process.env.SUPABASE_SERVICE_ROLE_KEY||process.env.SUPABASE_SECRET_KEY;
   if(!url||!key) throw new Error("Supabase server credentials are not configured.");
   const {data,error}=await createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}}).schema("public").from("print_station_jobs").select("*").order("created_at",{ascending:false}).limit(100);
