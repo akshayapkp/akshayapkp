@@ -24,7 +24,7 @@ async function renderPdfPagesAsImages(file:File):Promise<File[]>{
   const page=await pdf.getPage(pageNo),viewport=page.getViewport({scale:2}),canvas=document.createElement("canvas");
   canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
   const ctx=canvas.getContext("2d");if(!ctx)throw new Error("PDF page preview is unavailable.");
-  await page.render({canvasContext:ctx,viewport}).promise;
+  await page.render({canvas,canvasContext:ctx,viewport}).promise;
   const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("Could not convert PDF page.")),"image/jpeg",0.94));
   images.push(new File([blob],file.name.replace(/\.pdf$/i,"")+"-page-"+pageNo+".jpg",{type:"image/jpeg",lastModified:Date.now()}));
  }
