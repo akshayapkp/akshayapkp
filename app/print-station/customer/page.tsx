@@ -2,13 +2,90 @@
 import React,{useEffect,useMemo,useRef,useState} from "react";
 import PrintOutputPreview from "@/components/print-station/PrintOutputPreview";
 import PassportStudio from "@/components/print-station/PassportStudio";
-import {PDFDocument} from "pdf-lib";
+import {PDFDocument,rgb} from "pdf-lib";
 import {ArrowLeft,ArrowRight,Camera,Image as ImageIcon,FileText,FolderOpen,CloudUpload,Trash2,CheckCircle2,RotateCw,Crop,SlidersHorizontal,Scissors,Grid3X3,Minus,Plus,History,ShoppingBag,QrCode,ShieldCheck,Wallet,Loader2,Edit3,RefreshCw} from "lucide-react";
 type Service={id:string;name:string;price:number;unit?:string;group?:string};
 type Doc={id:string;file:File;pages:number;selected:number[];colour:"bw"|"colour";sides:"single"|"double";copies:number;rotate:number;filter:string;cardSide?:"front"|"back"};
 const defaults:Service[]=[{id:"a4",name:"A4",price:.8,unit:"page",group:"PRINT DOCUMENTS"},{id:"a3",name:"A3",price:3,unit:"page",group:"PRINT DOCUMENTS"},{id:"legal",name:"Legal",price:2,unit:"page",group:"PRINT DOCUMENTS"},{id:"pvc",name:"PVC ID Card",price:50,unit:"card",group:"PHOTOS & ID"},{id:"laminated",name:"Laminated ID Card",price:30,unit:"card",group:"PHOTOS & ID"},{id:"mini",name:"Mini Print / Collage",price:15,unit:"sheet",group:"PHOTOS & ID"},{id:"idcopy",name:"ID Card Copy",price:5,unit:"sheet",group:"PHOTOS & ID"},{id:"passport",name:"Passport Photo",price:50,unit:"set",group:"PHOTOS & ID"},{id:"binding",name:"Thermal Binding",price:60,unit:"book",group:"BINDING"}];
 const uid=()=>Math.random().toString(36).slice(2,11);
-async function prepareClientUpload(doc:Doc):Promise<File>{
+async const PT=72/25.4;
+async function loadImageFile(file:File):Promise<HTMLImageElement>{
+ const url=URL.createObjectURL(file);
+ try{const image=new Image();image.src=url;await new Promise<void>((resolve,reject)=>{image.onload=()=>resolve();image.onerror=()=>reject(new Error("Could not read "+file.name+"."));});return image;}
+ finally{URL.revokeObjectURL(url);}
+}
+async function embedPrintImage(pdf:PDFDocument,doc:Doc){
+ const file=await prepareClientUpload(doc);
+ if(file.type==="image/png")return pdf.embedPng(new Uint8Array(await file.arrayBuffer()));
+ if(file.type==="image/jpeg")return pdf.embedJpg(new Uint8Array(await file.arrayBuffer()));
+ const image=await loadImageFile(file),canvas=document.createElement("canvas");canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+ const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Photo conversion is unavailable.");
+ ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0);
+ const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("Could not convert photo.")),"image/jpeg",0.95));
+ return pdf.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+}
+async function makePdfFile(pdf:PDFDocument,name:string){
+ const bytes=await pdf.save(),safe=new Uint8Array(bytes.byteLength);safe.set(bytes);
+ return new File([safe],name,{type:"application/pdf",lastModified:Date.now()});
+}
+async function buildIdCardPrintPdf(front:Doc,back:Doc,layout:string,size:string,cutLines:boolean){
+ const pdf=await PDFDocument.create(),page=pdf.addPage([210*PT,297*PT]);
+ const frontImage=await embedPrintImage(pdf,front),backImage=await embedPrintImage(pdf,back);
+ const dimensions:Record<string,[number,number]>={real:[85.6,54],big:[128,81],biggest:[198,125]};
+ let [w,h]=dimensions[size]||dimensions.real;const gap=10,positions:number[][];
+ if(layout==="one-below"){
+  const scale=Math.min(1,(297-40-gap)/(2*h),190/w);w*=scale;h*=scale;
+  positions=[[(210-w)/2,20],[(210-w)/2,20+h+gap]];
+ }else{
+  const scale=Math.min(1,190/(2*w+gap),190/h);w*=scale;h*=scale;
+  positions=[[(210-2*w-gap)/2,25],[(210-2*w-gap)/2+w+gap,25]];
+ }
+ for(const [index,image] of [frontImage,backImage].entries()){
+  const [x,top]=positions[index],y=(297-top-h)*PT;
+  page.drawImage(image,{x:x*PT,y,width:w*PT,height:h*PT});
+  if(cutLines)page.drawRectangle({x:x*PT,y,width:w*PT,height:h*PT,borderWidth:.6,borderColor:rgb(.65,.65,.65),borderDashArray:[3,2]});
+ }
+ return makePdfFile(pdf,"id-card-print-a4.pdf");
+}
+async function buildPassportPrintPdf(doc:Doc,pack:string,cutLines:boolean){
+ const pdf=await PDFDocument.create(),image=await embedPrintImage(pdf,doc);
+ const sheetW=152.4,sheetH=101.6,photoW=35,photoH=45,gap=2,cols=4,rows=2,perSheet=8,total=Number(pack)||8;
+ const sheets=Math.ceil(total/perSheet),x0=(sheetW-cols*photoW-(cols-1)*gap)/2,y0=(sheetH-rows*photoH-(rows-1)*gap)/2;
+ for(let sheet=0;sheet<sheets;sheet++){
+  const page=pdf.addPage([sheetW*PT,sheetH*PT]),count=Math.min(perSheet,total-sheet*perSheet);
+  for(let i=0;i<count;i++){
+   const col=i%cols,row=Math.floor(i/cols),x=x0+col*(photoW+gap),top=y0+row*(photoH+gap),y=(sheetH-top-photoH)*PT;
+   page.drawImage(image,{x:x*PT,y,width:photoW*PT,height:photoH*PT});
+   if(cutLines)page.drawRectangle({x:x*PT,y,width:photoW*PT,height:photoH*PT,borderWidth:.35,borderColor:rgb(.7,.7,.7)});
+  }
+ }
+ return makePdfFile(pdf,"passport-"+pack+"-photos-4x6.pdf");
+}
+async function buildCollagePrintPdf(input:Doc[],photoSize:string,fit:string,cutLines:boolean){
+ const layouts:Record<string,[number,number]>={"1/1":[1,1],"1/2":[1,2],"1/3":[1,3],"1/4":[2,2],"1/6":[2,3],"1/8":[2,4],"1/9":[3,3],"1/12":[3,4]};
+ const [cols,rows]=layouts[photoSize]||layouts["1/6"],perSheet=cols*rows,margin=6,gap=3,cellW=(210-2*margin-(cols-1)*gap)/cols,cellH=(297-2*margin-(rows-1)*gap)/rows;
+ const photos:Doc[]=[];for(const doc of input)for(let i=0;i<doc.copies;i++)photos.push({...doc,copies:1});
+ const sheets=Math.max(1,Math.ceil(photos.length/perSheet)),pdf=await PDFDocument.create();
+ for(let sheet=0;sheet<sheets;sheet++){
+  const page=pdf.addPage([210*PT,297*PT]);
+  for(let i=0;i<perSheet;i++){
+   const doc=photos[sheet*perSheet+i];if(!doc)continue;
+   const file=await prepareClientUpload(doc),image=await loadImageFile(file);
+   const canvas=document.createElement("canvas"),scalePx=4,targetW=Math.max(1,Math.round(cellW*scalePx)),targetH=Math.max(1,Math.round(cellH*scalePx));
+   canvas.width=targetW;canvas.height=targetH;const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Collage photo layout is unavailable.");
+   ctx.fillStyle="#fff";ctx.fillRect(0,0,targetW,targetH);
+   const scale=(fit==="fill"?Math.max:Math.min)(targetW/image.naturalWidth,targetH/image.naturalHeight);
+   ctx.drawImage(image,(targetW-image.naturalWidth*scale)/2,(targetH-image.naturalHeight*scale)/2,image.naturalWidth*scale,image.naturalHeight*scale);
+   const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("Could not prepare collage photo.")),"image/jpeg",0.94));
+   const embedded=await pdf.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+   const col=i%cols,row=Math.floor(i/cols),x=margin+col*(cellW+gap),top=margin+row*(cellH+gap),y=(297-top-cellH)*PT;
+   page.drawImage(embedded,{x:x*PT,y,width:cellW*PT,height:cellH*PT});
+   if(cutLines)page.drawRectangle({x:x*PT,y,width:cellW*PT,height:cellH*PT,borderWidth:.4,borderColor:rgb(.6,.6,.6),borderDashArray:[2,2]});
+  }
+ }
+ return makePdfFile(pdf,"mini-collage-"+sheets+"-sheet.pdf");
+}
+function prepareClientUpload(doc:Doc):Promise<File>{
  if(doc.file.type==="application/pdf"){
   const source=await PDFDocument.load(await doc.file.arrayBuffer()),pageCount=source.getPageCount();
   const pages=[...new Set(doc.selected.filter(n=>Number.isInteger(n)&&n>=1&&n<=pageCount))].sort((a,b)=>a-b);
