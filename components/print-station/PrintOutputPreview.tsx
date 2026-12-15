@@ -9,7 +9,7 @@ type Props = {
   docs: PrintDoc[];
   idLayout: string;
   idSize: string;
-  passportPack: "8" | "16" | "32";
+  passportPack: "4" | "8";
   cutLines?: boolean;
 };
 
@@ -76,7 +76,7 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
       };
       if (isPassport) {
         const image = await embed(photo?.file); if (!image) throw new Error("Upload a passport photo first.");
-        const width = 35 / 25.4 * 72, height = 45 / 25.4 * 72;
+        const width = 30 / 25.4 * 72, height = 40 / 25.4 * 72;
         const gap = 2 / 25.4 * 72, sheetW = 152.4 / 25.4 * 72, sheetH = 101.6 / 25.4 * 72;
         const cols = 4, rows = 2, perSheet = cols * rows, totalSheets = Math.ceil(Number(passportPack) / perSheet);
         for (let sheet = 0; sheet < totalSheets; sheet++) {
@@ -117,7 +117,7 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
     </div>
     <div className={"mx-auto w-full max-w-[360px] overflow-hidden border border-slate-300 bg-white p-[4%] shadow-sm " + (isPassport ? "aspect-[3/2]" : "aspect-[210/297]")}>
       {isPassport ? <div className="grid h-full grid-cols-4 content-start gap-[2%]">
-        {Array.from({ length: Math.min(count, 8) }, (_, i) => <div key={i} className={"relative aspect-[35/45] overflow-hidden bg-white " + (cutLines ? "border border-dashed border-slate-500" : "")}>
+        {Array.from({ length: Math.min(count, 8) }, (_, i) => <div key={i} className={"relative aspect-[3/4] overflow-hidden bg-white " + (cutLines ? "border border-dashed border-slate-500" : "")}>
           {photoUrl && <img src={photoUrl} alt={"Passport photo " + (i + 1)} className="h-full w-full object-cover" />}
           {!photoUrl && <div className="grid h-full place-items-center text-[9px] text-slate-400">Upload photo</div>}
           <span className="absolute bottom-0 right-0 bg-white/90 px-1 text-[8px]">{i + 1}</span>
@@ -134,7 +134,7 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
     <button type="button" onClick={exportPrintPdf} disabled={exporting} className="mt-3 w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-black text-white disabled:opacity-60">{exporting ? "Preparing print PDF…" : isPassport ? "Download 4 × 6 inch Passport PDF" : "Download A4 ID Print PDF"}</button>
     {exportError && <p role="alert" className="mt-2 text-xs text-rose-600">{exportError}</p>}
     <p className="mt-2 text-center text-[11px] text-slate-500">
-      {isPassport ? `${count} passport photos · ${Math.ceil(count / 8)} 4 × 6 inch sheet(s) · 3.5 × 4.5 cm each` : `ID sides · ${idLayout === "one-below" ? "one below" : "side by side"} · ${idSize} output`}
+      {isPassport ? `${count} passport photos · ${Math.ceil(count / 8)} 4 × 6 inch sheet(s) · 3 × 4 cm each` : `ID sides · ${idLayout === "one-below" ? "one below" : "side by side"} · ${idSize} output`}
     </p>
   </section>;
 }
