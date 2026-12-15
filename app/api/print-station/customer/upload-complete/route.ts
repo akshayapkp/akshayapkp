@@ -47,7 +47,7 @@ export async function POST(req: Request) {
     if (!/^[0-9a-f-]{36}$/i.test(orderId) || !service || !files.length || files.length > 30) {
       return NextResponse.json({ error: "Order details are incomplete. Please try again." }, { status: 400 });
     }
-    if (!["gpay", "cash", "hand", "counter", "online"].includes(payment)) {
+    if (!["gpay", "cash"].includes(payment)) {
       return NextResponse.json({ error: "Choose a valid payment method." }, { status: 400 });
     }
     if (files.some((file) => !file.id || !file.name || !file.options || typeof file.options !== "object")) {
