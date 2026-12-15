@@ -9,7 +9,7 @@ type Props = {
   docs: PrintDoc[];
   idLayout: string;
   idSize: string;
-  passportPack: "4" | "8";
+  passportPack: "8" | "16" | "32";
   cutLines?: boolean;
 };
 
@@ -56,8 +56,8 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
       const pdf = await PDFDocument.create();
       const a4 = [595.28, 841.89] as const;
       const passportSheet = [432, 288] as const;
-      const page = pdf.addPage(isPassport ? [...passportSheet] : [...a4]);
-      const margin = isPassport ? 14 : 24;
+      const page = pdf.addPage(isPassport ? [152.4 / 25.4 * 72, 101.6 / 25.4 * 72] : [...a4]);
+      const margin = isPassport ? 0 : 24;
       const embed = async (file?: File) => {
         if (!file) return null;
         const bytes = new Uint8Array(await file.arrayBuffer());
@@ -77,12 +77,19 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
       if (isPassport) {
         const image = await embed(photo?.file); if (!image) throw new Error("Upload a passport photo first.");
         const width = 35 / 25.4 * 72, height = 45 / 25.4 * 72;
-        const gap = 5, columns = 2, rows = Number(passportPack) === 8 ? 4 : 2;
-        for (let i=0;i<Number(passportPack);i++) {
-          const col=i%columns,row=Math.floor(i/columns);
-          const x=margin+col*(width+gap),y=passportSheet[1]-margin-height-row*(height+gap);
-          page.drawImage(image,{x,y,width,height});
-          if(cutLines) page.drawRectangle({x,y,width,height,borderWidth:0.35,borderDashArray:[2,2],borderColor:rgb(0.35,0.35,0.35)});
+        const gap = 2 / 25.4 * 72, sheetW = 152.4 / 25.4 * 72, sheetH = 101.6 / 25.4 * 72;
+        const cols = 4, rows = 2, perSheet = cols * rows, totalSheets = Math.ceil(Number(passportPack) / perSheet);
+        for (let sheet = 0; sheet < totalSheets; sheet++) {
+          const target = sheet === 0 ? page : pdf.addPage([sheetW, sheetH]);
+          const x0 = (sheetW - cols * width - (cols - 1) * gap) / 2;
+          const y0 = (sheetH - rows * height - (rows - 1) * gap) / 2;
+          const countOnSheet = Math.min(perSheet, Number(passportPack) - sheet * perSheet);
+          for (let i = 0; i < countOnSheet; i++) {
+            const col = i % cols, row = Math.floor(i / cols);
+            const x = x0 + col * (width + gap), y = sheetH - y0 - height - row * (height + gap);
+            target.drawImage(image, { x, y, width, height });
+            if (cutLines) target.drawRectangle({ x, y, width, height, borderWidth: 0.35, borderDashArray: [2, 2], borderColor: rgb(0.35, 0.35, 0.35) });
+          }
         }
       } else {
         if (!front?.file || !back?.file) throw new Error("Upload both Front and Back images first.");
@@ -127,7 +134,7 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
     <button type="button" onClick={exportPrintPdf} disabled={exporting} className="mt-3 w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-black text-white disabled:opacity-60">{exporting ? "Preparing print PDF…" : isPassport ? "Download 4 × 6 inch Passport PDF" : "Download A4 ID Print PDF"}</button>
     {exportError && <p role="alert" className="mt-2 text-xs text-rose-600">{exportError}</p>}
     <p className="mt-2 text-center text-[11px] text-slate-500">
-      {isPassport ? `${count} passport photos · 3.5 × 4.5 cm target size` : `ID sides · ${idLayout === "one-below" ? "one below" : "side by side"} · ${idSize} output`}
+      {isPassport ? `${count} passport photos · ${Math.ceil(count / 8)} 4 × 6 inch sheet(s) · 3.5 × 4.5 cm each` : `ID sides · ${idLayout === "one-below" ? "one below" : "side by side"} · ${idSize} output`}
     </p>
   </section>;
 }
