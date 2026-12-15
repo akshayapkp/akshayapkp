@@ -108,7 +108,7 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
         if (!front?.file || !back?.file) throw new Error("Upload both Front and Back images first.");
         const frontImage=await embed(front.file),backImage=await embed(back.file);
         if(!frontImage||!backImage) throw new Error("Both card images are required.");
-        const dimensions = service==="pvc"?(pvcOrientation==="upright"?[54,85.6]:[85.6,54]):idSize === "biggest" ? [198,125] : idSize === "big" ? [128,81] : [85.6,54];
+        const dimensions = idSize === "biggest" ? [198,125] : idSize === "big" ? [128,81] : [85.6,54];
         const vertical=idLayout==="one-below",gapMm=10;
         const scale=vertical?Math.min(1,(297-40-gapMm)/(2*dimensions[1]),190/dimensions[0]):Math.min(1,190/(2*dimensions[0]+gapMm),190/dimensions[1]);
         const width=dimensions[0]*scale/25.4*72,height=dimensions[1]*scale/25.4*72,gap=gapMm/25.4*72;
