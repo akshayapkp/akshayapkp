@@ -137,14 +137,14 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
           {!photoUrl && <div className="grid h-full place-items-center text-[9px] text-slate-400">Upload photo</div>}
           <span className="absolute bottom-0 right-0 bg-white/90 px-1 text-[8px]">{i + 1}</span>
         </div>)}
-      </div> : {service==="pvc"?<div className="flex h-full flex-col items-center justify-start gap-2"><div style={{width:"54%",aspectRatio:pvcAspectRatio}} className={"overflow-hidden "+(cutLines?"border border-dashed border-slate-500":"")}><Photo file={showBackSide?back?.file:front?.file} label={showBackSide?"BACK SIDE":"FRONT SIDE"}/></div><button type="button" onClick={()=>setShowBackSide(v=>!v)} className="rounded-full border bg-white px-4 py-2 text-xs font-bold">↻ Flip to {showBackSide?"Front":"Back"} Side</button></div>:<div className={"flex h-full items-start justify-center gap-[2%] " + ordered}>
+      </div> : service==="pvc"?<div className="flex h-full flex-col items-center justify-start gap-2"><div style={{width:"54%",aspectRatio:pvcAspectRatio}} className={"overflow-hidden "+(cutLines?"border border-dashed border-slate-500":"")}><Photo file={showBackSide?back?.file:front?.file} label={showBackSide?"BACK SIDE":"FRONT SIDE"}/></div><button type="button" onClick={()=>setShowBackSide(v=>!v)} className="rounded-full border bg-white px-4 py-2 text-xs font-bold">↻ Flip to {showBackSide?"Front":"Back"} Side</button></div>:<div className={"flex h-full items-start justify-center gap-[2%] " + ordered}>
         <div style={{ width: isIdCopy ? cardWidth : "47%",aspectRatio:isIdCopy?cardAspectRatio:undefined }} className={"overflow-hidden " + (cutLines ? "border border-dashed border-slate-500" : "")}>
           <Photo file={front?.file} label="FRONT" grayscale={front?.colour === "bw"} />
         </div>
         <div style={{ width: isIdCopy ? cardWidth : "47%",aspectRatio:isIdCopy?cardAspectRatio:undefined }} className={"overflow-hidden " + (cutLines ? "border border-dashed border-slate-500" : "")}>
           <Photo file={back?.file} label="BACK" grayscale={back?.colour === "bw"} />
         </div>
-      </div>}}
+      </div>}
     </div>
     <button type="button" onClick={exportPrintPdf} disabled={exporting||!front?.file||!back?.file} className="mt-3 w-full rounded-xl bg-amber-400 px-4 py-3 text-sm font-black text-slate-900 disabled:opacity-60">{exporting ? "Preparing print PDF…" : isPassport ? "Download 4 × 6 inch Passport PDF" : service==="pvc" ? "Download PVC Card PDF · Front & Back" : "Download A4 ID Print PDF"}</button>
     {exportError && <p role="alert" className="mt-2 text-xs text-rose-600">{exportError}</p>}
