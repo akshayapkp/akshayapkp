@@ -61,8 +61,8 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
       const pdf = await PDFDocument.create();
       const a4 = [595.28, 841.89] as const;
       const passportSheet = [432, 288] as const;
-      const page = pdf.addPage(isPassport ? [152.4 / 25.4 * 72, 101.6 / 25.4 * 72] : [...a4]);
-      const margin = isPassport ? 0 : 24;
+      const pvcMm=pvcOrientation==="upright"?[54,85.6]:[85.6,54];
+      const page = pdf.addPage(isPassport ? [152.4 / 25.4 * 72, 101.6 / 25.4 * 72] : service==="pvc" ? [pvcMm[0]/25.4*72,pvcMm[1]/25.4*72] : [...a4]);
       const embed = async (file?: File) => {
         if (!file) return null;
         const bytes = new Uint8Array(await file.arrayBuffer());
@@ -96,6 +96,14 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
             if (cutLines) target.drawRectangle({ x, y, width, height, borderWidth: 0.35, borderDashArray: [2, 2], borderColor: rgb(0.35, 0.35, 0.35) });
           }
         }
+      } else if(service==="pvc") {
+        if(!front?.file||!back?.file)throw new Error("Upload both Front and Back images first.");
+        const frontImage=await embed(front.file),backImage=await embed(back.file);if(!frontImage||!backImage)throw new Error("Both PVC card sides are required.");
+        const width=pvcMm[0]/25.4*72,height=pvcMm[1]/25.4*72;
+        page.drawImage(frontImage,{x:0,y:0,width,height});
+        if(cutLines)page.drawRectangle({x:0,y:0,width,height,borderWidth:.35,borderDashArray:[2,2],borderColor:rgb(.35,.35,.35)});
+        const backPage=pdf.addPage([width,height]);backPage.drawImage(backImage,{x:0,y:0,width,height});
+        if(cutLines)backPage.drawRectangle({x:0,y:0,width,height,borderWidth:.35,borderDashArray:[2,2],borderColor:rgb(.35,.35,.35)});
       } else {
         if (!front?.file || !back?.file) throw new Error("Upload both Front and Back images first.");
         const frontImage=await embed(front.file),backImage=await embed(back.file);
@@ -112,7 +120,7 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
         }
       }
       const bytes=await pdf.save(); const safeBytes=new Uint8Array(bytes.byteLength); safeBytes.set(bytes); const blob=new Blob([safeBytes.buffer],{type:"application/pdf"}); const url=URL.createObjectURL(blob);
-      const a=document.createElement("a");a.href=url;a.download=isPassport?`passport-${passportPack}-photos-4x6.pdf`:`${service}-id-output-a4.pdf`;a.click();URL.revokeObjectURL(url);
+      const a=document.createElement("a");a.href=url;a.download=isPassport?`passport-${passportPack}-photos-4x6.pdf`:service==="pvc"?`pvc-id-card-${pvcOrientation}-front-back.pdf`:`${service}-id-output-a4.pdf`;a.click();URL.revokeObjectURL(url);
     } catch(e) { setExportError(e instanceof Error?e.message:"Could not create print PDF."); }
     finally { setExporting(false); }
   }
@@ -120,9 +128,9 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
   return <section className="my-4 rounded-2xl border bg-slate-50 p-3">
     <div className="mb-2 flex items-center justify-between gap-2">
       <b className="text-sm">Actual output layout preview</b>
-      <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{isPassport ? "6 × 4 inch sheet" : "A4 sheet"}</span>
+      <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{isPassport ? "6 × 4 inch sheet" : service==="pvc" ? "ATM card size · Front & Back" : "A4 sheet"}</span>
     </div>
-    <div className={"mx-auto w-full max-w-[360px] overflow-hidden border border-slate-300 bg-white p-[4%] shadow-sm " + (isPassport ? "aspect-[3/2]" : "aspect-[210/297]")}>
+    <div className={"mx-auto w-full max-w-[360px] overflow-hidden border border-slate-300 bg-white p-[4%] shadow-sm " + (isPassport ? "aspect-[3/2]" : service==="pvc" ? (pvcOrientation==="upright"?"aspect-[54/85.6]":"aspect-[85.6/54]") : "aspect-[210/297]")}>
       {isPassport ? <div className="grid h-full grid-cols-4 content-start gap-[2%]">
         {Array.from({ length: Math.min(count, 8) }, (_, i) => <div key={i} className={"relative aspect-[3/4] overflow-hidden bg-white " + (cutLines ? "border border-dashed border-slate-500" : "")}>
           {photoUrl && <img src={photoUrl} alt={"Passport photo " + (i + 1)} className="h-full w-full object-cover" />}
@@ -138,7 +146,7 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
         </div>
       </div>}}
     </div>
-    <button type="button" onClick={exportPrintPdf} disabled={exporting||!front?.file||!back?.file} className="mt-3 w-full rounded-xl bg-amber-400 px-4 py-3 text-sm font-black text-slate-900 disabled:opacity-60">{exporting ? "Preparing print PDF…" : isPassport ? "Download 4 × 6 inch Passport PDF" : "Download A4 ID Print PDF"}</button>
+    <button type="button" onClick={exportPrintPdf} disabled={exporting||!front?.file||!back?.file} className="mt-3 w-full rounded-xl bg-amber-400 px-4 py-3 text-sm font-black text-slate-900 disabled:opacity-60">{exporting ? "Preparing print PDF…" : isPassport ? "Download 4 × 6 inch Passport PDF" : service==="pvc" ? "Download PVC Card PDF · Front & Back" : "Download A4 ID Print PDF"}</button>
     {exportError && <p role="alert" className="mt-2 text-xs text-rose-600">{exportError}</p>}
     <p className="mt-2 text-center text-[11px] text-slate-500">
       {isPassport ? `${count} passport photos · ${Math.ceil(count / 8)} 4 × 6 inch sheet(s) · 3 × 4 cm each` : `ID sides · ${idLayout === "one-below" ? "one below" : "side by side"} · ${idSize} output`}
