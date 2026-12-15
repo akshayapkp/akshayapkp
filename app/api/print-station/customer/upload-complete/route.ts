@@ -102,8 +102,11 @@ export async function POST(req: Request) {
     const rate = Math.max(0, Number(selected.price) || 0);
     const pack = String(body.passportPack || "4");
     const packMultiplier: Record<string, number> = { "4": 0.5, "8": 1 };
-    if (isIdCard && (verifiedFiles.length !== 1 || verifiedFiles[0].drive.mimeType !== "application/pdf" || verifiedFiles[0].pageCount !== 1 || verifiedFiles[0].file.options.outputKind !== "id-card-pdf")) {
-      throw new Error("ID card services need one print-ready A4 PDF containing both sides.");
+    if (service === "pvc" && (verifiedFiles.length !== 1 || verifiedFiles[0].drive.mimeType !== "application/pdf" || verifiedFiles[0].pageCount !== 2 || verifiedFiles[0].file.options.outputKind !== "pvc-card-pdf")) {
+      throw new Error("PVC ID Card needs a two-page ATM-size PDF with Front and Back sides.");
+    }
+    if (service === "idcopy" && (verifiedFiles.length !== 1 || verifiedFiles[0].drive.mimeType !== "application/pdf" || verifiedFiles[0].pageCount !== 1 || verifiedFiles[0].file.options.outputKind !== "id-card-pdf")) {
+      throw new Error("ID Card Copy needs one print-ready A4 PDF containing both sides.");
     }
     if (service === "passport" && (verifiedFiles.length !== 1 || verifiedFiles[0].drive.mimeType !== "application/pdf" || verifiedFiles[0].file.options.outputKind !== "passport-sheet-pdf" || verifiedFiles[0].pageCount !== Math.ceil(Number(pack) / 8))) {
       throw new Error("Passport Photo needs a valid 4 × 6 inch print-ready photo sheet.");
