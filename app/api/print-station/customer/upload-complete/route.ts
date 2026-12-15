@@ -146,6 +146,7 @@ export async function POST(req: Request) {
         service,
         idLayout: String(body.idLayout || ""),
         idSize: String(body.idSize || ""),
+        pvcOrientation: String(body.pvcOrientation || "sideways"),
         passportPack: pack,
         sheetLayout: layout,
         note: String(body.note || "").slice(0, 1000),
