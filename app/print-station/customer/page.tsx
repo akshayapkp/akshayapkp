@@ -93,7 +93,7 @@ async function buildCollagePrintPdf(input:Doc[],photoSize:string,fit:string,cutL
  }
  return makePdfFile(pdf,"mini-collage-"+sheets+"-sheet.pdf");
 }
-function prepareClientUpload(doc:Doc):Promise<File>{
+async function prepareClientUpload(doc:Doc):Promise<File>{
  if(doc.file.type==="application/pdf"){
   const source=await PDFDocument.load(await doc.file.arrayBuffer()),pageCount=source.getPageCount();
   const pages=[...new Set(doc.selected.filter(n=>Number.isInteger(n)&&n>=1&&n<=pageCount))].sort((a,b)=>a-b);
