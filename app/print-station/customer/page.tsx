@@ -32,7 +32,7 @@ async function buildIdCardPrintPdf(front:Doc,back:Doc,layout:string,size:string,
  const pdf=await PDFDocument.create(),page=pdf.addPage([210*PT,297*PT]);
  const frontImage=await embedPrintImage(pdf,front),backImage=await embedPrintImage(pdf,back);
  const dimensions:Record<string,[number,number]>={real:[85.6,54],big:[128,81],biggest:[198,125]};
- let [w,h]=dimensions[size]||dimensions.real;const gap=10,positions:number[][];
+ let [w,h]=dimensions[size]||dimensions.real;const gap=10;let positions:number[][];
  if(layout==="one-below"){
   const scale=Math.min(1,(297-40-gap)/(2*h),190/w);w*=scale;h*=scale;
   positions=[[(210-w)/2,20],[(210-w)/2,20+h+gap]];
