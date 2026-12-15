@@ -46,8 +46,8 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
   const isPassport = service === "passport";
   const isIdCopy = service === "idcopy";
   const count = isPassport ? Number(passportPack) : 2;
-  const cardWidth = idSize === "biggest" ? "48%" : idSize === "big" ? "40%" : "32%";
-  const ordered = useMemo(() => isIdCopy && idLayout === "one-below" ? "flex-col" : "flex-row", [isIdCopy, idLayout]);
+  const cardWidth = idLayout === "one-below" ? (idSize === "biggest" ? "94%" : idSize === "big" ? "61%" : "41%") : "42%";
+  const ordered = useMemo(() => idLayout === "one-below" ? "flex-col" : "flex-row", [idLayout]);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
   async function exportPrintPdf() {
@@ -95,9 +95,9 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
         if (!front?.file || !back?.file) throw new Error("Upload both Front and Back images first.");
         const frontImage=await embed(front.file),backImage=await embed(back.file);
         if(!frontImage||!backImage) throw new Error("Both card images are required.");
-        const dimensions = idSize === "biggest" ? [110,70] : idSize === "big" ? [100,63] : [85.6,54];
+        const dimensions = idSize === "biggest" ? [198,125] : idSize === "big" ? [128,81] : [85.6,54];
         const width=dimensions[0]/25.4*72,height=dimensions[1]/25.4*72,gap=12;
-        const vertical=isIdCopy&&idLayout==="one-below";
+        const vertical=idLayout==="one-below";
         const positions=vertical?[[a4[0]/2-width/2,a4[1]-margin-height],[a4[0]/2-width/2,a4[1]-margin-height*2-gap]]:[[a4[0]/2-width-gap/2,a4[1]-margin-height],[a4[0]/2+gap/2,a4[1]-margin-height]];
         for(const [idx,img] of [frontImage,backImage].entries()){
           const [x,y]=positions[idx]; page.drawImage(img,{x,y,width,height});
@@ -113,11 +113,11 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
   return <section className="my-4 rounded-2xl border bg-slate-50 p-3">
     <div className="mb-2 flex items-center justify-between gap-2">
       <b className="text-sm">Actual output layout preview</b>
-      <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">A4 sheet</span>
+      <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{isPassport ? "6 × 4 inch sheet" : "A4 sheet"}</span>
     </div>
     <div className={"mx-auto w-full max-w-[360px] overflow-hidden border border-slate-300 bg-white p-[4%] shadow-sm " + (isPassport ? "aspect-[3/2]" : "aspect-[210/297]")}>
-      {isPassport ? <div className="grid h-full grid-cols-2 content-start gap-[2%]">
-        {Array.from({ length: count }, (_, i) => <div key={i} className={"relative aspect-[35/45] overflow-hidden bg-white " + (cutLines ? "border border-dashed border-slate-500" : "")}>
+      {isPassport ? <div className="grid h-full grid-cols-4 content-start gap-[2%]">
+        {Array.from({ length: Math.min(count, 8) }, (_, i) => <div key={i} className={"relative aspect-[35/45] overflow-hidden bg-white " + (cutLines ? "border border-dashed border-slate-500" : "")}>
           {photoUrl && <img src={photoUrl} alt={"Passport photo " + (i + 1)} className="h-full w-full object-cover" />}
           {!photoUrl && <div className="grid h-full place-items-center text-[9px] text-slate-400">Upload photo</div>}
           <span className="absolute bottom-0 right-0 bg-white/90 px-1 text-[8px]">{i + 1}</span>
