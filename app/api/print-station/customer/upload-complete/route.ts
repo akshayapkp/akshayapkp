@@ -101,7 +101,7 @@ export async function POST(req: Request) {
     const isIdCard = ["pvc", "idcopy"].includes(service);
     const rate = Math.max(0, Number(selected.price) || 0);
     const pack = String(body.passportPack || "4");
-    const packMultiplier: Record<string, number> = { "4": 1, "8": 1 };
+    const packMultiplier: Record<string, number> = { "4": 0.5, "8": 1 };
     if (isIdCard && (verifiedFiles.length !== 1 || verifiedFiles[0].drive.mimeType !== "application/pdf" || verifiedFiles[0].pageCount !== 1 || verifiedFiles[0].file.options.outputKind !== "id-card-pdf")) {
       throw new Error("ID card services need one print-ready A4 PDF containing both sides.");
     }
