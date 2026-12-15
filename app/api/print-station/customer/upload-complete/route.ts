@@ -62,11 +62,11 @@ export async function POST(req: Request) {
     if (settingsError) throw settingsError;
     const settings = settingsRow?.settings || {};
     const fallback = [
-      { id: "a4", name: "A4", price: 0.8, unit: "page" }, { id: "a3", name: "A3", price: 3, unit: "page" },
-      { id: "legal", name: "Legal", price: 2, unit: "page" }, { id: "pvc", name: "PVC ID Card", price: 50, unit: "card" },
-      { id: "laminated", name: "Laminated ID Card", price: 30, unit: "card" }, { id: "mini", name: "Mini Print / Collage", price: 15, unit: "sheet" },
-      { id: "idcopy", name: "ID Card Copy", price: 5, unit: "sheet" }, { id: "passport", name: "Passport Photo", price: 50, unit: "set" },
-      { id: "binding", name: "Thermal Binding", price: 60, unit: "book" },
+      { id: "a4", name: "A4", price: 0.8, unit: "page" },
+      { id: "passport", name: "Passport Size Photo", price: 50, unit: "set" },
+      { id: "idcopy", name: "ID Card Copy", price: 5, unit: "sheet" },
+      { id: "pvc", name: "PVC ID Card", price: 50, unit: "card" },
+      { id: "mini", name: "Mini Print / Collage", price: 15, unit: "sheet" },
     ];
     const services = Array.isArray(settings.pricing?.services) && settings.pricing.services.length ? settings.pricing.services : fallback;
     const selected = services.find((item: any) => item.id === service);
@@ -98,10 +98,10 @@ export async function POST(req: Request) {
       verifiedFiles.push({ file, drive, copies: copiesOf(file.options.copies), pageCount });
     }
 
-    const isIdCard = ["pvc", "laminated", "idcopy"].includes(service);
+    const isIdCard = ["pvc", "idcopy"].includes(service);
     const rate = Math.max(0, Number(selected.price) || 0);
-    const pack = String(body.passportPack || "8");
-    const packMultiplier: Record<string, number> = { "8": 1, "16": 1.6, "32": 2.4 };
+    const pack = String(body.passportPack || "4");
+    const packMultiplier: Record<string, number> = { "4": 1, "8": 1 };
     if (isIdCard && (verifiedFiles.length !== 1 || verifiedFiles[0].drive.mimeType !== "application/pdf" || verifiedFiles[0].pageCount !== 1 || verifiedFiles[0].file.options.outputKind !== "id-card-pdf")) {
       throw new Error("ID card services need one print-ready A4 PDF containing both sides.");
     }
