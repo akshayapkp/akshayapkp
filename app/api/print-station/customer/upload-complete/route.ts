@@ -103,9 +103,9 @@ export async function POST(req: Request) {
     const layout = body.sheetLayout && typeof body.sheetLayout === "object" ? body.sheetLayout : {};
     const perSheet = Math.max(1, Math.min(12, Number(String(layout.photoSize || "1/6").split("/")[1]) || 6));
     const photoCopies = verifiedFiles.reduce((sum, item) => sum + (item.drive.mimeType.startsWith("image/") ? item.copies : 0), 0);
-    const perFileAmounts = verifiedFiles.map(({ file, copies }) => {
+    const perFileAmounts = verifiedFiles.map(({ file, drive, copies }) => {
       if (isIdCard) return file.options.cardSide === "front" ? rate * copies : 0;
-      if (service === "passport") return file.drive.mimeType.startsWith("image/") ? rate * (packMultiplier[pack] || 1) : 0;
+      if (service === "passport") return drive.mimeType.startsWith("image/") ? rate * (packMultiplier[pack] || 1) : 0;
       if (service === "mini" || selected.unit === "sheet") return 0;
       if (selected.unit === "book") return rate * copies;
       return rate * (Array.isArray(file.options.pages) ? file.options.pages.length : 1) * copies;
