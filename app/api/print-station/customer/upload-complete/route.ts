@@ -114,9 +114,8 @@ export async function POST(req: Request) {
     if (service === "mini") {
       totalAmount = Math.ceil(photoCopies / perSheet) * rate;
       let prior = 0;
-      verifiedFiles.forEach(({ file, copies }, index) => {
-        if (!file.mimeType?.startsWith?.("image/") && !file.id) return;
-        if (!verifiedFiles[index].drive.mimeType.startsWith("image/")) return;
+      verifiedFiles.forEach(({ copies, drive }, index) => {
+        if (!drive.mimeType.startsWith("image/")) return;
         const next = prior + copies;
         perFileAmounts[index] = (Math.ceil(next / perSheet) - Math.ceil(prior / perSheet)) * rate;
         prior = next;
