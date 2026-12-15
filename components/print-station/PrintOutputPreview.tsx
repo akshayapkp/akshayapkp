@@ -11,6 +11,7 @@ type Props = {
   idSize: string;
   passportPack: "4" | "8";
   cutLines?: boolean;
+  pvcOrientation?: "sideways" | "upright";
 };
 
 function useObjectUrl(file?: File) {
@@ -32,7 +33,7 @@ function Photo({ file, label, grayscale = false }: { file?: File; label: string;
   </div>;
 }
 
-export default function PrintOutputPreview({ service, docs, idLayout, idSize, passportPack, cutLines = true }: Props) {
+export default function PrintOutputPreview({ service, docs, idLayout, idSize, passportPack, cutLines = true, pvcOrientation = "sideways" }: Props) {
   const front = docs.find(d => d.cardSide === "front") || docs[0];
   const back = docs.find(d => d.cardSide === "back") || docs[1];
   const photo = docs.find(d => d.file.type.startsWith("image/") && !d.cardSide) || docs[0];
@@ -49,7 +50,7 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
   const cardDimensions:Record<string,[number,number]>={real:[85.6,54],big:[128,81],biggest:[198,125]};
   const [cardMmW,cardMmH]=cardDimensions[idSize]||cardDimensions.real;
   const cardScale=idLayout==="one-below"?Math.min(1,190/cardMmW,257/(2*cardMmH+10)):Math.min(1,190/(2*cardMmW+10),257/cardMmH);
-  const cardWidth=`${cardMmW*cardScale/210*100}%`,cardAspectRatio=`${cardMmW}/${cardMmH}`;
+  const cardWidth=`${cardMmW*cardScale/210*100}%`,cardAspectRatio=`${cardMmW}/${cardMmH}`,pvcAspectRatio=pvcOrientation==="upright"?"54/85.6":"85.6/54";
   const ordered = useMemo(() => idLayout === "one-below" ? "flex-col" : "flex-row", [idLayout]);
   const [showBackSide,setShowBackSide]=useState(false);
   const [exporting, setExporting] = useState(false);
@@ -99,7 +100,7 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
         if (!front?.file || !back?.file) throw new Error("Upload both Front and Back images first.");
         const frontImage=await embed(front.file),backImage=await embed(back.file);
         if(!frontImage||!backImage) throw new Error("Both card images are required.");
-        const dimensions = idSize === "biggest" ? [198,125] : idSize === "big" ? [128,81] : [85.6,54];
+        const dimensions = service==="pvc"?(pvcOrientation==="upright"?[54,85.6]:[85.6,54]):idSize === "biggest" ? [198,125] : idSize === "big" ? [128,81] : [85.6,54];
         const vertical=idLayout==="one-below",gapMm=10;
         const scale=vertical?Math.min(1,(297-40-gapMm)/(2*dimensions[1]),190/dimensions[0]):Math.min(1,190/(2*dimensions[0]+gapMm),190/dimensions[1]);
         const width=dimensions[0]*scale/25.4*72,height=dimensions[1]*scale/25.4*72,gap=gapMm/25.4*72;
@@ -128,7 +129,7 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
           {!photoUrl && <div className="grid h-full place-items-center text-[9px] text-slate-400">Upload photo</div>}
           <span className="absolute bottom-0 right-0 bg-white/90 px-1 text-[8px]">{i + 1}</span>
         </div>)}
-      </div> : {service==="pvc"?<div className="flex h-full flex-col items-center justify-start gap-2"><div style={{width:"54%",aspectRatio:"85.6/54"}} className={"overflow-hidden "+(cutLines?"border border-dashed border-slate-500":"")}><Photo file={showBackSide?back?.file:front?.file} label={showBackSide?"BACK SIDE":"FRONT SIDE"}/></div><button type="button" onClick={()=>setShowBackSide(v=>!v)} className="rounded-full border bg-white px-4 py-2 text-xs font-bold">↻ Flip to {showBackSide?"Front":"Back"} Side</button></div>:<div className={"flex h-full items-start justify-center gap-[2%] " + ordered}>
+      </div> : {service==="pvc"?<div className="flex h-full flex-col items-center justify-start gap-2"><div style={{width:"54%",aspectRatio:pvcAspectRatio}} className={"overflow-hidden "+(cutLines?"border border-dashed border-slate-500":"")}><Photo file={showBackSide?back?.file:front?.file} label={showBackSide?"BACK SIDE":"FRONT SIDE"}/></div><button type="button" onClick={()=>setShowBackSide(v=>!v)} className="rounded-full border bg-white px-4 py-2 text-xs font-bold">↻ Flip to {showBackSide?"Front":"Back"} Side</button></div>:<div className={"flex h-full items-start justify-center gap-[2%] " + ordered}>
         <div style={{ width: isIdCopy ? cardWidth : "47%",aspectRatio:isIdCopy?cardAspectRatio:undefined }} className={"overflow-hidden " + (cutLines ? "border border-dashed border-slate-500" : "")}>
           <Photo file={front?.file} label="FRONT" grayscale={front?.colour === "bw"} />
         </div>
