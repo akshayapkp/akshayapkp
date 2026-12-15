@@ -8,7 +8,7 @@ type Service={id:string;name:string;price:number;unit?:string;group?:string};
 type Doc={id:string;file:File;pages:number;selected:number[];colour:"bw"|"colour";sides:"single"|"double";copies:number;rotate:number;filter:string;cardSide?:"front"|"back"};
 const defaults:Service[]=[{id:"a4",name:"A4",price:.8,unit:"page",group:"PRINT DOCUMENTS"},{id:"a3",name:"A3",price:3,unit:"page",group:"PRINT DOCUMENTS"},{id:"legal",name:"Legal",price:2,unit:"page",group:"PRINT DOCUMENTS"},{id:"pvc",name:"PVC ID Card",price:50,unit:"card",group:"PHOTOS & ID"},{id:"laminated",name:"Laminated ID Card",price:30,unit:"card",group:"PHOTOS & ID"},{id:"mini",name:"Mini Print / Collage",price:15,unit:"sheet",group:"PHOTOS & ID"},{id:"idcopy",name:"ID Card Copy",price:5,unit:"sheet",group:"PHOTOS & ID"},{id:"passport",name:"Passport Photo",price:50,unit:"set",group:"PHOTOS & ID"},{id:"binding",name:"Thermal Binding",price:60,unit:"book",group:"BINDING"}];
 const uid=()=>Math.random().toString(36).slice(2,11);
-async const PT=72/25.4;
+const PT=72/25.4;
 async function loadImageFile(file:File):Promise<HTMLImageElement>{
  const url=URL.createObjectURL(file);
  try{const image=new Image();image.src=url;await new Promise<void>((resolve,reject)=>{image.onload=()=>resolve();image.onerror=()=>reject(new Error("Could not read "+file.name+"."));});return image;}
