@@ -1,0 +1,31 @@
+/* PrintPoint-inspired customer portal theme. Scoped to the customer print route. */
+[data-printpoint]{--pp-bg:#fffdf7;--pp-card:#fff;--pp-ink:#252525;--pp-muted:#747474;--pp-line:#e9e2cf;--pp-yellow:#f5b900;--pp-yellow-dark:#e9a900;width:100%;max-width:620px;margin:0 auto;background:var(--pp-bg)!important;color:var(--pp-ink)!important;box-shadow:0 0 36px rgba(92,71,16,.055);min-height:100vh}
+[data-printpoint] header{background:#fffdf7!important;border-color:var(--pp-line)!important}
+[data-printpoint] header b{color:#252525}
+[data-printpoint] h2,[data-printpoint] h3{color:#3b3527}
+[data-printpoint] button{border-radius:10px;transition:background .16s ease,border-color .16s ease,transform .16s ease}
+[data-printpoint] button:active{transform:translateY(1px)}
+[data-printpoint] .border-slate-200{border-color:var(--pp-line)!important}
+[data-printpoint] .bg-white{background:#fff!important}
+[data-printpoint] .bg-slate-50{background:#fffdf7!important}
+[data-printpoint] .bg-slate-100{background:#f7f4eb!important}
+[data-printpoint] .text-slate-500,[data-printpoint] .text-slate-600{color:#777267!important}
+[data-printpoint] .border-indigo-500,[data-printpoint] .border-indigo-400{border-color:var(--pp-yellow-dark)!important}
+[data-printpoint] .bg-indigo-50,[data-printpoint] .bg-indigo-100{background:#fff5cf!important}
+[data-printpoint] .text-indigo-900,[data-printpoint] .text-indigo-800,[data-printpoint] .text-indigo-700,[data-printpoint] .text-indigo-600{color:#725000!important}
+[data-printpoint] .bg-indigo-500,[data-printpoint] .bg-indigo-600{background:var(--pp-yellow)!important;color:#28210c!important}
+[data-printpoint] .bg-gradient-to-r{background:var(--pp-yellow)!important;color:#29220c!important}
+[data-printpoint] .from-indigo-400,[data-printpoint] .to-indigo-500{--tw-gradient-from:var(--pp-yellow)!important;--tw-gradient-to:var(--pp-yellow)!important}
+[data-printpoint] .shadow-sm,[data-printpoint] .shadow{box-shadow:0 2px 9px rgba(85,67,15,.07)!important}
+[data-printpoint] .rounded-2xl{border-radius:13px!important}
+[data-printpoint] .fixed.inset-x-0.bottom-0{background:rgba(255,253,247,.97)!important;border-color:var(--pp-line)!important;backdrop-filter:blur(12px)}
+[data-printpoint] input,[data-printpoint] textarea,[data-printpoint] select{border-color:var(--pp-line)!important;border-radius:9px!important}
+[data-printpoint] input:focus,[data-printpoint] textarea:focus,[data-printpoint] select:focus{outline:2px solid rgba(245,185,0,.25);border-color:var(--pp-yellow-dark)!important}
+[data-printpoint] .grid.grid-cols-2.gap-2.sm\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+[data-printpoint] .grid.grid-cols-2.gap-2.sm\:grid-cols-3>button{min-height:116px;background:#fff!important}
+[data-printpoint] .grid.grid-cols-2.gap-2.sm\:grid-cols-3>button[class*="border-2"]{background:#fff8dc!important;box-shadow:0 0 0 1px var(--pp-yellow-dark)!important}
+[data-printpoint] .grid.grid-cols-2.gap-2.sm\:grid-cols-3>button span:first-child{background:#fff7d9!important;color:#876000!important}
+[data-printpoint] .fixed.inset-x-0.bottom-0 button[class*="bg-gradient"]{background:var(--pp-yellow)!important;color:#2b2207!important;box-shadow:0 3px 0 #d89f00!important}
+[data-printpoint] .fixed.inset-x-0.bottom-0 .grid.grid-cols-3 button{color:#716b5d!important}
+[data-printpoint] .fixed.inset-x-0.bottom-0 .grid.grid-cols-3 button svg{color:#a27a00!important}
+@media(max-width:420px){[data-printpoint]{box-shadow:none}[data-printpoint] .grid.grid-cols-2.gap-2.sm\:grid-cols-3>button{padding:9px 5px;min-height:105px}[data-printpoint] .grid.grid-cols-2.gap-2.sm\:grid-cols-3>button b{font-size:12px}}
