@@ -100,9 +100,11 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
         const frontImage=await embed(front.file),backImage=await embed(back.file);
         if(!frontImage||!backImage) throw new Error("Both card images are required.");
         const dimensions = idSize === "biggest" ? [198,125] : idSize === "big" ? [128,81] : [85.6,54];
-        const width=dimensions[0]/25.4*72,height=dimensions[1]/25.4*72,gap=12;
-        const vertical=idLayout==="one-below";
-        const positions=vertical?[[a4[0]/2-width/2,a4[1]-margin-height],[a4[0]/2-width/2,a4[1]-margin-height*2-gap]]:[[a4[0]/2-width-gap/2,a4[1]-margin-height],[a4[0]/2+gap/2,a4[1]-margin-height]];
+        const vertical=idLayout==="one-below",gapMm=10;
+        const scale=vertical?Math.min(1,(297-40-gapMm)/(2*dimensions[1]),190/dimensions[0]):Math.min(1,190/(2*dimensions[0]+gapMm),190/dimensions[1]);
+        const width=dimensions[0]*scale/25.4*72,height=dimensions[1]*scale/25.4*72,gap=gapMm/25.4*72;
+        const topMm=vertical?20:25,xMm=vertical?(210-dimensions[0]*scale)/2:(210-2*dimensions[0]*scale-gapMm)/2;
+        const positions=vertical?[[xMm*72/25.4,a4[1]-topMm*72/25.4-height],[xMm*72/25.4,a4[1]-(topMm+dimensions[1]*scale+gapMm)*72/25.4-height]]:[[xMm*72/25.4,a4[1]-topMm*72/25.4-height],[(xMm+dimensions[0]*scale+gapMm)*72/25.4,a4[1]-topMm*72/25.4-height]];
         for(const [idx,img] of [frontImage,backImage].entries()){
           const [x,y]=positions[idx]; page.drawImage(img,{x,y,width,height});
           if(cutLines) page.drawRectangle({x,y,width,height,borderWidth:0.4,borderDashArray:[3,2],borderColor:rgb(0.35,0.35,0.35)});
