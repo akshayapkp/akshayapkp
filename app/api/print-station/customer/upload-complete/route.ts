@@ -81,6 +81,7 @@ export async function POST(req: Request) {
       if (!response.ok || drive.id !== file.id || !Array.isArray(drive.parents) || !drive.parents.includes(connection.drive_folder_id) || !String(drive.description || "").includes("Akshaya PKP Print Station order " + orderId)) {
         throw new Error("A submitted file could not be verified for this order in the connected Drive folder.");
       }
+      uploadedIds.push(file.id);
       let pageCount = 1;
       if (drive.mimeType === "application/pdf") {
         const media = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(file.id) + "?alt=media", {
@@ -90,7 +91,6 @@ export async function POST(req: Request) {
         const pdf = await PDFDocument.load(new Uint8Array(await media.arrayBuffer()));
         pageCount = pdf.getPageCount();
       }
-      uploadedIds.push(file.id);
       verifiedFiles.push({ file, drive, copies: copiesOf(file.options.copies), pageCount });
     }
 
