@@ -14,7 +14,10 @@ type UploadedFile = {
   size: number;
   webViewLink?: string;
   options: {
-    cardSide?: "front" | "back" | null;
+    cardSide?: "front" | "back" | "both" | null;
+    outputKind?: string;
+    photoCount?: number;
+    photoSize?: string;
     pages?: number[];
     colour?: "bw" | "colour";
     sides?: "single" | "double";
@@ -95,45 +98,28 @@ export async function POST(req: Request) {
     }
 
     const isIdCard = ["pvc", "laminated", "idcopy"].includes(service);
-    if (isIdCard) {
-      const front = verifiedFiles.reduce((sum, item) => sum + (item.file.options.cardSide === "front" ? item.copies : 0), 0);
-      const back = verifiedFiles.reduce((sum, item) => sum + (item.file.options.cardSide === "back" ? item.copies : 0), 0);
-      if (!front || front !== back) throw new Error("Upload matching Front and Back images with the same number of copies.");
-    }
-    if (isIdCard && verifiedFiles.some((item) => !item.drive.mimeType.startsWith("image/"))) {
-      throw new Error("ID card services require image files for both Front and Back.");
-    }
-    if (service === "passport" && (verifiedFiles.length !== 1 || !verifiedFiles[0].drive.mimeType.startsWith("image/"))) {
-      throw new Error("Passport Photo requires exactly one image.");
-    }
-    if (service === "mini" && verifiedFiles.some((item) => !item.drive.mimeType.startsWith("image/"))) {
-      throw new Error("Mini Print / Collage accepts image files only.");
-    }
-
     const rate = Math.max(0, Number(selected.price) || 0);
     const pack = String(body.passportPack || "8");
     const packMultiplier: Record<string, number> = { "8": 1, "16": 1.6, "32": 2.4 };
+    if (isIdCard && (verifiedFiles.length !== 1 || verifiedFiles[0].drive.mimeType !== "application/pdf" || verifiedFiles[0].pageCount !== 1 || verifiedFiles[0].file.options.outputKind !== "id-card-pdf")) {
+      throw new Error("ID card services need one print-ready A4 PDF containing both sides.");
+    }
+    if (service === "passport" && (verifiedFiles.length !== 1 || verifiedFiles[0].drive.mimeType !== "application/pdf" || verifiedFiles[0].file.options.outputKind !== "passport-sheet-pdf" || verifiedFiles[0].pageCount !== Math.ceil(Number(pack) / 8))) {
+      throw new Error("Passport Photo needs a valid 4 × 6 inch print-ready photo sheet.");
+    }
+    if (service === "mini" && (verifiedFiles.length !== 1 || verifiedFiles[0].drive.mimeType !== "application/pdf" || verifiedFiles[0].file.options.outputKind !== "collage-sheet-pdf")) {
+      throw new Error("Mini Print / Collage needs a print-ready A4 collage PDF.");
+    }
     const layout = body.sheetLayout && typeof body.sheetLayout === "object" ? body.sheetLayout : {};
     const perSheet = Math.max(1, Math.min(12, Number(String(layout.photoSize || "1/6").split("/")[1]) || 6));
-    const photoCopies = verifiedFiles.reduce((sum, item) => sum + (item.drive.mimeType.startsWith("image/") ? item.copies : 0), 0);
-    const perFileAmounts = verifiedFiles.map(({ file, drive, copies, pageCount }) => {
-      if (isIdCard) return file.options.cardSide === "front" ? rate * copies : 0;
-      if (service === "passport") return drive.mimeType.startsWith("image/") ? rate * (packMultiplier[pack] || 1) : 0;
-      if (service === "mini" || selected.unit === "sheet") return 0;
+    const perFileAmounts = verifiedFiles.map(({ file, copies, pageCount }) => {
+      if (isIdCard) return rate * copies;
+      if (service === "passport") return rate * (packMultiplier[pack] || 1);
+      if (service === "mini") return rate * pageCount;
       if (selected.unit === "book") return rate * copies;
       return rate * pageCount * copies;
     });
-    let totalAmount = 0;
-    if (service === "mini") {
-      totalAmount = Math.ceil(photoCopies / perSheet) * rate;
-      let prior = 0;
-      verifiedFiles.forEach(({ copies, drive }, index) => {
-        if (!drive.mimeType.startsWith("image/")) return;
-        const next = prior + copies;
-        perFileAmounts[index] = (Math.ceil(next / perSheet) - Math.ceil(prior / perSheet)) * rate;
-        prior = next;
-      });
-    } else totalAmount = perFileAmounts.reduce((sum, amount) => sum + amount, 0);
+    const totalAmount = perFileAmounts.reduce((sum, amount) => sum + amount, 0);
 
     const createdAt = new Date().toISOString();
     const rows = verifiedFiles.map(({ file, drive, copies }, index) => ({
