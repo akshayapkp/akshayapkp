@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getDriveAccessToken } from "@/lib/print-station-drive";
+import { PDFDocument } from "pdf-lib";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -71,17 +72,26 @@ export async function POST(req: Request) {
     accessToken = token;
     if (!connection.drive_folder_id) throw new Error("The connected Google Drive folder is missing.");
 
-    const verifiedFiles: Array<{ file: UploadedFile; drive: any; copies: number }> = [];
+    const verifiedFiles: Array<{ file: UploadedFile; drive: any; copies: number; pageCount: number }> = [];
     for (const file of files) {
-      const response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(file.id) + "?fields=id,name,mimeType,size,parents,webViewLink", {
+      const response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(file.id) + "?fields=id,name,mimeType,size,parents,webViewLink,description", {
         headers: { Authorization: "Bearer " + accessToken }, cache: "no-store",
       });
       const drive = await response.json();
-      if (!response.ok || drive.id !== file.id || !Array.isArray(drive.parents) || !drive.parents.includes(connection.drive_folder_id)) {
-        throw new Error("A submitted file could not be verified in the connected Drive folder.");
+      if (!response.ok || drive.id !== file.id || !Array.isArray(drive.parents) || !drive.parents.includes(connection.drive_folder_id) || !String(drive.description || "").includes("Akshaya PKP Print Station order " + orderId)) {
+        throw new Error("A submitted file could not be verified for this order in the connected Drive folder.");
+      }
+      let pageCount = 1;
+      if (drive.mimeType === "application/pdf") {
+        const media = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(file.id) + "?alt=media", {
+          headers: { Authorization: "Bearer " + accessToken }, cache: "no-store",
+        });
+        if (!media.ok) throw new Error("Could not verify the page count for " + String(drive.name || file.name) + ".");
+        const pdf = await PDFDocument.load(new Uint8Array(await media.arrayBuffer()));
+        pageCount = pdf.getPageCount();
       }
       uploadedIds.push(file.id);
-      verifiedFiles.push({ file, drive, copies: copiesOf(file.options.copies) });
+      verifiedFiles.push({ file, drive, copies: copiesOf(file.options.copies), pageCount });
     }
 
     const isIdCard = ["pvc", "laminated", "idcopy"].includes(service);
@@ -90,7 +100,10 @@ export async function POST(req: Request) {
       const back = verifiedFiles.reduce((sum, item) => sum + (item.file.options.cardSide === "back" ? item.copies : 0), 0);
       if (!front || front !== back) throw new Error("Upload matching Front and Back images with the same number of copies.");
     }
-    if (service === "passport" && (verifiedFiles.filter((item) => item.drive.mimeType.startsWith("image/")).length !== 1)) {
+    if (isIdCard && verifiedFiles.some((item) => !item.drive.mimeType.startsWith("image/"))) {
+      throw new Error("ID card services require image files for both Front and Back.");
+    }
+    if (service === "passport" && (verifiedFiles.length !== 1 || !verifiedFiles[0].drive.mimeType.startsWith("image/"))) {
       throw new Error("Passport Photo requires exactly one image.");
     }
     if (service === "mini" && verifiedFiles.some((item) => !item.drive.mimeType.startsWith("image/"))) {
@@ -103,12 +116,12 @@ export async function POST(req: Request) {
     const layout = body.sheetLayout && typeof body.sheetLayout === "object" ? body.sheetLayout : {};
     const perSheet = Math.max(1, Math.min(12, Number(String(layout.photoSize || "1/6").split("/")[1]) || 6));
     const photoCopies = verifiedFiles.reduce((sum, item) => sum + (item.drive.mimeType.startsWith("image/") ? item.copies : 0), 0);
-    const perFileAmounts = verifiedFiles.map(({ file, drive, copies }) => {
+    const perFileAmounts = verifiedFiles.map(({ file, drive, copies, pageCount }) => {
       if (isIdCard) return file.options.cardSide === "front" ? rate * copies : 0;
       if (service === "passport") return drive.mimeType.startsWith("image/") ? rate * (packMultiplier[pack] || 1) : 0;
       if (service === "mini" || selected.unit === "sheet") return 0;
       if (selected.unit === "book") return rate * copies;
-      return rate * (Array.isArray(file.options.pages) ? file.options.pages.length : 1) * copies;
+      return rate * pageCount * copies;
     });
     let totalAmount = 0;
     if (service === "mini") {
@@ -140,6 +153,8 @@ export async function POST(req: Request) {
       payment_status: "pending",
       document_options: {
         ...file.options,
+        originalPageSelection: file.options.pages || [1],
+        outputPageCount: verifiedFiles[index].pageCount,
         originalFileName: file.originalName || file.name,
         uploadedFileName: drive.name || file.name,
         service,
