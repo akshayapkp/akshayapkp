@@ -115,7 +115,7 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
       <b className="text-sm">Actual output layout preview</b>
       <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">A4 sheet</span>
     </div>
-    <div className="mx-auto aspect-[210/297] w-full max-w-[360px] overflow-hidden border border-slate-300 bg-white p-[4%] shadow-sm">
+    <div className={"mx-auto w-full max-w-[360px] overflow-hidden border border-slate-300 bg-white p-[4%] shadow-sm " + (isPassport ? "aspect-[3/2]" : "aspect-[210/297]")}>
       {isPassport ? <div className="grid h-full grid-cols-2 content-start gap-[2%]">
         {Array.from({ length: count }, (_, i) => <div key={i} className={"relative aspect-[35/45] overflow-hidden bg-white " + (cutLines ? "border border-dashed border-slate-500" : "")}>
           {photoUrl && <img src={photoUrl} alt={"Passport photo " + (i + 1)} className="h-full w-full object-cover" />}
