@@ -138,7 +138,7 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
         </div>
       </div>}}
     </div>
-    <button type="button" onClick={exportPrintPdf} disabled={exporting} className="mt-3 w-full rounded-xl bg-amber-400 px-4 py-3 text-sm font-black text-slate-900 disabled:opacity-60">{exporting ? "Preparing print PDF…" : isPassport ? "Download 4 × 6 inch Passport PDF" : "Download A4 ID Print PDF"}</button>
+    <button type="button" onClick={exportPrintPdf} disabled={exporting||!front?.file||!back?.file} className="mt-3 w-full rounded-xl bg-amber-400 px-4 py-3 text-sm font-black text-slate-900 disabled:opacity-60">{exporting ? "Preparing print PDF…" : isPassport ? "Download 4 × 6 inch Passport PDF" : "Download A4 ID Print PDF"}</button>
     {exportError && <p role="alert" className="mt-2 text-xs text-rose-600">{exportError}</p>}
     <p className="mt-2 text-center text-[11px] text-slate-500">
       {isPassport ? `${count} passport photos · ${Math.ceil(count / 8)} 4 × 6 inch sheet(s) · 3 × 4 cm each` : `ID sides · ${idLayout === "one-below" ? "one below" : "side by side"} · ${idSize} output`}
