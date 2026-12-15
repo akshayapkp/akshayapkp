@@ -111,7 +111,6 @@ export async function POST(req: Request) {
       throw new Error("Mini Print / Collage needs a print-ready A4 collage PDF.");
     }
     const layout = body.sheetLayout && typeof body.sheetLayout === "object" ? body.sheetLayout : {};
-    const perSheet = Math.max(1, Math.min(12, Number(String(layout.photoSize || "1/6").split("/")[1]) || 6));
     const perFileAmounts = verifiedFiles.map(({ file, copies, pageCount }) => {
       if (isIdCard) return rate * copies;
       if (service === "passport") return rate * (packMultiplier[pack] || 1);
