@@ -46,8 +46,12 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
   const isPassport = service === "passport";
   const isIdCopy = service === "idcopy";
   const count = isPassport ? Number(passportPack) : 2;
-  const cardWidth = idLayout === "one-below" ? (idSize === "biggest" ? "94%" : idSize === "big" ? "61%" : "41%") : "42%";
+  const cardDimensions:Record<string,[number,number]>={real:[85.6,54],big:[128,81],biggest:[198,125]};
+  const [cardMmW,cardMmH]=cardDimensions[idSize]||cardDimensions.real;
+  const cardScale=idLayout==="one-below"?Math.min(1,190/cardMmW,257/(2*cardMmH+10)):Math.min(1,190/(2*cardMmW+10),257/cardMmH);
+  const cardWidth=`${cardMmW*cardScale/210*100}%`,cardAspectRatio=`${cardMmW}/${cardMmH}`;
   const ordered = useMemo(() => idLayout === "one-below" ? "flex-col" : "flex-row", [idLayout]);
+  const [showBackSide,setShowBackSide]=useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
   async function exportPrintPdf() {
@@ -122,16 +126,16 @@ export default function PrintOutputPreview({ service, docs, idLayout, idSize, pa
           {!photoUrl && <div className="grid h-full place-items-center text-[9px] text-slate-400">Upload photo</div>}
           <span className="absolute bottom-0 right-0 bg-white/90 px-1 text-[8px]">{i + 1}</span>
         </div>)}
-      </div> : <div className={"flex h-full items-start justify-center gap-[2%] " + ordered}>
-        <div style={{ width: isIdCopy ? cardWidth : "47%" }} className={"overflow-hidden " + (cutLines ? "border border-dashed border-slate-500" : "")}>
+      </div> : {service==="pvc"?<div className="flex h-full flex-col items-center justify-start gap-2"><div style={{width:"54%",aspectRatio:"85.6/54"}} className={"overflow-hidden "+(cutLines?"border border-dashed border-slate-500":"")}><Photo file={showBackSide?back?.file:front?.file} label={showBackSide?"BACK SIDE":"FRONT SIDE"}/></div><button type="button" onClick={()=>setShowBackSide(v=>!v)} className="rounded-full border bg-white px-4 py-2 text-xs font-bold">↻ Flip to {showBackSide?"Front":"Back"} Side</button></div>:<div className={"flex h-full items-start justify-center gap-[2%] " + ordered}>
+        <div style={{ width: isIdCopy ? cardWidth : "47%",aspectRatio:isIdCopy?cardAspectRatio:undefined }} className={"overflow-hidden " + (cutLines ? "border border-dashed border-slate-500" : "")}>
           <Photo file={front?.file} label="FRONT" grayscale={front?.colour === "bw"} />
         </div>
-        <div style={{ width: isIdCopy ? cardWidth : "47%" }} className={"overflow-hidden " + (cutLines ? "border border-dashed border-slate-500" : "")}>
+        <div style={{ width: isIdCopy ? cardWidth : "47%",aspectRatio:isIdCopy?cardAspectRatio:undefined }} className={"overflow-hidden " + (cutLines ? "border border-dashed border-slate-500" : "")}>
           <Photo file={back?.file} label="BACK" grayscale={back?.colour === "bw"} />
         </div>
-      </div>}
+      </div>}}
     </div>
-    <button type="button" onClick={exportPrintPdf} disabled={exporting} className="mt-3 w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-black text-white disabled:opacity-60">{exporting ? "Preparing print PDF…" : isPassport ? "Download 4 × 6 inch Passport PDF" : "Download A4 ID Print PDF"}</button>
+    <button type="button" onClick={exportPrintPdf} disabled={exporting} className="mt-3 w-full rounded-xl bg-amber-400 px-4 py-3 text-sm font-black text-slate-900 disabled:opacity-60">{exporting ? "Preparing print PDF…" : isPassport ? "Download 4 × 6 inch Passport PDF" : "Download A4 ID Print PDF"}</button>
     {exportError && <p role="alert" className="mt-2 text-xs text-rose-600">{exportError}</p>}
     <p className="mt-2 text-center text-[11px] text-slate-500">
       {isPassport ? `${count} passport photos · ${Math.ceil(count / 8)} 4 × 6 inch sheet(s) · 3 × 4 cm each` : `ID sides · ${idLayout === "one-below" ? "one below" : "side by side"} · ${idSize} output`}
