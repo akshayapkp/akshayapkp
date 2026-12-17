@@ -8,7 +8,7 @@ import { supabase } from "@/lib/supabase";
 import { SERVICE_CATALOG } from "@/app/dashboard/tools/serviceDocumentCatalog";
 import styles from "./home.module.css";
 import { toPng } from "html-to-image";
-import { Printer, MessageCircle } from "lucide-react";
+import { Printer } from "lucide-react";
 
 type ServiceItem = {
   id?: string;
