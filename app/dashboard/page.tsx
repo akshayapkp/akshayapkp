@@ -2449,10 +2449,10 @@ setServiceDirectory(filteredWithUrls);
                     return <article key={service.name} className="border-b border-slate-100 last:border-b-0">
                       <div role="button" tabIndex={0} onClick={() => setExpandedDocumentService(expanded?null:service.name)} onKeyDown={(event) => { if(event.key==="Enter"||event.key===" "){event.preventDefault();setExpandedDocumentService(expanded?null:service.name);} }} aria-expanded={expanded} className="flex min-h-12 cursor-pointer items-center gap-2 px-3 py-2 hover:bg-emerald-50/60">
                         <div className="min-w-0 flex-1 py-1 text-left">
-                          {serviceUrl ? <a href={serviceUrl} target="_blank" rel="noopener noreferrer" onClick={(event)=>{event.preventDefault();event.stopPropagation();window.open(serviceUrl, "_blank", "noopener,noreferrer");}} className="block truncate text-xs font-extrabold text-slate-800 hover:text-emerald-700 hover:underline">{title}</a> : <span className="block truncate text-xs font-extrabold text-slate-800">{title}</span>}
+                          {serviceUrl ? <a href={serviceUrl} target="_self" rel="noopener noreferrer" onClick={(event)=>event.stopPropagation()} className="block truncate text-xs font-extrabold text-slate-800 hover:text-emerald-700 hover:underline">{title}</a> : <span className="block truncate text-xs font-extrabold text-slate-800">{title}</span>}
                           <span className="mt-0.5 block truncate text-[10px] text-slate-400">{documentLanguage==="ml"?service.name:service.ml}</span>
                         </div>
-                        {serviceUrl ? <a href={serviceUrl} target="_blank" rel="noopener noreferrer" onClick={(event)=>{event.preventDefault();event.stopPropagation();window.open(serviceUrl, "_blank", "noopener,noreferrer");}} title="Open service website" className="shrink-0 rounded-md p-2 text-emerald-700 hover:bg-emerald-50"><ExternalLink size={15}/></a> : null}
+                        {serviceUrl ? <a href={serviceUrl} target="_self" rel="noopener noreferrer" onClick={(event)=>event.stopPropagation()} title="Open service website" className="shrink-0 rounded-md p-2 text-emerald-700 hover:bg-emerald-50"><ExternalLink size={15}/></a> : null}
                       </div>
                       {expanded && <div className="border-t border-emerald-100 bg-white px-3 pb-3 pt-2">
                         <div className="cursor-pointer rounded-lg px-1 py-1" onClick={() => setExpandedDocumentService(null)} title="Click to hide documents">
