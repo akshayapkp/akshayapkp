@@ -2445,10 +2445,10 @@ setServiceDirectory(filteredWithUrls);
                     const docs=service.docs.map((item,index)=>({label:documentLanguage==="ml"?item.ml:item.en,index:index+1}));
                     return <article key={service.name} className="border-b border-slate-100 last:border-b-0">
                       <div className="flex min-h-12 items-center gap-2 px-3 py-2">
-                        <button type="button" onClick={() => setExpandedDocumentService(expanded?null:service.name)} aria-expanded={expanded} className="min-w-0 flex-1 py-1 text-left">
-                          <span className="block truncate text-xs font-extrabold text-slate-800">{title}</span>
+                        <div className="min-w-0 flex-1 py-1 text-left">
+                          {serviceUrl ? <a href={serviceUrl} target="_blank" rel="noopener noreferrer" className="block truncate text-xs font-extrabold text-slate-800 hover:text-emerald-700 hover:underline">{title}</a> : <span className="block truncate text-xs font-extrabold text-slate-800">{title}</span>}
                           <span className="mt-0.5 block truncate text-[10px] text-slate-400">{documentLanguage==="ml"?service.name:service.ml}</span>
-                        </button>
+                        </div>
                         {serviceUrl ? <a href={serviceUrl} target="_blank" rel="noopener noreferrer" title="Open service website" className="shrink-0 rounded-md p-2 text-emerald-700 hover:bg-emerald-50"><ExternalLink size={15}/></a> : <span className="w-8 shrink-0"/>}
                         <button type="button" onClick={() => setExpandedDocumentService(expanded?null:service.name)} aria-label={expanded?"Hide documents":"Show documents"} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100">{expanded?<ChevronUp size={16}/>:<ChevronDown size={16}/>}</button>
                       </div>
