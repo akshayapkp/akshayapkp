@@ -2426,7 +2426,7 @@ setServiceDirectory(filteredWithUrls);
                 <footer className="flex justify-end gap-2 border-t border-slate-100 px-4 py-3"><button type="button" onClick={() => window.print()} className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white">Print (A4)</button><button type="button" onClick={async () => { try { if (!documentPrintRef.current) return; const dataUrl = await toPng(documentPrintRef.current, { pixelRatio: 2, backgroundColor: "#ffffff" }); const blob = await (await fetch(dataUrl)).blob(); await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]); window.open("https://wa.me/?text=" + encodeURIComponent(selectedDocumentService.name + " - document list image copied. Paste the image in WhatsApp."), "_blank", "noopener,noreferrer"); } catch (error) { console.error(error); alert("Image copy is not supported by this browser. Please use Print instead."); } }} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white">WhatsApp</button></footer></>}
             </section>
           </div>, document.body
-        ))}
+        )}
 
         <div className="dashboard-welcome relative overflow-hidden rounded-[24px] border border-white/20 bg-gradient-to-br from-slate-950 via-indigo-950 to-teal-900 px-5 py-4 text-white shadow-[0_20px_55px_rgba(79,70,229,0.20)] sm:px-6 sm:py-5">
           <div className="relative z-10 pr-2 sm:pr-52">
