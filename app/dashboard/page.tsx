@@ -2443,7 +2443,7 @@ setServiceDirectory(filteredWithUrls);
                     const serviceKey=normalizeServiceName(service.name);
                     const matched=serviceDirectory.find((item)=>normalizeServiceName(item.title||item.name||item.serviceName||"")===serviceKey);
                     const rawServiceUrl=matched?.url||matched?.webUrl||matched?.link;
-                    const serviceUrl=rawServiceUrl && /^(https?:\\/\\/)/i.test(rawServiceUrl.trim()) ? rawServiceUrl.trim() : undefined;
+                    const serviceUrl=rawServiceUrl && (rawServiceUrl.trim().toLowerCase().startsWith("https://") || rawServiceUrl.trim().toLowerCase().startsWith("http://")) ? rawServiceUrl.trim() : undefined;
                     const title=documentLanguage==="ml"?service.ml:service.name;
                     const docs=service.docs.map((item,index)=>({label:documentLanguage==="ml"?item.ml:item.en,index:index+1}));
                     return <article key={service.name} className="border-b border-slate-100 last:border-b-0">
