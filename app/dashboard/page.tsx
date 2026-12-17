@@ -2439,7 +2439,7 @@ setServiceDirectory(filteredWithUrls);
                 <div className="max-h-[64vh] overflow-y-auto rounded-xl border border-slate-100">
                   {SERVICE_CATALOG.filter((service) => (service.name + " " + service.ml).toLowerCase().includes(documentSearch.toLowerCase())).map((service) => {
                     const expanded=expandedDocumentService===service.name;
-                    const normalizeServiceName=(value:string)=>value.normalize("NFKC").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu,"").trim();
+                    const normalizeServiceName=(value:string)=>value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu,"").trim();
                     const serviceKey=normalizeServiceName(service.name);
                     const matched=serviceDirectory.find((item)=>normalizeServiceName(item.title||item.name||item.serviceName||"")===serviceKey);
                     const rawServiceUrl=matched?.url||matched?.webUrl||matched?.link;
