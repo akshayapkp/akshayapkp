@@ -2439,18 +2439,20 @@ setServiceDirectory(filteredWithUrls);
                 <div className="max-h-[64vh] overflow-y-auto rounded-xl border border-slate-100">
                   {SERVICE_CATALOG.filter((service) => (service.name + " " + service.ml).toLowerCase().includes(documentSearch.toLowerCase())).map((service) => {
                     const expanded=expandedDocumentService===service.name;
-                    const matched=serviceDirectory.find((item)=>(item.title||item.name||item.serviceName||"").trim().toLowerCase()===service.name.trim().toLowerCase());
-                    const serviceUrl=matched?.url||matched?.webUrl||matched?.link;
+                    const normalizeServiceName=(value:string)=>value.normalize("NFKC").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu,"").trim();
+                    const serviceKey=normalizeServiceName(service.name);
+                    const matched=serviceDirectory.find((item)=>normalizeServiceName(item.title||item.name||item.serviceName||"")===serviceKey);
+                    const rawServiceUrl=matched?.url||matched?.webUrl||matched?.link;
+                    const serviceUrl=rawServiceUrl && /^(https?:\\/\\/)/i.test(rawServiceUrl.trim()) ? rawServiceUrl.trim() : undefined;
                     const title=documentLanguage==="ml"?service.ml:service.name;
                     const docs=service.docs.map((item,index)=>({label:documentLanguage==="ml"?item.ml:item.en,index:index+1}));
                     return <article key={service.name} className="border-b border-slate-100 last:border-b-0">
-                      <div className="flex min-h-12 items-center gap-2 px-3 py-2">
+                      <div role="button" tabIndex={0} onClick={() => setExpandedDocumentService(expanded?null:service.name)} onKeyDown={(event) => { if(event.key==="Enter"||event.key===" "){event.preventDefault();setExpandedDocumentService(expanded?null:service.name);} }} aria-expanded={expanded} className="flex min-h-12 cursor-pointer items-center gap-2 px-3 py-2 hover:bg-emerald-50/60">
                         <div className="min-w-0 flex-1 py-1 text-left">
-                          {serviceUrl ? <a href={serviceUrl} target="_blank" rel="noopener noreferrer" className="block truncate text-xs font-extrabold text-slate-800 hover:text-emerald-700 hover:underline">{title}</a> : <span className="block truncate text-xs font-extrabold text-slate-800">{title}</span>}
+                          {serviceUrl ? <a href={serviceUrl} target="_blank" rel="noopener noreferrer" onClick={(event)=>event.stopPropagation()} className="block truncate text-xs font-extrabold text-slate-800 hover:text-emerald-700 hover:underline">{title}</a> : <span className="block truncate text-xs font-extrabold text-slate-800">{title}</span>}
                           <span className="mt-0.5 block truncate text-[10px] text-slate-400">{documentLanguage==="ml"?service.name:service.ml}</span>
                         </div>
-                        {serviceUrl ? <a href={serviceUrl} target="_blank" rel="noopener noreferrer" title="Open service website" className="shrink-0 rounded-md p-2 text-emerald-700 hover:bg-emerald-50"><ExternalLink size={15}/></a> : <span className="w-8 shrink-0"/>}
-                        <button type="button" onClick={() => setExpandedDocumentService(expanded?null:service.name)} aria-label={expanded?"Hide documents":"Show documents"} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100">{expanded?<ChevronUp size={16}/>:<ChevronDown size={16}/>}</button>
+                        {serviceUrl ? <a href={serviceUrl} target="_blank" rel="noopener noreferrer" onClick={(event)=>event.stopPropagation()} title="Open service website" className="shrink-0 rounded-md p-2 text-emerald-700 hover:bg-emerald-50"><ExternalLink size={15}/></a> : null}
                       </div>
                       {expanded && <div className="border-t border-emerald-100 bg-white px-3 pb-3 pt-2">
                         <div className="cursor-pointer rounded-lg px-1 py-1" onClick={() => setExpandedDocumentService(null)} title="Click to hide documents">
