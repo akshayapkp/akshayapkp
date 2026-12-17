@@ -17,6 +17,8 @@ import AadhaarGazetteTool from "./tools/AadhaarGazetteTool";
 import ServiceDocumentGeneratorTool from "./tools/ServiceDocumentGeneratorTool";
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { toPng } from "html-to-image";
+import { SERVICE_CATALOG } from "./tools/serviceDocumentCatalog";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import {
@@ -1307,6 +1309,11 @@ export default function DashboardPage() {
   const draggedOverItemIndex = useRef<number | null>(null);
 
   // Release details are discovered automatically from GitHub commits.
+  const [isDocumentListOpen, setIsDocumentListOpen] = useState(false);
+  const [documentSearch, setDocumentSearch] = useState("");
+  const [selectedDocumentService, setSelectedDocumentService] = useState<(typeof SERVICE_CATALOG)[number] | null>(null);
+  const documentPrintRef = useRef<HTMLDivElement>(null);
+
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const notificationRef = useRef<HTMLDivElement>(null);
   const notificationButtonRef = useRef<HTMLButtonElement>(null);
@@ -2408,8 +2415,18 @@ setServiceDirectory(filteredWithUrls);
               </button>
             </div>
             )}
+            <button type="button" onClick={() => { setIsDocumentListOpen(true); setSelectedDocumentService(null); setDocumentSearch(""); }} className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-sky-200 bg-white text-sky-700 shadow-sm hover:bg-sky-50" aria-label="Website document list" title="Website Document List"><ExternalLink size={19} /></button>
           </div>
         </div>
+        {isDocumentListOpen && typeof document !== "undefined" && createPortal(
+          <div className="fixed inset-0 z-[2147483000] flex items-center justify-center bg-slate-950/45 p-3" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsDocumentListOpen(false); }}>
+            <section className="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+              <header className="flex items-center justify-between border-b border-slate-100 px-5 py-4"><div><h3 className="text-base font-extrabold text-slate-800">Website Document List</h3><p className="mt-1 text-xs text-slate-500">Select a service to view required documents.</p></div><button type="button" onClick={() => setIsDocumentListOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Close">×</button></header>
+              {!selectedDocumentService ? <div className="p-4"><input value={documentSearch} onChange={(event) => setDocumentSearch(event.target.value)} placeholder="Search service name..." className="mb-3 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-800" autoFocus /><div className="max-h-[min(60vh,520px)] overflow-y-auto rounded-xl border border-slate-100">{SERVICE_CATALOG.filter((service) => (service.name + " " + service.ml).toLowerCase().includes(documentSearch.toLowerCase())).map((service) => <button key={service.name} type="button" onClick={() => setSelectedDocumentService(service)} className="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 text-left hover:bg-sky-50"><span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-700">{service.name}</span><span className="mt-0.5 block truncate text-xs text-slate-500">{service.ml}</span></span><span className="text-sky-600">›</span></button>)}</div></div> : <><div ref={documentPrintRef} className="m-4 rounded-xl border border-slate-200 bg-white p-5"><button type="button" onClick={() => setSelectedDocumentService(null)} className="mb-3 text-xs font-semibold text-sky-700">← Back to services</button><h4 className="text-base font-extrabold text-slate-900">{selectedDocumentService.name}</h4><p className="mt-1 text-sm text-slate-500">{selectedDocumentService.ml}</p><div className="my-4 border-t border-slate-100" /><p className="mb-3 text-xs font-bold uppercase text-slate-500">Required Documents</p>{selectedDocumentService.docs.length ? <ol className="space-y-2">{selectedDocumentService.docs.map((item, index) => <li key={index} className="flex gap-3 text-sm text-slate-700"><span className="font-bold text-sky-700">{index + 1}.</span><span><b className="block">{item.en}</b><span className="text-xs text-slate-500">{item.ml}</span></span></li>)}</ol> : <p className="text-sm text-slate-500">Please contact the service centre for document requirements.</p>}</div>
+                <footer className="flex justify-end gap-2 border-t border-slate-100 px-4 py-3"><button type="button" onClick={() => window.print()} className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white">Print (A4)</button><button type="button" onClick={async () => { try { if (!documentPrintRef.current) return; const dataUrl = await toPng(documentPrintRef.current, { pixelRatio: 2, backgroundColor: "#ffffff" }); const blob = await (await fetch(dataUrl)).blob(); await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]); window.open("https://wa.me/?text=" + encodeURIComponent(selectedDocumentService.name + " - document list image copied. Paste the image in WhatsApp."), "_blank", "noopener,noreferrer"); } catch (error) { console.error(error); alert("Image copy is not supported by this browser. Please use Print instead."); } }} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white">WhatsApp</button></footer></>}
+            </section>
+          </div>, document.body
+        ))}
 
         <div className="dashboard-welcome relative overflow-hidden rounded-[24px] border border-white/20 bg-gradient-to-br from-slate-950 via-indigo-950 to-teal-900 px-5 py-4 text-white shadow-[0_20px_55px_rgba(79,70,229,0.20)] sm:px-6 sm:py-5">
           <div className="relative z-10 pr-2 sm:pr-52">
