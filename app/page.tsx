@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Camera, CheckCircle2, FileText, MapPin, MessageCircle, Phone, Search, ShieldCheck, X, Sparkles } from "lucide-react";
 import Tesseract from "tesseract.js";
 import { supabase } from "@/lib/supabase";
 import { SERVICE_CATALOG } from "@/app/dashboard/tools/serviceDocumentCatalog";
 import styles from "./home.module.css";
+import { toPng } from "html-to-image";
+import { Printer, MessageCircle } from "lucide-react";
 
 type ServiceItem = {
   id?: string;
@@ -117,6 +119,9 @@ export default function HomePage() {
   const [selectedCategory, setSelectedCategory] = useState("");
   const [showCategoryMenu, setShowCategoryMenu] = useState(false);
   const [showAllServices, setShowAllServices] = useState(false);
+  const [documentListService, setDocumentListService] = useState<ServiceItem | null>(null);
+  const [documentActionMessage, setDocumentActionMessage] = useState("");
+  const documentShareRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<ServiceItem | null>(null);
   const [audience, setAudience] = useState("");
@@ -309,6 +314,49 @@ export default function HomePage() {
   }
 
   const flow = selected ? getConfiguredFlow(serviceName(selected)) : null;
+
+  function getDocumentList(name: string): string[] {
+    const catalog = getCatalogDocuments(name);
+    if (catalog?.length) return catalog;
+    const configured = homepageSettings.serviceConfigs[name]?.documents;
+    if (configured?.length) return configured;
+    return getFlow(name).docs;
+  }
+
+  function getPortalUrl(service: ServiceItem): string {
+    const raw = String(service.portalUrl || (service as any).websiteUrl || (service as any).externalUrl || (service as any).url || (service as any).link || "").trim();
+    if (!raw) return "";
+    try {
+      const parsed = new URL(raw, window.location.origin);
+      return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : "";
+    } catch { return ""; }
+  }
+
+  async function copyDocumentListImage() {
+    const node = documentShareRef.current;
+    if (!node) return;
+    try {
+      await document.fonts?.ready;
+      const dataUrl = await toPng(node, { pixelRatio: 2, backgroundColor: "#ffffff", cacheBust: true, width: node.scrollWidth, height: node.scrollHeight });
+      const blob = await fetch(dataUrl).then(response => response.blob());
+      if (!navigator.clipboard?.write || !window.ClipboardItem) throw new Error("Image clipboard is not supported");
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      setDocumentActionMessage("ഡോക്യുമെന്റ് ലിസ്റ്റ് ചിത്രം ക്ലിപ്പ്ബോർഡിൽ കോപ്പിയായി. WhatsApp-ൽ പേസ്റ്റ് ചെയ്യാം.");
+    } catch {
+      setDocumentActionMessage("ചിത്രം കോപ്പി ചെയ്യാൻ കഴിഞ്ഞില്ല. Clipboard permission അനുവദിച്ച് വീണ്ടും ശ്രമിക്കുക.");
+    }
+  }
+
+  function printDocumentList() {
+    if (!documentListService) return;
+    const name = serviceName(documentListService);
+    const docs = getDocumentList(name);
+    const popup = window.open("", "_blank", "width=900,height=700");
+    if (!popup) { setDocumentActionMessage("Print window തുറക്കാൻ കഴിഞ്ഞില്ല. Pop-up അനുവദിക്കുക."); return; }
+    const rows = docs.map((doc, index) => "<tr><td>" + (index + 1) + "</td><td>" + doc.replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c] || c)) + "</td><td>□</td></tr>").join("");
+    popup.document.write("<!doctype html><html><head><meta charset='utf-8'><title>Document List</title><style>@page{size:A4 portrait;margin:18mm}body{font-family:Arial,'Noto Sans Malayalam',sans-serif;color:#10213f}h1{text-align:center;font-size:22px;color:#155eef}h2{text-align:center;font-size:17px;margin:8px 0 22px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #9aa9bd;padding:12px;text-align:left}th{background:#eaf2ff}td:first-child,td:last-child{text-align:center;width:55px}.center{text-align:center;margin-top:35px;color:#52637d;font-size:12px}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><h1>Akshaya e Centre</h1><h2>" + name.replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c] || c)) + " — ആവശ്യമായ രേഖകൾ</h2><table><thead><tr><th>Sl. No.</th><th>Required Documents</th><th>✓</th></tr></thead><tbody>" + rows + "</tbody></table><p class='center'>POOKIPARAMB, MALAPPURAM</p><script>window.onload=function(){window.print();}</script></body></html>");
+    popup.document.close();
+  }
 
   function openService(s: ServiceItem) {
     setSelected(s);
@@ -569,6 +617,37 @@ export default function HomePage() {
       </div>
     </section>
 
+    {documentListService && (
+      <div className={styles.modalOverlay} onMouseDown={e => { if (e.target === e.currentTarget) { setDocumentListService(null); setDocumentActionMessage(""); } }}>
+        <div className={styles.documentListModal}>
+          <div className={styles.documentListHeader}>
+            <div>
+              <span>Required Documents</span>
+              <button type="button" className={styles.documentServiceTitle} onClick={() => { const url = getPortalUrl(documentListService); if (url) window.open(url, "_blank", "noopener,noreferrer"); else setDocumentActionMessage("ഈ സേവനത്തിന് വെബ്സൈറ്റ് ലിങ്ക് നൽകിയിട്ടില്ല."); }}>
+                {serviceName(documentListService)} <ArrowRight size={17}/>
+              </button>
+              <p>ഈ സേവനത്തിന് ആവശ്യമായ രേഖകൾ</p>
+            </div>
+            <button type="button" className={styles.documentListClose} onClick={() => { setDocumentListService(null); setDocumentActionMessage(""); }} aria-label="Close"><X/></button>
+          </div>
+          <div className={styles.documentListBody}>
+            <div className={styles.documentSharePreview} ref={documentShareRef}>
+              <div className={styles.documentShareBrand}>AKSHAYA e CENTRE</div>
+              <h3>{serviceName(documentListService)}</h3>
+              <p>ആവശ്യമായ രേഖകൾ / REQUIRED DOCUMENTS</p>
+              <ol>{getDocumentList(serviceName(documentListService)).map((doc, index) => <li key={index}>{doc}</li>)}</ol>
+              <div className={styles.documentShareFooter}>POOKIPARAMB · MALAPPURAM</div>
+            </div>
+            <div className={styles.documentListActions}>
+              <button type="button" onClick={printDocumentList}><Printer size={19}/> Print</button>
+              <button type="button" onClick={copyDocumentListImage}><MessageCircle size={19}/> WhatsApp</button>
+            </div>
+            {documentActionMessage && <p className={styles.documentActionMessage} role="status">{documentActionMessage}</p>}
+          </div>
+        </div>
+      </div>
+    )}
+
     {showAllServices && (
       <div className={styles.modalOverlay} onMouseDown={e => { if (e.target === e.currentTarget) setShowAllServices(false); }}>
         <div className={styles.allServicesModal}>
@@ -590,7 +669,7 @@ export default function HomePage() {
                     key={String(s.id || i)}
                     type="button"
                     className={styles.allServiceItem}
-                    onClick={() => { setShowAllServices(false); openService(s); }}
+                    onClick={() => { setShowAllServices(false); setDocumentActionMessage(""); setDocumentListService(s); }}
                   >
                     <div className={styles.allServiceIcon}>{iconFor(serviceName(s))}</div>
                     <div>
