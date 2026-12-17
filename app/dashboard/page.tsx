@@ -33,6 +33,7 @@ import {
   ChevronDown,
   ChevronUp,
   ExternalLink,
+  Globe,
   Settings,
   GripHorizontal,
   Save,
@@ -1312,6 +1313,7 @@ export default function DashboardPage() {
   const [isDocumentListOpen, setIsDocumentListOpen] = useState(false);
   const [documentSearch, setDocumentSearch] = useState("");
   const [selectedDocumentService, setSelectedDocumentService] = useState<(typeof SERVICE_CATALOG)[number] | null>(null);
+  const [documentLanguage, setDocumentLanguage] = useState<"en" | "ml">("en");
   const documentPrintRef = useRef<HTMLDivElement>(null);
 
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
@@ -2419,11 +2421,62 @@ setServiceDirectory(filteredWithUrls);
           </div>
         </div>
         {isDocumentListOpen && typeof document !== "undefined" && createPortal(
-          <div className="fixed inset-0 z-[2147483000] flex items-center justify-center bg-slate-950/45 p-3" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsDocumentListOpen(false); }}>
-            <section className="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-              <header className="flex items-center justify-between border-b border-slate-100 px-5 py-4"><div><h3 className="text-base font-extrabold text-slate-800">Website Document List</h3><p className="mt-1 text-xs text-slate-500">Select a service to view required documents.</p></div><button type="button" onClick={() => setIsDocumentListOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Close">×</button></header>
-              {!selectedDocumentService ? <div className="p-4"><input value={documentSearch} onChange={(event) => setDocumentSearch(event.target.value)} placeholder="Search service name..." className="mb-3 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-800" autoFocus /><div className="max-h-[min(60vh,520px)] overflow-y-auto rounded-xl border border-slate-100">{SERVICE_CATALOG.filter((service) => (service.name + " " + service.ml).toLowerCase().includes(documentSearch.toLowerCase())).map((service) => <button key={service.name} type="button" onClick={() => setSelectedDocumentService(service)} className="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 text-left hover:bg-sky-50"><span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-700">{service.name}</span><span className="mt-0.5 block truncate text-xs text-slate-500">{service.ml}</span></span><span className="text-sky-600">›</span></button>)}</div></div> : <><div ref={documentPrintRef} className="m-4 rounded-xl border border-slate-200 bg-white p-5"><button type="button" onClick={() => setSelectedDocumentService(null)} className="mb-3 text-xs font-semibold text-sky-700">← Back to services</button><h4 className="text-base font-extrabold text-slate-900">{selectedDocumentService.name}</h4><p className="mt-1 text-sm text-slate-500">{selectedDocumentService.ml}</p><div className="my-4 border-t border-slate-100" /><p className="mb-3 text-xs font-bold uppercase text-slate-500">Required Documents</p>{selectedDocumentService.docs.length ? <ol className="space-y-2">{selectedDocumentService.docs.map((item, index) => <li key={index} className="flex gap-3 text-sm text-slate-700"><span className="font-bold text-sky-700">{index + 1}.</span><span><b className="block">{item.en}</b><span className="text-xs text-slate-500">{item.ml}</span></span></li>)}</ol> : <p className="text-sm text-slate-500">Please contact the service centre for document requirements.</p>}</div>
-                <footer className="flex justify-end gap-2 border-t border-slate-100 px-4 py-3"><button type="button" onClick={() => window.print()} className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white">Print (A4)</button><button type="button" onClick={async () => { try { if (!documentPrintRef.current) return; const dataUrl = await toPng(documentPrintRef.current, { pixelRatio: 2, backgroundColor: "#ffffff" }); const blob = await (await fetch(dataUrl)).blob(); await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]); window.open("https://wa.me/?text=" + encodeURIComponent(selectedDocumentService.name + " - document list image copied. Paste the image in WhatsApp."), "_blank", "noopener,noreferrer"); } catch (error) { console.error(error); alert("Image copy is not supported by this browser. Please use Print instead."); } }} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white">WhatsApp</button></footer></>}
+          <div className="fixed inset-0 z-[2147483000] flex items-center justify-center bg-slate-950/45 p-3" onMouseDown={(event) => { if (event.target === event.currentTarget) { setIsDocumentListOpen(false); setSelectedDocumentService(null); } }}>
+            <section className="w-full max-w-lg max-h-[82vh] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl" onMouseDown={(event) => event.stopPropagation()}>
+              <header className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                <div><h3 className="text-sm font-extrabold text-slate-800">Website Services</h3><p className="mt-0.5 text-[11px] text-slate-500">Select a service to view required documents.</p></div>
+                <div className="flex items-center gap-2">
+                  <div className="flex rounded-full border border-slate-200 bg-slate-50 p-0.5">
+                    <button type="button" onClick={() => setDocumentLanguage("en")} className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${documentLanguage==="en"?"bg-emerald-600 text-white":"text-slate-500"}`}>EN</button>
+                    <button type="button" onClick={() => setDocumentLanguage("ml")} className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${documentLanguage==="ml"?"bg-emerald-600 text-white":"text-slate-500"}`}>ML</button>
+                  </div>
+                  <button type="button" onClick={() => {setIsDocumentListOpen(false);setSelectedDocumentService(null);}} className="rounded-lg px-2 py-1 text-lg text-slate-400 hover:bg-slate-100" aria-label="Close">×</button>
+                </div>
+              </header>
+              {!selectedDocumentService ? (
+                <div className="p-3">
+                  <input value={documentSearch} onChange={(event) => setDocumentSearch(event.target.value)} placeholder="Search services..." className="mb-2 h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-800 outline-none focus:border-emerald-400" autoFocus />
+                  <div className="max-h-[58vh] overflow-y-auto rounded-xl border border-slate-100">
+                    {SERVICE_CATALOG.filter((service) => (service.name + " " + service.ml).toLowerCase().includes(documentSearch.toLowerCase())).map((service) => (
+                      <button key={service.name} type="button" onClick={() => setSelectedDocumentService(service)} className="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-3 py-3 text-left hover:bg-emerald-50">
+                        <span className="min-w-0"><span className="block truncate text-xs font-bold text-slate-700">{documentLanguage==="ml"?service.ml:service.name}</span><span className="mt-0.5 block truncate text-[10px] text-slate-400">{documentLanguage==="ml"?service.name:service.ml}</span></span><span className="text-emerald-700">›</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="max-h-[58vh] overflow-y-auto p-4">
+                    <div ref={documentPrintRef} className="rounded-xl border border-emerald-200 bg-white p-4">
+                      <div className="mb-3 flex items-center gap-3 border-b-2 border-emerald-600 pb-3">
+                        <img src="/akshaya-logo.png" alt="Akshaya" className="h-12 w-12 object-contain" />
+                        <div className="min-w-0 flex-1 text-center">
+                          <h4 className="text-sm font-black text-emerald-700">Akshaya e Centre</h4>
+                          <p className="text-[10px] font-bold text-slate-700">POOKIPARAMB</p>
+                          <p className="text-[9px] text-slate-500">POOKIPARAMB, MALAPPURAM</p>
+                          <p className="text-[9px] font-semibold text-slate-600">9037296582 | 9447906582</p>
+                        </div>
+                      </div>
+                      <div className="mb-3 flex items-center justify-between gap-2">
+                        <h4 className="text-sm font-extrabold uppercase text-emerald-700">{documentLanguage==="ml"?selectedDocumentService.ml:selectedDocumentService.name}</h4>
+                        {(() => { const match=serviceDirectory.find((item) => (item.title||item.name||item.serviceName||"").trim().toLowerCase()===selectedDocumentService.name.trim().toLowerCase()); const url=match?.url||match?.webUrl||match?.link; return url ? <a href={url} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-md border border-emerald-300 px-2 py-1 text-[9px] font-bold text-emerald-700">Open Website ↗</a> : null; })()}
+                      </div>
+                      <p className="mb-2 text-[10px] font-extrabold uppercase tracking-wide text-slate-500">{documentLanguage==="ml"?"ആവശ്യമായ രേഖകൾ":"Documents Required"}</p>
+                      <ol className="space-y-2">
+                        {selectedDocumentService.docs.map((item,index)=><li key={index} className="flex gap-2 border-b border-slate-100 pb-2 text-xs text-slate-700"><span className="font-bold text-emerald-700">{index+1}.</span><span className="font-semibold">{documentLanguage==="ml"?item.ml:item.en}</span></li>)}
+                      </ol>
+                      {!selectedDocumentService.docs.length && <p className="text-xs text-slate-500">{documentLanguage==="ml"?"രേഖകളുടെ വിവരങ്ങൾക്ക് സെന്ററുമായി ബന്ധപ്പെടുക.":"Please contact the service centre for document requirements."}</p>}
+                    </div>
+                  </div>
+                  <footer className="flex items-center justify-between gap-2 border-t border-slate-100 px-3 py-3">
+                    <button type="button" onClick={() => setSelectedDocumentService(null)} className="rounded-lg border border-slate-200 px-3 py-2 text-[11px] font-bold text-slate-600">Next Service</button>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => { if(!selectedDocumentService) return; const title=documentLanguage==="ml"?selectedDocumentService.ml:selectedDocumentService.name; const docs=selectedDocumentService.docs.map((d,i)=>`<tr><td>${i+1}</td><td>${documentLanguage==="ml"?d.ml:d.en}</td></tr>`).join(""); const w=window.open("","_blank"); if(!w){alert("Please allow pop-ups to print.");return;} w.document.write(`<!doctype html><html><head><title>Document List</title><style>@page{size:A4;margin:15mm}body{font-family:Arial,'Noto Sans Malayalam',sans-serif;color:#18345b}.head{text-align:center;border-bottom:2px solid #168f75;padding-bottom:12px}.head h1{color:#087c67;margin:0}.logo{height:65px;object-fit:contain}h2{text-align:center;color:#087c67;font-size:18px}table{width:100%;border-collapse:collapse;margin-top:15px}td,th{border:1px solid #777;padding:9px;text-align:left}th{background:#e8f5f1}</style></head><body><div class="head"><img class="logo" src="/akshaya-logo.png"><h1>Akshaya e Centre</h1><b>POOKIPARAMB</b><p>POOKIPARAMB, MALAPPURAM<br>9037296582 | 9447906582</p></div><h2>${title}</h2><table><thead><tr><th style="width:45px">#</th><th>Documents Required</th></tr></thead><tbody>${docs}</tbody></table></body></html>`);w.document.close();w.focus();window.setTimeout(()=>w.print(),500); }} className="rounded-lg bg-indigo-600 px-3 py-2 text-[11px] font-bold text-white">Print A4</button>
+                      <button type="button" onClick={async () => { try { if(!documentPrintRef.current) return; const dataUrl=await toPng(documentPrintRef.current,{pixelRatio:2,backgroundColor:"#ffffff",cacheBust:true}); const blob=await fetch(dataUrl).then(r=>r.blob()); if(!navigator.clipboard?.write||!window.ClipboardItem) throw new Error("Image clipboard unavailable"); await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]); alert("Akshaya document list image copied. Open WhatsApp and paste it."); } catch(error) { console.error(error); alert("Image copy failed. Please allow clipboard permission and try again."); } }} className="rounded-lg bg-emerald-600 px-3 py-2 text-[11px] font-bold text-white">WhatsApp</button>
+                    </div>
+                  </footer>
+                </>
+              )}
             </section>
           </div>, document.body
         )}
