@@ -1274,6 +1274,7 @@ export default function DashboardPage() {
   const [showConverterModal, setShowConverterModal] = useState(false);
   const [showImageToTextModal, setShowImageToTextModal] = useState(false);
   const [showResumeBuilderModal, setShowResumeBuilderModal] = useState(false);
+  const [showCustomerFormsModal, setShowCustomerFormsModal] = useState(false);
 
   // The Resume Builder already has two intentional inner scroll areas
   // (editor and live preview). Lock the dashboard page behind its fullscreen
@@ -1439,6 +1440,14 @@ export default function DashboardPage() {
       bgColor: "from-cyan-500 to-blue-700",
       isInternal: true,
       addedOn: "2026-11-25",
+    },
+    {
+      id: "customer-forms",
+      name: "Customer Forms",
+      url: "customer-forms-modal",
+      bgColor: "from-emerald-600 to-teal-700",
+      isInternal: true,
+      addedOn: "2026-12-17",
     },
     {
       id: "aadhaar-name-change-check",
@@ -2213,6 +2222,30 @@ setServiceDirectory(filteredWithUrls);
         {showIncomeAffidavitModal && <IncomeAffidavitTool onClose={() => setShowIncomeAffidavitModal(false)} />}
         {showAadhaarGazetteModal && <AadhaarGazetteTool onClose={() => setShowAadhaarGazetteModal(false)} />}
         {showServiceDocumentGeneratorModal && <ServiceDocumentGeneratorTool onClose={() => setShowServiceDocumentGeneratorModal(false)} />}
+        {showCustomerFormsModal && (
+          <div className="fixed inset-0 z-[10050] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) setShowCustomerFormsModal(false); }}>
+            <section className="w-full max-w-3xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+              <header className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-4">
+                <div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-700">Utilities</p><h2 className="mt-1 text-xl font-extrabold text-slate-900">Customer Forms</h2><p className="mt-1 text-xs text-slate-500">Choose a form to open the Malayalam online application.</p></div>
+                <button type="button" onClick={() => setShowCustomerFormsModal(false)} aria-label="Close Customer Forms" className="rounded-lg px-3 py-1 text-2xl text-slate-400 hover:bg-slate-200">×</button>
+              </header>
+              <div className="grid gap-3 p-5 sm:grid-cols-3">
+                {[
+                  { title: "Income Affidavit", subtitle: "വരുമാന സാക്ഷ്യപത്രം", url: "https://akshayahub.in/Pages/IncomeAffidavit.aspx?lang=ml&t=10b09ec1fabb46eb995586d6f3b8cf2c" },
+                  { title: "Police Clearance", subtitle: "പോലീസ് ക്ലിയറൻസ്", url: "https://akshayahub.in/Pages/PoliceClearance.aspx?lang=ml&t=6e5e16bbe7bb4a20bc7644089d5d3703" },
+                  { title: "Ration Card Reduction", subtitle: "റേഷൻ കാർഡ് കുറയ്ക്കൽ", url: "https://akshayahub.in/Pages/RationCardReduction.aspx?lang=ml&t=d27d965f1a304a8080ee783385b2db34" },
+                ].map((form) => (
+                  <a key={form.title} href={form.url} target="_blank" rel="noopener noreferrer" className="group flex min-h-32 flex-col justify-center rounded-xl border border-slate-200 border-t-4 border-t-emerald-600 bg-white p-4 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-emerald-50/50 hover:shadow-md">
+                    <span className="text-sm font-extrabold text-slate-800 group-hover:text-emerald-800">{form.title}</span>
+                    <span className="mt-2 text-xs text-slate-500">{form.subtitle}</span>
+                    <span className="mt-4 inline-flex items-center justify-center gap-1 text-[11px] font-bold text-emerald-700">Open Form <ExternalLink size={13}/></span>
+                  </a>
+                ))}
+              </div>
+              <footer className="border-t border-slate-100 bg-slate-50 px-5 py-3 text-[11px] text-slate-500">Complete the form on AkshayaHub, download the PDF, and send it to the Akshaya centre. No customer submissions are stored in this tool.</footer>
+            </section>
+          </div>
+        )}
         {showResumeBuilderModal && (
   <div
     className="fixed inset-0 z-[10000] flex items-stretch justify-stretch bg-slate-950/55 backdrop-blur-[6px]"
@@ -2621,6 +2654,7 @@ setServiceDirectory(filteredWithUrls);
               const isServiceDocumentGeneratorTool = isInternalTool && (tool.url === "service-document-generator-modal");
               const isAadhaarNameCheckTool = isInternalTool && (tool.url === "aadhaar-name-check-modal");
               const isStatusCenter = isInternalTool && (tool.url === "status-center");
+              const isCustomerForms = isInternalTool && tool.url === "customer-forms-modal";
               const showNewBadge = isRecentlyAdded(tool.addedOn);
               const ToolIcon = getToolIcon(tool);
               return (
@@ -2639,7 +2673,7 @@ setServiceDirectory(filteredWithUrls);
                     </span>
                   )}
                   <a
-                    href={isCustomizing || isStatusCenter || isSslc || isConverterTool ? undefined : tool.url}
+                    href={isCustomizing || isStatusCenter || isSslc || isConverterTool || isCustomerForms ? undefined : tool.url}
                     onClick={(e) => {
                       if (isCustomizing) {
                         e.preventDefault();
@@ -2658,6 +2692,12 @@ setServiceDirectory(filteredWithUrls);
                       if (isStatusCenter) {
                         e.preventDefault();
                         setStatusCenterView("center");
+                        return;
+                      }
+                      if (isCustomerForms) {
+                        e.preventDefault();
+                        setShowCustomerFormsModal(true);
+                        return;
                       }
                     }}
                     target={tool.isInternal ? "_self" : "_blank"}
