@@ -968,6 +968,7 @@
     $('rbSectionTop').value=v.top;$('rbSectionTopOut').textContent=v.top+' px';
     $('rbSectionBottom').value=v.bottom;$('rbSectionBottomOut').textContent=v.bottom+' px';
   }
+  window.__rbDesign={get:()=>JSON.parse(JSON.stringify(state)),set:(s)=>{if(!s||typeof s!=='object')return;state={...JSON.parse(JSON.stringify(defaults)),...s,sections:(s.sections&&typeof s.sections==='object')?s.sections:{}};apply();save();}};
   function choose(key){selected=key||'';$('rbSelectedSection').value=selected;if(selected&&!state.sections[selected])state.sections[selected]=sectionDefaults();apply();}
   function init(){
     if(!$('rbDesignSettings')||!p())return;

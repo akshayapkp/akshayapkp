@@ -232,7 +232,7 @@ window.updateDynamicPreview = function(type) {
             const rel = item.querySelector('.g-rel')?.value.trim() || '';
             const name = item.querySelector('.g-name')?.value.trim() || '';
             if (rel || name) {
-                html += `<p class="guardian-preview-item" style="margin-bottom:0;"><strong>${rel ? rel + ':' : 'Guardian:'}</strong> <span>${name}</span></p>`;
+                html += `<p class="guardian-preview-item" style="margin-bottom:0;"><strong>${rel ? window.escapeResumeHtml(rel) + ':' : 'Guardian:'}</strong> <span>${window.escapeResumeHtml(name)}</span></p>`;
             }
         });
         const detailsContainer = document.getElementById('personal-details-block');
@@ -251,9 +251,9 @@ window.updateDynamicPreview = function(type) {
             if (idType || num || exp) {
                 html += `
                     <div class="item-block" style="background: rgba(100,100,100,0.1); padding: 8px; border-radius: 4px; font-size: 0.85rem;">
-                        ${idType ? `<strong>${idType}</strong><br>` : ''}
-                        ${num ? `No: ${num}<br>` : ''}
-                        ${exp ? `Exp: ${exp}` : ''}
+                        ${idType ? `<strong>${window.escapeResumeHtml(idType)}</strong><br>` : ''}
+                        ${num ? `No: ${window.escapeResumeHtml(num)}<br>` : ''}
+                        ${exp ? `Exp: ${window.escapeResumeHtml(exp)}` : ''}
                     </div>`;
             }
         });
@@ -272,8 +272,8 @@ window.updateDynamicPreview = function(type) {
             if (deg || school || date) {
                 html += `
                     <div class="item-block">
-                        <div class="item-header"><span>${deg}</span><span>${date}</span></div>
-                        <div class="item-sub">${school}</div>
+                        <div class="item-header"><span>${window.escapeResumeHtml(deg)}</span><span>${window.escapeResumeHtml(date)}</span></div>
+                        <div class="item-sub">${window.escapeResumeHtml(school)}</div>
                     </div>`;
             }
         });
@@ -289,9 +289,9 @@ window.updateDynamicPreview = function(type) {
             if (title || comp || date || desc) {
                 html += `
                     <div class="item-block">
-                        <div class="item-header"><span>${title}</span><span>${date}</span></div>
-                        <div class="item-sub">${comp}</div>
-                        <p>${desc}</p>
+                        <div class="item-header"><span>${window.escapeResumeHtml(title)}</span><span>${window.escapeResumeHtml(date)}</span></div>
+                        <div class="item-sub">${window.escapeResumeHtml(comp)}</div>
+                        <p>${window.escapeResumeHtml(desc)}</p>
                     </div>`;
             }
         });
@@ -306,8 +306,8 @@ window.updateDynamicPreview = function(type) {
             if (name || tech || desc) {
                 html += `
                     <div class="item-block">
-                        <div class="item-header"><span>${name}</span><span style="font-weight: normal; font-size: 0.85rem">${tech}</span></div>
-                        <p>${desc}</p>
+                        <div class="item-header"><span>${window.escapeResumeHtml(name)}</span><span style="font-weight: normal; font-size: 0.85rem">${window.escapeResumeHtml(tech)}</span></div>
+                        <p>${window.escapeResumeHtml(desc)}</p>
                     </div>`;
             }
         });
@@ -323,7 +323,7 @@ window.updateDynamicPreview = function(type) {
                 for (let i = 1; i <= 5; i++) {
                     starsHtml += (i <= score) ? '<i class="fas fa-star"></i>' : '<i class="far fa-star"></i>';
                 }
-                html += `<div class="lang-item-preview"><span>${name}</span><div class="stars">${starsHtml}</div></div>`;
+                html += `<div class="lang-item-preview"><span>${window.escapeResumeHtml(name)}</span><div class="stars">${starsHtml}</div></div>`;
             }
         });
     }
@@ -339,11 +339,11 @@ window.updateDynamicPreview = function(type) {
             if (name || desig || comp || mob || email) {
                 html += `
                     <div class="item-block">
-                        <div class="item-header"><span>${name}</span></div>
-                        ${desig || comp ? `<div class="item-sub">${desig}${desig && comp ? ' at ' : ''}${comp}</div>` : ''}
+                        <div class="item-header"><span>${window.escapeResumeHtml(name)}</span></div>
+                        ${desig || comp ? `<div class="item-sub">${window.escapeResumeHtml(desig)}${desig && comp ? ' at ' : ''}${window.escapeResumeHtml(comp)}</div>` : ''}
                         <p style="font-size: 0.85rem; margin-top: 4px;">
-                            ${mob ? `<i class="fas fa-phone"></i> ${mob} &nbsp;&nbsp;` : ''}
-                            ${email ? `<i class="fas fa-envelope"></i> ${email}` : ''}
+                            ${mob ? `<i class="fas fa-phone"></i> ${window.escapeResumeHtml(mob)} &nbsp;&nbsp;` : ''}
+                            ${email ? `<i class="fas fa-envelope"></i> ${window.escapeResumeHtml(email)}` : ''}
                         </p>
                     </div>`;
             }
@@ -660,7 +660,7 @@ function renderEducationSuggestions() {
     if (!container) return;
     const saved = readEducationSuggestions();
     const values = [...saved.degrees.map(value => `Degree: ${value}`), ...saved.schools.map(value => `Board: ${value}`)];
-    container.innerHTML = values.map(label => `<span class="saved-suggestion">${label}<button type="button" aria-label="Delete saved education suggestion" onclick="window.deleteEducationSuggestion('${label.replace(/^(Degree: |Board: )/, '').replace(/'/g, "\\'")}')"><i class="fas fa-times"></i></button></span>`).join('');
+    container.innerHTML = values.map(label => `<span class="saved-suggestion">${window.escapeResumeHtml(label)}<button type="button" aria-label="Delete saved education suggestion" onclick="window.deleteEducationSuggestion(decodeURIComponent('${encodeURIComponent(label.replace(/^(Degree: |Board: )/, ''))}'))"><i class="fas fa-times"></i></button></span>`).join('');
 }
 window.deleteEducationSuggestion = function(value) {
     const saved = readEducationSuggestions();
@@ -1029,6 +1029,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         return {
             template: document.getElementById('templateSelector')?.value || 'template-1',
+            category: document.getElementById('resumeCategory')?.value || 'general',
+            design: (window.__rbDesign && window.__rbDesign.get) ? window.__rbDesign.get() : null,
+            photoShape: document.getElementById('profilePhotoShape')?.value || 'circle',
+            photoPosition: photoImg?.dataset?.position || '50% 50%',
             personal: {
                 name: val('input[data-preview="prev-name"]'),
                 title: val('input[data-preview="prev-title"]'),
@@ -1083,13 +1087,34 @@ document.addEventListener('DOMContentLoaded', () => {
                 enabled: document.querySelector('input[data-toggle="prev-declaration-container"]')?.checked ?? true,
                 text: document.getElementById('declarationInput')?.value.trim() || '',
                 place: val('input[data-preview="prev-place"]'),
-                date: document.getElementById('dateInput')?.value || ''
+                date: document.getElementById('dateInput')?.value || '',
+                name: document.getElementById('declarationNameInput')?.value.trim() || ''
             }
         };
     }
 
+    // Name + at least one mobile number are required before save/print.
+    function validateRequiredFields() {
+        const nameInput = document.querySelector('input[data-preview="prev-name"]');
+        if (!nameInput?.value.trim()) {
+            showToast('Candidate name is required before saving / downloading.', 'error');
+            nameInput?.focus();
+            return false;
+        }
+        const numbers = Array.from(document.querySelectorAll('#contactList .contact-num'))
+            .filter(input => input.value.trim());
+        if (!numbers.length) {
+            showToast('At least one mobile number is required before saving / downloading.', 'error');
+            document.querySelector('#contactList .contact-num')?.focus();
+            return false;
+        }
+        return true;
+    }
+    window.__rbValidateRequired = validateRequiredFields;
+
     // --- SAVE TO DATABASE ---
     async function saveResume(silent = false) {
+        if (!validateRequiredFields()) return false;
         const payloadData = collectResumeData();
         const saveBtn = document.getElementById('saveResumeBtn');
         if (saveBtn) saveBtn.disabled = true;
@@ -1141,6 +1166,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 tSel.dispatchEvent(new Event('change'));
             }
         }
+        if (data.category) {
+            const cSel = document.getElementById('resumeCategory');
+            if (cSel && Array.from(cSel.options).some(o => o.value === data.category)) cSel.value = data.category;
+        }
+        if (data.design && window.__rbDesign && window.__rbDesign.set) {
+            try { window.__rbDesign.set(data.design); } catch (e) {}
+        }
 
         const p = data.personal || {};
         const setVal = (sel, val) => {
@@ -1161,6 +1193,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const prevPhoto = document.getElementById('prev-photo');
         const wrapPhoto = document.getElementById('wrap-photo');
+        const shapeSelect = document.getElementById('profilePhotoShape');
+        if (shapeSelect && data.photoShape) shapeSelect.value = data.photoShape;
+        if (prevPhoto && data.photoPosition) {
+            prevPhoto.dataset.position = data.photoPosition;
+            prevPhoto.style.objectPosition = data.photoPosition;
+        }
+        if (shapeSelect) shapeSelect.dispatchEvent(new Event('change'));
         if (data.photo && prevPhoto && wrapPhoto) {
             prevPhoto.src = data.photo;
             wrapPhoto.style.display = 'block';
@@ -1396,6 +1435,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 dInput.value = data.declaration.date || '';
                 dInput.dispatchEvent(new Event('change'));
             }
+            if (data.declaration.name) setVal('#declarationNameInput', data.declaration.name);
         }
     }
 
@@ -1605,7 +1645,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (window.__rbSuppressDraft) return;
         const target = event.target;
         if (!target || target.id === 'historySearchInput') return;
-        if (target.closest && target.closest('#rbDesignSettings, #aiSummaryModal, #historyModal')) return;
+        if (target.id === 'rbSelectedSection') return;
+        if (target.closest && target.closest('#aiSummaryModal, #historyModal')) return;
         const inForm = target.closest && target.closest('#bioDataForm');
         if (!inForm && target.id !== 'templateSelector') return;
         unsavedEdits = true;
@@ -1665,6 +1706,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 firstInvalid.focus();
                 return;
             }
+            if (!validateRequiredFields()) return;
             downloadBtn.classList.add('loading');
             downloadBtn.disabled = true;
             try {

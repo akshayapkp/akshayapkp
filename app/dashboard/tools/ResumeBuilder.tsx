@@ -13,7 +13,7 @@ function ResumeBuilder() {
       }}
     >
       <iframe
-        src="/resume-builder/index.html"
+        src="/api/resume-builder/app"
         title="Resume Builder"
         style={{
           width: "100%",

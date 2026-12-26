@@ -87,6 +87,12 @@ export async function POST(request: Request) {
     const serialized = JSON.stringify(data);
     if (serialized.length > 1_500_000) return NextResponse.json({ success: false, message: "Resume data is too large. Please use a smaller photo." }, { status: 413 });
     const meta = metadata(data);
+    if (!meta.display_name || !meta.mobile) {
+      return NextResponse.json(
+        { success: false, message: "Candidate name and at least one mobile number are required." },
+        { status: 400 },
+      );
+    }
     if (id) {
       let query = db.from("resume_builder_resumes").update({ data, ...meta, updated_at: new Date().toISOString() }).eq("id", id);
       if (session.role !== "admin") query = query.eq("created_by", session.username);
