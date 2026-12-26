@@ -140,6 +140,7 @@
                     </select>
                 </label>
                 <div class="editor-btn-group">
+                    <span id="draftStatus" role="status" aria-live="polite" style="font-size:0.78rem;color:#64748b;align-self:center;"></span>
                     <button type="button" id="historyBtn" class="secondary-btn" title="View Saved Resumes">
                         <i class="fas fa-history"></i> History
                     </button>
@@ -228,7 +229,7 @@
                     </section>
                     <section class="rg-block">
                       <h4><i class="fas fa-crosshairs"></i> Selected section <button type="button" class="rg-mini rg-reset" id="rbResetSelected">↶ Reset section</button></h4>
-                      <select id="rbSelectedSection"><option value="">Choose a section...</option><option value="name">Name &amp; job title</option><option value="contact">Contact &amp; personal details</option><option value="id">ID details</option><option value="summary">Summary</option><option value="education">Education</option><option value="experience">Professional experience</option><option value="projects">Projects</option><option value="skills">Skills</option><option value="languages">Languages</option><option value="hobbies">Hobbies</option><option value="references">References</option><option value="declaration">Declaration</option></select>
+                      <select id="rbSelectedSection"><option value="">Choose a section...</option><option value="name">Name &amp; job title</option><option value="contact">Contact &amp; personal details</option><option value="id">ID details</option><option value="summary">Summary</option><option value="education">Education</option><option value="experience">Professional experience</option><option value="projects">Projects</option><option value="skills">Skills</option><option value="languages">Languages</option><option value="hobbies">Hobbies</option><option value="strengths">Strengths</option><option value="references">References</option><option value="declaration">Declaration</option></select>
                       <div class="rg-row"><label for="rbSectionFont">Font size</label><input id="rbSectionFont" type="range" min="75" max="130" value="100" disabled><output id="rbSectionFontOut">100%</output></div>
                       <div class="rg-row"><label for="rbSectionTop">Top margin</label><input id="rbSectionTop" type="range" min="0" max="48" value="0" disabled><output id="rbSectionTopOut">0 px</output></div>
                       <div class="rg-row"><label for="rbSectionBottom">Bottom margin</label><input id="rbSectionBottom" type="range" min="0" max="48" value="0" disabled><output id="rbSectionBottomOut">0 px</output></div>
@@ -566,6 +567,9 @@
                         </div><div class="sidebar-section" id="prev-hobbies-container" style="display: none; margin-top: 1.5rem;">
                             <h4>HOBBIES</h4>
                             <div id="prev-hobbies-list" class="tag-list"></div>
+                        </div><div class="sidebar-section" id="prev-strengths-container" style="display: none; margin-top: 1.5rem;">
+                            <h4>STRENGTHS</h4>
+                            <div id="prev-strengths-list" class="tag-list"></div>
                         </div></div>
 
                     <!-- Main Content -->
@@ -684,8 +688,6 @@
     <div class="toast" id="toast"><i class="fas fa-circle-check"></i> <span id="toastMsg"></span></div>
 
     <script>
-        const CSRF_TOKEN = '';
-        const PDF_ENDPOINT = 'browser-print';
 
         // Legacy localStorage adapter retained only for backward compatibility with old API URLs. New saves use /api/resume-builder.
         (() => {
@@ -926,22 +928,13 @@
     element.remove();
   });
 </script>
-    <script>
-        // Print is the browser-native way to save the finished resume as a PDF.
-        document.addEventListener('click', event => {
-            if (!event.target.closest('#downloadPdfBtn')) return;
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            window.print();
-        }, true);
-    </script>
 
 
 <script>
 (() => {
   const KEY='resume-builder-design-settings-v2';
   const defaults={allFont:100,allMargin:16,allowSplit:true,headingColour:'#1e293b',lineColour:'#1e293b',sections:{}};
-  const map={name:'.header-section',contact:'.contact-info',id:'#prev-idcards-container',summary:'#prev-summary-container',education:'#prev-education-container',experience:'#prev-experience-container',projects:'#prev-projects-container',skills:'#prev-skills-container',languages:'#prev-languages-container',hobbies:'#prev-hobbies-container',references:'#prev-references-container',declaration:'#prev-declaration-container'};
+  const map={name:'.header-section',contact:'.contact-info',id:'#prev-idcards-container',summary:'#prev-summary-container',education:'#prev-education-container',experience:'#prev-experience-container',projects:'#prev-projects-container',skills:'#prev-skills-container',languages:'#prev-languages-container',hobbies:'#prev-hobbies-container',strengths:'#prev-strengths-container',references:'#prev-references-container',declaration:'#prev-declaration-container'};
   const $=id=>document.getElementById(id), p=()=>$('resumePreview');
   let state=JSON.parse(JSON.stringify(defaults)), selected='';
   const sectionDefaults=()=>({font:100,top:0,bottom:0});

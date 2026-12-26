@@ -138,6 +138,10 @@ window.addReference = function() {
     updateDynamicPreview('ref');
 };
 
+window.escapeResumeHtml = function(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+};
+
 window.validateEmailField = function(input) {
     if (!input) return true;
     const val = input.value.trim();
@@ -159,31 +163,50 @@ window.validateEmailField = function(input) {
     return true;
 };
 
-window.validateIndianMobile = function(input) {
+// Expected national-number lengths for common destination countries.
+// Countries not listed accept 7-15 digits (ITU E.164 national part range).
+window.RESUME_MOBILE_LENGTHS = {
+    '+91': [10], '+971': [9], '+966': [9], '+974': [8], '+968': [8],
+    '+965': [8], '+973': [8], '+94': [9], '+977': [10], '+880': [10],
+    '+92': [10], '+63': [10], '+65': [8], '+60': [9, 10], '+61': [9],
+    '+64': [8, 9, 10], '+44': [10], '+1': [10]
+};
+
+window.validateInternationalMobile = function(input) {
     if (!input) return true;
-    let digits = input.value.replace(/\D/g, '').slice(0, 10);
-    input.value = digits;
-
-    const wrapper = input.closest('.dynamic-item');
-    const errorEl = wrapper ? wrapper.querySelector('.contact-error') : null;
-    const isValid = /^[6-9]\d{9}$/.test(digits);
-
+    const row = input.closest('.dynamic-item');
+    const countryCode = row?.querySelector('.contact-country')?.value || '+91';
+    const digits = input.value.replace(/\D/g, '').slice(0, 15);
+    if (input.value !== digits) input.value = digits;
+    const errorEl = row ? row.querySelector('.contact-error') : null;
+    const showError = (message) => {
+        input.classList.add('invalid');
+        if (errorEl) { errorEl.textContent = message; errorEl.style.display = 'block'; }
+        return false;
+    };
     if (!digits) {
         input.classList.remove('invalid');
         if (errorEl) errorEl.style.display = 'none';
-    } else if (!isValid) {
-        input.classList.add('invalid');
-        if (errorEl) {
-            errorEl.textContent = digits.length < 10
-                ? 'Enter a 10-digit mobile number'
-                : 'Must start with 6-9 (valid Indian mobile number)';
-            errorEl.style.display = 'block';
-        }
-    } else {
-        input.classList.remove('invalid');
-        if (errorEl) errorEl.style.display = 'none';
+        return true;
     }
-    return isValid;
+    const lengths = window.RESUME_MOBILE_LENGTHS[countryCode];
+    if (lengths && !lengths.includes(digits.length)) {
+        return showError('Enter a ' + lengths.join(' or ') + '-digit mobile number for ' + countryCode);
+    }
+    if (!lengths && (digits.length < 7 || digits.length > 15)) {
+        return showError('Enter a valid mobile number for ' + countryCode + ' (7-15 digits)');
+    }
+    if (countryCode === '+91' && !/^[6-9]/.test(digits)) {
+        return showError('Indian mobile number must start with 6-9');
+    }
+    input.classList.remove('invalid');
+    if (errorEl) errorEl.style.display = 'none';
+    return true;
+};
+
+// Backward-compatible alias (older markup/handlers may still reference it).
+window.validateIndianMobile = function(input) {
+    return window.validateInternationalMobile(input);
 };
 
 window.updateDynamicPreview = function(type) {
@@ -193,10 +216,12 @@ window.updateDynamicPreview = function(type) {
         const items = document.querySelectorAll('#contactList .dynamic-item');
         targetId = 'prev-contact-list';
         items.forEach(item => {
-            const icon = item.querySelector('.contact-type')?.value || 'fas fa-phone';
+            const rawIcon = item.querySelector('.contact-type')?.value || 'fas fa-phone';
+            const icon = ['fas fa-phone', 'fab fa-whatsapp'].includes(rawIcon) ? rawIcon : 'fas fa-phone';
+            const countryCode = item.querySelector('.contact-country')?.value || '+91';
             const num = item.querySelector('.contact-num')?.value.trim() || '';
             if (num) {
-                html += `<p style="margin-bottom: 0.5rem; display: flex; align-items: center; gap: 8px;"><i class="${icon}"></i> <span>+91 ${num}</span></p>`;
+                html += `<p style="margin-bottom: 0.5rem; display: flex; align-items: center; gap: 8px;"><i class="${icon}"></i> <span>${window.escapeResumeHtml(countryCode)} ${window.escapeResumeHtml(num)}</span></p>`;
             }
         });
     }
@@ -212,7 +237,7 @@ window.updateDynamicPreview = function(type) {
         });
         const detailsContainer = document.getElementById('personal-details-block');
         if (detailsContainer) {
-            detailsContainer.style.display = (html || detailsContainer.innerText.trim().length > 0) ? '' : 'none';
+            detailsContainer.style.display = (html || detailsContainer.textContent.trim().length > 0) ? '' : 'none';
         }
     }
     else if (type === 'idcard') {
@@ -234,7 +259,7 @@ window.updateDynamicPreview = function(type) {
         });
         const detailsContainer = document.getElementById('personal-details-block');
         if (detailsContainer) {
-            detailsContainer.style.display = (html || detailsContainer.innerText.trim().length > 0) ? '' : 'none';
+            detailsContainer.style.display = (html || detailsContainer.textContent.trim().length > 0) ? '' : 'none';
         }
     }
     else if (type === 'edu') {
@@ -459,13 +484,13 @@ window.fillResumeLanguages = function() {
 
 const categoryDetailPresets = {
     general: {
-        education: [{ degree: 'Higher Secondary', school: 'State Board', date: '' }],
+        education: [{ degree: 'Higher Secondary', school: '', date: '' }],
         experience: [{ title: 'Professional', company: '', date: '', desc: '' }],
         projects: []
     },
     teacher: {
         education: [
-            { degree: 'Secondary School Leaving Certificate (SSLC)', school: 'Kerala Public Examination Board', date: '' },
+            { degree: 'SSLC', school: '', date: '' },
             { degree: 'Higher Secondary (HSE)', school: '', date: '' },
             { degree: 'Diploma in Montessori Training (MTTC)', school: '', date: '' }
         ],
@@ -474,52 +499,63 @@ const categoryDetailPresets = {
     },
     sales: {
         education: [{ degree: 'SSLC', school: '', date: '' }, { degree: 'PLUS TWO', school: '', date: '' }],
-        experience: [{ title: 'Salesman', company: 'Bharath Super Market', date: '6 Year', desc: 'Supported customers, maintained product displays and contributed to sales targets.' }],
+        experience: [{ title: 'Sales Executive', company: '', date: '', desc: 'Supported customers, maintained product displays and contributed to sales targets.' }],
         projects: []
     },
     medical: {
         education: [
-            { degree: 'Diploma in Medical Laboratory', school: 'Jain University', date: '2023' },
-            { degree: 'PLUS TWO', school: 'Kerala Board of Higher Secondary Examination', date: '2020' },
-            { degree: 'S.S.L.C', school: 'Board of Public Examinations, Kerala', date: '2018' }
+            { degree: 'Diploma in Medical Laboratory Technology', school: '', date: '' },
+            { degree: 'Plus Two (Higher Secondary)', school: '', date: '' },
+            { degree: 'SSLC', school: '', date: '' }
         ],
         experience: [
-            { title: 'Lab Assistant Trainee', company: 'Venniyur GHC, Malappuram', date: '6 Month', desc: '' },
-            { title: 'Lab Assistant Technician', company: 'Family Medical Center, Pookiparamba, Malappuram', date: '1 Year', desc: '' }
+            { title: 'Lab Assistant Trainee', company: '', date: '', desc: 'Assisted with sample collection, labelling and basic laboratory procedures.' },
+            { title: 'Lab Assistant Technician', company: '', date: '', desc: 'Supported laboratory testing, patient care and accurate record keeping.' }
         ],
         projects: []
     },
     accountant: {
         education: [
-            { degree: 'S.S.L.C', school: 'N I O S', date: '2017' },
-            { degree: 'PLUSTWO', school: 'N I O S', date: '2021' },
-            { degree: 'PG Diploma in Indian and Foreign Accounting', school: 'ITPC Campus, Kottakkal', date: '2024' },
-            { degree: 'TALLY ESSENTIAL LEVEL-1', school: 'ITPC Campus, Kottakkal', date: '2024' },
-            { degree: 'SAP S/4HANA Finance & Controlling', school: 'ITPC Campus, Kottakkal', date: '2024' }
+            { degree: 'SSLC', school: '', date: '' },
+            { degree: 'Plus Two (Higher Secondary)', school: '', date: '' },
+            { degree: 'PG Diploma in Indian and Foreign Accounting', school: '', date: '' },
+            { degree: 'Tally Essential Level 1', school: '', date: '' },
+            { degree: 'SAP S/4HANA Finance & Controlling', school: '', date: '' }
         ],
-        experience: [{ title: 'Accountant & Manager', company: 'V G R Rent House', date: '6 month', desc: 'Managed accounting records, customer coordination and daily financial operations.' }],
+        experience: [{ title: 'Accountant', company: '', date: '', desc: 'Managed accounting records, customer coordination and daily financial operations.' }],
         projects: []
     },
     mechanical: {
         education: [
-            { degree: 'S.S.L.C', school: 'Kerala Board Of Public Examinations', date: '2022' },
-            { degree: 'PLUSTWO', school: 'Kerala Board Of Higher Secondary Examinations', date: '2025' },
-            { degree: 'Diploma in Fire and Safety Engineering', school: 'Knowit Education', date: '2026' }
+            { degree: 'SSLC', school: '', date: '' },
+            { degree: 'Plus Two (Higher Secondary)', school: '', date: '' },
+            { degree: 'Diploma in Fire and Safety Engineering', school: '', date: '' }
         ],
         experience: [{ title: 'QA/QC Mechanical / NDT Professional', company: '', date: '', desc: 'Performed inspection and testing activities while following safety and quality standards.' }],
-        projects: [{ name: 'Industrial Visit: Fire Station, Tirur', tech: 'Fire Safety', desc: 'Gained exposure to emergency response protocols and fire safety equipment handling.' }]
+        projects: [{ name: 'Industrial Safety Training', tech: 'Fire Safety', desc: 'Gained exposure to emergency response protocols and fire safety equipment handling.' }]
     }
 };
 
-function applyCategoryDetailPreset(category) {
+function sectionHasData(listId) {
+    const list = document.getElementById(listId);
+    if (!list) return false;
+    return Array.from(list.querySelectorAll('input, textarea')).some(field => field.value.trim() !== '');
+}
+
+function applyCategoryDetailPreset(category, fillEmptyOnly = false) {
     const preset = categoryDetailPresets[category];
     if (!preset) return;
+    const keep = {
+        education: fillEmptyOnly && sectionHasData('educationList'),
+        experience: fillEmptyOnly && sectionHasData('experienceList'),
+        projects: fillEmptyOnly && sectionHasData('projectsList')
+    };
     const education = document.getElementById('educationList');
     const experience = document.getElementById('experienceList');
     const projects = document.getElementById('projectsList');
-    if (education) education.innerHTML = preset.education.map(item => `<div class="dynamic-item"><button class="remove-btn" type="button" onclick="this.parentElement.remove(); updateDynamicPreview('edu')"><i class="fas fa-trash"></i></button><div class="form-grid"><input type="text" class="edu-degree" value="${item.degree}" placeholder="Degree / Qualification" oninput="updateDynamicPreview('edu')"><input type="text" class="edu-school" value="${item.school}" placeholder="University / Board" oninput="updateDynamicPreview('edu')"><input type="text" class="edu-date" value="${item.date}" placeholder="e.g. 2016 - 2020" style="grid-column: span 2;" oninput="updateDynamicPreview('edu')"></div></div>`).join('');
-    if (experience) experience.innerHTML = preset.experience.map(item => `<div class="dynamic-item"><button class="remove-btn" type="button" onclick="this.parentElement.remove(); updateDynamicPreview('exp')"><i class="fas fa-trash"></i></button><div class="form-grid"><input type="text" class="exp-title" value="${item.title}" placeholder="Job Title" oninput="updateDynamicPreview('exp')"><input type="text" class="exp-company" value="${item.company}" placeholder="Company Name" oninput="updateDynamicPreview('exp')"><input type="text" class="exp-date" value="${item.date}" placeholder="e.g. 2020 - Present" style="grid-column: span 2;" oninput="updateDynamicPreview('exp')"><textarea class="exp-desc" placeholder="Responsibilities & Achievements..." rows="3" style="grid-column: span 2;" oninput="updateDynamicPreview('exp')">${item.desc}</textarea></div></div>`).join('');
-    if (projects) projects.innerHTML = (preset.projects || []).map(item => `<div class="dynamic-item"><button class="remove-btn" type="button" onclick="this.parentElement.remove(); updateDynamicPreview('proj')"><i class="fas fa-trash"></i></button><div class="form-grid"><input type="text" class="proj-name" value="${item.name}" placeholder="Project Name" oninput="updateDynamicPreview('proj')"><input type="text" class="proj-tech" value="${item.tech}" placeholder="Tech Used" oninput="updateDynamicPreview('proj')"><textarea class="proj-desc" placeholder="Project Description..." rows="2" style="grid-column: span 2;" oninput="updateDynamicPreview('proj')">${item.desc}</textarea></div></div>`).join('');
+    if (education && !keep.education) education.innerHTML = preset.education.map(item => `<div class="dynamic-item"><button class="remove-btn" type="button" onclick="this.parentElement.remove(); updateDynamicPreview('edu')"><i class="fas fa-trash"></i></button><div class="form-grid"><input type="text" class="edu-degree" value="${item.degree}" placeholder="Degree / Qualification" oninput="updateDynamicPreview('edu')"><input type="text" class="edu-school" value="${item.school}" placeholder="University / Board" oninput="updateDynamicPreview('edu')"><input type="text" class="edu-date" value="${item.date}" placeholder="e.g. 2016 - 2020" style="grid-column: span 2;" oninput="updateDynamicPreview('edu')"></div></div>`).join('');
+    if (experience && !keep.experience) experience.innerHTML = preset.experience.map(item => `<div class="dynamic-item"><button class="remove-btn" type="button" onclick="this.parentElement.remove(); updateDynamicPreview('exp')"><i class="fas fa-trash"></i></button><div class="form-grid"><input type="text" class="exp-title" value="${item.title}" placeholder="Job Title" oninput="updateDynamicPreview('exp')"><input type="text" class="exp-company" value="${item.company}" placeholder="Company Name" oninput="updateDynamicPreview('exp')"><input type="text" class="exp-date" value="${item.date}" placeholder="e.g. 2020 - Present" style="grid-column: span 2;" oninput="updateDynamicPreview('exp')"><textarea class="exp-desc" placeholder="Responsibilities & Achievements..." rows="3" style="grid-column: span 2;" oninput="updateDynamicPreview('exp')">${item.desc}</textarea></div></div>`).join('');
+    if (projects && !keep.projects) projects.innerHTML = (preset.projects || []).map(item => `<div class="dynamic-item"><button class="remove-btn" type="button" onclick="this.parentElement.remove(); updateDynamicPreview('proj')"><i class="fas fa-trash"></i></button><div class="form-grid"><input type="text" class="proj-name" value="${item.name}" placeholder="Project Name" oninput="updateDynamicPreview('proj')"><input type="text" class="proj-tech" value="${item.tech}" placeholder="Tech Used" oninput="updateDynamicPreview('proj')"><textarea class="proj-desc" placeholder="Project Description..." rows="2" style="grid-column: span 2;" oninput="updateDynamicPreview('proj')">${item.desc}</textarea></div></div>`).join('');
     updateDynamicPreview('edu');
     updateDynamicPreview('exp');
     updateDynamicPreview('proj');
@@ -553,7 +589,7 @@ window.applyResumeCategory = function() {
             hobbies: 'Reading, Craft Work, Writing'
         },
         accountant: {
-            title: 'Accountant / Manager',
+            title: 'Accountant',
             summary: 'To obtain a challenging position in a forward-looking company where I can utilize my accounting skills and abilities while contributing to organizational success and professional growth.',
             skills: 'Accounting, Team Leadership, Communication, Negotiation, Management, Tally, SAP Finance',
             hobbies: 'Reading, Writing'
@@ -566,17 +602,6 @@ window.applyResumeCategory = function() {
         }
     }[category];
     if (!presets) return;
-    const setValue = (selector, value) => {
-        const field = document.querySelector(selector);
-        if (!field) return;
-        field.value = value;
-        field.dispatchEvent(new Event('input', { bubbles: true }));
-        field.dispatchEvent(new Event('change', { bubbles: true }));
-    };
-    setValue('input[data-preview="prev-title"], textarea[data-preview="prev-title"]', presets.title);
-    setValue('#summaryInput', presets.summary);
-    setValue('#skills', presets.skills);
-    setValue('#hobbies', presets.hobbies);
     const strengthsByCategory = {
         general: 'Hardworking, Positive attitude, Adaptable, Teamwork',
         teacher: 'Patient with students, Honest and punctual, Adaptable, Motivating',
@@ -585,13 +610,45 @@ window.applyResumeCategory = function() {
         accountant: 'Numerical accuracy, Integrity, Time management, Analytical thinking',
         mechanical: 'Safety-conscious, Quality-focused, Problem solving, Discipline'
     };
+    const fieldValue = (selector) => document.querySelector(selector)?.value.trim() || '';
+    const hasLanguages = Array.from(document.querySelectorAll('#languagesList .lang-name')).some(field => field.value.trim() !== '');
+    const hasExistingData = Boolean(
+        fieldValue('input[data-preview="prev-title"]') || fieldValue('#summaryInput') ||
+        fieldValue('#skills') || fieldValue('#hobbies') || fieldValue('#strengths') ||
+        hasLanguages || sectionHasData('educationList') ||
+        sectionHasData('experienceList') || sectionHasData('projectsList')
+    );
+    // Safe default: never silently overwrite typed data.
+    // OK = replace everything with the category template.
+    // Cancel = fill only the empty fields/sections, keep typed data.
+    let fillEmptyOnly = false;
+    if (hasExistingData) {
+        fillEmptyOnly = !confirm(
+            'Auto Fill: some fields already have details.\n\n' +
+            'OK = REPLACE all of them with the category template.\n' +
+            'Cancel = keep your details and fill only the empty fields.'
+        );
+    }
+    const setValue = (selector, value) => {
+        const field = document.querySelector(selector);
+        if (!field) return;
+        if (fillEmptyOnly && field.value.trim() !== '') return;
+        field.value = value;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        field.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    setValue('input[data-preview="prev-title"], textarea[data-preview="prev-title"]', presets.title);
+    setValue('#summaryInput', presets.summary);
+    setValue('#skills', presets.skills);
+    setValue('#hobbies', presets.hobbies);
     setValue('#strengths', strengthsByCategory[category] || strengthsByCategory.general);
-    window.fillResumeLanguages();
-    applyCategoryDetailPreset(category);
+    if (!fillEmptyOnly || !hasLanguages) window.fillResumeLanguages();
+    applyCategoryDetailPreset(category, fillEmptyOnly);
     ['prev-summary-container', 'prev-skills-container', 'prev-hobbies-container', 'prev-strengths-container', 'prev-languages-container', 'prev-education-container', 'prev-experience-container', 'prev-projects-container'].forEach((id) => {
         const toggle = document.querySelector(`[data-toggle="${id}"]`);
         if (toggle && !toggle.checked) { toggle.checked = true; toggle.dispatchEvent(new Event('change', { bubbles: true })); }
     });
+    if (typeof window.__rbMarkUnsaved === 'function') window.__rbMarkUnsaved();
 };
 
 const EDUCATION_SUGGESTIONS_KEY = 'resume-builder-education-suggestions';
@@ -626,7 +683,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const categoryButton = document.getElementById('resumeCategoryAutoFill');
     if (categorySelect) {
         categorySelect.addEventListener('change', () => {
-            window.fillResumeLanguages();
+            // Changing category alone must never overwrite entered data.
+            // Data is filled only when staff explicitly click Auto Fill.
             categoryButton?.focus();
         });
     }
@@ -635,6 +693,25 @@ document.addEventListener('DOMContentLoaded', () => {
     }, true);
 
     let currentResumeId = null;
+
+    // Skills / Hobbies / Strengths tag lists: escaped, toggle-aware,
+    // hidden when empty so no empty heading prints.
+    const renderTagSection = (id) => {
+        const field = document.getElementById(id);
+        const containerList = document.getElementById(`prev-${id}-list`);
+        const containerBlock = document.getElementById(`prev-${id}-container`);
+        if (!field || !containerList || !containerBlock) return;
+        const items = field.value.split(',').map(i => i.trim()).filter(Boolean);
+        containerList.replaceChildren(...items.map(item => {
+            const span = document.createElement('span');
+            span.textContent = item;
+            return span;
+        }));
+        const toggle = document.querySelector(`input[data-toggle="prev-${id}-container"]`);
+        const enabled = toggle ? toggle.checked : true;
+        containerBlock.style.display = (enabled && items.length) ? 'block' : 'none';
+    };
+    window.__rbRenderTagSection = renderTagSection;
 
     const updatePreview = (e) => {
         if (!e || !e.target) return;
@@ -661,16 +738,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        if (['skills', 'hobbies'].includes(e.target.id)) {
-            const containerList = document.getElementById(`prev-${e.target.id}-list`);
-            const containerBlock = document.getElementById(`prev-${e.target.id}-container`);
-            if (val && containerList && containerBlock) {
-                const items = val.split(',').map(i => i.trim()).filter(Boolean);
-                containerList.innerHTML = items.map(item => `<span>${item}</span>`).join('');
-                containerBlock.style.display = 'block';
-            } else if (containerBlock) {
-                containerBlock.style.display = 'none';
-            }
+        if (['skills', 'hobbies', 'strengths'].includes(e.target.id)) {
+            renderTagSection(e.target.id);
         }
 
         const gender = document.getElementById('genderSelect')?.value || '';
@@ -758,7 +827,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const container = document.getElementById(targetContainerId);
             const textSpan = e.target.parentElement.querySelector('.toggle-text');
 
-            if (container) container.style.display = e.target.checked ? 'block' : 'none';
+            const tagMatch = /^prev-(skills|hobbies|strengths)-container$/.exec(targetContainerId || '');
+            if (tagMatch) {
+                renderTagSection(tagMatch[1]);
+            } else if (container) {
+                container.style.display = e.target.checked ? 'block' : 'none';
+            }
             if (textSpan) textSpan.textContent = e.target.checked ? 'Enabled' : 'Disabled';
         });
         toggle.dispatchEvent(new Event('change'));
@@ -791,13 +865,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (resumePreview) resumePreview.className = `resume-document ${template}`;
 
         const detailsContainer = document.getElementById('personal-details-block');
-        if (detailsContainer && detailsContainer.innerText.trim().length > 0) {
+        if (detailsContainer && detailsContainer.textContent.trim().length > 0) {
             detailsContainer.style.display = '';
         }
 
         const skillsContainer = document.getElementById('prev-skills-container');
         const languagesContainer = document.getElementById('prev-languages-container');
         const hobbiesContainer = document.getElementById('prev-hobbies-container');
+        const strengthsContainer = document.getElementById('prev-strengths-container');
         const idCardsContainer = document.getElementById('prev-idcards-container');
 
         let idHeader = idCardsContainer ? idCardsContainer.querySelector('h4') : null;
@@ -812,9 +887,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const sidebar = document.querySelector('.resume-sidebar');
 
         if (!skillsContainer || !languagesContainer || !hobbiesContainer) return;
+        const tagContainers = [skillsContainer, languagesContainer, hobbiesContainer, strengthsContainer].filter(Boolean);
 
         if (template === 'template-3' || template === 'template-4') {
-            [skillsContainer, languagesContainer, hobbiesContainer].forEach(el => {
+            tagContainers.forEach(el => {
                 el.classList.remove('sidebar-section');
                 el.classList.add('content-section');
                 el.style.marginTop = '0';
@@ -831,13 +907,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 const nextNode = educationContainer.nextElementSibling;
 
                 if (idCardsContainer) parent.insertBefore(idCardsContainer, nextNode);
-                parent.insertBefore(skillsContainer, nextNode);
-                parent.insertBefore(languagesContainer, nextNode);
-                parent.insertBefore(hobbiesContainer, nextNode);
+                tagContainers.forEach(el => parent.insertBefore(el, nextNode));
             }
 
         } else {
-            [skillsContainer, languagesContainer, hobbiesContainer].forEach(el => {
+            tagContainers.forEach(el => {
                 el.classList.remove('content-section');
                 el.classList.add('sidebar-section');
             });
@@ -845,6 +919,7 @@ document.addEventListener('DOMContentLoaded', () => {
             skillsContainer.style.marginTop = '2rem';
             languagesContainer.style.marginTop = '1.5rem';
             hobbiesContainer.style.marginTop = '1.5rem';
+            if (strengthsContainer) strengthsContainer.style.marginTop = '1.5rem';
 
             if (idCardsContainer && detailsContainer) {
                 idCardsContainer.classList.remove('content-section');
@@ -854,9 +929,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             if (sidebar) {
-                sidebar.appendChild(skillsContainer);
-                sidebar.appendChild(languagesContainer);
-                sidebar.appendChild(hobbiesContainer);
+                tagContainers.forEach(el => sidebar.appendChild(el));
             }
         }
     };
@@ -944,6 +1017,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const skills = val('#skills').split(',').map(s => s.trim()).filter(Boolean);
         const hobbies = val('#hobbies').split(',').map(s => s.trim()).filter(Boolean);
+        const strengths = val('#strengths').split(',').map(s => s.trim()).filter(Boolean);
 
         const isEnabled = (containerId) => {
             const el = document.getElementById(containerId);
@@ -984,6 +1058,10 @@ document.addEventListener('DOMContentLoaded', () => {
             hobbies: {
                 enabled: document.querySelector('input[data-toggle="prev-hobbies-container"]')?.checked ?? false,
                 items: hobbies
+            },
+            strengths: {
+                enabled: document.querySelector('input[data-toggle="prev-strengths-container"]')?.checked ?? false,
+                items: strengths
             },
             education: {
                 enabled: document.querySelector('input[data-toggle="prev-education-container"]')?.checked ?? true,
@@ -1027,6 +1105,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const result = await res.json();
             if (result.success) {
                 currentResumeId = result.id;
+                if (typeof window.__rbOnSaved === 'function') window.__rbOnSaved();
                 if (!silent) showToast(result.message || 'Resume saved successfully', 'success');
                 return true;
             } else {
@@ -1044,6 +1123,11 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- POPULATE FORM FROM SAVED JSON DATA ---
     function populateResumeForm(data) {
         if (!data) return;
+        window.__rbSuppressDraft = true;
+        try { populateResumeFormInner(data); } finally { window.__rbSuppressDraft = false; }
+    }
+
+    function populateResumeFormInner(data) {
 
         ['contactList', 'guardianList', 'idCardsList', 'educationList', 'experienceList', 'projectsList', 'referencesList', 'languagesList'].forEach(id => {
             const el = document.getElementById(id);
@@ -1187,6 +1271,15 @@ document.addEventListener('DOMContentLoaded', () => {
             hobbiesToggle.dispatchEvent(new Event('change'));
         }
         setVal('#hobbies', (data.hobbies && Array.isArray(data.hobbies.items)) ? data.hobbies.items.join(', ') : '');
+
+        // Strengths (older saved resumes may not have this field at all).
+        const strengthsToggle = document.querySelector('input[data-toggle="prev-strengths-container"]');
+        if (strengthsToggle) {
+            strengthsToggle.checked = !!(data.strengths && data.strengths.enabled);
+            strengthsToggle.dispatchEvent(new Event('change'));
+        }
+        setVal('#strengths', (data.strengths && Array.isArray(data.strengths.items)) ? data.strengths.items.join(', ') : '');
+        renderTagSection('strengths');
 
         const eduToggle = document.querySelector('input[data-toggle="prev-education-container"]');
         if (eduToggle) {
@@ -1365,12 +1458,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- GLOBAL ACTIONS: LOAD & DELETE ---
     window.loadResumeById = async function(id) {
+        if (window.__rbHasUnsaved && window.__rbHasUnsaved() &&
+            !confirm('You have unsaved edits. Open the saved resume and discard the current edits?')) return;
         try {
             const res = await fetch(`/api/resume-builder?action=get&id=${encodeURIComponent(id)}`, { credentials: 'same-origin' });
             const json = await res.json();
             if (json.success && json.data) {
                 currentResumeId = json.id;
                 populateResumeForm(json.data);
+                if (typeof window.__rbOnSaved === 'function') window.__rbOnSaved();
                 const historyModal = document.getElementById('historyModal');
                 if (historyModal) historyModal.style.display = 'none';
                 showToast('Resume loaded for editing', 'success');
@@ -1416,6 +1512,7 @@ document.addEventListener('DOMContentLoaded', () => {
         e.preventDefault();
         if (confirm('Start a new resume? Any unsaved edits will be cleared.')) {
             currentResumeId = null;
+            if (typeof window.__rbClearDraft === 'function') window.__rbClearDraft();
             document.getElementById('bioDataForm')?.reset();
             window.location.reload();
         }
@@ -1452,76 +1549,143 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // --- DOWNLOAD & AUTO-SAVE ---
+    // --- DRAFT AUTO-SAVE (localStorage) ---
+    // Behaviour: typing saves a draft in this browser (debounced).
+    // Refresh/reopen restores it with a visible "Draft restored" note.
+    // Successful Save, opening a History resume, or New clears the draft,
+    // so a previous candidate's data never resurrects after those actions.
+    const DRAFT_KEY = 'resume-builder-draft-v1';
+    let unsavedEdits = false;
+    let draftTimer = null;
+    const draftStatusEl = document.getElementById('draftStatus');
+    const setDraftStatus = (text) => { if (draftStatusEl) draftStatusEl.textContent = text; };
+    const draftHasContent = (data) => Boolean(
+        data?.personal?.name || data?.personal?.title || data?.personal?.email ||
+        (data?.contacts && data.contacts.length) ||
+        (data?.skills?.items && data.skills.items.length) ||
+        (data?.strengths?.items && data.strengths.items.length) ||
+        (data?.education?.items && data.education.items.length) ||
+        (data?.experience?.items && data.experience.items.length)
+    );
+    const writeDraft = () => {
+        if (window.__rbSuppressDraft) return;
+        try {
+            const data = collectResumeData();
+            if (!draftHasContent(data)) { localStorage.removeItem(DRAFT_KEY); return; }
+            const draft = {
+                savedAt: new Date().toISOString(),
+                currentResumeId,
+                category: document.getElementById('resumeCategory')?.value || 'general',
+                data
+            };
+            try {
+                localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+            } catch (quotaError) {
+                // Photo may exceed storage quota: retry without it.
+                draft.data = { ...data, photo: null };
+                localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+            }
+            setDraftStatus('Draft saved ' + new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }));
+        } catch (e) { /* storage unavailable: draft is best-effort */ }
+    };
+    const scheduleDraft = () => {
+        clearTimeout(draftTimer);
+        draftTimer = setTimeout(writeDraft, 600);
+    };
+    window.__rbMarkUnsaved = () => { unsavedEdits = true; scheduleDraft(); };
+    window.__rbHasUnsaved = () => unsavedEdits;
+    window.__rbClearDraft = () => {
+        unsavedEdits = false;
+        clearTimeout(draftTimer);
+        try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+        setDraftStatus('');
+    };
+    window.__rbOnSaved = () => { window.__rbClearDraft(); setDraftStatus('Saved'); };
+    const onFormEdit = (event) => {
+        if (window.__rbSuppressDraft) return;
+        const target = event.target;
+        if (!target || target.id === 'historySearchInput') return;
+        if (target.closest && target.closest('#rbDesignSettings, #aiSummaryModal, #historyModal')) return;
+        const inForm = target.closest && target.closest('#bioDataForm');
+        if (!inForm && target.id !== 'templateSelector') return;
+        unsavedEdits = true;
+        scheduleDraft();
+    };
+    document.addEventListener('input', onFormEdit);
+    document.addEventListener('change', onFormEdit);
+    // Photo crop applies without a form input event.
+    const prevPhotoEl = document.getElementById('prev-photo');
+    if (prevPhotoEl) {
+        new MutationObserver(() => { if (!window.__rbSuppressDraft) window.__rbMarkUnsaved(); })
+            .observe(prevPhotoEl, { attributes: true, attributeFilter: ['src'] });
+    }
+    window.addEventListener('beforeunload', (event) => {
+        if (!unsavedEdits) return;
+        writeDraft();
+        event.preventDefault();
+        event.returnValue = '';
+    });
+    // Restore draft on load.
+    try {
+        const rawDraft = localStorage.getItem(DRAFT_KEY);
+        if (rawDraft) {
+            const draft = JSON.parse(rawDraft);
+            if (draft && draft.data && draftHasContent(draft.data)) {
+                const categorySelect = document.getElementById('resumeCategory');
+                if (categorySelect && draft.category) categorySelect.value = draft.category;
+                currentResumeId = draft.currentResumeId || null;
+                populateResumeForm(draft.data);
+                unsavedEdits = true;
+                const when = draft.savedAt ? new Date(draft.savedAt).toLocaleString('en-IN') : '';
+                setDraftStatus('Draft restored' + (when ? ' (' + when + ')' : ''));
+                showToast('Draft restored. Click New to start fresh, or Save to keep it.', 'success');
+            } else {
+                localStorage.removeItem(DRAFT_KEY);
+            }
+        }
+    } catch (e) { /* corrupted draft: ignore */ }
+
+    // --- DOWNLOAD PDF (validate -> auto-save -> print-to-PDF) ---
+    // Honest behaviour: this opens the browser print dialog with the
+    // document title set to "<Candidate>_Resume", so "Save as PDF" in the
+    // dialog produces a candidate-named PDF file. It is not a server-
+    // generated PDF.
     const downloadBtn = document.getElementById('downloadPdfBtn');
     if (downloadBtn) {
         downloadBtn.addEventListener('click', async (e) => {
             e.preventDefault();
-
             const emailInput = document.querySelector('input[data-preview="prev-email"]');
-            let hasError = false;
-            if (emailInput && emailInput.value.trim() && !validateEmailField(emailInput)) hasError = true;
-
+            let firstInvalid = null;
+            if (emailInput && emailInput.value.trim() && !validateEmailField(emailInput)) firstInvalid = emailInput;
             document.querySelectorAll('#contactList .contact-num').forEach(input => {
-                if (input.value.trim() && !validateIndianMobile(input)) hasError = true;
+                if (input.value.trim() && !validateInternationalMobile(input) && !firstInvalid) firstInvalid = input;
             });
-
-            if (hasError) {
+            if (firstInvalid) {
                 showToast('Please fix the highlighted mobile number / email errors', 'error');
+                firstInvalid.focus();
                 return;
             }
-
             downloadBtn.classList.add('loading');
             downloadBtn.disabled = true;
-
             try {
-                // Auto-save before generating PDF
-                await saveResume(true);
-
-                const payload = collectResumeData();
-
-                const res = await fetch(PDF_ENDPOINT, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-Token': typeof CSRF_TOKEN !== 'undefined' ? CSRF_TOKEN : ''
-                    },
-                    body: JSON.stringify(payload)
-                });
-
-                if (!res.ok) {
-                    let message = 'PDF generation failed';
-                    try {
-                        const errData = await res.json();
-                        message = errData.message || message;
-                    } catch (e) { }
-                    showToast(message, 'error');
+                const saved = await saveResume(true);
+                if (!saved && !confirm('The resume could not be saved to the centre database. Continue to PDF anyway?')) {
                     return;
                 }
-
-                const blob = await res.blob();
-                const url = window.URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                
-                // Dynamically name the file based on the candidate's name
-                let fileName = 'Professional_Resume.pdf';
+                const payload = collectResumeData();
+                let fileBase = 'Professional_Resume';
                 if (payload.personal && payload.personal.name) {
-                    // Sanitize the name (replace spaces and special chars with underscores)
-                    const cleanName = payload.personal.name.trim().replace(/[^a-zA-Z0-9]/g, '_').replace(/_+/g, '_');
-                    if (cleanName) {
-                        fileName = `${cleanName}_Resume.pdf`;
-                    }
+                    const cleanName = payload.personal.name.trim()
+                        .replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+                    if (cleanName) fileBase = cleanName + '_Resume';
                 }
-                
-                a.download = fileName;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                window.URL.revokeObjectURL(url);
-                showToast('Resume saved and PDF downloaded successfully', 'success');
-            } catch (err) {
-                showToast('Network error while generating PDF', 'error');
+                const originalTitle = document.title;
+                document.title = fileBase;
+                const restoreTitle = () => { document.title = originalTitle; };
+                window.addEventListener('afterprint', restoreTitle, { once: true });
+                showToast('Choose "Save as PDF" — file name: ' + fileBase + '.pdf', 'success');
+                window.print();
+                setTimeout(restoreTitle, 1000);
             } finally {
                 downloadBtn.classList.remove('loading');
                 downloadBtn.disabled = false;
