@@ -24,7 +24,7 @@
     #rbZoomBar button.active{background:#2563eb;color:#fff}
     #rbPageWarn{color:#b45309;font-weight:700;display:none}
     .preview-panel-wrap{position:relative;flex:1;display:flex;min-width:0}
-    #rbCompleteness{margin:.5rem 0;padding:.6rem .8rem;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;font-size:.8rem;color:#1e3a8a}
+    #rbCompleteness{margin:.5rem 0;width:100%;box-sizing:border-box;padding:.6rem .8rem;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;font-size:.8rem;color:#1e3a8a}
     #rbCompletenessBar{height:8px;background:#dbeafe;border-radius:999px;overflow:hidden;margin:.35rem 0}
     #rbCompletenessFill{height:100%;background:linear-gradient(90deg,#2563eb,#0ea5e9);border-radius:999px;transition:width .4s ease}
     .rb-thumb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px}
@@ -42,6 +42,7 @@
     .rb-move-btns button{border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;border-radius:6px;width:24px;height:24px;cursor:pointer;font-size:.75rem;line-height:1}
     #rbUndoBar{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:4000;background:#1e293b;color:#fff;border-radius:12px;padding:.7rem 1rem;display:none;gap:.8rem;align-items:center;box-shadow:0 14px 34px rgba(0,0,0,.3);font-size:.85rem}
     #rbUndoBar button{background:#2563eb;color:#fff;border:none;border-radius:8px;padding:.35rem .8rem;cursor:pointer;font-weight:700}
+    .template-1 .sidebar-section h4,.template-7 .sidebar-section h4,.template-8 .sidebar-section h4,.template-9 .sidebar-section h4,.template-10 .sidebar-section h4,.template-12 .sidebar-section h4{color:#fff!important;border-color:rgba(255,255,255,.4)!important}
     @media print{#rbZoomBar,#rbUndoBar,#rbCompleteness{display:none!important}}
   `;
   document.head.appendChild(style);
