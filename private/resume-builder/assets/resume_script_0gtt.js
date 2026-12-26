@@ -488,7 +488,67 @@ const generatedContent = {
         hobbies: ['Reading, Technical learning, Travelling', 'Safety awareness, Sports, Photography', 'Research, Volunteering, Fitness'],
         strengths: ['Safety-conscious, Quality-focused, Problem solving, Discipline', 'Attention to detail, Technical aptitude, Team collaboration, Reliability', 'Inspection mindset, Documentation, Patience, Continuous learning'],
         skills: ['QA/QC Mechanical, Ultrasonic Testing, Radiographic Testing', 'Magnetic Particle Testing, Welding Inspection, HSE Management', 'Visual Inspection, Documentation, Safety Standards, Quality Control']
-    }
+    },
+    gulf: {
+        summary: ['Hardworking and adaptable professional seeking employment in the Gulf region, with strong customer service, teamwork and communication skills. Ready to relocate and join immediately.'],
+        hobbies: ['Reading, Travelling, Sports'],
+        strengths: ['Hardworking, Adaptable, Physically fit, Quick learner'],
+        skills: ['Customer Service, Communication, Teamwork, Time Management, Basic Computer, Cash Handling']
+    },
+    driver: {
+        summary: ['Responsible and experienced driver with a clean driving record, good route knowledge and a strong commitment to passenger and vehicle safety.'],
+        hobbies: ['Travelling, Music, Sports'],
+        strengths: ['Punctual, Responsible, Calm under pressure, Alert'],
+        skills: ['Safe Driving, Route Knowledge, Vehicle Maintenance, Navigation Apps, Customer Service, Time Management']
+    },
+    technician: {
+        summary: ['Skilled technician experienced in installation, maintenance and repair work, following safety standards and delivering quality workmanship on time.'],
+        hobbies: ['Repair work, Reading, Sports'],
+        strengths: ['Problem solver, Safety-conscious, Hardworking, Detail-oriented'],
+        skills: ['Electrical Wiring, Plumbing, Maintenance, Fault Finding, Power Tools, Safety Procedures']
+    },
+    nurse: {
+        summary: ['Compassionate nursing professional dedicated to quality patient care, accurate documentation and supporting doctors and families with empathy.'],
+        hobbies: ['Reading, Community Service, Music'],
+        strengths: ['Compassionate, Patient, Responsible, Calm under pressure'],
+        skills: ['Patient Care, Vital Monitoring, Medication Administration, Wound Care, Medical Records, Infection Control']
+    },
+    it: {
+        summary: ['Detail-oriented computer operator skilled in data entry, office software and accurate documentation, seeking to support efficient office operations.'],
+        hobbies: ['Reading, Technology, Music'],
+        strengths: ['Accuracy, Quick learner, Organized, Time management'],
+        skills: ['MS Office, Excel, Data Entry, Typing, Internet & Email, Documentation']
+    },
+    hotel: {
+        summary: ['Energetic hospitality professional experienced in food preparation, kitchen hygiene and guest service in fast-paced environments.'],
+        hobbies: ['Cooking, Music, Travelling'],
+        strengths: ['Hardworking, Hygienic, Team player, Adaptable'],
+        skills: ['Food Preparation, Kitchen Hygiene, Customer Service, Teamwork, Stock Handling, Time Management']
+    },
+    security: {
+        summary: ['Alert and disciplined security professional experienced in access control, patrolling and incident reporting, committed to protecting people and property.'],
+        hobbies: ['Fitness, Sports, Reading'],
+        strengths: ['Alert, Disciplined, Physically fit, Honest'],
+        skills: ['Access Control, Patrolling, CCTV Monitoring, Incident Reporting, First Aid, Communication']
+    },
+    fresher: {
+        summary: ['Motivated fresher eager to start a professional career, with strong learning ability, communication skills and a positive attitude towards teamwork.'],
+        hobbies: ['Reading, Music, Sports'],
+        strengths: ['Quick learner, Hardworking, Positive attitude, Adaptable'],
+        skills: ['Communication, Computer Basics, Teamwork, Quick Learning, Time Management']
+    },
+    psc: {
+        summary: ['Dedicated and disciplined candidate preparing for government service, with strong academic background, computer knowledge and commitment to public service.'],
+        hobbies: ['Reading, Current Affairs, Writing'],
+        strengths: ['Disciplined, Honest, Hardworking, Detail-oriented'],
+        skills: ['Computer Knowledge, Typing, Documentation, Communication, General Knowledge']
+    },
+    tailoring: {
+        summary: ['Creative and skilled professional experienced in tailoring/beauty services, customer consultation and delivering neat, quality finishing on time.'],
+        hobbies: ['Craft Work, Drawing, Music'],
+        strengths: ['Creative, Patient, Detail-oriented, Customer-focused'],
+        skills: ['Stitching, Cutting, Measurements, Beauty Treatments, Customer Service, Design Sense']
+    },
 };
 
 window.generateResumeContent = function(type) {
@@ -558,7 +618,17 @@ window.fillResumeLanguages = function() {
         sales: [['English', '5'], ['Hindi', '3'], ['Malayalam', '5']],
         medical: [['English', '5'], ['Malayalam', '5']],
         accountant: [['English', '5'], ['Malayalam', '5'], ['Arabic', '3']],
-        mechanical: [['English', '5'], ['Malayalam', '5'], ['Hindi', '3'], ['Tamil', '3']]
+        mechanical: [['English', '5'], ['Malayalam', '5'], ['Hindi', '3'], ['Tamil', '3']],
+        gulf: [["English", "4"], ["Malayalam", "5"], ["Hindi", "3"], ["Arabic", "2"]],
+        driver: [["English", "3"], ["Malayalam", "5"], ["Hindi", "3"], ["Arabic", "2"]],
+        technician: [["English", "3"], ["Malayalam", "5"], ["Hindi", "3"]],
+        nurse: [["English", "4"], ["Malayalam", "5"], ["Hindi", "3"], ["Arabic", "2"]],
+        it: [["English", "4"], ["Malayalam", "5"], ["Hindi", "3"]],
+        hotel: [["English", "3"], ["Malayalam", "5"], ["Hindi", "3"], ["Arabic", "2"]],
+        security: [["English", "3"], ["Malayalam", "5"], ["Hindi", "3"]],
+        fresher: [["English", "4"], ["Malayalam", "5"], ["Hindi", "3"]],
+        psc: [["English", "4"], ["Malayalam", "5"], ["Hindi", "3"]],
+        tailoring: [["English", "3"], ["Malayalam", "5"]],
     }[category] || [];
     const list = document.getElementById('languagesList');
     if (!list || !languages.length) return;
@@ -631,7 +701,57 @@ const categoryDetailPresets = {
         ],
         experience: [{ title: 'QA/QC Mechanical / NDT Professional', company: '', date: '', desc: 'Performed inspection and testing activities while following safety and quality standards.' }],
         projects: [{ name: 'Industrial Safety Training', tech: 'Fire Safety', desc: 'Gained exposure to emergency response protocols and fire safety equipment handling.' }]
-    }
+    },
+    gulf: {
+        education: [{ degree: 'SSLC', school: '', date: '' }, { degree: 'Plus Two (Higher Secondary)', school: '', date: '' }],
+        experience: [{ title: 'Sales / Service Assistant', company: '', date: '', desc: 'Assisted customers, maintained stock and displays, and supported daily operations.' }],
+        projects: []
+    },
+    driver: {
+        education: [{ degree: 'SSLC', school: '', date: '' }],
+        experience: [{ title: 'Driver', company: '', date: '', desc: 'Drove passengers/goods safely, maintained vehicle cleanliness and followed schedules.' }],
+        projects: []
+    },
+    technician: {
+        education: [{ degree: 'SSLC', school: '', date: '' }, { degree: 'ITI / Technical Diploma', school: '', date: '' }],
+        experience: [{ title: 'Technician', company: '', date: '', desc: 'Installed and maintained electrical/plumbing systems and resolved customer complaints.' }],
+        projects: []
+    },
+    nurse: {
+        education: [{ degree: 'Plus Two (Science)', school: '', date: '' }, { degree: 'GNM / BSc Nursing', school: '', date: '' }],
+        experience: [{ title: 'Staff Nurse / Caregiver', company: '', date: '', desc: 'Provided patient care, monitored vitals and assisted in daily clinical procedures.' }],
+        projects: []
+    },
+    it: {
+        education: [{ degree: 'Plus Two (Higher Secondary)', school: '', date: '' }, { degree: 'Diploma in Computer Applications', school: '', date: '' }],
+        experience: [{ title: 'Computer / Data Entry Operator', company: '', date: '', desc: 'Entered and verified data accurately and prepared office documents and reports.' }],
+        projects: []
+    },
+    hotel: {
+        education: [{ degree: 'SSLC', school: '', date: '' }, { degree: 'Hotel Management / Food Production Course', school: '', date: '' }],
+        experience: [{ title: 'Cook / Hotel Staff', company: '', date: '', desc: 'Prepared food items, maintained kitchen hygiene and served guests courteously.' }],
+        projects: []
+    },
+    security: {
+        education: [{ degree: 'SSLC', school: '', date: '' }],
+        experience: [{ title: 'Security Guard', company: '', date: '', desc: 'Controlled entry/exit, patrolled premises and reported incidents promptly.' }],
+        projects: []
+    },
+    fresher: {
+        education: [{ degree: 'SSLC', school: '', date: '' }, { degree: 'Plus Two (Higher Secondary)', school: '', date: '' }],
+        experience: [],
+        projects: []
+    },
+    psc: {
+        education: [{ degree: 'SSLC', school: '', date: '' }, { degree: 'Plus Two (Higher Secondary)', school: '', date: '' }, { degree: 'Degree', school: '', date: '' }],
+        experience: [],
+        projects: []
+    },
+    tailoring: {
+        education: [{ degree: 'SSLC', school: '', date: '' }, { degree: 'Tailoring / Beautician Course', school: '', date: '' }],
+        experience: [{ title: 'Tailor / Beautician', company: '', date: '', desc: 'Served customers, took measurements/consultations and completed work with quality finishing.' }],
+        projects: []
+    },
 };
 
 function sectionHasData(listId) {
@@ -697,7 +817,67 @@ window.applyResumeCategory = function() {
             summary: 'Certified NDT professional with a strong foundation in material testing and inspection techniques, committed to precision, safety and continuous learning.',
             skills: 'QA/QC Mechanical, Ultrasonic Testing, Radiographic Testing, Magnetic Particle Testing, Welding Inspection, HSE Management',
             hobbies: 'Reading'
-        }
+        },
+        gulf: {
+            title: 'Sales / Service Professional',
+            summary: 'Hardworking and adaptable professional seeking employment in the Gulf region, with strong customer service, teamwork and communication skills. Ready to relocate and join immediately.',
+            skills: 'Customer Service, Communication, Teamwork, Time Management, Basic Computer, Cash Handling',
+            hobbies: 'Reading, Travelling, Sports'
+        },
+        driver: {
+            title: 'Professional Driver',
+            summary: 'Responsible and experienced driver with a clean driving record, good route knowledge and a strong commitment to passenger and vehicle safety.',
+            skills: 'Safe Driving, Route Knowledge, Vehicle Maintenance, Navigation Apps, Customer Service, Time Management',
+            hobbies: 'Travelling, Music, Sports'
+        },
+        technician: {
+            title: 'Electrician / Technician',
+            summary: 'Skilled technician experienced in installation, maintenance and repair work, following safety standards and delivering quality workmanship on time.',
+            skills: 'Electrical Wiring, Plumbing, Maintenance, Fault Finding, Power Tools, Safety Procedures',
+            hobbies: 'Repair work, Reading, Sports'
+        },
+        nurse: {
+            title: 'Staff Nurse / Caregiver',
+            summary: 'Compassionate nursing professional dedicated to quality patient care, accurate documentation and supporting doctors and families with empathy.',
+            skills: 'Patient Care, Vital Monitoring, Medication Administration, Wound Care, Medical Records, Infection Control',
+            hobbies: 'Reading, Community Service, Music'
+        },
+        it: {
+            title: 'Computer Operator / Data Entry Operator',
+            summary: 'Detail-oriented computer operator skilled in data entry, office software and accurate documentation, seeking to support efficient office operations.',
+            skills: 'MS Office, Excel, Data Entry, Typing, Internet & Email, Documentation',
+            hobbies: 'Reading, Technology, Music'
+        },
+        hotel: {
+            title: 'Cook / Hotel Staff',
+            summary: 'Energetic hospitality professional experienced in food preparation, kitchen hygiene and guest service in fast-paced environments.',
+            skills: 'Food Preparation, Kitchen Hygiene, Customer Service, Teamwork, Stock Handling, Time Management',
+            hobbies: 'Cooking, Music, Travelling'
+        },
+        security: {
+            title: 'Security Guard',
+            summary: 'Alert and disciplined security professional experienced in access control, patrolling and incident reporting, committed to protecting people and property.',
+            skills: 'Access Control, Patrolling, CCTV Monitoring, Incident Reporting, First Aid, Communication',
+            hobbies: 'Fitness, Sports, Reading'
+        },
+        fresher: {
+            title: 'Fresher',
+            summary: 'Motivated fresher eager to start a professional career, with strong learning ability, communication skills and a positive attitude towards teamwork.',
+            skills: 'Communication, Computer Basics, Teamwork, Quick Learning, Time Management',
+            hobbies: 'Reading, Music, Sports'
+        },
+        psc: {
+            title: 'Government Job Aspirant',
+            summary: 'Dedicated and disciplined candidate preparing for government service, with strong academic background, computer knowledge and commitment to public service.',
+            skills: 'Computer Knowledge, Typing, Documentation, Communication, General Knowledge',
+            hobbies: 'Reading, Current Affairs, Writing'
+        },
+        tailoring: {
+            title: 'Tailor / Beautician',
+            summary: 'Creative and skilled professional experienced in tailoring/beauty services, customer consultation and delivering neat, quality finishing on time.',
+            skills: 'Stitching, Cutting, Measurements, Beauty Treatments, Customer Service, Design Sense',
+            hobbies: 'Craft Work, Drawing, Music'
+        },
     }[category];
     if (!presets) return;
     const strengthsByCategory = {
@@ -706,7 +886,17 @@ window.applyResumeCategory = function() {
         sales: 'Customer-focused, Persuasive communication, Target-oriented, Confident',
         medical: 'Patient care, Attention to detail, Calm under pressure, Responsible',
         accountant: 'Numerical accuracy, Integrity, Time management, Analytical thinking',
-        mechanical: 'Safety-conscious, Quality-focused, Problem solving, Discipline'
+        mechanical: 'Safety-conscious, Quality-focused, Problem solving, Discipline',
+        gulf: 'Hardworking, Adaptable, Physically fit, Quick learner',
+        driver: 'Punctual, Responsible, Calm under pressure, Alert',
+        technician: 'Problem solver, Safety-conscious, Hardworking, Detail-oriented',
+        nurse: 'Compassionate, Patient, Responsible, Calm under pressure',
+        it: 'Accuracy, Quick learner, Organized, Time management',
+        hotel: 'Hardworking, Hygienic, Team player, Adaptable',
+        security: 'Alert, Disciplined, Physically fit, Honest',
+        fresher: 'Quick learner, Hardworking, Positive attitude, Adaptable',
+        psc: 'Disciplined, Honest, Hardworking, Detail-oriented',
+        tailoring: 'Creative, Patient, Detail-oriented, Customer-focused',
     };
     const fieldValue = (selector) => document.querySelector(selector)?.value.trim() || '';
     const hasLanguages = Array.from(document.querySelectorAll('#languagesList .lang-name')).some(field => field.value.trim() !== '');
