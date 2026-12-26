@@ -879,8 +879,10 @@ body {
 }
 .dashboard-depth::before { width: 280px; height: 280px; right: 9%; top: -90px; background: rgba(34,211,238,.12); }
 .dashboard-depth::after { width: 240px; height: 240px; left: 34%; bottom: -100px; background: rgba(99,102,241,.1); animation-delay: -4s; }
+/* No position here: the sidebar is fixed off-canvas on narrow screens and
+   relative on desktop (layout classes). Forcing relative broke narrow
+   windows by pushing the page content off-screen. */
 .dashboard-sidebar-shell {
-  position: relative;
   isolation: isolate;
 }
 .dashboard-sidebar-shell::before {

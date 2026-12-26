@@ -39,7 +39,21 @@ import {
   ClipboardCheck,
   ScrollText,
   ArrowLeft,
+  GraduationCap,
+  Camera,
+  Calculator,
+  Banknote,
+  ContactRound,
+  Languages,
+  FileType2,
+  RefreshCcw,
+  ScanText,
+  FileUser,
+  BadgeCheck,
+  LayoutGrid,
+  Globe,
 } from "lucide-react";
+import styles from "./dashboard-home.module.css";
 
 interface WalletItem {
   id: string;
@@ -1146,6 +1160,49 @@ function StatusGazetteTool() {
 }
 
 
+/* Distinct 3D icon per Quick Launch tool (previously every card showed the
+   same file icon). Falls back to FileText for staff-added external links. */
+function toolIconFor(tool: QuickLinkItem) {
+  const url = String(tool.url || "");
+  const name = tool.name.toLowerCase();
+  if (url === "sslc-modal" || name.includes("sslc")) return GraduationCap;
+  if (url === "photo-studio-modal" || name.includes("photo")) return Camera;
+  if (url === "calculator-modal" || name.includes("calculator")) return Calculator;
+  if (url === "cash-counter-modal" || name.includes("cash")) return Banknote;
+  if (url === "passport-size-modal" || name.includes("passport")) return ContactRound;
+  if (url === "translator-modal" || name.includes("translator")) return Languages;
+  if (url === "pdf-toolkit-modal" || name.includes("pdf")) return FileType2;
+  if (url === "converter-modal" || name.includes("converter")) return RefreshCcw;
+  if (url === "image-to-text-modal" || name.includes("image")) return ScanText;
+  if (url === "resume-builder-modal" || name.includes("resume")) return FileUser;
+  if (url === "income-affidavit-modal" || name.includes("affidavit")) return ScrollText;
+  if (url === "aadhaar-gazette-modal" || name.includes("gazette")) return Megaphone;
+  if (url === "service-document-generator-modal" || name.includes("document generator")) return FileText;
+  if (url === "aadhaar-name-check-modal" || name.includes("aadhaar")) return BadgeCheck;
+  if (url === "status-center" || name === "status") return ClipboardCheck;
+  return Globe;
+}
+
+/* Mouse-follow 3D tilt for tool cards: writes rotation + light position
+   into CSS variables consumed by dashboard-home.module.css. */
+function handleToolTilt(event: React.MouseEvent<HTMLAnchorElement>) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const el = event.currentTarget;
+  const rect = el.getBoundingClientRect();
+  const px = (event.clientX - rect.left) / rect.width;
+  const py = (event.clientY - rect.top) / rect.height;
+  el.style.setProperty("--ry", `${((px - 0.5) * 13).toFixed(2)}deg`);
+  el.style.setProperty("--rx", `${((0.5 - py) * 11).toFixed(2)}deg`);
+  el.style.setProperty("--mx", `${(px * 100).toFixed(1)}%`);
+  el.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
+}
+
+function resetToolTilt(event: React.MouseEvent<HTMLAnchorElement>) {
+  const el = event.currentTarget;
+  el.style.setProperty("--rx", "0deg");
+  el.style.setProperty("--ry", "0deg");
+}
+
 export default function DashboardPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [currentUser, setCurrentUser] = useState({
@@ -2032,7 +2089,7 @@ setServiceDirectory(filteredWithUrls);
   );
 
   return (
-    <div className="relative min-h-full overflow-x-hidden bg-transparent p-2 sm:p-3 lg:p-4 xl:p-5">
+    <div className={`${styles.root} relative min-h-full overflow-x-hidden bg-transparent p-2 sm:p-3 lg:p-4 xl:p-5`}>
       <div className="smart-akshaya-tool-layer contents">
         {showCashCounterModal && <CashCounterTool onClose={() => setShowCashCounterModal(false)} />}
         {showSslcModal && <SSLCCalculatorTool onClose={() => setShowSslcModal(false)} />}
@@ -2221,15 +2278,21 @@ setServiceDirectory(filteredWithUrls);
       )}
 
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-        <div className="absolute -left-24 -top-24 h-80 w-80 rounded-full bg-blue-500/10 blur-3xl" />
-        <div className="absolute right-0 top-1/4 h-96 w-96 rounded-full bg-violet-500/10 blur-3xl" />
-        <div className="absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-emerald-400/10 blur-3xl" />
+        <div className={`${styles.orb} absolute -left-24 -top-24 h-80 w-80 rounded-full bg-blue-500/15 blur-3xl`} />
+        <div className={`${styles.orb} ${styles.orbTwo} absolute right-0 top-1/4 h-96 w-96 rounded-full bg-violet-500/15 blur-3xl`} />
+        <div className={`${styles.orb} ${styles.orbThree} absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-cyan-400/15 blur-3xl`} />
       </div>
 
       <div className="dashboard-page-frame relative z-[100] isolate mx-auto w-full max-w-[1600px] space-y-2.5 pb-5">
-        <div className="dashboard-topbar relative flex items-center justify-between rounded-2xl border border-white/70 bg-white/80 px-4 py-2 shadow-[0_12px_40px_rgba(15,23,42,0.08)] backdrop-blur-xl mb-0">
-          <div>
-            <h2 className="text-lg font-bold text-slate-800">Dashboard</h2>
+        <div className={`${styles.topbar} ${styles.rise} dashboard-topbar relative flex items-center justify-between px-4 py-2 mb-0`}>
+          <div className="flex items-center gap-3">
+            <span className={styles.brandChip} aria-hidden="true">
+              <img src="/akshaya-pookiparamb-logo-violet.svg" alt="" />
+            </span>
+            <div>
+              <h2 className={`${styles.gradientTitle} text-lg font-black leading-tight`}>Dashboard</h2>
+              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">AKSHAYA POOKIPARAMB</p>
+            </div>
           </div>
 
           <div className="dashboard-topbar-actions flex items-center gap-2" style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, position: "relative", zIndex: 50, visibility: "visible", opacity: 1 }}>
@@ -2314,10 +2377,14 @@ setServiceDirectory(filteredWithUrls);
           </div>
         </div>
 
-        <div className="dashboard-welcome relative overflow-hidden rounded-[24px] border border-white/20 bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 px-5 py-4 text-white shadow-[0_20px_55px_rgba(37,99,235,0.20)] sm:px-6 sm:py-5">
+        <div className={`${styles.welcome} ${styles.rise} dashboard-welcome relative overflow-hidden border border-white/20 px-5 py-4 text-white sm:px-6 sm:py-5`} style={{ "--delay": "70ms" } as React.CSSProperties}>
+          <span className={styles.heroRing} aria-hidden="true" />
+          <span className={`${styles.heroOrb} ${styles.heroOrbA}`} aria-hidden="true" />
+          <span className={`${styles.heroOrb} ${styles.heroOrbB}`} aria-hidden="true" />
+          <span className={`${styles.heroOrb} ${styles.heroOrbC}`} aria-hidden="true" />
           <div className="relative z-10 pr-2 sm:pr-52">
             <p className="mb-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-blue-200">{todayDate}</p>
-            <h3 className="text-xl font-black tracking-tight sm:text-2xl">Welcome back, {currentUser.username}!</h3>
+            <h3 className={`${styles.welcomeTitle} text-xl font-black tracking-tight sm:text-2xl`}>Welcome back, {currentUser.username}!</h3>
           </div>
           <div className="absolute bottom-3 right-4 hidden min-w-[150px] rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-right backdrop-blur-xl sm:block">
             <p className="text-[10px] opacity-80 uppercase font-semibold">Logged in as</p>
@@ -2326,56 +2393,59 @@ setServiceDirectory(filteredWithUrls);
         </div>
 
         <div className="dashboard-stat-grid grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="group flex h-[78px] items-center justify-between gap-2 rounded-2xl border border-white/80 bg-white/85 p-3 shadow-[0_10px_35px_rgba(15,23,42,0.07)] backdrop-blur-xl transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(15,23,42,0.11)]">
+          <div className={`${styles.statCard} ${styles.rise} group flex h-[78px] items-center justify-between gap-2 p-3`} style={{ "--delay": "140ms" } as React.CSSProperties}>
             <div>
-              <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">Today's Entries</p>
+              <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">Today's Entries</p>
               <p className="mt-0.5 text-lg font-bold leading-none">{todayEntriesCount}</p>
             </div>
-            <div className="rounded-xl bg-emerald-50 p-2 text-emerald-600 shadow-sm transition-transform duration-200 group-hover:scale-105">
+            <div className={`${styles.statIcon} bg-emerald-50 p-2 text-emerald-600`}>
               <FileText size={19} />
             </div>
           </div>
 
-          <div className="group flex h-[78px] items-center justify-between gap-2 rounded-2xl border border-white/80 bg-white/85 p-3 shadow-[0_10px_35px_rgba(15,23,42,0.07)] backdrop-blur-xl transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(15,23,42,0.11)]">
+          <div className={`${styles.statCard} ${styles.rise} group flex h-[78px] items-center justify-between gap-2 p-3`} style={{ "--delay": "210ms" } as React.CSSProperties}>
             <div>
-              <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">Completed Today</p>
+              <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">Completed Today</p>
               <p className="mt-0.5 text-lg font-bold leading-none">{completedTodayCount}</p>
             </div>
-            <div className="rounded-xl bg-blue-50 p-2 text-blue-600 shadow-sm transition-transform duration-200 group-hover:scale-105">
+            <div className={`${styles.statIcon} bg-blue-50 p-2 text-blue-600`}>
               <Wallet size={22} />
             </div>
           </div>
 
-          <div className="group flex h-[78px] items-center justify-between gap-2 rounded-2xl border border-white/80 bg-white/85 p-3 shadow-[0_10px_35px_rgba(15,23,42,0.07)] backdrop-blur-xl transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(15,23,42,0.11)]">
+          <div className={`${styles.statCard} ${styles.rise} group flex h-[78px] items-center justify-between gap-2 p-3`} style={{ "--delay": "280ms" } as React.CSSProperties}>
             <div>
-              <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">Total Cash Collection</p>
+              <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">Total Cash Collection</p>
               <p className="mt-0.5 text-lg font-bold leading-none">₹{totalCashCollection.toFixed(2)}</p>
             </div>
-            <div className="rounded-xl bg-rose-50 p-2 text-rose-600 shadow-sm transition-transform duration-200 group-hover:scale-105">
+            <div className={`${styles.statIcon} bg-rose-50 p-2 text-rose-600`}>
               <DollarSign size={22} />
             </div>
           </div>
 
-          <div
+          <button
+            type="button"
+            aria-expanded={showWalletDetails}
             onClick={() => setShowWalletDetails(!showWalletDetails)}
-            className="group flex h-[78px] cursor-pointer items-center justify-between gap-2 rounded-2xl border border-white/80 bg-white/85 p-3 shadow-[0_10px_35px_rgba(15,23,42,0.07)] backdrop-blur-xl transition-all duration-200 hover:-translate-y-1 hover:border-fuchsia-300/60 hover:shadow-[0_18px_45px_rgba(15,23,42,0.11)]"
+            className={`${styles.statCard} ${styles.rise} group flex h-[78px] w-full cursor-pointer items-center justify-between gap-2 p-3 text-left`}
+            style={{ "--delay": "350ms" } as React.CSSProperties}
           >
             <div>
-              <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400 flex items-center gap-1">
+              <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500 flex items-center gap-1">
                 Net Wallet Balance {showWalletDetails ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
               </p>
               <p className={`mt-0.5 text-lg font-bold leading-none ${netWalletBalance < 0 ? "text-rose-600" : "text-emerald-600"}`}>
                 ₹{netWalletBalance.toFixed(2)}
               </p>
             </div>
-            <div className="rounded-xl bg-fuchsia-50 p-2 text-fuchsia-600 shadow-sm transition-transform duration-200 group-hover:scale-105">
+            <div className={`${styles.statIcon} bg-fuchsia-50 p-2 text-fuchsia-600`}>
               <Wallet size={22} />
             </div>
-          </div>
+          </button>
         </div>
 
         {showWalletDetails && (
-          <div className="rounded-3xl border border-white/80 bg-white/65 p-5 shadow-sm backdrop-blur-xl animate-in fade-in slide-in-from-top-2">
+          <div className={`${styles.panel} ${styles.rise} p-5`}>
             <h4 className="font-bold text-slate-800 text-sm mb-4 flex items-center gap-2">
               <Wallet size={16} className="text-fuchsia-600" /> Individual Wallet Balances
             </h4>
@@ -2392,19 +2462,22 @@ setServiceDirectory(filteredWithUrls);
           </div>
         )}
 
-        <div className="dashboard-quick-launch rounded-3xl border border-white/80 bg-white/85 p-4 shadow-[0_12px_40px_rgba(15,23,42,0.07)] backdrop-blur-xl">
+        <div className={`${styles.panel} ${styles.rise} dashboard-quick-launch p-4 sm:p-5`} style={{ "--delay": "420ms" } as React.CSSProperties}>
           <div className="flex items-center justify-between mb-2.5">
-            <div>
-              <h4 className="font-bold text-slate-800">Quick Launch Tools</h4>
+            <div className="flex items-center gap-3">
+              <span className={styles.panelIcon} aria-hidden="true"><LayoutGrid size={20} /></span>
+              <div>
+              <h4 className="font-bold text-slate-800 dark:text-white">Quick Launch Tools</h4>
               <p className="text-xs text-slate-400">
                 {isCustomizing ? "Drag and drop cards using your mouse to rearrange" : "Frequently used utilities"}
               </p>
+              </div>
             </div>
             <div className="flex items-center gap-2">
               {!isCustomizing ? (
                 <button
                   onClick={() => setIsCustomizing(true)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
+                  className={`${styles.actionButton} flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/20`}
                 >
                   <Settings size={14} />
                   Customize Layout
@@ -2412,7 +2485,7 @@ setServiceDirectory(filteredWithUrls);
               ) : (
                 <button
                   onClick={handleSaveLayout}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-md transition"
+                  className={`${styles.actionButton} flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-md`}
                 >
                   <Save size={14} />
                   Save Layout
@@ -2421,7 +2494,7 @@ setServiceDirectory(filteredWithUrls);
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          <div className={`${styles.toolGrid} grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5`}>
             {quickLinks.map((tool, index) => {
               // Only built-in dashboard tools may be routed to local modals.
               // User-added Quick Hub links should always follow their URL.
@@ -2451,7 +2524,8 @@ setServiceDirectory(filteredWithUrls);
                   onDragEnter={() => (draggedOverItemIndex.current = index)}
                   onDragEnd={handleDragSort}
                   onDragOver={(e) => e.preventDefault()}
-                  className={`relative flex flex-col transition-transform ${isCustomizing ? "cursor-grab active:cursor-grabbing" : ""}`}
+                  className={`${styles.toolWrap} relative flex flex-col ${isCustomizing ? "cursor-grab active:cursor-grabbing" : ""}`}
+                  style={{ "--delay": `${480 + index * 55}ms` } as React.CSSProperties}
                 >
                   <a
                     href={
@@ -2528,22 +2602,26 @@ setServiceDirectory(filteredWithUrls);
                     }}
                     target={tool.isInternal ? "_self" : "_blank"}
                     rel="noopener noreferrer"
-                    className={`dashboard-tool-card flex h-24 flex-col justify-between p-3 bg-gradient-to-br ${
+                    onMouseMove={isCustomizing ? undefined : handleToolTilt}
+                    onMouseLeave={resetToolTilt}
+                    className={`${styles.toolCard} flex h-28 flex-col justify-between p-3.5 bg-gradient-to-br ${
                       tool.bgColor || "from-indigo-500 to-violet-600"
-                    } text-white rounded-2xl shadow-[0_12px_30px_rgba(15,23,42,0.14)] hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(15,23,42,0.18)] transition-all duration-200 ${
+                    } text-white ${
                       isCustomizing ? "ring-2 ring-blue-400 ring-offset-2 opacity-95" : ""
                     }`}
                   >
-                    <div className="flex justify-between items-start">
-                      <FileText size={19} />
+                    <div className="relative z-10 flex justify-between items-start">
+                      <span className={styles.iconChip} aria-hidden="true">
+                        {React.createElement(toolIconFor(tool), { size: 22, strokeWidth: 2.2 })}
+                      </span>
                       {isCustomizing ? (
                         <GripHorizontal size={20} className="text-white/80" />
                       ) : (
                         !tool.isInternal && <ExternalLink size={16} className="opacity-75" />
                       )}
                     </div>
-                    <div>
-                      <span className="text-sm font-bold block truncate">{tool.name}</span>
+                    <div className={`${styles.toolText} relative z-10`}>
+                      <span className="text-sm font-bold block leading-tight line-clamp-2">{tool.name}</span>
       <span className="text-xs opacity-80">
   {(
     tool.isInternal ||
@@ -2566,6 +2644,9 @@ setServiceDirectory(filteredWithUrls);
     : "External Link"}
 </span>
                     </div>
+                    {!isCustomizing && (
+                      <ArrowUpRight size={18} className={`${styles.toolArrow} absolute bottom-3 right-3 z-10`} aria-hidden="true" />
+                    )}
                   </a>
                 </div>
               );
@@ -2755,7 +2836,7 @@ setServiceDirectory(filteredWithUrls);
           </div>
         )}
 
-        <div className="rounded-3xl border border-white/80 bg-white/85 p-4 shadow-[0_12px_40px_rgba(15,23,42,0.07)] backdrop-blur-xl">
+        <div className={`${styles.panel} ${styles.rise} p-4 sm:p-5`} style={{ "--delay": "560ms" } as React.CSSProperties}>
           <div 
             onClick={() => setShowServiceDirectory(!showServiceDirectory)}
             className="flex items-center justify-between cursor-pointer select-none"
@@ -2794,9 +2875,10 @@ setServiceDirectory(filteredWithUrls);
                       href={service.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="group flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white/70 p-4 text-left shadow-sm backdrop-blur transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:bg-blue-50/50 hover:shadow-md"
+                      className={`${styles.serviceCard} group flex items-center gap-3 p-4 text-left`}
                     >
-                      <div className="min-w-0 pr-2">
+                      <span className={styles.serviceIcon} aria-hidden="true"><Globe size={18} /></span>
+                      <div className="min-w-0 flex-1 pr-2">
                         <p className="text-sm font-semibold text-slate-700 truncate group-hover:text-blue-600 transition">{service.title}</p>
                         <p className="text-[10px] text-slate-400 mt-0.5 truncate">{service.note}</p>
                       </div>
