@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Camera, CheckCircle2, FileText, MapPin, MessageCircle, Phone, Search, ShieldCheck, X, Sparkles } from "lucide-react";
+import { ArrowRight, Camera, CheckCircle2, Copy, FileText, ListChecks, MapPin, MessageCircle, Phone, Search, ShieldCheck, X, Sparkles } from "lucide-react";
 import Tesseract from "tesseract.js";
 import { supabase } from "@/lib/supabase";
 import { SERVICE_CATALOG } from "@/app/dashboard/tools/serviceDocumentCatalog";
@@ -135,11 +135,12 @@ export default function HomePage() {
   const [statusMessage, setStatusMessage] = useState("");
   const [featuredIndex, setFeaturedIndex] = useState(0);
   const [featuredPaused, setFeaturedPaused] = useState(false);
+  const [copiedNumber, setCopiedNumber] = useState(false);
   const [receiptBusy, setReceiptBusy] = useState(false);
   const [receiptMessage, setReceiptMessage] = useState("");
   const [homepageSettings, setHomepageSettings] = useState<HomepageSettings>({
     contact: { email: "", mobile: "", mobile2: "", whatsapp: "", address: "" },
-    theme: { primary: "#155eef", accent: "#06b6d4", background: "#f7fbff" },
+    theme: { primary: "#0b4fd6", accent: "#06b6d4", background: "#f7faff" },
     posters: [],
     serviceConfigs: {},
   });
@@ -231,11 +232,13 @@ export default function HomePage() {
 
   useEffect(() => {
     if (featuredPaused || featuredServices.length < 2) return;
+    // Trust Blue pilot: no autoplay for reduced-motion users; slower rotation.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = window.setInterval(() => {
       setFeaturedIndex(current => (current + 1) % featuredServices.length);
-    }, 3800);
+    }, 6500);
     return () => window.clearInterval(timer);
-  }, [featuredPaused]);
+  }, [featuredPaused, featuredServices.length]);
 
   function normalizeServiceKey(value: string) {
     return value.toLowerCase().replace(/[^a-z0-9\u0D00-\u0D7F]+/g, "");
@@ -470,6 +473,24 @@ export default function HomePage() {
     window.open("https://wa.me/" + whatsappNumber + "?text=" + encodeURIComponent(lines), "_blank", "noopener,noreferrer");
   }
 
+  // Trust Blue pilot: map staff status text to the 3-step timeline.
+  function statusStep(status: string): number {
+    const t = String(status || "").toLowerCase();
+    if (/(ready|complete|completed|delivered|done|റെഡി|പൂർത്തി)/.test(t)) return 3;
+    if (/(pending|submitted|received|new|കാത്തിരി|ലഭിച്ചു)/.test(t)) return 1;
+    return 2;
+  }
+
+  async function copyApplicationNumber() {
+    try {
+      await navigator.clipboard.writeText(applicationNumber);
+      setCopiedNumber(true);
+      window.setTimeout(() => setCopiedNumber(false), 2500);
+    } catch {
+      setCopiedNumber(false);
+    }
+  }
+
   function closeApplicationPopup() {
     setShowApplicationPopup(false);
   }
@@ -477,10 +498,28 @@ export default function HomePage() {
   return <main className={styles.page} style={{ "--home-primary": homepageSettings.theme.primary, "--home-accent": homepageSettings.theme.accent, "--home-background": homepageSettings.theme.background } as any}>
     <header className={styles.header}>
       <div className={styles.container + " " + styles.headerInner}>
-        <Link href="/" className={styles.brand}><img src="/akshaya-logo.png" alt="Akshaya" className={styles.logo}/><div><strong>അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ്</strong><span>ഡിജിറ്റൽ സേവന കേന്ദ്രം</span></div></Link>
-        <nav className={styles.nav}><a href="#services">സേവനങ്ങൾ</a><a href="#status">അപേക്ഷാ സ്റ്റാറ്റസ്</a><a href="#contact">ബന്ധപ്പെടുക</a><label title="Receipt photo to text" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:34,height:34,borderRadius:10,border:"1px solid #dce7f5",color:"#155eef",cursor:receiptBusy?"wait":"pointer",opacity:receiptBusy?0.55:1}}><Camera size={17}/><input type="file" accept="image/*" capture="environment" disabled={receiptBusy} onChange={e=>{const file=e.target.files?.[0];void handleReceiptCamera(file);e.currentTarget.value="";}} style={{display:"none"}} aria-label="Receipt camera"/></label><Link href="/login" className={styles.loginButton}>Official Login</Link></nav>
+        <Link href="/" className={styles.brand}><img src="/akshaya-pookiparamb-logo-violet.svg" alt="അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ് ലോഗോ" className={styles.logo}/><div><strong>അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ്</strong><span>ഡിജിറ്റൽ സേവന കേന്ദ്രം</span></div></Link>
+        <nav className={styles.nav}><a href="#services">സേവനങ്ങൾ</a><a href="#status">അപേക്ഷാ സ്റ്റാറ്റസ്</a><a href="#contact">ബന്ധപ്പെടുക</a><label title="Receipt photo to text" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:44,height:44,borderRadius:12,border:"1px solid #dbe7f5",color:"#0b4fd6",cursor:receiptBusy?"wait":"pointer",opacity:receiptBusy?0.55:1}}><Camera size={17}/><input type="file" accept="image/*" capture="environment" disabled={receiptBusy} onChange={e=>{const file=e.target.files?.[0];void handleReceiptCamera(file);e.currentTarget.value="";}} style={{display:"none"}} aria-label="Receipt camera"/></label><Link href="/login" className={styles.loginButton}>Official Login</Link></nav>
       </div>
     </header>
+
+    <section className={styles.heroCompact}>
+      <div className={styles.container}>
+        <span className={styles.eyebrow}><ShieldCheck size={15}/> ഡിജിറ്റൽ സേവന കേന്ദ്രം · പൂക്കിപ്പറമ്പ്</span>
+        <h1>സർക്കാർ സേവനങ്ങൾ <span>എളുപ്പത്തിൽ, വേഗത്തിൽ</span></h1>
+        <p>സേവനം തിരഞ്ഞെടുത്ത് അപേക്ഷിക്കാം, അപേക്ഷ നമ്പർ ഉപയോഗിച്ച് status അറിയാം, ആവശ്യമായ രേഖകൾ WhatsApp വഴി അയയ്ക്കാം.</p>
+        <div className={styles.heroActions}>
+          <a href="#services" className={styles.primaryButton}><FileText size={19}/> സേവനത്തിന് അപേക്ഷിക്കൂ</a>
+          <a href="#status" className={styles.secondaryButton}><ListChecks size={19}/> അപേക്ഷാ സ്റ്റാറ്റസ് അറിയൂ</a>
+          <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" className={styles.whatsappButton}><MessageCircle size={19}/> WhatsApp ബന്ധപ്പെടുക</a>
+        </div>
+        <div className={styles.trustRow}>
+          <span><ShieldCheck size={15}/> വിശ്വസ്തമായ സേവനം</span>
+          <span><CheckCircle2 size={15}/> രേഖകളുടെ ലിസ്റ്റ് ആദ്യം കാണാം</span>
+          <span><Phone size={15}/> സംശയങ്ങൾക്ക് വിളിക്കാം</span>
+        </div>
+      </div>
+    </section>
 
     <section className={styles.updatesSection}>
       <div className={styles.container}>
@@ -494,7 +533,7 @@ export default function HomePage() {
             {featuredServices.map((item, i) => <button key={item.id} aria-label={item.title} className={i === featuredIndex ? styles.sliderDotActive : styles.sliderDot} onClick={() => setFeaturedIndex(i)} />)}
           </div>
         </div>
-        <div className={styles.posterViewport} onMouseEnter={() => setFeaturedPaused(true)} onMouseLeave={() => setFeaturedPaused(false)}>
+        <div className={styles.posterViewport} onMouseEnter={() => setFeaturedPaused(true)} onMouseLeave={() => setFeaturedPaused(false)} onTouchStart={() => setFeaturedPaused(true)}>
           <div className={styles.posterTrack} style={{ transform: `translateX(-${featuredIndex * 100}%)` }}>
             {featuredServices.map((item) => (
               <article className={styles.servicePoster} key={item.id} style={{ "--poster-image": `url("${item.image}")` } as React.CSSProperties}>
@@ -598,6 +637,12 @@ export default function HomePage() {
             </div>
             {statusMessage && <p className={styles.statusMessage}>{statusMessage}</p>}
             {statusResult && (
+              <>
+              <ol className={styles.statusTimeline} aria-label="അപേക്ഷയുടെ ഘട്ടം">
+                {["അപേക്ഷ ലഭിച്ചു", "പ്രോസസ്സ് ചെയ്യുന്നു", "റെഡിയാണ്"].map((label, i) => (
+                  <li key={label} data-done={statusStep(statusResult.status) >= i + 1} data-current={statusStep(statusResult.status) === i + 1}>{label}</li>
+                ))}
+              </ol>
               <div className={styles.statusResult}>
                 <div><span>അപേക്ഷ നമ്പർ</span><strong>{statusResult.applicationNumber}</strong></div>
                 <div><span>പേര്</span><strong>{statusResult.customer?.name || "—"}</strong></div>
@@ -611,6 +656,7 @@ export default function HomePage() {
                   </div>
                 )}
               </div>
+              </>
             )}
           </div>
         </div>
@@ -739,7 +785,7 @@ export default function HomePage() {
 
 
 
-    {receiptMessage && <div role="status" aria-live="polite" style={{position:"fixed",right:14,bottom:14,zIndex:100,background:"#10213f",color:"#fff",padding:"11px 14px",borderRadius:12,maxWidth:320,fontSize:13,boxShadow:"0 10px 30px #10213f33"}}>{receiptBusy ? "ഫോട്ടോ പ്രോസസ് ചെയ്യുന്നു..." : receiptMessage}<button type="button" onClick={()=>setReceiptMessage("")} aria-label="Close" style={{marginLeft:10,color:"#fff",fontWeight:800}}>×</button></div>}
+    {receiptMessage && <div role="status" aria-live="polite" style={{position:"fixed",right:14,bottom:96,zIndex:100,background:"#10213f",color:"#fff",padding:"11px 14px",borderRadius:12,maxWidth:320,fontSize:13,boxShadow:"0 10px 30px #10213f33"}}>{receiptBusy ? "ഫോട്ടോ പ്രോസസ് ചെയ്യുന്നു..." : receiptMessage}<button type="button" onClick={()=>setReceiptMessage("")} aria-label="Close" style={{marginLeft:10,color:"#fff",fontWeight:800}}>×</button></div>}
     {selected && flow && <div className={styles.modalOverlay} onMouseDown={e => { if (e.target === e.currentTarget) closeService(); }}>
       <div className={styles.serviceModal}>
         <div className={styles.modalHeader}><div><span>Service Request</span><h2>{serviceName(selected)}</h2></div><button onClick={closeService}><X/></button></div>
@@ -759,6 +805,9 @@ export default function HomePage() {
         <span className={styles.popupEyebrow}>Application Submitted</span>
         <h2>നിങ്ങളുടെ അപേക്ഷ നമ്പർ</h2>
         <div className={styles.applicationNumber}>{applicationNumber}</div>
+        <button type="button" className={styles.copyNumberButton} onClick={copyApplicationNumber}>
+          {copiedNumber ? <><CheckCircle2 size={17}/> നമ്പർ കോപ്പിയായി</> : <><Copy size={17}/> അപേക്ഷ നമ്പർ കോപ്പി ചെയ്യുക</>}
+        </button>
         <p>ഈ നമ്പർ സൂക്ഷിച്ച് വെക്കുക. അപേക്ഷയുടെ തുടർനടപടികൾക്കും status അറിയാനും ഇത് ആവശ്യമാണ്.</p>
         <div className={styles.applicationSummary}>
           <span>സേവനം</span><strong>{serviceName(selected)}</strong>
@@ -768,5 +817,13 @@ export default function HomePage() {
         <small>WhatsApp തുറന്ന ശേഷം ആവശ്യമായ രേഖകൾ attach ചെയ്ത് അയയ്ക്കുക. അപേക്ഷ നമ്പറും സേവന വിവരവും മെസ്സേജിൽ സ്വയം വരും.</small>
         <button className={styles.popupCloseButton} onClick={closeApplicationPopup}>പിന്നീട് Upload ചെയ്യാം</button>
       </div>
-    </div>}  </main>;
+    </div>}
+
+    <nav className={styles.mobileActionBar} aria-label="വേഗത്തിലുള്ള സേവനങ്ങൾ">
+      <a href="#services"><FileText size={20}/> സേവനങ്ങൾ</a>
+      <a href="#status"><ListChecks size={20}/> സ്റ്റാറ്റസ്</a>
+      <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" data-whatsapp="true"><MessageCircle size={20}/> WhatsApp</a>
+      <a href={"tel:+" + (homepageSettings.contact.mobile.replace(/\D/g, "") || whatsappNumber)}><Phone size={20}/> വിളിക്കുക</a>
+    </nav>
+  </main>;
 }

@@ -3,14 +3,19 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #f4f8ff;
-  --foreground: #10233f;
+  /* Trust Blue pilot tokens (2026-12-26) */
+  --background: #f7faff;
+  --foreground: #10213f;
+  --text: #10213f;
+  --muted: #52637d;
   --surface: #ffffff;
   --surface-muted: #eaf2ff;
-  --brand: #1d4ed8;
-  --brand-strong: #1e3a8a;
+  --brand: #0b4fd6;
+  --brand-strong: #0d2c66;
   --accent: #06b6d4;
-  --border: #d9e5f5;
+  --success: #0e9f6e;
+  --warning: #b45309;
+  --border: #dbe7f5;
 }
 
 /* ഡാർക്ക് മോഡ് ക്ലാസ് സജീവമാകുമ്പോൾ മാറുന്ന കളറുകൾ */
@@ -22,7 +27,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: Arial, Helvetica, sans-serif;
+  --font-sans: var(--font-malayalam), var(--font-inter), system-ui, sans-serif;
   --font-mono: monospace;
 }
 
@@ -47,7 +52,7 @@ body {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-malayalam), var(--font-inter), system-ui, sans-serif;
   overflow-x: hidden;
   overflow-y: auto;
   transition: background-color 0.3s ease, color 0.3s ease;
@@ -446,20 +451,24 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 
 /* Premium product finish */
 :root {
-  --background: #eef4ff;
+  --background: #f7faff;
   --foreground: #10213f;
+  --text: #10213f;
+  --muted: #52637d;
   --surface: #ffffff;
-  --surface-muted: #e7efff;
-  --brand: #155eef;
-  --brand-strong: #0b2f7a;
-  --accent: #20b8d8;
-  --border: #d5e2f4;
+  --surface-muted: #eaf2ff;
+  --brand: #0b4fd6;
+  --brand-strong: #0d2c66;
+  --accent: #06b6d4;
+  --success: #0e9f6e;
+  --warning: #b45309;
+  --border: #dbe7f5;
 }
 
 body {
   background:
     radial-gradient(circle at 8% -10%, rgba(32, 184, 216, 0.16), transparent 28rem),
-    radial-gradient(circle at 92% 0%, rgba(21, 94, 239, 0.13), transparent 30rem),
+    radial-gradient(circle at 92% 0%, rgba(11, 79, 214, 0.13), transparent 30rem),
     var(--background);
 }
 
@@ -1342,8 +1351,8 @@ html.dark .dashboard-page-frame .fixed.bg-white .text-slate-800 {
   z-index: 20 !important;
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
-  background: #155eef !important;
-  border: 1px solid #155eef !important;
+  background: #0b4fd6 !important;
+  border: 1px solid #0b4fd6 !important;
   width: 40px !important;
   min-width: 40px !important;
   height: 40px !important;
@@ -1362,10 +1371,16 @@ html.dark .dashboard-page-frame .fixed.bg-white .text-slate-800 {
 html.dark .dashboard-topbar .latest-billed-entry-trigger {
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
-  background: #155eef !important;
-  border-color: #155eef !important;
+  background: #0b4fd6 !important;
+  border-color: #0b4fd6 !important;
 }
 html.dark .dashboard-topbar .latest-billed-entry-trigger svg {
   color: #ffffff !important;
   stroke: #ffffff !important;
+}
+
+/* Trust Blue pilot: visible keyboard focus everywhere */
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
