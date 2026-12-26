@@ -351,6 +351,17 @@ window.updateDynamicPreview = function(type) {
     }
     const targetElem = document.getElementById(targetId);
     if (targetElem) targetElem.innerHTML = html;
+    // Empty sections must not print an empty heading.
+    const containerByType = { edu:'prev-education-container', exp:'prev-experience-container',
+        proj:'prev-projects-container', ref:'prev-references-container',
+        lang:'prev-languages-container', idcard:'prev-idcards-container',
+        cert:'prev-certifications-container', ach:'prev-achievements-container' };
+    const containerId = containerByType[type];
+    if (containerId) {
+        const container = document.getElementById(containerId);
+        const toggle = document.querySelector(`input[data-toggle="${containerId}"]`);
+        if (container) container.style.display = (html && (!toggle || toggle.checked)) ? 'block' : 'none';
+    }
 };
 
 const generatedContentIndex = { summary: 0, hobbies: 0, strengths: 0, skills: 0 };
@@ -831,7 +842,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (tagMatch) {
                 renderTagSection(tagMatch[1]);
             } else if (container) {
-                container.style.display = e.target.checked ? 'block' : 'none';
+                const listEl = container.querySelector('[id$="-list"]');
+                const hasContent = !listEl || listEl.children.length > 0 || listEl.textContent.trim() !== '';
+                container.style.display = (e.target.checked && hasContent) ? 'block' : 'none';
             }
             if (textSpan) textSpan.textContent = e.target.checked ? 'Enabled' : 'Disabled';
         });
@@ -1032,6 +1045,10 @@ document.addEventListener('DOMContentLoaded', () => {
             category: document.getElementById('resumeCategory')?.value || 'general',
             design: (window.__rbDesign && window.__rbDesign.get) ? window.__rbDesign.get() : null,
             photoShape: document.getElementById('profilePhotoShape')?.value || 'circle',
+            sectionOrder: Array.from(document.querySelectorAll('#resumePreview .content-section, #resumePreview .sidebar-section')).map(el => el.id).filter(Boolean),
+            headings: Object.fromEntries(Array.from(document.querySelectorAll('#resumePreview .content-section, #resumePreview .sidebar-section'))
+                .filter(el => el.id && el.querySelector('h4'))
+                .map(el => [el.id, el.querySelector('h4').textContent.trim()])),
             photoPosition: photoImg?.dataset?.position || '50% 50%',
             personal: {
                 name: val('input[data-preview="prev-name"]'),
@@ -1172,6 +1189,24 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (data.design && window.__rbDesign && window.__rbDesign.set) {
             try { window.__rbDesign.set(data.design); } catch (e) {}
+        }
+        if (data.headings && typeof data.headings === 'object') {
+            Object.entries(data.headings).forEach(([id, text]) => {
+                const h4 = document.getElementById(id)?.querySelector('h4');
+                if (h4 && typeof text === 'string' && text.trim()) h4.textContent = text.trim();
+            });
+        }
+        if (Array.isArray(data.sectionOrder)) {
+            // Re-append within each parent (sidebar / main) in saved order.
+            const byParent = new Map();
+            data.sectionOrder.forEach(id => {
+                const el = document.getElementById(id);
+                if (el && el.parentElement) {
+                    if (!byParent.has(el.parentElement)) byParent.set(el.parentElement, []);
+                    byParent.get(el.parentElement).push(el);
+                }
+            });
+            byParent.forEach((els, parent) => els.forEach(el => parent.appendChild(el)));
         }
 
         const p = data.personal || {};
