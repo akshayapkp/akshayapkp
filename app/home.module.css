@@ -213,3 +213,918 @@
   .posterTrack, .successIcon, .statusTimeline li[data-current="true"]::before { animation: none !important; transition: none !important; }
   .serviceCard:hover, .servicePoster:hover, .allServiceItem:hover { transform: none; }
 }
+
+/* ============================================================
+   More animation (2026-12-26) — Irfan: "Animation kooduthal venam"
+   Transform/opacity only; decorative loops off for reduced-motion.
+   ============================================================ */
+
+/* --- Logo gentle float --- */
+.header .logo { animation: logoFloat 4.5s ease-in-out infinite; will-change: transform; }
+@keyframes logoFloat {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-3px) rotate(-2deg); }
+}
+
+/* --- Hero: animated gradient wash + floating orbs/ring --- */
+.heroCompact { position: relative; overflow: hidden; isolation: isolate; }
+.heroCompact::before {
+  content: "";
+  position: absolute;
+  inset: -40% -10%;
+  z-index: -1;
+  background:
+    radial-gradient(circle at 18% 30%, rgba(6, 182, 212, 0.20), transparent 34%),
+    radial-gradient(circle at 82% 22%, rgba(124, 58, 237, 0.14), transparent 32%),
+    radial-gradient(circle at 55% 85%, rgba(11, 79, 214, 0.16), transparent 36%);
+  animation: heroWash 14s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+@keyframes heroWash {
+  from { transform: translate3d(-2.5%, -1.5%, 0) scale(1); opacity: 0.85; }
+  to { transform: translate3d(2.5%, 2%, 0) scale(1.07); opacity: 1; }
+}
+.heroOrb {
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform;
+}
+.heroOrbOne {
+  width: 190px; height: 190px; left: -55px; top: -60px;
+  background: radial-gradient(circle at 35% 35%, rgba(6, 182, 212, 0.38), rgba(6, 182, 212, 0.05) 68%);
+  animation: orbDrift 9s ease-in-out infinite;
+}
+.heroOrbTwo {
+  width: 240px; height: 240px; right: -80px; top: -40px;
+  background: radial-gradient(circle at 35% 35%, rgba(124, 58, 237, 0.30), rgba(124, 58, 237, 0.04) 68%);
+  animation: orbDrift 11s ease-in-out infinite reverse;
+}
+.heroOrbThree {
+  width: 110px; height: 110px; left: 12%; bottom: -55px;
+  background: radial-gradient(circle at 35% 35%, rgba(14, 159, 110, 0.30), rgba(14, 159, 110, 0.04) 68%);
+  animation: orbDrift 8s ease-in-out infinite;
+  animation-delay: -3s;
+}
+.heroRing {
+  position: absolute;
+  z-index: -1;
+  width: 86px; height: 86px;
+  right: 14%; bottom: 6%;
+  border: 3px solid rgba(11, 79, 214, 0.20);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: ringFloat 7s ease-in-out infinite;
+  will-change: transform;
+}
+@keyframes orbDrift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(22px, 26px, 0) scale(1.08); }
+}
+@keyframes ringFloat {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-16px) rotate(14deg); }
+}
+
+/* --- Hero staggered entrance --- */
+.heroCompact .eyebrow,
+.heroCompact h1,
+.heroCompact p,
+.heroActions a,
+.trustRow span {
+  opacity: 0;
+  animation: heroRise 0.75s cubic-bezier(0.22, 0.9, 0.28, 1) forwards;
+  will-change: transform, opacity;
+}
+.heroCompact .eyebrow { animation-delay: 0.05s; }
+.heroCompact h1 { animation-delay: 0.18s; }
+.heroCompact h1 span { display: inline-block; animation: heroWordGlow 3.6s ease-in-out 1s infinite; }
+.heroCompact p { animation-delay: 0.34s; }
+.heroActions a:nth-child(1) { animation-delay: 0.48s; }
+.heroActions a:nth-child(2) { animation-delay: 0.60s; }
+.heroActions a:nth-child(3) { animation-delay: 0.72s; }
+.trustRow span:nth-child(1) { animation-delay: 0.86s; }
+.trustRow span:nth-child(2) { animation-delay: 0.96s; }
+.trustRow span:nth-child(3) { animation-delay: 1.06s; }
+@keyframes heroRise {
+  from { opacity: 0; transform: translateY(26px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes heroWordGlow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+/* --- Buttons: shine sweep, primary pulse, press feedback --- */
+.primaryButton, .secondaryButton, .whatsappButton, .loginButton, .posterOverlay button {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition: transform 0.18s ease, box-shadow 0.25s ease;
+}
+.primaryButton::after, .secondaryButton::after, .whatsappButton::after, .loginButton::after, .posterOverlay button::after {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0;
+  left: -70%;
+  width: 45%;
+  z-index: 1;
+  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  transform: skewX(-20deg);
+  transition: left 0.55s ease;
+  pointer-events: none;
+}
+.primaryButton:hover::after, .secondaryButton:hover::after, .whatsappButton:hover::after,
+.loginButton:hover::after, .posterOverlay button:hover::after { left: 125%; }
+.primaryButton:hover, .secondaryButton:hover, .whatsappButton:hover { transform: translateY(-2px); }
+.primaryButton:active, .secondaryButton:active, .whatsappButton:active, .loginButton:active { transform: scale(0.96); }
+.heroActions .primaryButton {
+  animation: heroRise 0.75s cubic-bezier(0.22, 0.9, 0.28, 1) 0.48s forwards,
+             primaryPulse 2.6s ease-in-out 1.5s infinite;
+}
+@keyframes primaryPulse {
+  0%, 100% { box-shadow: 0 10px 26px rgba(11, 79, 214, 0.28), 0 0 0 0 rgba(11, 79, 214, 0.35); }
+  50% { box-shadow: 0 14px 32px rgba(11, 79, 214, 0.38), 0 0 0 9px rgba(11, 79, 214, 0); }
+}
+
+/* --- Reveal on scroll (sections, headings, cards) --- */
+:global([data-reveal]) {
+  opacity: 0;
+  transform: translateY(30px);
+  transition: opacity 0.65s ease var(--reveal-delay, 0ms),
+              transform 0.65s cubic-bezier(0.22, 0.9, 0.28, 1) var(--reveal-delay, 0ms);
+  will-change: transform, opacity;
+}
+:global([data-reveal]).revealVisible { opacity: 1; transform: translateY(0); }
+.serviceCard:global([data-reveal]):hover { transform: translateY(-4px); transition-delay: 0ms; }
+.allServiceItem:global([data-reveal]):hover { transform: translateY(-3px); transition-delay: 0ms; }
+.serviceEmoji, .allServiceIcon { transition: transform 0.25s ease; }
+.serviceCard:hover .serviceEmoji, .allServiceItem:hover .allServiceIcon {
+  transform: scale(1.12) rotate(-4deg);
+  animation: iconWiggle 0.5s ease;
+}
+@keyframes iconWiggle {
+  0%, 100% { transform: scale(1.12) rotate(-4deg); }
+  40% { transform: scale(1.18) rotate(4deg); }
+  70% { transform: scale(1.14) rotate(-2deg); }
+}
+
+/* --- Poster slider: smoother slide + Ken Burns on active --- */
+.posterTrack { transition: transform 0.85s cubic-bezier(0.22, 0.85, 0.24, 1); }
+.servicePoster img { will-change: transform; }
+.servicePoster[data-active="true"] img { animation: kenBurns 6.8s ease-out forwards; }
+@keyframes kenBurns {
+  from { transform: scale(1) translateY(0); }
+  to { transform: scale(1.07) translateY(-6px); }
+}
+.posterOverlay h3, .posterOverlay p, .posterOverlay span {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+.servicePoster[data-active="true"] .posterOverlay span { opacity: 1; transform: none; transition-delay: 0.15s; }
+.servicePoster[data-active="true"] .posterOverlay h3 { opacity: 1; transform: none; transition-delay: 0.28s; }
+.servicePoster[data-active="true"] .posterOverlay p { opacity: 1; transform: none; transition-delay: 0.4s; }
+.sliderDot, .sliderDotActive { transition: width 0.35s ease, background 0.35s ease, transform 0.2s ease; }
+.sliderDotActive { animation: dotPulse 1.8s ease-in-out infinite; }
+@keyframes dotPulse {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.5); }
+}
+
+/* --- Status card: gentle gradient shift + timeline glow --- */
+.statusCard {
+  background: linear-gradient(115deg, #0d2c66, #0b4fd6, #0d2c66);
+  background-size: 180% 180%;
+  animation: statusGradient 9s ease-in-out infinite;
+}
+@keyframes statusGradient {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+.statusTimeline li[data-done="true"]::before { animation: stepPop 0.45s cubic-bezier(0.22, 1.4, 0.36, 1); }
+.statusTimeline li[data-current="true"]::before {
+  animation: stepPop 0.45s cubic-bezier(0.22, 1.4, 0.36, 1), statusPulse 1.5s ease-in-out 0.5s infinite;
+}
+@keyframes stepPop {
+  from { transform: translateX(-50%) scale(0.4); }
+  to { transform: translateX(-50%) scale(1.15); }
+}
+
+/* --- Mobile bottom bar: slide-in entrance + icon micro-animation --- */
+@media (max-width: 900px) {
+  .mobileActionBar { animation: barRise 0.6s cubic-bezier(0.22, 0.9, 0.28, 1) 0.35s backwards; }
+  .mobileActionBar a { transition: transform 0.16s ease, background 0.2s ease; }
+  .mobileActionBar a svg { transition: transform 0.2s ease; }
+  .mobileActionBar a:active { transform: scale(0.93); }
+  .mobileActionBar a:active svg { transform: translateY(-3px) scale(1.18); }
+  .mobileActionBar a[data-whatsapp="true"] svg { animation: waNudge 2.8s ease-in-out infinite; }
+}
+@keyframes barRise {
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes waNudge {
+  0%, 88%, 100% { transform: rotate(0deg); }
+  91% { transform: rotate(-10deg) scale(1.12); }
+  94% { transform: rotate(9deg) scale(1.12); }
+  97% { transform: rotate(-5deg); }
+}
+
+/* --- Mobile header: centre name on one line --- */
+@media (max-width: 620px) {
+  .headerInner { gap: 8px; }
+  .brand { min-width: 0; gap: 9px; }
+  .brand > div { min-width: 0; }
+  .brand strong {
+    font-size: 12.5px;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: calc(100vw - 178px);
+  }
+  .brand span {
+    font-size: 10.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: calc(100vw - 178px);
+  }
+  .header .logo { width: 42px; height: 42px; flex: none; }
+  .nav { gap: 8px; flex: none; }
+  .loginButton { padding: 8px 10px; font-size: 12.5px; white-space: nowrap; }
+  .receiptCamera { width: 38px !important; height: 38px !important; flex: none; }
+}
+
+/* --- Reduced motion: no decorative loops, content visible --- */
+@media (prefers-reduced-motion: reduce) {
+  .heroCompact::before, .heroOrb, .heroRing, .header .logo,
+  .heroCompact h1 span, .heroActions .primaryButton,
+  .servicePoster[data-active="true"] img, .sliderDotActive,
+  .statusCard, .mobileActionBar, .mobileActionBar a[data-whatsapp="true"] svg {
+    animation: none !important;
+  }
+  .heroCompact .eyebrow, .heroCompact h1, .heroCompact p,
+  .heroActions a, .trustRow span,
+  .posterOverlay h3, .posterOverlay p, .posterOverlay span {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+  }
+  :global([data-reveal]) { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .primaryButton::after, .secondaryButton::after, .whatsappButton::after,
+  .loginButton::after, .posterOverlay button::after { display: none; }
+}
+
+/* ============================================================
+   Even more animation (2026-12-26 round 2)
+   Irfan: "Iniyum animation venam"
+   Transform/opacity only; reduced-motion disables decorative.
+   ============================================================ */
+
+/* --- Animated gradient headline phrase --- */
+.heroCompact h1 span {
+  background: linear-gradient(95deg, #0b4fd6 0%, #06b6d4 30%, #7c3aed 55%, #0b4fd6 80%, #06b6d4 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: heroWordGlow 3.6s ease-in-out 1s infinite, gradientTextShift 7s linear infinite;
+  padding-bottom: 0.08em; /* Malayalam descenders not clipped */
+}
+@keyframes gradientTextShift {
+  from { background-position: 0% 50%; }
+  to { background-position: 220% 50%; }
+}
+
+/* --- Floating glass icon chips in hero (parallax + drift) --- */
+.heroChip {
+  position: absolute;
+  z-index: 0;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(185, 212, 251, 0.9);
+  box-shadow: 0 14px 34px rgba(11, 79, 214, 0.16);
+  color: #0b4fd6;
+  pointer-events: none;
+  opacity: 0;
+  animation: chipIn 0.8s cubic-bezier(0.22, 1.3, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+.heroChip svg { animation: chipDrift 5s ease-in-out infinite; will-change: transform; }
+.heroChipOne { left: 6%; top: 16%; color: #0b4fd6; animation-delay: 0.9s; transform: translate3d(calc(var(--par-x, 0) * -16px), calc(var(--par-y, 0) * -12px + var(--scroll-p, 0) * -34px), 0) rotate(-6deg); }
+.heroChipTwo { right: 7%; top: 13%; color: #0e9f6e; animation-delay: 1.05s; transform: translate3d(calc(var(--par-x, 0) * 20px), calc(var(--par-y, 0) * 14px + var(--scroll-p, 0) * -52px), 0) rotate(6deg); }
+.heroChipThree { left: 11%; bottom: 12%; color: #7c3aed; animation-delay: 1.2s; transform: translate3d(calc(var(--par-x, 0) * -24px), calc(var(--par-y, 0) * 18px + var(--scroll-p, 0) * -70px), 0) rotate(5deg); }
+.heroChipFour { right: 12%; bottom: 16%; color: #b45309; animation-delay: 1.35s; transform: translate3d(calc(var(--par-x, 0) * 14px), calc(var(--par-y, 0) * -18px + var(--scroll-p, 0) * -44px), 0) rotate(-5deg); }
+.heroChipFive { right: 24%; top: 6%; width: 44px; height: 44px; color: #0b7a55; animation-delay: 1.5s; transform: translate3d(calc(var(--par-x, 0) * 26px), calc(var(--par-y, 0) * 10px + var(--scroll-p, 0) * -60px), 0) rotate(8deg); }
+.heroChipTwo svg { animation-duration: 6.2s; animation-delay: -1.4s; }
+.heroChipThree svg { animation-duration: 5.6s; animation-delay: -2.2s; }
+.heroChipFour svg { animation-duration: 6.8s; animation-delay: -0.8s; }
+.heroChipFive svg { animation-duration: 4.6s; animation-delay: -3s; }
+@keyframes chipIn {
+  from { opacity: 0; scale: 0.4; }
+  to { opacity: 1; scale: 1; }
+}
+@keyframes chipDrift {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-9px) rotate(7deg); }
+}
+/* Orbs/ring join the parallax (scroll drift via hero vars) */
+.heroOrbOne { translate: calc(var(--par-x, 0) * -12px) calc(var(--scroll-p, 0) * -40px); }
+.heroOrbTwo { translate: calc(var(--par-x, 0) * 16px) calc(var(--scroll-p, 0) * -64px); }
+.heroOrbThree { translate: calc(var(--par-x, 0) * -20px) calc(var(--scroll-p, 0) * -84px); }
+.heroRing { translate: calc(var(--par-x, 0) * 22px) calc(var(--scroll-p, 0) * -56px); }
+@media (max-width: 900px) {
+  .heroChip { width: 42px; height: 42px; border-radius: 13px; }
+  .heroChipOne { left: 3%; top: 9%; }
+  .heroChipTwo { right: 3%; top: 7%; }
+  .heroChipThree { left: 4%; bottom: 24%; }
+  .heroChipFour { right: 4%; bottom: 27%; }
+  .heroChipFive { display: none; }
+}
+
+/* --- Hero stats strip with count-up --- */
+.heroStats {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 20px auto 6px;
+  opacity: 0;
+  animation: heroRise 0.75s cubic-bezier(0.22, 0.9, 0.28, 1) 1.18s forwards;
+}
+.heroStats > div {
+  min-width: 118px;
+  padding: 10px 18px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid #dbe7f5;
+  box-shadow: 0 10px 26px rgba(11, 79, 214, 0.10);
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+.heroStats > div:hover { transform: translateY(-4px) scale(1.03); box-shadow: 0 16px 34px rgba(11, 79, 214, 0.18); }
+.heroStats strong {
+  display: block;
+  font-size: 21px;
+  line-height: 1.15;
+  color: #0d2c66;
+  font-variant-numeric: tabular-nums;
+}
+.heroStats > div:first-child strong { color: #0b4fd6; }
+.heroStats span { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 700; color: #52637d; }
+@media (max-width: 620px) {
+  .heroStats { gap: 8px; }
+  .heroStats > div { min-width: 0; flex: 1 1 30%; padding: 9px 8px; }
+  .heroStats strong { font-size: 17px; }
+  .heroStats span { font-size: 11.5px; }
+}
+
+/* --- Section heading underline draw-in --- */
+.sectionHeading h2, .updatesHeading h2 { position: relative; display: inline-block; }
+.sectionHeading h2::after, .updatesHeading h2::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -6px;
+  width: 100%;
+  height: 4px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #0b4fd6, #06b6d4, #7c3aed);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.8s cubic-bezier(0.22, 0.9, 0.28, 1) 0.25s;
+}
+.sectionHeading:global([data-reveal]).revealVisible h2::after,
+.updatesHeading:global([data-reveal]).revealVisible h2::after { transform: scaleX(1); }
+.sectionHeading h2::after { transform-origin: center; }
+
+/* --- Service cards: 3D tilt, glow sweep, icon bounce --- */
+.serviceGrid, .allServicesGrid { perspective: 1100px; }
+.serviceCard, .allServiceItem { position: relative; overflow: hidden; transform-style: preserve-3d; }
+.serviceCard::before, .allServiceItem::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2px;
+  background: linear-gradient(120deg, transparent 20%, rgba(6, 182, 212, 0.85), rgba(124, 58, 237, 0.85), transparent 80%);
+  background-size: 240% 240%;
+  background-position: 120% 50%;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.3s ease, background-position 0.9s ease;
+  pointer-events: none;
+}
+.serviceCard:hover::before, .allServiceItem:hover::before { opacity: 1; background-position: -20% 50%; }
+@media (hover: hover) and (pointer: fine) {
+  .serviceCard:global([data-reveal]):hover {
+    transform: translateY(-7px) rotateX(5deg) rotateY(-4deg) scale(1.015);
+    box-shadow: 0 26px 48px rgba(11, 79, 214, 0.20);
+  }
+  .allServiceItem:global([data-reveal]):hover {
+    transform: translateY(-5px) rotateX(4deg) rotateY(3deg) scale(1.01);
+    box-shadow: 0 22px 42px rgba(11, 79, 214, 0.18);
+  }
+}
+.serviceCard:hover .serviceEmoji, .allServiceItem:hover .allServiceIcon {
+  animation: iconBounce 0.65s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+@keyframes iconBounce {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-7px) scale(1.16) rotate(-6deg); }
+  65% { transform: translateY(2px) scale(1.08) rotate(4deg); }
+  100% { transform: translateY(0) scale(1.12) rotate(-4deg); }
+}
+.serviceCard:active, .allServiceItem:active { transform: scale(0.97); }
+
+/* --- Search / controls micro-animation --- */
+.searchBox { transition: box-shadow 0.3s ease, transform 0.3s ease, border-color 0.3s ease; }
+.searchBox:focus-within {
+  transform: translateY(-2px) scale(1.01);
+  border-color: #80aef4;
+  box-shadow: 0 0 0 4px rgba(11, 79, 214, 0.14), 0 18px 38px rgba(11, 79, 214, 0.16);
+}
+.searchBox:focus-within svg { animation: iconBounce 0.6s cubic-bezier(0.22, 1.4, 0.36, 1); color: #0b4fd6; }
+.categoryMenu { transform-origin: top left; animation: menuPop 0.32s cubic-bezier(0.22, 1.35, 0.36, 1); }
+@keyframes menuPop {
+  from { opacity: 0; transform: translateY(-8px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.categoryMenu button { transition: transform 0.16s ease, background 0.16s ease, color 0.16s ease; }
+.categoryMenu button:hover { transform: translateX(4px); }
+.allServicesCard { background-size: 200% 200%; animation: statusGradient 7s ease-in-out infinite; }
+.choice, .choiceActive { transition: transform 0.16s ease, background 0.2s ease, border-color 0.2s ease; }
+.choice:hover { transform: translateY(-2px); }
+.choiceActive { animation: choicePop 0.35s cubic-bezier(0.22, 1.5, 0.36, 1); }
+@keyframes choicePop {
+  0% { transform: scale(0.92); }
+  60% { transform: scale(1.07); }
+  100% { transform: scale(1); }
+}
+
+/* --- Poster autoplay progress bar --- */
+.posterViewport { position: relative; }
+.posterProgress {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 12px;
+  z-index: 5;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.35);
+  overflow: hidden;
+  pointer-events: none;
+}
+.posterProgress span {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #06b6d4, #ffffff);
+  transform-origin: left;
+  animation: posterProgressFill 6.5s linear forwards;
+}
+.posterProgress span[data-paused="true"] { animation-play-state: paused; }
+@keyframes posterProgressFill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* --- Status timeline connecting line fills --- */
+.statusTimeline li::after {
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.9s cubic-bezier(0.22, 0.9, 0.28, 1);
+}
+.statusTimeline li[data-done="true"]::after { transform: scaleX(1); }
+.statusTimeline li:nth-child(2)::after { transition-delay: 0.35s; }
+.statusTimeline li:nth-child(3)::after { transition-delay: 0.8s; }
+.statusTimeline li[data-current="true"] { animation: currentStepGlow 1.8s ease-in-out infinite; }
+@keyframes currentStepGlow {
+  0%, 100% { text-shadow: 0 0 0 rgba(14, 159, 110, 0); }
+  50% { text-shadow: 0 0 14px rgba(14, 159, 110, 0.85); }
+}
+.statusSearch button { transition: transform 0.16s ease, box-shadow 0.25s ease; }
+.statusSearch button:hover:not(:disabled) { transform: translateY(-2px) scale(1.03); box-shadow: 0 12px 26px rgba(0, 0, 0, 0.25); }
+.statusSearch button:active:not(:disabled) { transform: scale(0.95); }
+.statusResult { animation: heroRise 0.55s cubic-bezier(0.22, 0.9, 0.28, 1) backwards; }
+
+/* --- Modals: springy entrance --- */
+.modalOverlay { animation: overlayFade 0.28s ease backwards; }
+.serviceModal, .documentListModal, .applicationPopup {
+  animation: modalSpring 0.5s cubic-bezier(0.22, 1.35, 0.36, 1) backwards;
+  transform-origin: center 60%;
+}
+.allServicesModal { animation: modalSpring 0.55s cubic-bezier(0.22, 1.3, 0.36, 1) backwards; }
+@keyframes overlayFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes modalSpring {
+  0% { opacity: 0; transform: translateY(46px) scale(0.92); }
+  60% { opacity: 1; transform: translateY(-6px) scale(1.015); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.modalSection { animation: heroRise 0.5s cubic-bezier(0.22, 0.9, 0.28, 1) backwards; }
+.modalSection:nth-child(2) { animation-delay: 0.08s; }
+.modalSection:nth-child(3) { animation-delay: 0.16s; }
+.documentList div { animation: heroRise 0.45s ease backwards; }
+.documentList div:nth-child(2) { animation-delay: 0.06s; }
+.documentList div:nth-child(3) { animation-delay: 0.12s; }
+.documentList div:nth-child(4) { animation-delay: 0.18s; }
+.documentList div:nth-child(5) { animation-delay: 0.24s; }
+
+/* --- Success popup: confetti burst + check draw-in --- */
+.applicationPopup { position: relative; overflow: visible; }
+.confetti { position: absolute; left: 50%; top: 52px; width: 0; height: 0; pointer-events: none; z-index: 3; }
+.confetti span {
+  position: absolute;
+  left: -4px;
+  top: -6px;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: confettiBurst 1.15s cubic-bezier(0.16, 0.84, 0.44, 1) var(--delay, 0ms) forwards;
+  will-change: transform, opacity;
+}
+.confetti span:nth-child(even) { width: 9px; height: 9px; border-radius: 50%; }
+@keyframes confettiBurst {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--tx), calc(var(--ty) + 120px)) rotate(var(--rot)) scale(0.7); }
+}
+.successIcon { position: relative; z-index: 2; animation: successPop 0.55s cubic-bezier(0.22, 1.5, 0.36, 1) backwards; }
+.successIcon::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  border: 3px solid rgba(14, 159, 110, 0.5);
+  animation: successRing 1.1s ease-out 0.25s backwards;
+}
+@keyframes successRing {
+  from { opacity: 1; transform: scale(0.7); }
+  to { opacity: 0; transform: scale(1.45); }
+}
+.successIcon svg path { stroke-dasharray: 60; stroke-dashoffset: 60; animation: checkDraw 0.7s ease 0.3s forwards; }
+@keyframes checkDraw { to { stroke-dashoffset: 0; } }
+.applicationNumber { animation: numberPop 0.6s cubic-bezier(0.22, 1.5, 0.36, 1) 0.35s backwards; }
+@keyframes numberPop {
+  from { opacity: 0; transform: scale(0.8); letter-spacing: 0.3em; }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* --- Contact card wave/gradient + points stagger --- */
+.contactCard { position: relative; overflow: hidden; isolation: isolate; }
+.contactCard::before {
+  content: "";
+  position: absolute;
+  inset: -60% -20%;
+  z-index: -1;
+  background:
+    radial-gradient(circle at 20% 30%, rgba(6, 182, 212, 0.35), transparent 42%),
+    radial-gradient(circle at 85% 75%, rgba(124, 58, 237, 0.32), transparent 45%),
+    linear-gradient(120deg, #10213f, #0d2c66, #10213f);
+  background-size: 100% 100%, 100% 100%, 220% 220%;
+  animation: contactWave 11s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.contactCard::after {
+  content: "";
+  position: absolute;
+  left: -25%;
+  right: -25%;
+  bottom: -46px;
+  height: 84px;
+  z-index: -1;
+  border-radius: 50% 50% 0 0;
+  background: rgba(6, 182, 212, 0.16);
+  animation: contactWaveSlide 7s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes contactWave {
+  from { transform: translate3d(-2%, -1%, 0) rotate(0deg); }
+  to { transform: translate3d(2%, 2%, 0) rotate(2deg); }
+}
+@keyframes contactWaveSlide {
+  from { transform: translateX(-3%) translateY(0); }
+  to { transform: translateX(3%) translateY(-10px); }
+}
+.points > div {
+  opacity: 0;
+  transform: translateX(-22px);
+  transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.22, 0.9, 0.28, 1);
+}
+.points:global([data-reveal]).revealVisible > div { opacity: 1; transform: none; }
+.points > div:nth-child(2) { transition-delay: 0.08s; }
+.points > div:nth-child(3) { transition-delay: 0.16s; }
+.points > div:nth-child(4) { transition-delay: 0.24s; }
+.points > div:nth-child(5) { transition-delay: 0.32s; }
+.points > div:nth-child(6) { transition-delay: 0.4s; }
+.points svg { transition: transform 0.25s ease; }
+.points > div:hover svg { transform: scale(1.25) rotate(-8deg); }
+
+/* --- Mobile bottom bar: sliding active indicator + bounce --- */
+@media (max-width: 900px) {
+  .mobileActionBar { isolation: isolate; }
+  .barIndicator {
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    bottom: 8px;
+    width: calc((100% - 16px - 18px) / 4);
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    transition: transform 0.45s cubic-bezier(0.22, 1.3, 0.36, 1);
+    z-index: 0;
+    pointer-events: none;
+  }
+  .mobileActionBar a { position: relative; z-index: 1; }
+  .mobileActionBar a[data-active="true"] svg { animation: barIconBounce 0.55s cubic-bezier(0.22, 1.5, 0.36, 1); }
+  .mobileActionBar a[data-whatsapp="true"] { box-shadow: 0 8px 20px rgba(11, 122, 85, 0.45); }
+}
+@keyframes barIconBounce {
+  0% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-6px) scale(1.22); }
+  70% { transform: translateY(1px) scale(1.05); }
+  100% { transform: translateY(0) scale(1.1); }
+}
+
+/* --- Header nav underline sweep --- */
+.nav a:not(.loginButton) { position: relative; padding-bottom: 4px; }
+.nav a:not(.loginButton)::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 3px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #0b4fd6, #06b6d4);
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.35s cubic-bezier(0.22, 0.9, 0.28, 1);
+}
+.nav a:not(.loginButton):hover::after { transform: scaleX(1); transform-origin: left; }
+
+/* --- Reduced motion: round-2 decorative off, content visible --- */
+@media (prefers-reduced-motion: reduce) {
+  .heroCompact h1 span, .heroChip, .heroChip svg, .heroStats,
+  .posterProgress span, .confetti span, .successIcon, .successIcon::after,
+  .successIcon svg path, .applicationNumber, .contactCard::before,
+  .contactCard::after, .allServicesCard, .statusTimeline li[data-current="true"],
+  .mobileActionBar a[data-active="true"] svg, .categoryMenu,
+  .serviceModal, .documentListModal, .applicationPopup, .allServicesModal,
+  .modalOverlay, .modalSection, .documentList div, .statusResult {
+    animation: none !important;
+  }
+  .heroChip, .heroStats, .points > div { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .confetti { display: none; }
+  .successIcon svg path { stroke-dashoffset: 0 !important; }
+  .sectionHeading h2::after, .updatesHeading h2::after { transform: scaleX(1) !important; transition: none !important; }
+  .statusTimeline li::after { transition: none !important; }
+  .barIndicator { transition: none !important; }
+  .serviceCard:hover, .allServiceItem:hover { transform: none !important; }
+}
+
+/* ============================================================
+   Round 3 — Poster section beautification (Irfan request)
+   "Puthiya sevanangalum ariyippukalum" poster bhaakam
+   ============================================================ */
+.updatesSection {
+  padding: 34px 0 40px;
+  background:
+    radial-gradient(560px 260px at 8% 0%, rgba(6, 182, 212, 0.12), transparent 65%),
+    radial-gradient(620px 300px at 96% 12%, rgba(124, 58, 237, 0.10), transparent 65%),
+    linear-gradient(180deg, #f4f9ff 0%, #ffffff 100%);
+}
+.updatesHeading { margin-bottom: 20px; }
+.updatesHeading h2 { font-size: clamp(23px, 3.4vw, 32px); letter-spacing: -0.02em; }
+.updatesHeading p { font-size: 14.5px; margin-top: 4px; }
+.newChip {
+  display: inline-flex; align-items: center;
+  margin-left: 8px; padding: 3px 9px; border-radius: 99px;
+  background: linear-gradient(100deg, #db2777, #7c3aed);
+  color: #fff; font-size: 10.5px; font-style: normal; font-weight: 900;
+  letter-spacing: 0.14em; vertical-align: 2px;
+  box-shadow: 0 6px 16px rgba(219, 39, 119, 0.35);
+  animation: newChipPulse 1.9s ease-in-out infinite;
+}
+@keyframes newChipPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 6px 16px rgba(219, 39, 119, 0.35); }
+  50% { transform: scale(1.09); box-shadow: 0 8px 22px rgba(219, 39, 119, 0.55); }
+}
+.sliderDots { gap: 7px; align-items: center; }
+.sliderDot, .sliderDotActive { height: 9px; }
+.sliderDotActive {
+  width: 30px;
+  background: linear-gradient(90deg, #0b4fd6, #06b6d4, #7c3aed);
+  box-shadow: 0 4px 12px rgba(11, 79, 214, 0.4);
+}
+
+/* --- Slider with peek of the next poster --- */
+.posterViewport {
+  --poster-slide: 92%;
+  --poster-gap: 18px;
+  border-radius: 34px;
+  padding: 6px 2px 14px;
+  margin: -6px -2px -14px;
+}
+.posterTrack { gap: var(--poster-gap); align-items: stretch; }
+.servicePoster {
+  flex: 0 0 var(--poster-slide);
+  height: clamp(330px, 34vw, 430px);
+  border-radius: 32px;
+  box-shadow: 0 26px 60px rgba(13, 44, 102, 0.22), 0 6px 18px rgba(13, 44, 102, 0.14);
+  transform: scale(0.965);
+  filter: saturate(0.72) brightness(0.82);
+  transition: transform 0.85s cubic-bezier(0.22, 0.85, 0.24, 1), filter 0.85s ease, box-shadow 0.5s ease;
+}
+.servicePoster[data-active="true"] {
+  transform: scale(1);
+  filter: none;
+  box-shadow: 0 34px 74px rgba(13, 44, 102, 0.30), 0 8px 22px rgba(13, 44, 102, 0.16);
+}
+.servicePoster:hover { transform: scale(1) translateY(-3px); }
+.servicePoster:not([data-active="true"]):hover { transform: scale(0.975); }
+/* gradient scrim instead of the old full-poster blur */
+.servicePoster::before {
+  z-index: 1;
+  background: linear-gradient(96deg, rgba(5, 22, 52, 0.52) 0%, rgba(5, 22, 52, 0.22) 46%, rgba(5, 22, 52, 0.04) 72%);
+  backdrop-filter: none;
+  pointer-events: none;
+}
+/* animated gradient border glow */
+.servicePoster::after {
+  content: ""; position: absolute; inset: 0; z-index: 4;
+  border-radius: inherit; padding: 2px; pointer-events: none;
+  background: linear-gradient(120deg, rgba(255,255,255,0.65), rgba(6,182,212,0.15) 35%, rgba(124,58,237,0.35) 65%, rgba(255,255,255,0.55));
+  background-size: 220% 220%;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: 0.85;
+}
+.servicePoster[data-active="true"]::after { animation: posterBorderFlow 5.5s ease-in-out infinite; }
+@keyframes posterBorderFlow {
+  0%, 100% { background-position: 0% 40%; }
+  50% { background-position: 100% 60%; }
+}
+.servicePoster img { object-fit: cover; }
+.servicePoster[data-active="true"] img { animation: kenBurnsPoster 6.8s ease-out forwards; }
+@keyframes kenBurnsPoster {
+  from { transform: scale(1.02) translateX(0); }
+  to { transform: scale(1.1) translateX(-1.6%); }
+}
+/* floating orbs inside poster (parallax layer above art, below copy) */
+.posterOrb, .posterOrbSmall {
+  position: absolute; z-index: 2; border-radius: 50%;
+  pointer-events: none; filter: blur(2px);
+}
+.posterOrb {
+  width: 150px; height: 150px; right: 9%; top: -52px;
+  background: radial-gradient(circle at 32% 32%, rgba(255,255,255,0.75), rgba(255,255,255,0.05) 68%);
+  animation: posterOrbFloat 6s ease-in-out infinite;
+}
+.posterOrbSmall {
+  width: 64px; height: 64px; right: 30%; bottom: 16%;
+  background: radial-gradient(circle at 32% 32%, rgba(253,230,138,0.85), rgba(253,230,138,0.05) 70%);
+  animation: posterOrbFloat 7.5s ease-in-out -2.4s infinite reverse;
+}
+@keyframes posterOrbFloat {
+  0%, 100% { transform: translateY(0) translateX(0); }
+  50% { transform: translateY(16px) translateX(-10px); }
+}
+
+/* --- Poster copy --- */
+.posterOverlay {
+  z-index: 3; align-items: center; justify-content: flex-start;
+  padding: clamp(24px, 4.5vw, 52px);
+  background: linear-gradient(180deg, rgba(5,22,52,0.10), transparent 38%, rgba(5,22,52,0.34) 100%);
+}
+.posterCopy { max-width: 560px; }
+.posterBadge {
+  display: inline-flex !important; align-items: center; gap: 7px;
+  padding: 8px 15px !important; border-radius: 99px;
+  background: rgba(255, 255, 255, 0.16) !important;
+  border: 1px solid rgba(255, 255, 255, 0.5) !important;
+  backdrop-filter: blur(8px);
+  color: #fff; font-size: 14px !important; font-weight: 800;
+  letter-spacing: 0.01em !important; text-transform: none !important;
+  box-shadow: 0 8px 22px rgba(5, 22, 52, 0.25);
+}
+.posterBadge svg { color: #fde68a; animation: posterSparkle 2.2s ease-in-out infinite; }
+@keyframes posterSparkle {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(22deg) scale(1.22); }
+}
+.posterOverlay h3 {
+  margin: 16px 0 8px;
+  font-size: clamp(31px, 4.6vw, 50px);
+  line-height: 1.14; letter-spacing: -0.015em;
+  text-shadow: 0 3px 18px rgba(3, 16, 40, 0.55);
+}
+.posterOverlay p {
+  font-size: clamp(14.5px, 1.7vw, 17.5px);
+  font-weight: 600; line-height: 1.55; color: #eaf3ff;
+  text-shadow: 0 2px 12px rgba(3, 16, 40, 0.6);
+}
+.posterOverlay button {
+  margin-top: 22px; padding: 15px 24px; border-radius: 99px;
+  font-size: 15px; color: #0d2c66;
+  background: linear-gradient(100deg, #ffffff, #e0f2fe);
+  box-shadow: 0 14px 32px rgba(3, 16, 40, 0.35), inset 0 0 0 1px rgba(255,255,255,0.7);
+  opacity: 0; transform: translateY(14px);
+  transition: opacity 0.5s ease, transform 0.5s ease, box-shadow 0.25s ease;
+}
+.servicePoster[data-active="true"] .posterOverlay button {
+  opacity: 1; transform: none; transition-delay: 0.52s, 0.52s, 0s;
+  animation: posterApplyGlow 2.4s ease-in-out 1.1s infinite;
+}
+@keyframes posterApplyGlow {
+  0%, 100% { box-shadow: 0 14px 32px rgba(3,16,40,0.35), 0 0 0 0 rgba(255,255,255,0.55); }
+  50% { box-shadow: 0 14px 32px rgba(3,16,40,0.35), 0 0 0 9px rgba(255,255,255,0); }
+}
+.posterOverlay button:hover { transform: translateY(-2px) scale(1.04); }
+.posterOverlay button:active { transform: scale(0.96); }
+.posterOverlay button svg { transition: transform 0.25s ease; }
+.posterOverlay button:hover svg { transform: translateX(4px); }
+
+/* --- Arrows + counter + progress --- */
+.posterArrow {
+  position: absolute; z-index: 6; top: 50%; transform: translateY(-50%);
+  width: 46px; height: 46px; border-radius: 50%;
+  display: grid; place-items: center; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: rgba(8, 28, 58, 0.38); color: #fff;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 26px rgba(5, 22, 52, 0.35);
+  transition: transform 0.22s ease, background 0.22s ease;
+}
+.posterArrow[data-side="prev"] { left: 16px; }
+.posterArrow[data-side="next"] { right: calc(8% + 16px); }
+.posterArrow:hover { background: rgba(11, 79, 214, 0.75); transform: translateY(-50%) scale(1.1); }
+.posterArrow:active { transform: translateY(-50%) scale(0.94); }
+.posterCounter {
+  position: absolute; z-index: 6; right: calc(8% + 18px); top: 18px;
+  padding: 5px 12px; border-radius: 99px;
+  background: rgba(8, 28, 58, 0.42); border: 1px solid rgba(255,255,255,0.4);
+  backdrop-filter: blur(8px);
+  color: #fff; font-size: 12.5px; font-weight: 800; letter-spacing: 0.08em;
+}
+.posterProgress {
+  left: 26px; right: calc(8% + 26px); bottom: 20px; height: 5px;
+  background: rgba(255, 255, 255, 0.32);
+  box-shadow: 0 2px 10px rgba(5, 22, 52, 0.3);
+}
+.posterProgress span {
+  background: linear-gradient(90deg, #fde68a, #06b6d4, #ffffff);
+  box-shadow: 0 0 12px rgba(6, 182, 212, 0.8);
+}
+
+/* --- Mobile poster --- */
+@media (max-width: 620px) {
+  .updatesSection { padding: 26px 0 34px; }
+  .posterViewport { --poster-slide: 93%; --poster-gap: 12px; border-radius: 28px; }
+  .servicePoster { height: 340px; border-radius: 26px; }
+  .posterOverlay { padding: 22px 20px 34px; align-items: flex-end; }
+  .posterCopy { max-width: 100%; }
+  .posterOverlay h3 { font-size: 30px; margin: 12px 0 6px; }
+  .posterOverlay p { font-size: 14.5px; }
+  .posterBadge { font-size: 13px !important; padding: 7px 12px !important; }
+  .posterOverlay button { margin-top: 16px; padding: 13px 20px; font-size: 14.5px; }
+  .posterArrow { width: 38px; height: 38px; }
+  .posterArrow[data-side="prev"] { left: 10px; }
+  .posterArrow[data-side="next"] { right: calc(7% + 10px); }
+  .posterCounter { right: calc(7% + 14px); top: 14px; }
+  .posterProgress { left: 20px; right: calc(7% + 20px); bottom: 16px; }
+  .posterOrb { width: 104px; height: 104px; right: 4%; }
+  .sliderDots { display: flex; }
+}
+
+/* --- Reduced motion: poster round --- */
+@media (prefers-reduced-motion: reduce) {
+  .newChip, .posterOrb, .posterOrbSmall, .posterBadge svg,
+  .servicePoster[data-active="true"]::after,
+  .servicePoster[data-active="true"] .posterOverlay button {
+    animation: none !important;
+  }
+  .servicePoster, .posterArrow { transition: none !important; }
+  .posterOverlay button { opacity: 1 !important; transform: none !important; }
+}
+
+/* Heading layout fix: eyebrow above title, underline under title only */
+.updatesHeading h2 { display: block; width: fit-content; max-width: 100%; }
+.sectionHeading h2 { display: block; width: fit-content; max-width: 100%; margin-left: auto; margin-right: auto; }

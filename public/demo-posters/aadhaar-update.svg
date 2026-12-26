@@ -1,1 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="650" viewBox="0 0 1200 650"><defs><linearGradient id="g" x1="0" x2="1"><stop stop-color="#0b3b82"/><stop offset="1" stop-color="#08a6c7"/></linearGradient></defs><rect width="1200" height="650" rx="36" fill="url(#g)"/><circle cx="1030" cy="110" r="180" fill="#ffffff" opacity=".08"/><circle cx="1080" cy="540" r="240" fill="#ffffff" opacity=".06"/><rect x="70" y="70" width="220" height="42" rx="21" fill="#ffffff" opacity=".16"/><text x="95" y="98" fill="#fff" font-family="Arial" font-size="20" font-weight="700">AKSHAYA PKP • DEMO</text><text x="75" y="270" fill="#fff" font-family="Arial" font-size="62" font-weight="800">Aadhaar Services</text><text x="78" y="330" fill="#dff9ff" font-family="Arial" font-size="28">Update • Correction • Enrolment</text><rect x="78" y="420" width="240" height="68" rx="34" fill="#fff"/><text x="138" y="463" fill="#0b3b82" font-family="Arial" font-size="25" font-weight="800">APPLY NOW →</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="650" viewBox="0 0 1200 650">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d2c66"/><stop offset=".55" stop-color="#0b4fd6"/><stop offset="1" stop-color="#06b6d4"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#7dd3fc" stop-opacity=".55"/><stop offset="1" stop-color="#7dd3fc" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".28"/><stop offset="1" stop-color="#ffffff" stop-opacity=".08"/>
+    </linearGradient>
+    <pattern id="dots" width="34" height="34" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="3" fill="#ffffff" opacity=".14"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="650" fill="url(#g)"/>
+  <rect width="1200" height="650" fill="url(#dots)"/>
+  <circle cx="980" cy="120" r="330" fill="url(#glow)"/>
+  <circle cx="1080" cy="560" r="260" fill="#ffffff" opacity=".07"/>
+  <circle cx="1080" cy="560" r="180" fill="none" stroke="#ffffff" stroke-opacity=".18" stroke-width="2"/>
+  <circle cx="120" cy="600" r="190" fill="#06b6d4" opacity=".18"/>
+  <path d="M0 520 Q 300 440 620 520 T 1200 500 V650 H0 Z" fill="#0d2c66" opacity=".28"/>
+  <path d="M0 565 Q 320 495 640 565 T 1200 545 V650 H0 Z" fill="#ffffff" opacity=".08"/>
+  <g transform="rotate(-7 905 320)">
+    <rect x="725" y="185" width="360" height="270" rx="34" fill="url(#card)" stroke="#ffffff" stroke-opacity=".45" stroke-width="2"/>
+    <rect x="725" y="185" width="360" height="64" rx="34" fill="#ffffff" opacity=".16"/>
+    <circle cx="800" cy="340" r="42" fill="#ffffff" opacity=".22"/>
+    <circle cx="800" cy="326" r="17" fill="#ffffff" opacity=".75"/>
+    <path d="M766 372 q34-30 68 0 v10 h-68 Z" fill="#ffffff" opacity=".75"/>
+    <rect x="866" y="300" width="170" height="17" rx="8.5" fill="#ffffff" opacity=".8"/>
+    <rect x="866" y="334" width="128" height="13" rx="6.5" fill="#ffffff" opacity=".5"/>
+    <rect x="866" y="360" width="146" height="13" rx="6.5" fill="#ffffff" opacity=".38"/>
+    <rect x="758" y="402" width="52" height="34" rx="8" fill="#fbbf24" opacity=".9"/>
+    <rect x="866" y="406" width="170" height="11" rx="5.5" fill="#ffffff" opacity=".45"/>
+  </g>
+  <g fill="none" stroke="#a5f3fc" stroke-width="7" stroke-linecap="round" opacity=".85">
+    <path d="M1018 128 a58 58 0 0 1 58 58"/>
+    <path d="M1032 150 a36 36 0 0 1 36 36 v26"/>
+    <path d="M1046 172 a15 15 0 0 1 15 15 v34"/>
+  </g>
+  <circle cx="660" cy="120" r="7" fill="#ffffff" opacity=".7"/>
+  <circle cx="590" cy="190" r="4.5" fill="#ffffff" opacity=".5"/>
+  <circle cx="700" cy="540" r="5.5" fill="#ffffff" opacity=".45"/>
+  <path d="M636 88 l5 14 14 5 -14 5 -5 14 -5-14 -14-5 14-5 Z" fill="#fde68a"/>
+</svg>

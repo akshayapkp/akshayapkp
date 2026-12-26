@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Camera, CheckCircle2, Copy, FileText, ListChecks, MapPin, MessageCircle, Phone, Search, ShieldCheck, X, Sparkles } from "lucide-react";
+import { ArrowRight, Camera, CheckCircle2, ChevronLeft, ChevronRight, Copy, FileText, ListChecks, MapPin, MessageCircle, Phone, Search, ShieldCheck, X, Sparkles } from "lucide-react";
 import Tesseract from "tesseract.js";
 import { supabase } from "@/lib/supabase";
 import { SERVICE_CATALOG } from "@/app/dashboard/tools/serviceDocumentCatalog";
@@ -63,9 +63,9 @@ const serviceCategory = (name: string) => {
 };
 
 const defaultFeaturedServices = [
-  { id: "demo-aadhaar", title: "Aadhaar Services", subtitle: "Update • Correction • Enrolment", image: "/demo-posters/aadhaar-update.svg", serviceName: "", apply: true },
-  { id: "demo-pan", title: "PAN Card Service", subtitle: "New PAN • Correction • Reprint", image: "/demo-posters/pan-card.svg", serviceName: "", apply: true },
-  { id: "demo-passport", title: "Passport Services", subtitle: "New Passport • Renewal • Support", image: "/demo-posters/passport.svg", serviceName: "", apply: true },
+  { id: "poster-aadhaar", title: "ആധാർ സേവനങ്ങൾ", subtitle: "Update • Correction • Enrolment — എല്ലാം ഇവിടെ ചെയ്യാം", image: "/demo-posters/aadhaar-update.svg", serviceName: "Aadhaar Services", apply: true },
+  { id: "poster-pan", title: "PAN കാർഡ് സേവനം", subtitle: "New PAN • Correction • Reprint — വേഗത്തിൽ ലഭിക്കും", image: "/demo-posters/pan-card.svg", serviceName: "PAN Card Service", apply: true },
+  { id: "poster-passport", title: "പാസ്‌പോർട്ട് സേവനങ്ങൾ", subtitle: "New Passport • Renewal • Support — സഹായം ഉറപ്പ്", image: "/demo-posters/passport.svg", serviceName: "Passport Services", apply: true },
 ];
 
 const maskMobile = (mobile: string) => {
@@ -136,6 +136,9 @@ export default function HomePage() {
   const [featuredIndex, setFeaturedIndex] = useState(0);
   const [featuredPaused, setFeaturedPaused] = useState(false);
   const [copiedNumber, setCopiedNumber] = useState(false);
+  const [activeBar, setActiveBar] = useState(0);
+  const [serviceCount, setServiceCount] = useState(0);
+  const heroRef = useRef<HTMLElement>(null);
   const [receiptBusy, setReceiptBusy] = useState(false);
   const [receiptMessage, setReceiptMessage] = useState("");
   const [homepageSettings, setHomepageSettings] = useState<HomepageSettings>({
@@ -229,6 +232,76 @@ export default function HomePage() {
       return matchesCategory && matchesSearch;
     });
   }, [services, search, selectedCategory]);
+
+  // Reveal-on-scroll: add the visible class as sections/cards enter view.
+  useEffect(() => {
+    const nodes = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]:not([data-revealed])"));
+    if (!("IntersectionObserver" in window)) {
+      nodes.forEach(node => { node.dataset.revealed = "true"; node.classList.add(styles.revealVisible); });
+      return;
+    }
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          const node = entry.target as HTMLElement;
+          node.dataset.revealed = "true";
+          node.classList.add(styles.revealVisible);
+          observer.unobserve(node);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
+    nodes.forEach(node => observer.observe(node));
+    return () => observer.disconnect();
+  }, [loading, filtered.length, featuredServices.length, showAllServices, statusResult]);
+
+  // Count-up for the verified catalogue size in the hero stats strip.
+  useEffect(() => {
+    const target = SERVICE_CATALOG.length;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setServiceCount(target);
+      return;
+    }
+    let raf = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / 1600);
+      setServiceCount(Math.round(target * (1 - Math.pow(1 - t, 3))));
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  // Hero parallax: orbs/chips drift with mouse (desktop) and scroll.
+  useEffect(() => {
+    const hero = heroRef.current;
+    if (!hero) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let raf = 0;
+    const fine = window.matchMedia("(pointer: fine)").matches;
+    const onMove = (e: MouseEvent) => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const r = hero.getBoundingClientRect();
+        hero.style.setProperty("--par-x", String(((e.clientX - r.left) / r.width - 0.5) * 2));
+        hero.style.setProperty("--par-y", String(((e.clientY - r.top) / r.height - 0.5) * 2));
+      });
+    };
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        hero.style.setProperty("--scroll-p", String(Math.min(1, window.scrollY / 500)));
+      });
+    };
+    if (fine) hero.addEventListener("mousemove", onMove);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => {
+      cancelAnimationFrame(raf);
+      hero.removeEventListener("mousemove", onMove);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
 
   useEffect(() => {
     if (featuredPaused || featuredServices.length < 2) return;
@@ -499,11 +572,20 @@ export default function HomePage() {
     <header className={styles.header}>
       <div className={styles.container + " " + styles.headerInner}>
         <Link href="/" className={styles.brand}><img src="/akshaya-pookiparamb-logo-violet.svg" alt="അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ് ലോഗോ" className={styles.logo}/><div><strong>അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ്</strong><span>ഡിജിറ്റൽ സേവന കേന്ദ്രം</span></div></Link>
-        <nav className={styles.nav}><a href="#services">സേവനങ്ങൾ</a><a href="#status">അപേക്ഷാ സ്റ്റാറ്റസ്</a><a href="#contact">ബന്ധപ്പെടുക</a><label title="Receipt photo to text" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:44,height:44,borderRadius:12,border:"1px solid #dbe7f5",color:"#0b4fd6",cursor:receiptBusy?"wait":"pointer",opacity:receiptBusy?0.55:1}}><Camera size={17}/><input type="file" accept="image/*" capture="environment" disabled={receiptBusy} onChange={e=>{const file=e.target.files?.[0];void handleReceiptCamera(file);e.currentTarget.value="";}} style={{display:"none"}} aria-label="Receipt camera"/></label><Link href="/login" className={styles.loginButton}>Official Login</Link></nav>
+        <nav className={styles.nav}><a href="#services">സേവനങ്ങൾ</a><a href="#status">അപേക്ഷാ സ്റ്റാറ്റസ്</a><a href="#contact">ബന്ധപ്പെടുക</a><label className={styles.receiptCamera} title="Receipt photo to text" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:44,height:44,borderRadius:12,border:"1px solid #dbe7f5",color:"#0b4fd6",cursor:receiptBusy?"wait":"pointer",opacity:receiptBusy?0.55:1}}><Camera size={17}/><input type="file" accept="image/*" capture="environment" disabled={receiptBusy} onChange={e=>{const file=e.target.files?.[0];void handleReceiptCamera(file);e.currentTarget.value="";}} style={{display:"none"}} aria-label="Receipt camera"/></label><Link href="/login" className={styles.loginButton}>Official Login</Link></nav>
       </div>
     </header>
 
-    <section className={styles.heroCompact}>
+    <section className={styles.heroCompact} ref={heroRef}>
+      <span className={styles.heroOrb + " " + styles.heroOrbOne} aria-hidden="true" />
+      <span className={styles.heroOrb + " " + styles.heroOrbTwo} aria-hidden="true" />
+      <span className={styles.heroOrb + " " + styles.heroOrbThree} aria-hidden="true" />
+      <span className={styles.heroRing} aria-hidden="true" />
+      <span className={styles.heroChip + " " + styles.heroChipOne} aria-hidden="true"><FileText size={20}/></span>
+      <span className={styles.heroChip + " " + styles.heroChipTwo} aria-hidden="true"><ShieldCheck size={20}/></span>
+      <span className={styles.heroChip + " " + styles.heroChipThree} aria-hidden="true"><CheckCircle2 size={20}/></span>
+      <span className={styles.heroChip + " " + styles.heroChipFour} aria-hidden="true"><Phone size={18}/></span>
+      <span className={styles.heroChip + " " + styles.heroChipFive} aria-hidden="true"><MessageCircle size={18}/></span>
       <div className={styles.container}>
         <span className={styles.eyebrow}><ShieldCheck size={15}/> ഡിജിറ്റൽ സേവന കേന്ദ്രം · പൂക്കിപ്പറമ്പ്</span>
         <h1>സർക്കാർ സേവനങ്ങൾ <span>എളുപ്പത്തിൽ, വേഗത്തിൽ</span></h1>
@@ -518,14 +600,19 @@ export default function HomePage() {
           <span><CheckCircle2 size={15}/> രേഖകളുടെ ലിസ്റ്റ് ആദ്യം കാണാം</span>
           <span><Phone size={15}/> സംശയങ്ങൾക്ക് വിളിക്കാം</span>
         </div>
+        <div className={styles.heroStats} aria-label="സേവന വിവരങ്ങൾ">
+          <div><strong>{serviceCount}+</strong><span>സേവനങ്ങൾ</span></div>
+          <div><strong>WhatsApp</strong><span>രേഖകൾ അയയ്ക്കാം</span></div>
+          <div><strong>Online</strong><span>സ്റ്റാറ്റസ് അറിയാം</span></div>
+        </div>
       </div>
     </section>
 
     <section className={styles.updatesSection}>
       <div className={styles.container}>
-        <div className={styles.updatesHeading}>
+        <div className={styles.updatesHeading} data-reveal>
           <div>
-            <span><Sparkles size={13}/> സർക്കാർ സേവനങ്ങൾ</span>
+            <span><Sparkles size={13}/> സർക്കാർ സേവനങ്ങൾ <em className={styles.newChip}>NEW</em></span>
             <h2>പുതിയ സേവനങ്ങളും അറിയിപ്പുകളും</h2>
             <p>പുതിയതായി ലഭിക്കുന്ന സേവനങ്ങൾ ഇവിടെ കാണാം.</p>
           </div>
@@ -534,24 +621,40 @@ export default function HomePage() {
           </div>
         </div>
         <div className={styles.posterViewport} onMouseEnter={() => setFeaturedPaused(true)} onMouseLeave={() => setFeaturedPaused(false)} onTouchStart={() => setFeaturedPaused(true)}>
-          <div className={styles.posterTrack} style={{ transform: `translateX(-${featuredIndex * 100}%)` }}>
-            {featuredServices.map((item) => (
-              <article className={styles.servicePoster} key={item.id} style={{ "--poster-image": `url("${item.image}")` } as React.CSSProperties}>
+          <div className={styles.posterTrack} style={{ transform: `translateX(calc(${-featuredIndex} * (var(--poster-slide) + var(--poster-gap))))` }}>
+            {featuredServices.map((item, i) => (
+              <article className={styles.servicePoster} data-active={i === featuredIndex} data-variant={i % 3} key={item.id} style={{ "--poster-image": `url("${item.image}")` } as React.CSSProperties}>
                 <img src={item.image} alt={item.title} />
+                <span className={styles.posterOrb} aria-hidden="true" />
+                <span className={styles.posterOrbSmall} aria-hidden="true" />
                 <div className={styles.posterOverlay}>
-                  <div><span>New Service</span><h3>{item.title}</h3><p>{item.subtitle}</p></div>
-                  {item.apply !== false && <button type="button" onClick={() => applyFeatured(item)}>Apply Now <ArrowRight size={16}/></button>}
+                  <div className={styles.posterCopy}>
+                    <span className={styles.posterBadge}><Sparkles size={13}/> അക്ഷയ പൂക്കിപ്പറമ്പ്</span>
+                    <h3>{item.title}</h3>
+                    <p>{item.subtitle}</p>
+                    {item.apply !== false && <button type="button" onClick={() => applyFeatured(item)}>ഇപ്പോൾ അപേക്ഷിക്കൂ <ArrowRight size={16}/></button>}
+                  </div>
                 </div>
               </article>
             ))}
           </div>
+          {featuredServices.length > 1 && (
+            <>
+              <button type="button" className={styles.posterArrow} data-side="prev" aria-label="മുമ്പത്തെ പോസ്റ്റർ" onClick={() => setFeaturedIndex((featuredIndex - 1 + featuredServices.length) % featuredServices.length)}><ChevronLeft size={20}/></button>
+              <button type="button" className={styles.posterArrow} data-side="next" aria-label="അടുത്ത പോസ്റ്റർ" onClick={() => setFeaturedIndex((featuredIndex + 1) % featuredServices.length)}><ChevronRight size={20}/></button>
+              <span className={styles.posterCounter} aria-hidden="true">{featuredIndex + 1} / {featuredServices.length}</span>
+              <div className={styles.posterProgress} aria-hidden="true">
+                <span key={featuredIndex} data-paused={featuredPaused} />
+              </div>
+            </>
+          )}
         </div>
       </div>
     </section>
 
     <section id="services" className={styles.serviceSection}>
       <div className={styles.container}>
-        <div className={styles.sectionHeading}><span>Services · സേവനങ്ങൾ</span><h2>ഒരു സേവനം തിരഞ്ഞെടുക്കൂ</h2><p>നിങ്ങളുടെ ആവശ്യമായ സേവനം Search ചെയ്ത് തിരഞ്ഞെടുക്കാം.</p></div>
+        <div className={styles.sectionHeading} data-reveal><span>Services · സേവനങ്ങൾ</span><h2>ഒരു സേവനം തിരഞ്ഞെടുക്കൂ</h2><p>നിങ്ങളുടെ ആവശ്യമായ സേവനം Search ചെയ്ത് തിരഞ്ഞെടുക്കാം.</p></div>
         <div className={styles.serviceControls}>
           <div className={styles.categoryPickerWrap}>
             <button
@@ -600,7 +703,7 @@ export default function HomePage() {
         {!loading && (selectedCategory || search) && (
           <div className={styles.serviceGrid}>
             {filtered.map((s, i) => (
-              <button key={String(s.id || i)} onClick={() => openService(s)} className={styles.serviceCard}>
+              <button key={String(s.id || i)} onClick={() => openService(s)} className={styles.serviceCard} data-reveal style={{ "--reveal-delay": `${(i % 6) * 70}ms` } as React.CSSProperties}>
                 <div className={styles.serviceEmoji}>{iconFor(serviceName(s))}</div>
                 <div className={styles.serviceText}>
                   <h3>{serviceName(s)}</h3>
@@ -617,7 +720,7 @@ export default function HomePage() {
 
     <section id="status" className={styles.statusSection}>
       <div className={styles.container}>
-        <div className={styles.statusCard}>
+        <div className={styles.statusCard} data-reveal>
           <div className={styles.statusCopy}>
             <span className={styles.statusBadge}>അപേക്ഷാ സ്റ്റാറ്റസ്</span>
             <h2>അപേക്ഷയുടെ നിലവിലെ സ്ഥിതി അറിയാം</h2>
@@ -715,6 +818,8 @@ export default function HomePage() {
                     key={String(s.id || i)}
                     type="button"
                     className={styles.allServiceItem}
+                    data-reveal
+                    style={{ "--reveal-delay": `${(i % 9) * 45}ms` } as React.CSSProperties}
                     onClick={() => { setShowAllServices(false); setDocumentActionMessage(""); setDocumentListService(s); }}
                   >
                     <div className={styles.allServiceIcon}>{iconFor(serviceName(s))}</div>
@@ -735,12 +840,12 @@ export default function HomePage() {
     <section id="contact" className={styles.infoSection}>
       <div className={styles.container + " " + styles.infoGrid}>
         <div>
-          <div className={styles.sectionHeading}>
+          <div className={styles.sectionHeading} data-reveal>
             <span>Contact · ബന്ധപ്പെടുക</span>
             <h2>അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ്</h2>
             <p>സേവനം സംബന്ധിച്ച സംശയങ്ങൾക്കായി ഞങ്ങളെ ബന്ധപ്പെടാം.</p>
           </div>
-          <div className={styles.points}>
+          <div className={styles.points} data-reveal>
             {homepageSettings.contact.whatsapp && (
               <div>
                 <MessageCircle/>
@@ -775,7 +880,7 @@ export default function HomePage() {
             </div>
           </div>
         </div>
-        <div className={styles.contactCard}>
+        <div className={styles.contactCard} data-reveal>
           <h2>നേരിട്ട് സഹായം വേണോ?</h2>
           <p>നിങ്ങളുടെ സേവനം തിരഞ്ഞെടുക്കൂ, വിവരങ്ങൾ നൽകൂ, തുടർന്ന് WhatsApp വഴി ഞങ്ങളുമായി ബന്ധപ്പെടൂ.</p>
           <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" className={styles.whatsappButton}><MessageCircle size={20}/> WhatsApp ബന്ധപ്പെടുക</a>
@@ -801,6 +906,15 @@ export default function HomePage() {
 
     {showApplicationPopup && selected && flow && <div className={styles.modalOverlay} onMouseDown={e => { if (e.target === e.currentTarget) closeApplicationPopup(); }}>
       <div className={styles.applicationPopup}>
+        <div className={styles.confetti} aria-hidden="true">
+          {["#0b4fd6","#06b6d4","#0e9f6e","#7c3aed","#f59e0b","#ec4899"].flatMap((color, ci) =>
+            [0, 1, 2].map(i => {
+              const n = ci * 3 + i;
+              const angle = (n / 18) * Math.PI * 2;
+              return <span key={n} style={{ "--tx": `${Math.round(Math.cos(angle) * (90 + (n % 4) * 26))}px`, "--ty": `${Math.round(Math.sin(angle) * (70 + (n % 3) * 30) - 30)}px`, "--rot": `${n * 47}deg`, "--delay": `${(n % 6) * 35}ms`, background: color } as React.CSSProperties} />;
+            })
+          )}
+        </div>
         <div className={styles.successIcon}><CheckCircle2 size={32}/></div>
         <span className={styles.popupEyebrow}>Application Submitted</span>
         <h2>നിങ്ങളുടെ അപേക്ഷ നമ്പർ</h2>
@@ -820,10 +934,11 @@ export default function HomePage() {
     </div>}
 
     <nav className={styles.mobileActionBar} aria-label="വേഗത്തിലുള്ള സേവനങ്ങൾ">
-      <a href="#services"><FileText size={20}/> സേവനങ്ങൾ</a>
-      <a href="#status"><ListChecks size={20}/> സ്റ്റാറ്റസ്</a>
-      <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" data-whatsapp="true"><MessageCircle size={20}/> WhatsApp</a>
-      <a href={"tel:+" + (homepageSettings.contact.mobile.replace(/\D/g, "") || whatsappNumber)}><Phone size={20}/> വിളിക്കുക</a>
+      <span className={styles.barIndicator} aria-hidden="true" style={{ transform: `translateX(calc(${activeBar} * (100% + 6px)))` }} />
+      <a href="#services" data-active={activeBar === 0} onClick={() => setActiveBar(0)}><FileText size={20}/> സേവനങ്ങൾ</a>
+      <a href="#status" data-active={activeBar === 1} onClick={() => setActiveBar(1)}><ListChecks size={20}/> സ്റ്റാറ്റസ്</a>
+      <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" data-whatsapp="true" data-active={activeBar === 2} onClick={() => setActiveBar(2)}><MessageCircle size={20}/> WhatsApp</a>
+      <a href={"tel:+" + (homepageSettings.contact.mobile.replace(/\D/g, "") || whatsappNumber)} data-active={activeBar === 3} onClick={() => setActiveBar(3)}><Phone size={20}/> വിളിക്കുക</a>
     </nav>
   </main>;
 }
