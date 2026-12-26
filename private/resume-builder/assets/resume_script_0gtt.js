@@ -59,7 +59,8 @@ window.addEducation = function() {
             <div class="form-grid">
                 <input type="text" class="edu-degree" placeholder="Degree / Qualification" oninput="updateDynamicPreview('edu')">
                 <input type="text" class="edu-school" placeholder="University / Board" oninput="updateDynamicPreview('edu')">
-                <input type="text" class="edu-date" placeholder="e.g. 2016 - 2020" style="grid-column: span 2;" oninput="updateDynamicPreview('edu')">
+                <input type="text" class="edu-date" placeholder="e.g. 2016 - 2020" oninput="updateDynamicPreview('edu')">
+                <input type="text" class="edu-grade" placeholder="Percentage / CGPA / Grade" oninput="updateDynamicPreview('edu')">
             </div>
         </div>`;
     container.insertAdjacentHTML('beforeend', html);
@@ -76,6 +77,9 @@ window.addExperience = function() {
                 <input type="text" class="exp-title" placeholder="Job Title" oninput="updateDynamicPreview('exp')">
                 <input type="text" class="exp-company" placeholder="Company Name" oninput="updateDynamicPreview('exp')">
                 <input type="text" class="exp-date" placeholder="e.g. 2020 - Present" style="grid-column: span 2;" oninput="updateDynamicPreview('exp')">
+                <label style="font-size:.78rem">From <input type="month" class="exp-start" oninput="updateDynamicPreview('exp')"></label>
+                <label style="font-size:.78rem">To <input type="month" class="exp-end" oninput="updateDynamicPreview('exp')"></label>
+                <label style="font-size:.82rem;grid-column:span 2"><input type="checkbox" class="exp-current" onchange="updateDynamicPreview('exp')"> Currently working here</label>
                 <textarea class="exp-desc" placeholder="Responsibilities & Achievements..." rows="3" style="grid-column: span 2;" oninput="updateDynamicPreview('exp')"></textarea>
             </div>
         </div>`;
@@ -138,8 +142,63 @@ window.addReference = function() {
     updateDynamicPreview('ref');
 };
 
+window.formatResumeMonth = function(value) {
+    const match = /^(\d{4})-(\d{2})$/.exec(String(value || '').trim());
+    if (!match) return String(value || '');
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return months[parseInt(match[2], 10) - 1] + ' ' + match[1];
+};
+window.experienceDateText = function(start, end, current, fallback) {
+    if (!start && !end && !current) return fallback || '';
+    const startText = start ? window.formatResumeMonth(start) : '';
+    const endText = current ? 'Present' : (end ? window.formatResumeMonth(end) : '');
+    let text = [startText, endText].filter(Boolean).join(' - ');
+    const parse = (v) => { const m = /^(\d{4})-(\d{2})$/.exec(v || ''); return m ? (+m[1]) * 12 + (+m[2]) : null; };
+    const s = parse(start);
+    const e = current ? (new Date().getFullYear() * 12 + new Date().getMonth() + 1) : parse(end);
+    if (s && e && e >= s) {
+        const total = e - s + 1;
+        const years = Math.floor(total / 12), months = total % 12;
+        const parts = [];
+        if (years) parts.push(years + (years === 1 ? ' yr' : ' yrs'));
+        if (months) parts.push(months + (months === 1 ? ' mo' : ' mos'));
+        if (parts.length) text += ' (' + parts.join(' ') + ')';
+    }
+    return text;
+};
+
 window.escapeResumeHtml = function(value) {
     return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+};
+
+window.addCertification = function() {
+    const container = document.getElementById('certificationsList');
+    if (!container) return;
+    container.insertAdjacentHTML('beforeend', `
+        <div class="dynamic-item">
+            <button class="remove-btn" type="button" onclick="this.parentElement.remove(); updateDynamicPreview('cert')"><i class="fas fa-trash"></i></button>
+            <div class="form-grid">
+                <input type="text" class="cert-name" placeholder="Certification / Training" oninput="updateDynamicPreview('cert')">
+                <input type="text" class="cert-issuer" placeholder="Issued by" oninput="updateDynamicPreview('cert')">
+                <input type="month" class="cert-expiry" aria-label="Expiry month" oninput="updateDynamicPreview('cert')">
+            </div>
+        </div>`);
+    updateDynamicPreview('cert');
+};
+
+window.addAchievement = function() {
+    const container = document.getElementById('achievementsList');
+    if (!container) return;
+    container.insertAdjacentHTML('beforeend', `
+        <div class="dynamic-item">
+            <button class="remove-btn" type="button" onclick="this.parentElement.remove(); updateDynamicPreview('ach')"><i class="fas fa-trash"></i></button>
+            <div class="form-grid">
+                <input type="text" class="ach-title" placeholder="Achievement / Award" oninput="updateDynamicPreview('ach')">
+                <input type="text" class="ach-year" placeholder="Year" oninput="updateDynamicPreview('ach')">
+                <textarea class="ach-desc" placeholder="Details..." rows="2" style="grid-column: span 2;" oninput="updateDynamicPreview('ach')"></textarea>
+            </div>
+        </div>`);
+    updateDynamicPreview('ach');
 };
 
 window.validateEmailField = function(input) {
@@ -269,11 +328,12 @@ window.updateDynamicPreview = function(type) {
             const deg = item.querySelector('.edu-degree')?.value.trim() || '';
             const school = item.querySelector('.edu-school')?.value.trim() || '';
             const date = item.querySelector('.edu-date')?.value.trim() || '';
-            if (deg || school || date) {
+            const grade = item.querySelector('.edu-grade')?.value.trim() || '';
+            if (deg || school || date || grade) {
                 html += `
                     <div class="item-block">
                         <div class="item-header"><span>${window.escapeResumeHtml(deg)}</span><span>${window.escapeResumeHtml(date)}</span></div>
-                        <div class="item-sub">${window.escapeResumeHtml(school)}</div>
+                        <div class="item-sub">${window.escapeResumeHtml(school)}${grade ? (school ? ' · ' : '') + window.escapeResumeHtml(grade) : ''}</div>
                     </div>`;
             }
         });
@@ -284,7 +344,11 @@ window.updateDynamicPreview = function(type) {
         items.forEach(item => {
             const title = item.querySelector('.exp-title')?.value.trim() || '';
             const comp = item.querySelector('.exp-company')?.value.trim() || '';
-            const date = item.querySelector('.exp-date')?.value.trim() || '';
+            const date = window.experienceDateText(
+                item.querySelector('.exp-start')?.value || '',
+                item.querySelector('.exp-end')?.value || '',
+                !!item.querySelector('.exp-current')?.checked,
+                item.querySelector('.exp-date')?.value.trim() || '');
             const desc = item.querySelector('.exp-desc')?.value.trim() || '';
             if (title || comp || date || desc) {
                 html += `
@@ -346,6 +410,29 @@ window.updateDynamicPreview = function(type) {
                             ${email ? `<i class="fas fa-envelope"></i> ${window.escapeResumeHtml(email)}` : ''}
                         </p>
                     </div>`;
+            }
+        });
+    }
+    else if (type === 'cert') {
+        targetId = 'prev-certifications-list';
+        document.querySelectorAll('#certificationsList .dynamic-item').forEach(item => {
+            const name = item.querySelector('.cert-name')?.value.trim() || '';
+            const issuer = item.querySelector('.cert-issuer')?.value.trim() || '';
+            const expiry = item.querySelector('.cert-expiry')?.value.trim() || '';
+            if (name || issuer || expiry) {
+                const expText = expiry ? 'Valid till ' + window.formatResumeMonth(expiry) : '';
+                html += `<div class="item-block"><div class="item-header"><span>${window.escapeResumeHtml(name)}</span><span>${window.escapeResumeHtml(expText)}</span></div><div class="item-sub">${window.escapeResumeHtml(issuer)}</div></div>`;
+            }
+        });
+    }
+    else if (type === 'ach') {
+        targetId = 'prev-achievements-list';
+        document.querySelectorAll('#achievementsList .dynamic-item').forEach(item => {
+            const title = item.querySelector('.ach-title')?.value.trim() || '';
+            const year = item.querySelector('.ach-year')?.value.trim() || '';
+            const desc = item.querySelector('.ach-desc')?.value.trim() || '';
+            if (title || year || desc) {
+                html += `<div class="item-block"><div class="item-header"><span>${window.escapeResumeHtml(title)}</span><span>${window.escapeResumeHtml(year)}</span></div><p>${window.escapeResumeHtml(desc)}</p></div>`;
             }
         });
     }
@@ -731,7 +818,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (targetId) {
             const targetEl = document.getElementById(targetId);
-            if (targetEl) targetEl.textContent = val;
+            if (targetEl) {
+                if (targetId === 'prev-dob' && val) {
+                    const dob = new Date(val + 'T00:00:00');
+                    const now = new Date();
+                    let age = now.getFullYear() - dob.getFullYear();
+                    if (now < new Date(now.getFullYear(), dob.getMonth(), dob.getDate())) age--;
+                    targetEl.textContent = dob.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) +
+                        (age >= 0 && age < 120 ? ' (' + age + ' years)' : '');
+                } else if (targetId === 'prev-passport-expiry' && val) {
+                    targetEl.textContent = window.formatResumeMonth(val);
+                } else {
+                    targetEl.textContent = val;
+                }
+            }
+            const wrapEl = document.getElementById('wrap-' + targetId.replace('prev-', ''));
+            if (wrapEl && ['prev-dob','prev-linkedin','prev-passport','prev-passport-expiry','prev-visa','prev-licence'].includes(targetId)) {
+                wrapEl.style.display = val ? 'flex' : 'none';
+                const details = document.getElementById('personal-details-block');
+                if (details && val) details.style.display = '';
+            }
 
             const prevName = document.getElementById('prev-name');
             if (targetId === 'prev-name' && prevName) prevName.style.display = val ? 'block' : 'none';
@@ -868,7 +974,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Initialize 1 default empty item in each dynamic form section
-    addContact(); addGuardian(); addIDCard(); addEducation(); addExperience(); addProject(); addReference(); addLanguage();
+    addContact(); addGuardian(); addIDCard(); addEducation(); addExperience(); addProject(); addReference(); addLanguage(); addCertification(); addAchievement();
 
     const templateSelector = document.getElementById('templateSelector');
     const updateTemplateLayout = () => {
@@ -999,15 +1105,29 @@ document.addEventListener('DOMContentLoaded', () => {
         const education = Array.from(document.querySelectorAll('#educationList .dynamic-item')).map(item => ({
             degree: item.querySelector('.edu-degree')?.value.trim() || '',
             school: item.querySelector('.edu-school')?.value.trim() || '',
-            date: item.querySelector('.edu-date')?.value.trim() || ''
-        })).filter(i => i.degree || i.school || i.date);
+            date: item.querySelector('.edu-date')?.value.trim() || '',
+            grade: item.querySelector('.edu-grade')?.value.trim() || ''
+        })).filter(i => i.degree || i.school || i.date || i.grade);
 
         const experience = Array.from(document.querySelectorAll('#experienceList .dynamic-item')).map(item => ({
             title: item.querySelector('.exp-title')?.value.trim() || '',
             company: item.querySelector('.exp-company')?.value.trim() || '',
             date: item.querySelector('.exp-date')?.value.trim() || '',
+            start: item.querySelector('.exp-start')?.value || '',
+            end: item.querySelector('.exp-end')?.value || '',
+            current: !!item.querySelector('.exp-current')?.checked,
             desc: item.querySelector('.exp-desc')?.value.trim() || ''
-        })).filter(i => i.title || i.company || i.date || i.desc);
+        })).filter(i => i.title || i.company || i.date || i.start || i.desc);
+        const certifications = Array.from(document.querySelectorAll('#certificationsList .dynamic-item')).map(item => ({
+            name: item.querySelector('.cert-name')?.value.trim() || '',
+            issuer: item.querySelector('.cert-issuer')?.value.trim() || '',
+            expiry: item.querySelector('.cert-expiry')?.value || ''
+        })).filter(i => i.name || i.issuer || i.expiry);
+        const achievements = Array.from(document.querySelectorAll('#achievementsList .dynamic-item')).map(item => ({
+            title: item.querySelector('.ach-title')?.value.trim() || '',
+            year: item.querySelector('.ach-year')?.value.trim() || '',
+            desc: item.querySelector('.ach-desc')?.value.trim() || ''
+        })).filter(i => i.title || i.year || i.desc);
 
         const projects = Array.from(document.querySelectorAll('#projectsList .dynamic-item')).map(item => ({
             name: item.querySelector('.proj-name')?.value.trim() || '',
@@ -1057,8 +1177,18 @@ document.addEventListener('DOMContentLoaded', () => {
                 address: val('input[data-preview="prev-address"]'),
                 gender: document.getElementById('genderSelect')?.value || '',
                 marital: val('input[data-preview="prev-marital"]'),
-                nationality: val('input[data-preview="prev-nationality"]')
+                nationality: val('input[data-preview="prev-nationality"]'),
+                dob: document.getElementById('dobInput')?.value || '',
+                linkedin: val('#linkedinInput')
             },
+            gulf: {
+                passport: val('#passportInput'),
+                passportExpiry: document.getElementById('passportExpiryInput')?.value || '',
+                visaStatus: document.getElementById('visaStatusInput')?.value || '',
+                drivingLicence: val('#licenceInput')
+            },
+            signature: (() => { const img = document.getElementById('prev-signature');
+                return (img && img.src && img.src.startsWith('data:')) ? img.src : null; })(),
             photo: (wrapPhoto && wrapPhoto.style.display !== 'none' && photoImg && photoImg.src && photoImg.src.startsWith('data:')) ? photoImg.src : null,
             contacts,
             guardians,
@@ -1099,6 +1229,14 @@ document.addEventListener('DOMContentLoaded', () => {
             references: {
                 enabled: document.querySelector('input[data-toggle="prev-references-container"]')?.checked ?? false,
                 items: references
+            },
+            certifications: {
+                enabled: document.querySelector('input[data-toggle="prev-certifications-container"]')?.checked ?? true,
+                items: certifications
+            },
+            achievements: {
+                enabled: document.querySelector('input[data-toggle="prev-achievements-container"]')?.checked ?? true,
+                items: achievements
             },
             declaration: {
                 enabled: document.querySelector('input[data-toggle="prev-declaration-container"]')?.checked ?? true,
@@ -1171,7 +1309,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function populateResumeFormInner(data) {
 
-        ['contactList', 'guardianList', 'idCardsList', 'educationList', 'experienceList', 'projectsList', 'referencesList', 'languagesList'].forEach(id => {
+        ['contactList', 'guardianList', 'idCardsList', 'educationList', 'experienceList', 'projectsList', 'referencesList', 'languagesList', 'certificationsList', 'achievementsList'].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.innerHTML = '';
         });
@@ -1225,6 +1363,18 @@ document.addEventListener('DOMContentLoaded', () => {
         setVal('#genderSelect', p.gender);
         setVal('input[data-preview="prev-marital"]', p.marital);
         setVal('input[data-preview="prev-nationality"]', p.nationality);
+        setVal('#dobInput', p.dob || '');
+        setVal('#linkedinInput', p.linkedin || '');
+        const gulf = data.gulf || {};
+        setVal('#passportInput', gulf.passport || '');
+        setVal('#passportExpiryInput', gulf.passportExpiry || '');
+        setVal('#visaStatusInput', gulf.visaStatus || '');
+        setVal('#licenceInput', gulf.drivingLicence || '');
+        const sigImg = document.getElementById('prev-signature');
+        if (sigImg) {
+            if (data.signature) { sigImg.src = data.signature; sigImg.style.display = 'inline-block'; }
+            else { sigImg.removeAttribute('src'); sigImg.style.display = 'none'; }
+        }
 
         const prevPhoto = document.getElementById('prev-photo');
         const wrapPhoto = document.getElementById('wrap-photo');
@@ -1369,9 +1519,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     const degEl = last.querySelector('.edu-degree');
                     const schEl = last.querySelector('.edu-school');
                     const dateEl = last.querySelector('.edu-date');
+                    const gradeEl = last.querySelector('.edu-grade');
                     if (degEl) degEl.value = e.degree || '';
                     if (schEl) schEl.value = e.school || '';
                     if (dateEl) dateEl.value = e.date || '';
+                    if (gradeEl) gradeEl.value = e.grade || '';
                 }
             });
             updateDynamicPreview('edu');
@@ -1397,6 +1549,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (titleEl) titleEl.value = e.title || '';
                     if (compEl) compEl.value = e.company || '';
                     if (dateEl) dateEl.value = e.date || '';
+                    const startEl = last.querySelector('.exp-start');
+                    const endEl = last.querySelector('.exp-end');
+                    const currentEl = last.querySelector('.exp-current');
+                    if (startEl) startEl.value = e.start || '';
+                    if (endEl) endEl.value = e.end || '';
+                    if (currentEl) currentEl.checked = !!e.current;
                     if (descEl) descEl.value = e.desc || '';
                 }
             });
@@ -1456,6 +1614,44 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             addReference();
         }
+
+        const certToggle = document.querySelector('input[data-toggle="prev-certifications-container"]');
+        if (certToggle) {
+            certToggle.checked = !(data.certifications && data.certifications.enabled === false);
+            certToggle.dispatchEvent(new Event('change'));
+        }
+        if (data.certifications && Array.isArray(data.certifications.items) && data.certifications.items.length) {
+            data.certifications.items.forEach(c => {
+                addCertification();
+                const items = document.querySelectorAll('#certificationsList .dynamic-item');
+                const last = items[items.length - 1];
+                if (last) {
+                    last.querySelector('.cert-name').value = c.name || '';
+                    last.querySelector('.cert-issuer').value = c.issuer || '';
+                    last.querySelector('.cert-expiry').value = c.expiry || '';
+                }
+            });
+        } else addCertification();
+        updateDynamicPreview('cert');
+
+        const achToggle = document.querySelector('input[data-toggle="prev-achievements-container"]');
+        if (achToggle) {
+            achToggle.checked = !(data.achievements && data.achievements.enabled === false);
+            achToggle.dispatchEvent(new Event('change'));
+        }
+        if (data.achievements && Array.isArray(data.achievements.items) && data.achievements.items.length) {
+            data.achievements.items.forEach(a => {
+                addAchievement();
+                const items = document.querySelectorAll('#achievementsList .dynamic-item');
+                const last = items[items.length - 1];
+                if (last) {
+                    last.querySelector('.ach-title').value = a.title || '';
+                    last.querySelector('.ach-year').value = a.year || '';
+                    last.querySelector('.ach-desc').value = a.desc || '';
+                }
+            });
+        } else addAchievement();
+        updateDynamicPreview('ach');
 
         const decToggle = document.querySelector('input[data-toggle="prev-declaration-container"]');
         if (decToggle) {
@@ -1623,6 +1819,48 @@ document.addEventListener('DOMContentLoaded', () => {
             }, 300);
         });
     }
+
+    // Signature upload
+    document.getElementById('signatureInput')?.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) { showToast('Please select an image file for the signature.', 'error'); return; }
+        const reader = new FileReader();
+        reader.onload = () => {
+            const img = document.getElementById('prev-signature');
+            if (img) { img.src = reader.result; img.style.display = 'inline-block'; }
+            if (window.__rbMarkUnsaved) window.__rbMarkUnsaved();
+        };
+        reader.readAsDataURL(file);
+    });
+    // Spelling + capitalisation helpers
+    document.querySelectorAll('#bioDataForm input[type="text"], #bioDataForm textarea').forEach(field => {
+        field.setAttribute('spellcheck', 'true');
+    });
+    const titleCase = (value) => value.trim().replace(/\s+/g, ' ')
+        .split(' ').map(word => word.length <= 3 && word === word.toUpperCase() && /[A-Z]/.test(word)
+            ? word : word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+    ['input[data-preview="prev-name"]', 'input[data-preview="prev-title"]'].forEach(sel => {
+        document.querySelector(sel)?.addEventListener('blur', (e) => {
+            if (e.target.value.trim()) {
+                e.target.value = titleCase(e.target.value);
+                e.target.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        });
+    });
+    ['skills', 'hobbies', 'strengths'].forEach(id => {
+        document.getElementById(id)?.addEventListener('blur', (e) => {
+            const seen = new Set();
+            const items = e.target.value.split(',').map(s => s.trim()).filter(item => {
+                if (!item) return false;
+                const key = item.toLowerCase();
+                if (seen.has(key)) return false;
+                seen.add(key); return true;
+            });
+            e.target.value = items.join(', ');
+            e.target.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+    });
 
     // --- DRAFT AUTO-SAVE (localStorage) ---
     // Behaviour: typing saves a draft in this browser (debounced).
