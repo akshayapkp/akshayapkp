@@ -1600,44 +1600,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    let cropper;
-    const photoInput = document.getElementById('photoInput');
-    const modal = document.getElementById('cropperModal');
-    const imageToCrop = document.getElementById('imageToCrop');
-
-    if (photoInput && modal && imageToCrop) {
-        photoInput.addEventListener('change', function(e) {
-            const file = e.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = function(event) {
-                    imageToCrop.src = event.target.result;
-                    modal.style.display = 'flex';
-                    if (cropper) cropper.destroy();
-                    cropper = new Cropper(imageToCrop, { aspectRatio: 1, viewMode: 1 });
-                };
-                reader.readAsDataURL(file);
-            }
-        });
-
-        document.getElementById('cancelCrop')?.addEventListener('click', () => {
-            modal.style.display = 'none';
-            photoInput.value = '';
-        });
-
-        document.getElementById('applyCrop')?.addEventListener('click', () => {
-            if (cropper) {
-                const canvas = cropper.getCroppedCanvas({ width: 300, height: 300 });
-                const prevPhoto = document.getElementById('prev-photo');
-                const wrapPhoto = document.getElementById('wrap-photo');
-                if (prevPhoto && wrapPhoto) {
-                    prevPhoto.src = canvas.toDataURL('image/jpeg', 0.92);
-                    wrapPhoto.style.display = 'block';
-                }
-            }
-            modal.style.display = 'none';
-        });
-    }
+    // Photo upload/crop is handled by the single perspective-crop flow in resume-enhancements.js.
 
     document.querySelectorAll('.toggle-switch input').forEach(toggle => {
         toggle.addEventListener('change', (e) => {
@@ -2082,7 +2045,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const prevPhoto = document.getElementById('prev-photo');
         const wrapPhoto = document.getElementById('wrap-photo');
         const shapeSelect = document.getElementById('profilePhotoShape');
-        if (shapeSelect && data.photoShape) shapeSelect.value = data.photoShape;
+        if (shapeSelect && data.photoShape) { shapeSelect.value = data.photoShape; shapeSelect.dispatchEvent(new Event('change')); }
         if (prevPhoto && data.photoPosition) {
             prevPhoto.dataset.position = data.photoPosition;
             prevPhoto.style.objectPosition = data.photoPosition;

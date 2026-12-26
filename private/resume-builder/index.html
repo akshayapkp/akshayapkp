@@ -11,8 +11,6 @@
   crossorigin="anonymous"
 />
 
-    <link href="assets/cropper.min_0gtt.css" rel="stylesheet">
-    <script src="assets/cropper.min_0gtt.js"></script>
 
     <link rel="stylesheet" href="assets/resume_style_0gtt.css">
     <link rel="stylesheet" href="assets/resume-templates.css">
@@ -304,10 +302,11 @@
                             <label for="profilePhotoShape">Photo Shape</label>
                             <select id="profilePhotoShape" aria-label="Profile photo shape">
                                 <option value="circle" selected>Round</option>
-                                <option value="square">Box / Square</option>
+                                <option value="square">Box / Passport (3:4)</option>
                             </select>
                         </div>
-                        <small>Upload, crop, choose Round or Box, then drag the photo in the preview to adjust its position.</small>
+                        <button type="button" id="removePhotoBtn" class="secondary-btn" style="display:none;margin-top:8px;padding:6px 12px;font-size:.8rem;">Remove photo</button>
+                        <small>Upload and crop the photo, choose Round or Box / Passport, then drag the photo in the preview to adjust its position.</small>
                     </div>
 
                     <div class="form-grid">
@@ -746,19 +745,6 @@
         </div>
     </div>
 
-    <!-- Image Cropper Modal -->
-    <div id="cropperModal" class="modal">
-        <div class="modal-content">
-            <h3>Adjust Photo</h3>
-            <div class="img-container">
-                <img id="imageToCrop" src="">
-            </div>
-            <div class="modal-actions">
-                <button type="button" id="cancelCrop" class="secondary-btn">Cancel</button>
-                <button type="button" id="applyCrop" class="primary-btn">Apply Photo</button>
-            </div>
-        </div>
-    </div>
 
     <!-- AI Summary modal: reference-matched layout -->
     <div id="aiSummaryModal" role="dialog" aria-modal="true" aria-labelledby="aiSummaryTitle"

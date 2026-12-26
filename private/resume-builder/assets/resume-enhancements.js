@@ -153,7 +153,7 @@
     ['pointerup','pointercancel'].forEach(type=>canvas.addEventListener(type,()=>active=-1));
   }
   function valid(p){let sign=0;for(let i=0;i<4;i++){const a=p[i],b=p[(i+1)%4],c=p[(i+2)%4],cross=(b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x);if(Math.abs(cross)<1)return false;if(sign&&Math.sign(cross)!==sign)return false;sign=Math.sign(cross);}return true;}
-  function reset(){if(!source)return;points=[{x:source.width*.08,y:source.height*.08},{x:source.width*.92,y:source.height*.08},{x:source.width*.92,y:source.height*.92},{x:source.width*.08,y:source.height*.92}];draw();}
+  function reset(){if(!source)return;points=[{x:source.width*.01,y:source.height*.01},{x:source.width*.99,y:source.height*.01},{x:source.width*.99,y:source.height*.99},{x:source.width*.01,y:source.height*.99}];draw();}
   function draw(){
     if(!source||!canvas)return;
     const r=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2),w=Math.max(1,Math.round(r.width*dpr)),h=Math.max(1,Math.round(r.height*dpr));
@@ -175,7 +175,7 @@
     for(let i=0;i<4;i++){const {x,y}=dst[i],{x:u,y:vv}=points[i];m.push([x,y,1,0,0,0,-u*x,-u*y]);v.push(u);m.push([0,0,0,x,y,1,-vv*x,-vv*y]);v.push(vv);}
     const h=[...solve(m,v),1];
     for(let y=0;y<height;y++)for(let x=0;x<width;x++){const den=h[6]*(x+.5)+h[7]*(y+.5)+1,sx=(h[0]*(x+.5)+h[1]*(y+.5)+h[2])/den-.5,sy=(h[3]*(x+.5)+h[4]*(y+.5)+h[5])/den-.5;if(!Number.isFinite(sx)||!Number.isFinite(sy)||sx<0||sy<0||sx>=source.width-1||sy>=source.height-1)continue;const x0=Math.floor(sx),y0=Math.floor(sy),fx=sx-x0,fy=sy-y0,d=(y*width+x)*4;for(let c=0;c<4;c++){const a=src.data[(y0*source.width+x0)*4+c],b=src.data[(y0*source.width+x0+1)*4+c],cc=src.data[((y0+1)*source.width+x0)*4+c],dd=src.data[((y0+1)*source.width+x0+1)*4+c];od.data[d+c]=a*(1-fx)*(1-fy)+b*fx*(1-fy)+cc*(1-fx)*fy+dd*fx*fy;}}
-    oc.putImageData(od,0,0);return out.toDataURL('image/jpeg',.96);
+    oc.putImageData(od,0,0);const maxW=720;if(width>maxW){const sc=document.createElement('canvas');sc.width=maxW;sc.height=Math.max(1,Math.round(height*maxW/width));sc.getContext('2d').drawImage(out,0,0,sc.width,sc.height);return sc.toDataURL('image/jpeg',.9);}return out.toDataURL('image/jpeg',.9);
   }
   function cancel(){if(overlay)overlay.remove();overlay=null;input.value='';source=null;}
   function apply(){try{const data=warp(),prev=document.getElementById('prev-photo'),wrap=document.getElementById('wrap-photo');if(prev&&wrap){prev.src=data;wrap.style.display='block';}if(overlay)overlay.remove();overlay=null;source=null;}catch(err){const el=overlay?.querySelector('[data-crop-error]');if(el){el.textContent=err.message||'Could not crop this photo.';el.style.display='block';}}}
@@ -201,28 +201,31 @@
     shape.dataset.ready = 'true';
     let dragging = false, startX = 0, startY = 0, startPosX = 50, startPosY = 50;
     const clamp = (v) => Math.max(0, Math.min(100, v));
+    const preview = document.getElementById('resumePreview');
+    const removeBtn = document.getElementById('removePhotoBtn');
     const applyShape = () => {
-      const isCircle = shape.value === 'circle';
-      photo.style.width = isCircle ? '150px' : '113px';
-      photo.style.height = isCircle ? '150px' : '151px';
-      photo.style.aspectRatio = isCircle ? '1 / 1' : '3 / 4';
-      photo.style.borderRadius = isCircle ? '50%' : '4px';
+      // Shape/size/placement are CSS-driven per template layout
+      // (resume-templates.css); JS only records the chosen shape.
+      if (preview) preview.dataset.photoShape = shape.value === 'square' ? 'square' : 'circle';
+      photo.style.width = ''; photo.style.height = ''; photo.style.aspectRatio = '';
+      photo.style.borderRadius = ''; photo.style.marginLeft = ''; photo.style.marginRight = '';
       photo.style.objectFit = 'cover';
       photo.style.objectPosition = photo.dataset.position || '50% 50%';
-      photo.style.display = 'block';
-      photo.style.marginLeft = 'auto';
-      photo.style.marginRight = 'auto';
-      photo.style.cursor = photo.getAttribute('src') ? 'move' : 'default';
-      photo.title = 'Drag to reposition photo';
-      wrap.style.display = photo.getAttribute('src') ? 'flex' : 'none';
-      wrap.style.flexDirection = 'column';
-      wrap.style.alignItems = 'center';
-      wrap.style.justifyContent = 'center';
-      wrap.style.width = '100%';
-      wrap.style.boxSizing = 'border-box';
+      const hasPhoto = !!photo.getAttribute('src');
+      photo.style.cursor = hasPhoto ? 'move' : 'default';
+      photo.title = hasPhoto ? 'Drag to reposition photo' : '';
+      wrap.style.display = hasPhoto ? 'flex' : 'none';
+      wrap.style.flexDirection = ''; wrap.style.alignItems = '';
+      wrap.style.justifyContent = ''; wrap.style.width = ''; wrap.style.boxSizing = '';
+      if (removeBtn) removeBtn.style.display = hasPhoto ? 'inline-block' : 'none';
     };
+    if (removeBtn) removeBtn.addEventListener('click', () => {
+      photo.removeAttribute('src'); photo.dataset.position = '50% 50%';
+      const input = document.getElementById('photoInput'); if (input) input.value = '';
+      applyShape();
+    });
     const readPosition = () => {
-      const parts = (photo.dataset.position || '50% 50%').split(/\\s+/);
+      const parts = (photo.dataset.position || '50% 50%').split(/\s+/);
       return [parseFloat(parts[0]) || 50, parseFloat(parts[1]) || 50];
     };
     shape.addEventListener('change', applyShape);

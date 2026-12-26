@@ -20,7 +20,6 @@
 #resumePreview .item-sub{font-style:normal;opacity:.78;font-weight:600}
 #resumePreview .tag-list{gap:.4rem}
 #resumePreview .tag-list span{border-radius:999px;padding:calc(.22rem*var(--rb-fit-space)) .65rem;font-weight:650}
-#resumePreview .profile-pic-container img{max-height:calc(150px*var(--rb-fit-scale));max-width:calc(150px*var(--rb-fit-scale))}
 #resumePreview .resume-main{padding:calc(2.4rem*var(--rb-fit-space)) calc(1.5rem + .9rem*var(--rb-fit-scale))}
 #resumePreview .resume-sidebar{padding:calc(2rem*var(--rb-fit-space)) calc(1rem + .5rem*var(--rb-fit-scale))}
 #resumePreview .header-section{margin-bottom:calc(1.4rem*var(--rb-fit-space))}
@@ -196,4 +195,50 @@
   #resumePreview[data-rb-sidebar-custom="1"]::before{background-color:var(--rb-sidebar-colour)!important}
   #resumePreview[data-rb-sidebar-custom="1"] .resume-sidebar{
     background:var(--rb-sidebar-colour)!important;color:var(--rb-sidebar-text)!important}
+}
+
+/* ---------- Profile photo: fit per template layout (Round / Box-Passport) ----------
+   Shape chosen in editor sets data-photo-shape on #resumePreview.
+   Round = 1:1 circle. Box = 3:4 passport rectangle. object-fit:cover
+   always (never stretched); size scales with one-page auto-fit. */
+#resumePreview .profile-pic-container{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  width:100%;box-sizing:border-box;margin:0 0 calc(1.35rem*var(--rb-fit-space))}
+#resumePreview .profile-pic-container img{
+  display:block;object-fit:cover;object-position:50% 50%;box-sizing:border-box;
+  max-width:100%;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+/* Sidebar layouts (most templates): centred in the side box */
+#resumePreview[data-photo-shape="circle"] .profile-pic-container img,
+#resumePreview:not([data-photo-shape]) .profile-pic-container img{
+  width:min(calc(132px*var(--rb-fit-scale)),72%);aspect-ratio:1/1;height:auto;border-radius:50%}
+#resumePreview[data-photo-shape="square"] .profile-pic-container img{
+  width:min(calc(116px*var(--rb-fit-scale)),64%);aspect-ratio:3/4;height:auto;border-radius:10px}
+/* Top-header layouts (3,4,14,17): smaller photo at left of the header band,
+   contact details take the remaining width */
+#resumePreview.template-3 .profile-pic-container,
+#resumePreview.template-4 .profile-pic-container,
+#resumePreview.template-14 .profile-pic-container,
+#resumePreview.template-17 .profile-pic-container{
+  width:auto;flex:0 0 auto;margin:0;align-items:center}
+#resumePreview.template-3[data-photo-shape="circle"] .profile-pic-container img,
+#resumePreview.template-4[data-photo-shape="circle"] .profile-pic-container img,
+#resumePreview.template-14[data-photo-shape="circle"] .profile-pic-container img,
+#resumePreview.template-17[data-photo-shape="circle"] .profile-pic-container img,
+#resumePreview.template-3:not([data-photo-shape]) .profile-pic-container img,
+#resumePreview.template-4:not([data-photo-shape]) .profile-pic-container img,
+#resumePreview.template-14:not([data-photo-shape]) .profile-pic-container img,
+#resumePreview.template-17:not([data-photo-shape]) .profile-pic-container img{
+  width:calc(108px*var(--rb-fit-scale));aspect-ratio:1/1;border-radius:50%}
+#resumePreview.template-3[data-photo-shape="square"] .profile-pic-container img,
+#resumePreview.template-4[data-photo-shape="square"] .profile-pic-container img,
+#resumePreview.template-14[data-photo-shape="square"] .profile-pic-container img,
+#resumePreview.template-17[data-photo-shape="square"] .profile-pic-container img{
+  width:calc(96px*var(--rb-fit-scale));aspect-ratio:3/4;border-radius:10px}
+/* Template 3/17 are white headers: photo needs a visible edge */
+#resumePreview.template-3 .profile-pic-container img{border:2px solid #111827;box-shadow:0 4px 12px rgba(15,23,42,.14)}
+/* No photo = no empty box or space (wrap is display:none from JS) */
+#resumePreview .profile-pic-container[style*="display: none"],
+#resumePreview .profile-pic-container[style*="display:none"]{display:none!important;margin:0!important}
+@media print{
+  #resumePreview .profile-pic-container img{max-width:100%!important}
 }
