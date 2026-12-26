@@ -1353,6 +1353,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return {
             template: document.getElementById('templateSelector')?.value || 'template-1',
             category: document.getElementById('resumeCategory')?.value || 'general',
+            language: document.documentElement.dataset.rbLang || 'en',
             design: (window.__rbDesign && window.__rbDesign.get) ? window.__rbDesign.get() : null,
             photoShape: document.getElementById('profilePhotoShape')?.value || 'circle',
             sectionOrder: Array.from(document.querySelectorAll('#resumePreview .content-section, #resumePreview .sidebar-section')).map(el => el.id).filter(Boolean),
@@ -1518,6 +1519,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (data.design && window.__rbDesign && window.__rbDesign.set) {
             try { window.__rbDesign.set(data.design); } catch (e) {}
         }
+        if (data.language && window.__rbSetLanguage) window.__rbSetLanguage(data.language);
         if (data.headings && typeof data.headings === 'object') {
             Object.entries(data.headings).forEach(([id, text]) => {
                 const h4 = document.getElementById(id)?.querySelector('h4');

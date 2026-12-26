@@ -55,6 +55,50 @@ export async function GET(request: Request) {
       if (!data) return NextResponse.json({ success: false, message: "Resume not found or access denied." }, { status: 404 });
       return NextResponse.json({ success: true, id: data.id, data: data.data });
     }
+    if (action === "expiry") {
+      // Passport / ID / certification expiry reminders (next 90 days + expired).
+      let query = db.from("resume_builder_resumes").select("id, data, display_name, mobile, created_by").limit(500);
+      if (session.role !== "admin") query = query.eq("created_by", session.username);
+      const { data, error } = await query;
+      if (error) throw error;
+      const parseExpiry = (value: unknown): Date | null => {
+        const text = String(value ?? "").trim();
+        let match = /^(\d{4})-(\d{2})$/.exec(text);
+        if (match) return new Date(+match[1], +match[2], 0);
+        match = /^(\d{1,2})[/-](\d{4})$/.exec(text);
+        if (match) return new Date(+match[2], +match[1], 0);
+        match = /^(\d{4})$/.exec(text);
+        if (match) return new Date(+match[1], 12, 0);
+        return null;
+      };
+      const now = new Date();
+      const items: any[] = [];
+      for (const row of data ?? []) {
+        const resume = row.data ?? {};
+        const candidates: Array<[string, unknown]> = [
+          ["Passport", resume?.gulf?.passportExpiry],
+          ...((resume?.idCards ?? []).map((c: any) => [String(c?.type || "ID"), c?.expiry] as [string, unknown])),
+          ...((resume?.certifications?.items ?? []).map((c: any) => [String(c?.name || "Certification"), c?.expiry] as [string, unknown])),
+        ];
+        for (const [type, raw] of candidates) {
+          const expiry = parseExpiry(raw);
+          if (!expiry) continue;
+          const daysLeft = Math.ceil((expiry.getTime() - now.getTime()) / 864e5);
+          if (daysLeft <= 90) {
+            items.push({
+              id: row.id,
+              name: row.display_name || "Untitled",
+              mobile: row.mobile || "",
+              type,
+              expiry: expiry.toISOString().slice(0, 10),
+              daysLeft,
+            });
+          }
+        }
+      }
+      items.sort((a, b) => a.daysLeft - b.daysLeft);
+      return NextResponse.json({ success: true, data: items });
+    }
     return NextResponse.json({ success: false, message: "Unsupported action." }, { status: 400 });
   } catch (error) {
     console.error("Resume Builder GET failed:", error);
