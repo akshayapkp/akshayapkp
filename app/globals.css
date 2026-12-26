@@ -1386,3 +1386,8 @@ html.dark .dashboard-topbar .latest-billed-entry-trigger svg {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* Round 2 luxury shell: gold focus ring to match ink/violet/gold theme */
+:focus-visible {
+  outline-color: rgba(217, 164, 65, 0.95);
+}

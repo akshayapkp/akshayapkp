@@ -2278,13 +2278,13 @@ setServiceDirectory(filteredWithUrls);
       )}
 
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-        <div className={`${styles.orb} absolute -left-24 -top-24 h-80 w-80 rounded-full bg-blue-500/15 blur-3xl`} />
+        <div className={`${styles.orb} absolute -left-24 -top-24 h-80 w-80 rounded-full bg-fuchsia-500/15 blur-3xl`} />
         <div className={`${styles.orb} ${styles.orbTwo} absolute right-0 top-1/4 h-96 w-96 rounded-full bg-violet-500/15 blur-3xl`} />
-        <div className={`${styles.orb} ${styles.orbThree} absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-cyan-400/15 blur-3xl`} />
+        <div className={`${styles.orb} ${styles.orbThree} absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-amber-400/15 blur-3xl`} />
       </div>
 
       <div className="dashboard-page-frame relative z-[100] isolate mx-auto w-full max-w-[1600px] space-y-2.5 pb-5">
-        <div className={`${styles.topbar} ${styles.rise} dashboard-topbar relative flex items-center justify-between px-4 py-2 mb-0`}>
+        <div className={`${styles.topbar} ${styles.rise} relative flex items-center justify-between px-4 py-2 mb-0`}>
           <div className="flex items-center gap-3">
             <span className={styles.brandChip} aria-hidden="true">
               <img src="/akshaya-pookiparamb-logo-violet.svg" alt="" />
@@ -2295,18 +2295,17 @@ setServiceDirectory(filteredWithUrls);
             </div>
           </div>
 
-          <div className="dashboard-topbar-actions flex items-center gap-2" style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, position: "relative", zIndex: 50, visibility: "visible", opacity: 1 }}>
+          <div className="flex items-center gap-2" style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, position: "relative", zIndex: 50, visibility: "visible", opacity: 1 }}>
             <div className="relative" ref={notificationRef}>
               <button
                 type="button"
                 ref={notificationButtonRef}
                 onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
-                className="notification-trigger relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-slate-50 hover:shadow-md"
-                style={{ display: "flex", width: 40, minWidth: 40, height: 40, alignItems: "center", justifyContent: "center", padding: 8, color: "#334155", backgroundColor: "#ffffff", borderColor: "#cbd5e1", opacity: 1, visibility: "visible" }}
+                className={`${styles.iconButton} relative shrink-0`}
                 aria-label="Notifications"
                 title="Notifications"
               >
-                <Bell size={19} aria-hidden="true" style={{ color: "#334155", stroke: "#334155", opacity: 1 }} />
+                <Bell size={19} aria-hidden="true" />
                 {announcements.length > 0 && (
                   <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-rose-500 rounded-full ring-2 ring-white"></span>
                 )}
@@ -2365,8 +2364,7 @@ setServiceDirectory(filteredWithUrls);
                 type="button"
                 ref={latestEntryButtonRef}
                 onClick={handleLatestEntryToggle}
-                className={`latest-billed-entry-trigger relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-600 bg-blue-600 text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-md ${isLatestEntryOpen ? "ring-2 ring-blue-200" : ""}`}
-                style={{ display: "flex", width: 40, minWidth: 40, height: 40, alignItems: "center", justifyContent: "center", padding: 0, color: "#ffffff", backgroundColor: "#155eef", borderColor: "#155eef", opacity: 1, visibility: "visible" }}
+                className={`${styles.primaryIconButton} relative shrink-0 ${isLatestEntryOpen ? "ring-2 ring-amber-300" : ""}`}
                 aria-label="Latest billed entry"
                 title="Latest billed entry"
               >
@@ -2377,7 +2375,7 @@ setServiceDirectory(filteredWithUrls);
           </div>
         </div>
 
-        <div className={`${styles.welcome} ${styles.rise} dashboard-welcome relative overflow-hidden border border-white/20 px-5 py-4 text-white sm:px-6 sm:py-5`} style={{ "--delay": "70ms" } as React.CSSProperties}>
+        <div className={`${styles.welcome} ${styles.rise} relative overflow-hidden px-5 py-4 text-white sm:px-6 sm:py-5`} style={{ "--delay": "70ms" } as React.CSSProperties}>
           <span className={styles.heroRing} aria-hidden="true" />
           <span className={`${styles.heroOrb} ${styles.heroOrbA}`} aria-hidden="true" />
           <span className={`${styles.heroOrb} ${styles.heroOrbB}`} aria-hidden="true" />
@@ -2392,7 +2390,7 @@ setServiceDirectory(filteredWithUrls);
           </div>
         </div>
 
-        <div className="dashboard-stat-grid grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className={`${styles.statCard} ${styles.rise} group flex h-[78px] items-center justify-between gap-2 p-3`} style={{ "--delay": "140ms" } as React.CSSProperties}>
             <div>
               <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">Today's Entries</p>
@@ -2462,7 +2460,7 @@ setServiceDirectory(filteredWithUrls);
           </div>
         )}
 
-        <div className={`${styles.panel} ${styles.rise} dashboard-quick-launch p-4 sm:p-5`} style={{ "--delay": "420ms" } as React.CSSProperties}>
+        <div className={`${styles.panel} ${styles.rise} p-4 sm:p-5`} style={{ "--delay": "420ms" } as React.CSSProperties}>
           <div className="flex items-center justify-between mb-2.5">
             <div className="flex items-center gap-3">
               <span className={styles.panelIcon} aria-hidden="true"><LayoutGrid size={20} /></span>
@@ -2604,14 +2602,14 @@ setServiceDirectory(filteredWithUrls);
                     rel="noopener noreferrer"
                     onMouseMove={isCustomizing ? undefined : handleToolTilt}
                     onMouseLeave={resetToolTilt}
-                    className={`${styles.toolCard} flex h-28 flex-col justify-between p-3.5 bg-gradient-to-br ${
+                    className={`${styles.toolCard} flex h-[7.6rem] flex-col justify-between p-3.5 bg-gradient-to-br ${
                       tool.bgColor || "from-indigo-500 to-violet-600"
                     } text-white ${
                       isCustomizing ? "ring-2 ring-blue-400 ring-offset-2 opacity-95" : ""
                     }`}
                   >
                     <div className="relative z-10 flex justify-between items-start">
-                      <span className={styles.iconChip} aria-hidden="true">
+                      <span className={styles.iconChip} aria-hidden="true" style={{ "--icon-delay": `${index * 0.37}s` } as React.CSSProperties}>
                         {React.createElement(toolIconFor(tool), { size: 22, strokeWidth: 2.2 })}
                       </span>
                       {isCustomizing ? (

@@ -38,6 +38,16 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${notoSansMalayalam.variable} ${inter.variable} bg-[#f7faff]`}
     >
+      <head>
+        {/* Apply the saved dark/light choice before first paint (no flash,
+            choice persists across reloads). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{if(localStorage.getItem('theme')==='dark'){document.documentElement.classList.add('dark')}}catch(e){}",
+          }}
+        />
+      </head>
       <body suppressHydrationWarning className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-300">
         {children}
       </body>

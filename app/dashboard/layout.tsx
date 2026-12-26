@@ -20,7 +20,8 @@ import {
   Share2,
   ShieldAlert,
   LogOut,
-  Pin,
+  PanelLeftClose,
+  PanelLeftOpen,
   Rocket,
   X,
   Sun,
@@ -32,6 +33,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import shell from "./dashboard-shell.module.css";
 import {
   clearLoginSession,
   getMillisecondsUntilNextMidnight,
@@ -41,6 +43,29 @@ import {
 
 
 const APP_VERSION = "1.0.9";
+
+/* Rising-bubble backdrop: deterministic layout, varied size/depth/speed so
+   the background feels alive with parallax. Pure CSS animation. */
+const BUBBLES = [
+  { x: "4%", size: 54, dur: "26s", delay: "-4s", drift: "46px", alpha: 0.65, blur: "0px" },
+  { x: "11%", size: 26, dur: "19s", delay: "-11s", drift: "-34px", alpha: 0.8, blur: "0px" },
+  { x: "18%", size: 88, dur: "34s", delay: "-19s", drift: "58px", alpha: 0.4, blur: "2px" },
+  { x: "26%", size: 34, dur: "22s", delay: "-7s", drift: "-44px", alpha: 0.75, blur: "0px" },
+  { x: "34%", size: 18, dur: "16s", delay: "-2s", drift: "30px", alpha: 0.85, blur: "0px" },
+  { x: "42%", size: 64, dur: "29s", delay: "-23s", drift: "-52px", alpha: 0.5, blur: "1px" },
+  { x: "50%", size: 28, dur: "20s", delay: "-14s", drift: "40px", alpha: 0.8, blur: "0px" },
+  { x: "57%", size: 96, dur: "38s", delay: "-9s", drift: "-60px", alpha: 0.34, blur: "3px" },
+  { x: "64%", size: 38, dur: "23s", delay: "-17s", drift: "48px", alpha: 0.72, blur: "0px" },
+  { x: "71%", size: 20, dur: "17s", delay: "-6s", drift: "-30px", alpha: 0.85, blur: "0px" },
+  { x: "78%", size: 58, dur: "27s", delay: "-25s", drift: "54px", alpha: 0.55, blur: "1px" },
+  { x: "85%", size: 30, dur: "21s", delay: "-12s", drift: "-42px", alpha: 0.78, blur: "0px" },
+  { x: "91%", size: 76, dur: "32s", delay: "-28s", drift: "50px", alpha: 0.42, blur: "2px" },
+  { x: "96%", size: 24, dur: "18s", delay: "-3s", drift: "-36px", alpha: 0.82, blur: "0px" },
+  { x: "8%", size: 16, dur: "15s", delay: "-9s", drift: "26px", alpha: 0.9, blur: "0px" },
+  { x: "47%", size: 44, dur: "25s", delay: "-20s", drift: "-48px", alpha: 0.62, blur: "0px" },
+  { x: "68%", size: 15, dur: "14s", delay: "-5s", drift: "24px", alpha: 0.9, blur: "0px" },
+  { x: "88%", size: 42, dur: "24s", delay: "-16s", drift: "-46px", alpha: 0.66, blur: "0px" },
+];
 
 interface MenuItem {
   name: string;
@@ -191,35 +216,25 @@ export default function DashboardLayout({
   // Update Bubble
   const [showUpdate, setShowUpdate] = useState(false);
 
-  const hideTimer = useRef<NodeJS.Timeout | null>(null);
-  
-  const openSidebar = () => {
-    if (hideTimer.current) {
-      clearTimeout(hideTimer.current);
-    }
-    setSidebarOpen(true);
-  };
+  const openSidebar = () => setSidebarOpen(true);
 
-  // Sidebar visibility changes only when the top arrow is clicked.
-  // Moving the pointer away must never auto-hide the open sidebar.
-  const closeSidebar = () => {
-    if (hideTimer.current) clearTimeout(hideTimer.current);
-  };
-
-  const toggleSidebarArrow = () => {
-    if (hideTimer.current) clearTimeout(hideTimer.current);
-    const nextOpen = !sidebarOpen;
-    setSidebarPinned(nextOpen);
-    setSidebarOpen(nextOpen);
+  /* One clear sidebar model (round 2 fix):
+     - Desktop: sidebarOpen = expanded; collapsed shows the icon rail.
+       The choice is remembered per user and defaults to expanded.
+     - Mobile: sidebarOpen = drawer over the content.
+     Navigating must NEVER collapse the desktop sidebar (that was the old
+     bug: every menu click closed it while the pin state stayed "open"). */
+  const setDesktopSidebar = (open: boolean) => {
+    setSidebarPinned(open);
+    setSidebarOpen(open);
     const pinKey = `sidebar_pinned_${currentUser.username.toLowerCase()}`;
-    localStorage.setItem(pinKey, String(nextOpen));
+    localStorage.setItem(pinKey, String(open));
   };
 
-  // Use a single navigation handler for every sidebar entry. Closing the mobile
-  // drawer must not prevent the selected route from loading.
+  const toggleSidebarArrow = () => setDesktopSidebar(!sidebarOpen);
+
   const navigateFromSidebar = (path: string) => {
-    if (hideTimer.current) clearTimeout(hideTimer.current);
-    setSidebarOpen(false);
+    if (window.innerWidth < 768) setSidebarOpen(false);
     if (pathname !== path) {
       router.push(path);
     }
@@ -278,12 +293,9 @@ export default function DashboardLayout({
 
       const pinKey = `sidebar_pinned_${username.toLowerCase()}`;
       const savedPin = localStorage.getItem(pinKey);
-
-      if (savedPin !== null) {
-        const pinned = savedPin === "true";
-        setSidebarPinned(pinned);
-        setSidebarOpen(pinned);
-      }
+      const desktopPref = savedPin === null ? true : savedPin === "true";
+      setSidebarPinned(desktopPref);
+      setSidebarOpen(window.innerWidth >= 768 ? desktopPref : false);
 
       if (role === "admin") {
         setAllowedMenus(allMenuItems);
@@ -368,11 +380,19 @@ export default function DashboardLayout({
   }, [pathname, router]);
 
 
-  // Keep mobile drawer behavior separate from desktop hover behavior.
+  // Only react when crossing the mobile/desktop breakpoint, so resizing
+  // within one mode never fights the user's toggle.
+  const wasDesktopRef = useRef<boolean | null>(null);
   useEffect(() => {
     const handleResize = () => {
-      if (window.innerWidth >= 768) {
-        setSidebarOpen(sidebarPinned);
+      const isDesktop = window.innerWidth >= 768;
+      if (wasDesktopRef.current === null) {
+        wasDesktopRef.current = isDesktop;
+        return;
+      }
+      if (isDesktop !== wasDesktopRef.current) {
+        wasDesktopRef.current = isDesktop;
+        setSidebarOpen(isDesktop ? sidebarPinned : false);
       }
     };
 
@@ -381,17 +401,15 @@ export default function DashboardLayout({
     return () => window.removeEventListener("resize", handleResize);
   }, [sidebarPinned]);
 
-  // Theme Toggle Function
+  // Theme toggle: html.dark class + localStorage, applied before paint on
+  // reload by the inline script in app/layout.tsx (no flash, persists).
   const toggleTheme = () => {
-    if (isDarkMode) {
-      setIsDarkMode(false);
-      localStorage.setItem("theme", "light");
-      document.documentElement.classList.remove("dark");
-    } else {
-      setIsDarkMode(true);
-      localStorage.setItem("theme", "dark");
-      document.documentElement.classList.add("dark");
-    }
+    setIsDarkMode((prev) => {
+      const next = !prev;
+      localStorage.setItem("theme", next ? "dark" : "light");
+      document.documentElement.classList.toggle("dark", next);
+      return next;
+    });
   };
 
   const updateApplication = () => {
@@ -399,14 +417,6 @@ export default function DashboardLayout({
     localStorage.setItem(key, APP_VERSION);
     setShowUpdate(false);
     window.location.reload();
-  };
-
-  const togglePinSidebar = () => {
-    const newValue = !sidebarPinned;
-    setSidebarPinned(newValue);
-    setSidebarOpen(newValue);
-    const pinKey = `sidebar_pinned_${currentUser.username.toLowerCase()}`;
-    localStorage.setItem(pinKey, String(newValue));
   };
 
   const handleCloseUpdate = () => {
@@ -495,7 +505,7 @@ export default function DashboardLayout({
               </div>
 
               <p className="mb-4 text-xs leading-5 text-slate-600 dark:text-slate-300">
-                A newer version of Smart Akshaya is ready.
+                A newer version of AKSHAYA POOKIPARAMB is ready.
               </p>
 
               <button
@@ -508,11 +518,25 @@ export default function DashboardLayout({
           </div>
         </div>      )}
 
-      <div
-        className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
-        aria-hidden="true"
-      >        <div className="absolute -left-24 -top-24 h-72 w-72 rounded-full bg-emerald-400/10 blur-3xl" />        <div className="absolute right-0 top-0 h-96 w-96 rounded-full bg-blue-500/10 blur-3xl" />
-        <div className="absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-violet-500/10 blur-3xl" />
+      {/* Living background: rising bubbles across the whole dashboard */}
+      <div className={shell.bubbles} aria-hidden="true">
+        {BUBBLES.map((b, i) => (
+          <span
+            key={i}
+            className={shell.bubble}
+            style={
+              {
+                "--x": b.x,
+                "--size": `${b.size}px`,
+                "--dur": b.dur,
+                "--delay": b.delay,
+                "--drift": b.drift,
+                "--alpha": b.alpha,
+                "--blur": b.blur,
+              } as React.CSSProperties
+            }
+          />
+        ))}
       </div>
 
       <style jsx global>{`
@@ -526,13 +550,14 @@ export default function DashboardLayout({
       <div
         className={`fixed left-2 top-1/2 z-50 hidden -translate-y-1/2 md:flex md:flex-col md:items-center transition-all duration-500 ease-[cubic-bezier(.22,1,.36,1)] ${
           sidebarOpen
-            ? "-translate-x-6 opacity-0 pointer-events-none scale-90"
-            : "translate-x-0 opacity-100 scale-100"
+            ? "-translate-x-6 opacity-0 pointer-events-none scale-90 invisible"
+            : "translate-x-0 opacity-100 scale-100 visible"
         }`}
         aria-label="Collapsed navigation"
+        aria-hidden={sidebarOpen}
       >
         <div
-          className="relative flex h-[min(calc(100vh-120px),720px)] min-h-[500px] w-[58px] flex-col items-center justify-start overflow-hidden rounded-[30px] border border-white/50 bg-white/35 p-2 shadow-[0_18px_55px_rgba(15,23,42,0.14)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-slate-950/35"
+          className={`${shell.rail} relative flex h-[min(calc(100vh-120px),720px)] min-h-[500px] w-[58px] flex-col items-center justify-start overflow-hidden rounded-[30px] p-2`}
           onWheel={(event) => {
             if (allowedMenus.length <= 1) return;
             event.preventDefault();
@@ -544,11 +569,11 @@ export default function DashboardLayout({
             );
           }}
         >
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-8 rounded-t-[30px] bg-gradient-to-b from-white/70 to-transparent dark:from-slate-950/70" />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-14 rounded-b-[30px] bg-gradient-to-t from-white/70 to-transparent dark:from-slate-950/70" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-8 rounded-t-[30px] bg-gradient-to-b from-[#171233]/90 to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-14 rounded-b-[30px] bg-gradient-to-t from-[#08061a]/90 to-transparent" />
 
           <div
-            className={`absolute left-2 right-2 top-10 overflow-hidden ${settingsMenu ? "bottom-[140px]" : "bottom-[92px]"}`}
+            className={`absolute left-2 right-2 top-10 overflow-hidden ${settingsMenu ? "bottom-[192px]" : "bottom-[144px]"}`}
           >
             <div
               className="flex flex-col items-center gap-2 transition-transform duration-500 ease-[cubic-bezier(.22,1,.36,1)] will-change-transform"
@@ -577,9 +602,10 @@ export default function DashboardLayout({
                   title={item.name}
                   aria-label={item.name}
                   onClick={() => navigateFromSidebar(item.path)}
-                  className={`group relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/70 bg-white/55 shadow-[0_8px_20px_rgba(15,23,42,0.10)] backdrop-blur-md transition-all duration-300 hover:scale-110 hover:shadow-xl active:scale-95 dark:border-white/10 dark:bg-slate-900/50 ${
+                  tabIndex={sidebarOpen ? -1 : 0}
+                  className={`${shell.railButton} group relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/25 bg-white/10 shadow-[0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-md active:scale-95 ${
                     isActive(item.path)
-                      ? "ring-2 ring-blue-400/70 ring-offset-2 ring-offset-white dark:ring-offset-slate-950"
+                      ? "ring-2 ring-amber-300/90 ring-offset-2 ring-offset-[#120b33]"
                       : ""
                   }`}
                 >
@@ -600,8 +626,9 @@ export default function DashboardLayout({
               title="Settings"
               aria-label="Settings"
               onClick={() => navigateFromSidebar(settingsMenu.path)}
-              className={`group absolute bottom-[96px] z-30 flex h-10 w-10 items-center justify-center rounded-2xl border border-white/70 bg-white/55 shadow-[0_8px_20px_rgba(15,23,42,0.10)] backdrop-blur-md transition-all duration-300 hover:scale-110 hover:shadow-xl active:scale-95 dark:border-white/10 dark:bg-slate-900/50 ${
-                isActive(settingsMenu.path) ? "ring-2 ring-blue-400/70 ring-offset-2 ring-offset-white dark:ring-offset-slate-950" : ""
+              tabIndex={sidebarOpen ? -1 : 0}
+              className={`${shell.railButton} group absolute bottom-[148px] z-30 flex h-10 w-10 items-center justify-center rounded-2xl border border-white/25 bg-white/10 shadow-[0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-md active:scale-95 ${
+                isActive(settingsMenu.path) ? "ring-2 ring-amber-300/90 ring-offset-2 ring-offset-[#120b33]" : ""
               }`}
             >
               <span className="absolute inset-[3px] rounded-[14px] bg-gradient-to-br from-slate-600 to-slate-400 opacity-95" />
@@ -617,7 +644,8 @@ export default function DashboardLayout({
             onClick={handleLogout}
             title="Log out"
             aria-label="Log out"
-            className="group absolute bottom-[52px] z-30 flex h-9 w-9 items-center justify-center rounded-xl border border-white/70 bg-white/70 text-slate-700 shadow-[0_8px_20px_rgba(15,23,42,0.10)] backdrop-blur-md transition-all duration-300 hover:scale-110 hover:bg-rose-500 hover:text-white hover:shadow-xl dark:border-white/10 dark:bg-slate-900/55 dark:text-slate-200 dark:hover:bg-rose-500"
+            tabIndex={sidebarOpen ? -1 : 0}
+            className={`${shell.railButton} group absolute bottom-[104px] z-30 flex h-9 w-9 items-center justify-center rounded-xl border border-white/25 bg-white/10 text-slate-200 shadow-[0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-md hover:bg-rose-500 hover:text-white`}
           >
             <LogOut size={17} strokeWidth={2.2} />
             <span className="pointer-events-none absolute left-12 whitespace-nowrap rounded-lg bg-slate-950 px-2.5 py-1.5 text-[11px] font-semibold text-white opacity-0 shadow-xl transition-opacity duration-200 group-hover:opacity-100">
@@ -625,98 +653,115 @@ export default function DashboardLayout({
             </span>
           </button>
 
-          <div
-            aria-label="Akshaya logo"
-            title="Akshaya Pookiparamba"
-            className="absolute bottom-2 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-white/80 bg-white shadow-lg shadow-blue-500/20"
+          {/* Expand + theme stay reachable while collapsed */}
+          <button
+            type="button"
+            onClick={toggleSidebarArrow}
+            tabIndex={sidebarOpen ? -1 : 0}
+            aria-label="Expand sidebar"
+            aria-expanded={sidebarOpen}
+            aria-controls="dashboard-sidebar"
+            title="Expand sidebar"
+            className={`${shell.railButton} group absolute bottom-[60px] z-30 flex h-9 w-9 items-center justify-center rounded-xl border border-amber-300/50 bg-white/10 text-amber-200 shadow-[0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-md hover:bg-violet-600 hover:text-white`}
           >
-            <img
-              src="/akshaya-logo.png"
-              alt="Akshaya Pookiparamba"
-              className="h-8 w-8 rounded-full object-contain"
-            />
-          </div>
+            <PanelLeftOpen size={17} strokeWidth={2.2} />
+            <span className="pointer-events-none absolute left-12 whitespace-nowrap rounded-lg bg-slate-950 px-2.5 py-1.5 text-[11px] font-semibold text-white opacity-0 shadow-xl transition-opacity duration-200 group-hover:opacity-100">
+              Expand sidebar
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            tabIndex={sidebarOpen ? -1 : 0}
+            aria-label={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
+            aria-pressed={isDarkMode}
+            title={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
+            className={`${shell.railButton} group absolute bottom-[16px] z-30 flex h-9 w-9 items-center justify-center rounded-xl border border-amber-300/50 bg-white/10 text-amber-200 shadow-[0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-md hover:bg-violet-600 hover:text-white`}
+          >
+            {isDarkMode ? <Sun size={17} strokeWidth={2.2} /> : <Moon size={17} strokeWidth={2.2} />}
+            <span className="pointer-events-none absolute left-12 whitespace-nowrap rounded-lg bg-slate-950 px-2.5 py-1.5 text-[11px] font-semibold text-white opacity-0 shadow-xl transition-opacity duration-200 group-hover:opacity-100">
+              {isDarkMode ? "Light mode" : "Dark mode"}
+            </span>
+          </button>
         </div>
       </div>
 
       {/* The arrow stays at the sidebar's top edge; click to pin/open or collapse/unpin. */}
       <button
         type="button"
-        aria-label={sidebarOpen ? "Collapse and unpin sidebar" : "Expand and pin sidebar"}
-        title={sidebarOpen ? "Collapse sidebar" : "Open sidebar"}
+        aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+        aria-expanded={sidebarOpen}
+        aria-controls="dashboard-sidebar"
+        title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
         onClick={toggleSidebarArrow}
-        className={`fixed top-[22px] z-[70] flex h-7 w-7 items-center justify-center rounded-full border border-white/80 bg-[#171923] text-white shadow-lg transition-[left,transform,background-color] duration-500 ease-[cubic-bezier(.22,1,.36,1)] hover:bg-blue-600 active:scale-90 ${sidebarOpen ? "left-[270px] rotate-180 md:left-[278px]" : "left-[43px] md:left-[43px]"}`}
+        className={`${shell.toggleArrow} fixed top-[22px] z-[70] hidden h-8 w-8 items-center justify-center rounded-full active:scale-90 md:flex ${sidebarOpen ? "left-[280px] rotate-180" : "left-[52px]"}`}
       >
         <ChevronRight size={15} strokeWidth={2.8} className="transition-transform duration-300" />
       </button>
 
-      <div className="dashboard-surface dashboard-depth relative flex h-screen w-full overflow-hidden bg-[#f4f8ff] dark:bg-[#071225] text-slate-800 dark:text-slate-100 font-sans">
+      <div className={`${shell.surface} relative flex h-screen w-full overflow-hidden font-sans`}>
         <aside
+          id="dashboard-sidebar"
+          aria-label="Dashboard navigation"
           className={`
+            ${shell.aside} ${sidebarOpen ? shell.asideOpen : shell.asideClosed}
             fixed inset-y-3 left-3
             z-50
-            h-[calc(100vh-24px)] w-[min(86vw,272px)]
-            bg-[#071a3a]/95 dark:bg-[#061126]/95
-            text-slate-300
+            h-[calc(100vh-24px)] w-[min(86vw,288px)]
             flex flex-col justify-between p-4
-            rounded-[28px] border border-white/10
-            shadow-[0_24px_80px_rgba(15,23,42,0.28)]
-            backdrop-blur-2xl
-            transition-transform duration-300
-            md:relative md:inset-auto md:left-auto md:z-auto md:h-full md:min-h-screen md:shrink-0 md:overflow-hidden md:rounded-none md:border-0 md:p-0 md:shadow-[8px_0_30px_rgba(25,70,140,0.08)] md:backdrop-blur-xl             md:bg-[#f8fbff]/95 md:dark:bg-[#0d1b34]/95 md:transition-[width] md:duration-300 dashboard-sidebar-shell
+            rounded-[28px]
+            md:relative md:inset-auto md:left-auto md:z-20 md:h-full md:min-h-screen md:shrink-0 md:overflow-hidden md:rounded-none
             ${
               sidebarOpen
                 ? "translate-x-0 md:w-[296px]"
-                : "-translate-x-[calc(100%+12px)] md:w-0 md:translate-x-0"
+                : "-translate-x-[calc(100%+12px)] md:w-0 md:translate-x-0 md:p-0 md:border-r-0"
             }
           `}
         >
-          <div className={`flex flex-col flex-1 overflow-hidden md:min-w-[296px] md:transition-transform md:duration-500 md:ease-[cubic-bezier(.22,1,.36,1)] ${sidebarOpen ? "md:translate-x-0" : "md:-translate-x-8"}`} >
-            <div className="dashboard-sidebar-brand mb-5 flex shrink-0 items-start justify-between px-2">
+          <div className="flex flex-col flex-1 overflow-hidden md:min-w-[264px]">
+            <div className="mb-4 flex shrink-0 items-start justify-between px-1 pt-1">
               <div className="flex items-center gap-3">
-                <div className="dashboard-sidebar-logo flex h-11 w-11 items-center justify-center overflow-hidden rounded-2xl border border-cyan-200/60 bg-white shadow-lg shadow-cyan-500/20">
-                  <img src="/akshaya-logo.png" alt="Akshaya Pookiparamba" className="h-full w-full object-contain p-1" />
+                <div className={`${shell.brandLogo} flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl`}>
+                  <img src="/akshaya-pookiparamb-logo-violet.svg" alt="AKSHAYA POOKIPARAMB" className="h-full w-full object-contain p-1" />
                 </div>
                 <div>
-                  <h1 className="text-xl font-black tracking-tight text-white md:text-slate-900 md:dark:text-white">
-                    Smart Akshaya
+                  <h1 className={`${shell.brandName} text-[17px] font-black leading-tight tracking-tight`}>
+                    AKSHAYA
                   </h1>
-                  <p className="text-xs text-slate-400">
-                    Akshaya Pookiparamba
+                  <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-200/90">
+                    Pookiparamb
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1">
-                {/* Theme Toggle Button Inside Sidebar Header */}
+              <div className="flex items-center gap-1.5">
                 <button
+                  type="button"
                   onClick={toggleTheme}
-                  title={isDarkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
-                  className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white transition"
+                  aria-label={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
+                  aria-pressed={isDarkMode}
+                  title={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
+                  className={shell.iconButton}
                 >
-                  {isDarkMode ? <Sun size={16} className="text-amber-400" /> : <Moon size={16} />}
+                  {isDarkMode ? <Sun size={16} className="text-amber-300" /> : <Moon size={16} />}
                 </button>
-
                 <button
-                  onClick={togglePinSidebar}
-                  title={
-                    sidebarPinned
-                      ? "Unpin Sidebar"
-                      : "Pin Sidebar"
-                  }
-                  className={`rounded p-1 transition ${
-                    sidebarPinned
-                      ? "text-cyan-300"
-                      : "text-slate-500 hover:text-white"
-                  }`}
+                  type="button"
+                  onClick={() => (window.innerWidth >= 768 ? setDesktopSidebar(false) : setSidebarOpen(false))}
+                  aria-label="Collapse sidebar"
+                  aria-expanded={sidebarOpen}
+                  aria-controls="dashboard-sidebar"
+                  title="Collapse sidebar"
+                  className={shell.iconButton}
                 >
-                  <Pin size={16} />
+                  <PanelLeftClose size={16} />
                 </button>
               </div>
             </div>
 
             <nav
-              className="flex-1 space-y-5 overflow-y-auto pr-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="flex-1 space-y-3 overflow-y-auto pr-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               style={{ msOverflowStyle: "none" }}
             >
               {sections.map((sectionName) => {
@@ -730,7 +775,7 @@ export default function DashboardLayout({
 
                 return (
                   <div key={sectionName}>
-                    <p className="mb-2 px-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500 md:text-slate-600 md:dark:text-slate-400">
+                    <p className="mb-1.5 px-2 text-[10px] font-bold uppercase tracking-[0.22em] text-violet-300/60">
                       {sectionName}
                     </p>
 
@@ -739,25 +784,16 @@ export default function DashboardLayout({
                         const IconComponent = item.icon;
 
                         return (
-                          <li
-                            key={item.path}
-                            onClick={() => navigateFromSidebar(item.path)}
-                            role="button"
-                            tabIndex={0}
-                            onKeyDown={(event) => {
-                              if (event.key === "Enter" || event.key === " ") {
-                                event.preventDefault();
-                                navigateFromSidebar(item.path);
-                              }
-                            }}
-                            className={`dashboard-nav-item group flex cursor-pointer items-center gap-3 rounded-2xl px-3.5 py-2.5 text-sm font-semibold transition-all duration-200 ${
-                              isActive(item.path)
-                                ? "bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-lg shadow-blue-900/25"
-                                : "text-slate-600 hover:bg-blue-100/70 hover:text-blue-800 hover:translate-x-0.5 md:dark:text-slate-300 md:dark:hover:bg-white/[0.07] md:dark:hover:text-white"
-                            }`}
-                          >
-                            <IconComponent size={18} />
-                            <span>{item.name}</span>
+                          <li key={item.path}>
+                            <button
+                              type="button"
+                              onClick={() => navigateFromSidebar(item.path)}
+                              aria-current={isActive(item.path) ? "page" : undefined}
+                              className={`${shell.navItem} ${isActive(item.path) ? shell.navActive : ""} group flex w-full cursor-pointer items-center gap-3 rounded-2xl px-3.5 py-2 text-left text-sm font-semibold`}
+                            >
+                              <IconComponent size={18} />
+                              <span>{item.name}</span>
+                            </button>
                           </li>
                         );
                       })}
@@ -772,28 +808,25 @@ export default function DashboardLayout({
             <button
               type="button"
               onClick={() => navigateFromSidebar(settingsMenu.path)}
-              className={`mb-2 flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-sm font-semibold transition-all duration-200 ${
-                isActive(settingsMenu.path)
-                  ? "bg-gradient-to-r from-slate-700 to-slate-500 text-white shadow-lg"
-                  : "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 md:dark:text-slate-300 md:dark:hover:bg-white/[0.07] md:dark:hover:text-white"
-              }`}
+              aria-current={isActive(settingsMenu.path) ? "page" : undefined}
+              className={`${shell.navItem} ${isActive(settingsMenu.path) ? shell.navActive : ""} mb-2 mt-3 flex w-full items-center gap-3 rounded-2xl px-3.5 py-2 text-left text-sm font-semibold`}
             >
               <Settings2 size={18} />
               <span>Settings</span>
             </button>
           )}
 
-          <div className="flex shrink-0 items-center justify-between border-t border-white/10 pt-4 mt-3">
+          <div className="flex shrink-0 items-center justify-between border-t border-amber-300/20 pt-4 mt-3">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-500 text-sm font-black uppercase text-white shadow-lg shadow-emerald-900/30">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-amber-300/50 bg-gradient-to-br from-violet-600 to-fuchsia-600 text-sm font-black uppercase text-white shadow-lg shadow-violet-950/50">
                 {userInitial}
               </div>
 
               <div>
-  <p className="max-w-[9rem] truncate text-sm font-semibold text-slate-800 dark:text-white">
+  <p className="max-w-[9rem] truncate text-sm font-semibold text-white">
   {currentUser.username}
   </p>
-  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+  <p className="text-xs font-medium text-violet-300/80">
   {displayRole}
   </p>
               </div>
@@ -803,7 +836,7 @@ export default function DashboardLayout({
               onClick={handleLogout}
   aria-label={`Log out ${currentUser.username}`}
   title="Log out"
-  className="cursor-pointer rounded-xl p-2 text-slate-600 transition-all hover:bg-rose-500/10 hover:text-rose-500 dark:text-slate-400 dark:hover:text-rose-400"
+  className="cursor-pointer rounded-xl p-2 text-violet-200/80 transition-all hover:bg-rose-500/20 hover:text-rose-300"
   >
   <LogOut size={18} />            </button>
           </div>
@@ -821,17 +854,19 @@ export default function DashboardLayout({
         <button
           type="button"
           aria-label="Open navigation"
+          aria-expanded={sidebarOpen}
+          aria-controls="dashboard-sidebar"
           onClick={openSidebar}
-          className="fixed left-3 top-3 z-30 flex h-11 w-11 items-center justify-center rounded-2xl border border-white/20 bg-[#071a3a]/95 text-white shadow-xl backdrop-blur-xl transition active:scale-95 md:hidden"
+          className="fixed left-3 top-3 z-30 flex h-11 w-11 items-center justify-center rounded-2xl border border-amber-300/50 bg-[#171233]/95 text-amber-200 shadow-xl backdrop-blur-xl transition active:scale-95 md:hidden"
         >
           <Menu size={21} />
         </button>
         <main
           className={`
             dashboard-content relative z-10 flex-1 min-w-0 min-h-screen overflow-y-auto overflow-x-hidden bg-transparent premium-enter
-            p-3 pt-16 sm:p-4 sm:pt-16 lg:p-5 xl:p-6 transition-[padding] duration-300
+            p-3 pt-16 sm:p-4 sm:pt-16 lg:p-5 xl:p-6 transition-[margin,padding] duration-[380ms] ease-[cubic-bezier(.22,1,.36,1)]
             md:pl-5
-            ${sidebarOpen ? "md:ml-0" : "md:ml-[54px]"}
+            ${sidebarOpen ? "md:ml-0" : "md:ml-[76px]"}
           `}
         >
           {children}
