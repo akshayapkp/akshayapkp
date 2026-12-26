@@ -40,7 +40,7 @@
 .template-1 .header-section h1{color:#0f172a}.template-1 .header-section h2{color:#2563eb}
 #resumePreview.template-1 .content-section h4{color:#1e3a8a!important;border-color:#2563eb!important}
 .template-2 .resume-sidebar{background:linear-gradient(180deg,#f8fafc,#e2e8f0);color:#1f2937}
-#resumePreview.template-2 .content-section h4{background:#e8eef7;color:#1e3a8a!important;border:none;padding:.4rem .6rem;border-radius:6px}
+#resumePreview.template-2 .content-section h4{background:transparent;color:#1e3a8a!important;border:none;padding:.4rem .6rem;border-radius:6px}
 .template-2 .header-section h2{color:#475569}
 .template-3 .resume-sidebar{border-bottom:3px solid #111827}
 .template-3 .header-section{text-align:left}.template-3 .content-section h4{color:#111827!important;border-color:#111827!important}
@@ -49,7 +49,7 @@
 .template-5 .resume-sidebar{background:linear-gradient(180deg,#d9f2e6,#bfe8d8);color:#1f3d33}
 .template-5 .header-section h1{color:#147d64}.template-5 .content-section h4{color:#147d64!important;border-color:#2a9d8f!important}
 .template-5 .tag-list span{background:#d9f2e6;color:#14532d}
-.template-6{background:#fbf9fd}.template-6 .resume-sidebar{background:linear-gradient(180deg,#e9ddf5,#d8b4e2);color:#3f2d4d}
+.template-6{background:#fff}.template-6 .resume-sidebar{background:linear-gradient(180deg,#e9ddf5,#d8b4e2);color:#3f2d4d}
 .template-6 .header-section h1{color:#5b3a75}.template-6 .content-section h4{color:#5b3a75!important}
 .template-7 .resume-sidebar{background:linear-gradient(180deg,#6b3fa0,#4c1d95);color:#fff}
 .template-7 .tag-list span{background:rgba(255,255,255,.16);color:#fff}
@@ -84,7 +84,7 @@
 .template-14 .tag-list{justify-content:center}.template-14 .tag-list span{background:#e0e7ff;color:#3730a3}
 .template-14 .profile-pic-container img{border:3px solid #fff;margin-bottom:0}
 /* 15 Modern Card Forest Green — card sections */
-.template-15{background:#f4f7f4}
+.template-15{background:#fff}
 .template-15 .resume-sidebar{background:linear-gradient(180deg,#14532d,#166534);color:#f0fdf4}
 .template-15 .tag-list span{background:rgba(255,255,255,.16);color:#f0fdf4}
 .template-15 .content-section{background:#fff;border:1px solid #dcebdd;border-radius:14px;padding:calc(1rem*var(--rb-fit-scale)) calc(1.15rem*var(--rb-fit-scale));box-shadow:0 4px 14px rgba(20,83,45,.07)}
@@ -110,7 +110,7 @@
 .template-18 .header-section h1{color:#075985}.template-18 .header-section h2{color:#0891b2}
 #resumePreview.template-18 .content-section h4{color:#0369a1!important;border-color:#38bdf8!important}
 /* 19 Elegant Serif Classic — cream sidebar, serif headings */
-.template-19{background:#fffdf7}
+.template-19{background:#fff}
 .template-19 .resume-sidebar{background:linear-gradient(180deg,#f7f0dd,#efe3c8);color:#3f3520}
 .template-19 .header-section h1{font-family:Georgia,'Times New Roman',serif;color:#3f3520}
 .template-19 .header-section h2{font-family:Georgia,serif;font-style:italic;color:#8a6d2f}
@@ -131,4 +131,69 @@
 @media print{
   #resumePreview{background-image:none!important}
   #rbFitBar,#rbPageStatus{display:none!important}
+}
+
+/* ---------- White main content area (always) + sidebar colour choice ---------- */
+/* Irfan: Summary/Education/Experience area must always be white, every
+   template and colour theme, preview and print/PDF. Sidebar/header box
+   may keep or change colour. */
+#resumePreview{background-color:#ffffff!important;background-image:none!important}
+#resumePreview .resume-main{background:#ffffff!important;background-image:none!important}
+#resumePreview .resume-main::before{display:none!important;content:none!important}
+#resumePreview .resume-main .content-section{background-color:#ffffff}
+#resumePreview .resume-main .content-section h4{background-color:transparent!important}
+#resumePreview .resume-main .header-section{background-color:transparent}
+
+/* Staff-chosen sidebar / header box colour (theme swatch or picker).
+   Text/chip colours are set from JS by luminance for readable contrast. */
+#resumePreview[data-rb-sidebar-custom="1"] .resume-sidebar{
+  background:var(--rb-sidebar-colour)!important;background-image:none!important;
+  color:var(--rb-sidebar-text)!important}
+#resumePreview[data-rb-sidebar-custom="1"] .resume-sidebar h4,
+#resumePreview[data-rb-sidebar-custom="1"] .resume-sidebar p,
+#resumePreview[data-rb-sidebar-custom="1"] .resume-sidebar span,
+#resumePreview[data-rb-sidebar-custom="1"] .resume-sidebar strong,
+#resumePreview[data-rb-sidebar-custom="1"] .resume-sidebar i,
+#resumePreview[data-rb-sidebar-custom="1"] .resume-sidebar .lang-item-preview{
+  color:var(--rb-sidebar-text)!important;text-shadow:none!important}
+#resumePreview[data-rb-sidebar-custom="1"] .resume-sidebar h4{
+  border-color:var(--rb-sidebar-line)!important}
+#resumePreview[data-rb-sidebar-custom="1"] .resume-sidebar .tag-list span{
+  background:var(--rb-sidebar-chip)!important;color:var(--rb-sidebar-text)!important}
+#resumePreview[data-rb-sidebar-custom="1"] .resume-sidebar .personal-details-info{
+  border-top-color:var(--rb-sidebar-line)!important}
+#resumePreview[data-rb-sidebar-custom="1"] .resume-sidebar .item-block{
+  background:var(--rb-sidebar-chip)!important;color:var(--rb-sidebar-text)!important}
+
+@media print{
+  #resumePreview{background:#ffffff!important;background-image:none!important}
+  #resumePreview .resume-main{background:#ffffff!important;background-image:none!important}
+  #resumePreview .resume-main .content-section{background-color:#ffffff!important}
+  /* Top-layout templates stay column in print (14/17 were forced row) */
+  #resumePreview.template-3,#resumePreview.template-4,
+  #resumePreview.template-14,#resumePreview.template-17{
+    display:flex!important;flex-direction:column!important}
+  #resumePreview.template-3>.resume-sidebar,#resumePreview.template-4>.resume-sidebar,
+  #resumePreview.template-14>.resume-sidebar,#resumePreview.template-17>.resume-sidebar,
+  #resumePreview.template-3>.resume-main,#resumePreview.template-4>.resume-main,
+  #resumePreview.template-14>.resume-main,#resumePreview.template-17>.resume-main{
+    width:100%!important;flex:0 0 auto!important}
+  #resumePreview.template-3::before,#resumePreview.template-4::before,
+  #resumePreview.template-14::before,#resumePreview.template-17::before{display:none!important;content:none!important}
+  /* Header band colour preserved in print for top templates */
+  #resumePreview.template-4 .resume-sidebar{background:linear-gradient(120deg,#7aa5d2,#a8c6e8)!important;color:#fff!important}
+  #resumePreview.template-14 .resume-sidebar{background:linear-gradient(120deg,#312e81,#4f46e5 60%,#7c3aed)!important;color:#fff!important}
+  #resumePreview.template-3 .resume-sidebar{background:#ffffff!important;color:#111827!important}
+  #resumePreview.template-17 .resume-sidebar{background:#ffffff!important;color:#111827!important}
+  /* Full-height sidebar band for templates 13-20 (missing before) */
+  #resumePreview.template-13::before{background-color:#4a0f1c!important}
+  #resumePreview.template-15::before{background-color:#14532d!important}
+  #resumePreview.template-16::before{background-color:#0e2450!important}
+  #resumePreview.template-18::before{background-color:#075e75!important}
+  #resumePreview.template-19::before{background-color:#f3ead2!important}
+  #resumePreview.template-20::before{background-color:#f43f5e!important}
+  /* Staff-chosen sidebar colour wins in print too */
+  #resumePreview[data-rb-sidebar-custom="1"]::before{background-color:var(--rb-sidebar-colour)!important}
+  #resumePreview[data-rb-sidebar-custom="1"] .resume-sidebar{
+    background:var(--rb-sidebar-colour)!important;color:var(--rb-sidebar-text)!important}
 }

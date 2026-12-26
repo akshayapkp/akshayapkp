@@ -17,7 +17,7 @@
     @keyframes rbFadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
     .primary-btn{background:linear-gradient(120deg,#2563eb,#0ea5e9)!important;border:none;color:#fff}
     input:focus,select:focus,textarea:focus{outline:2px solid rgba(37,99,235,.45);outline-offset:1px;border-color:#2563eb!important}
-    .preview-panel{justify-content:flex-start!important;overflow:auto!important;padding:3.2rem 1rem 2rem!important;background:radial-gradient(circle at 30% 20%,#3b5bdb 0%,#1e3a8a 65%,#172554 100%)!important}
+    .preview-panel{justify-content:flex-start!important;overflow:auto!important;padding:3.2rem 1rem 2rem!important;background:radial-gradient(circle at 30% 20%,#f8fafc 0%,#e2e8f0 60%,#cbd5e1 100%)!important}
     .preview-scale-wrapper{transform-origin:top left!important;margin:0 auto!important}
     #rbZoomBar{position:absolute;top:.6rem;left:50%;transform:translateX(-50%);z-index:50;display:flex;gap:.35rem;align-items:center;background:rgba(255,255,255,.95);border-radius:999px;padding:.35rem .6rem;box-shadow:0 8px 24px rgba(15,23,42,.25);font-size:.78rem;white-space:nowrap}
     #rbZoomBar button{border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;border-radius:999px;padding:.25rem .65rem;cursor:pointer;font-weight:700}

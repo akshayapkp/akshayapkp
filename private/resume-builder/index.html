@@ -268,7 +268,12 @@
                       <div class="rg-pick-grid">
                         <label class="rg-pick">Heading text colour<input type="color" id="rbHeadingColour" value="#1e293b"><output id="rbHeadingColourValue">#1E293B</output></label>
                         <label class="rg-pick">Heading underline colour<input type="color" id="rbLineColour" value="#1e293b"><output id="rbLineColourValue">#1E293B</output></label>
+                        <label class="rg-pick">Sidebar / header box colour<input type="color" id="rbSidebarColour" value="#1e293b"><output id="rbSidebarColourValue">Template colour</output></label>
+                        <div class="rg-pick">Side box colour
+                          <button type="button" class="rg-mini" id="rbSidebarTemplateColour" style="display:block;margin-top:8px;">↶ Use template colour</button>
+                        </div>
                       </div>
+                      <p class="rg-hint">Colour theme changes the sidebar / header box and headings together. The main CV area (Summary, Education, Experience) always stays white. Sidebar text colour adjusts automatically for readability.</p>
                     </section>
                     <section class="rg-block">
                       <h4><i class="fas fa-layer-group"></i> All sections <button type="button" class="rg-mini rg-reset" id="rbResetAll">↶ Reset all</button></h4>
@@ -1050,7 +1055,7 @@
 <script>
 (() => {
   const KEY='resume-builder-design-settings-v2';
-  const defaults={allFont:100,allMargin:16,allowSplit:true,headingColour:'#1e293b',lineColour:'#1e293b',sections:{}};
+  const defaults={allFont:100,allMargin:16,allowSplit:true,headingColour:'#1e293b',lineColour:'#1e293b',sidebarColour:'',sections:{}};
   const map={name:'.header-section',contact:'.contact-info',id:'#prev-idcards-container',summary:'#prev-summary-container',education:'#prev-education-container',experience:'#prev-experience-container',projects:'#prev-projects-container',skills:'#prev-skills-container',languages:'#prev-languages-container',hobbies:'#prev-hobbies-container',strengths:'#prev-strengths-container',certifications:'#prev-certifications-container',achievements:'#prev-achievements-container',references:'#prev-references-container',declaration:'#prev-declaration-container'};
   const $=id=>document.getElementById(id), p=()=>$('resumePreview');
   let state=JSON.parse(JSON.stringify(defaults)), selected='';
@@ -1062,6 +1067,22 @@
     preview.style.setProperty('--rb-all-scale',state.allFont/100);
     preview.style.setProperty('--rb-heading-colour',state.headingColour);
     preview.style.setProperty('--rb-line-colour',state.lineColour);
+    // Sidebar/header box colour: '' = template's own colour. Text colour
+    // is chosen by luminance so light sidebars get dark text and vice versa.
+    const side=/^#[0-9a-fA-F]{6}$/.test(state.sidebarColour||'')?state.sidebarColour:'';
+    if(side){
+      const n=parseInt(side.slice(1),16),r=(n>>16)&255,g=(n>>8)&255,b=n&255;
+      const lum=(0.2126*r+0.7152*g+0.0722*b)/255;
+      const dark=lum>0.62;
+      preview.dataset.rbSidebarCustom='1';
+      preview.style.setProperty('--rb-sidebar-colour',side);
+      preview.style.setProperty('--rb-sidebar-text',dark?'#1e293b':'#ffffff');
+      preview.style.setProperty('--rb-sidebar-chip',dark?'rgba(15,23,42,.10)':'rgba(255,255,255,.18)');
+      preview.style.setProperty('--rb-sidebar-line',dark?'rgba(30,41,59,.40)':'rgba(255,255,255,.55)');
+    }else{
+      delete preview.dataset.rbSidebarCustom;
+      ['--rb-sidebar-colour','--rb-sidebar-text','--rb-sidebar-chip','--rb-sidebar-line'].forEach(v=>preview.style.removeProperty(v));
+    }
     preview.classList.toggle('rb-no-split',!state.allowSplit);
     preview.querySelectorAll('.content-section,.sidebar-section').forEach(n=>{n.style.marginBottom=state.allMargin+'px';});
     Object.keys(map).forEach(key=>{
@@ -1078,7 +1099,8 @@
     $('rbAllowSplit').checked=state.allowSplit;
     $('rbHeadingColour').value=state.headingColour;$('rbHeadingColourValue').textContent=state.headingColour.toUpperCase();
     $('rbLineColour').value=state.lineColour;$('rbLineColourValue').textContent=state.lineColour.toUpperCase();
-    document.querySelectorAll('#rbThemeSwatches .rg-sw').forEach(b=>b.classList.toggle('active',b.dataset.colour===state.headingColour));
+    if($('rbSidebarColour')){$('rbSidebarColour').value=side||'#1e293b';$('rbSidebarColourValue').textContent=side?side.toUpperCase():'Template colour';}
+    document.querySelectorAll('#rbThemeSwatches .rg-sw').forEach(b=>b.classList.toggle('active',b.dataset.colour===state.headingColour&&b.dataset.colour===side));
     const v=state.sections[selected]||sectionDefaults();
     ['rbSectionFont','rbSectionTop','rbSectionBottom'].forEach(id=>$(id).disabled=!selected);
     $('rbSectionFont').value=v.font;$('rbSectionFontOut').textContent=v.font+'%';
@@ -1095,12 +1117,14 @@
     $('rbAllowSplit').addEventListener('change',e=>{state.allowSplit=e.target.checked;apply();save();});
     $('rbHeadingColour').addEventListener('input',e=>{state.headingColour=e.target.value;apply();save();});
     $('rbLineColour').addEventListener('input',e=>{state.lineColour=e.target.value;apply();save();});
-    document.querySelectorAll('#rbThemeSwatches .rg-sw').forEach(b=>b.addEventListener('click',()=>{state.headingColour=b.dataset.colour;state.lineColour=b.dataset.colour;apply();save();}));
+    document.querySelectorAll('#rbThemeSwatches .rg-sw').forEach(b=>b.addEventListener('click',()=>{state.headingColour=b.dataset.colour;state.lineColour=b.dataset.colour;state.sidebarColour=b.dataset.colour;apply();save();}));
+    $('rbSidebarColour')?.addEventListener('input',e=>{state.sidebarColour=e.target.value;apply();save();});
+    $('rbSidebarTemplateColour')?.addEventListener('click',()=>{state.sidebarColour='';apply();save();});
     $('rbSelectedSection').addEventListener('change',e=>choose(e.target.value));
     [['rbSectionFont','font'],['rbSectionTop','top'],['rbSectionBottom','bottom']].forEach(([id,key])=>$(id).addEventListener('input',e=>{
       if(!selected)return;state.sections[selected]=state.sections[selected]||sectionDefaults();state.sections[selected][key]=Number(e.target.value);apply();save();
     }));
-    $('rbResetColours').addEventListener('click',()=>{state.headingColour=defaults.headingColour;state.lineColour=defaults.lineColour;apply();save();});
+    $('rbResetColours').addEventListener('click',()=>{state.headingColour=defaults.headingColour;state.lineColour=defaults.lineColour;state.sidebarColour='';apply();save();});
     $('rbResetAll').addEventListener('click',()=>{state.allFont=defaults.allFont;state.allMargin=defaults.allMargin;state.allowSplit=defaults.allowSplit;state.sections={};apply();save();});
     $('rbResetSelected').addEventListener('click',()=>{if(!selected)return;delete state.sections[selected];apply();save();});
     p().addEventListener('click',e=>{
