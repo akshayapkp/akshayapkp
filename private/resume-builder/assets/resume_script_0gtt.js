@@ -451,6 +451,506 @@ window.updateDynamicPreview = function(type) {
     }
 };
 
+/* Phase 7: additional categories (generic Auto Fill content only) */
+const EXTRA_CATEGORIES = {
+    "nursing": {
+        "title": "Staff Nurse",
+        "summary": "Compassionate and qualified staff nurse dedicated to safe, quality patient care, accurate documentation and teamwork with doctors and families.",
+        "skills": "Patient Care, Medication Administration, IV Therapy, Wound Care, Vital Monitoring, Infection Control, Medical Records",
+        "strengths": "Compassionate, Responsible, Calm under pressure, Detail-oriented",
+        "hobbies": "Reading, Community Service, Music",
+        "education": [
+            "SSLC",
+            "Plus Two (Science)",
+            "GNM / BSc Nursing"
+        ],
+        "expTitle": "Staff Nurse",
+        "expDesc": "Provided bedside nursing care, administered medication, monitored patient vitals and maintained accurate nursing records.",
+        "languages": [
+            [
+                "English",
+                "4"
+            ],
+            [
+                "Malayalam",
+                "5"
+            ],
+            [
+                "Hindi",
+                "3"
+            ],
+            [
+                "Arabic",
+                "2"
+            ]
+        ]
+    },
+    "pharmacist": {
+        "title": "Pharmacist",
+        "summary": "Qualified pharmacist experienced in dispensing medicines accurately, counselling patients and managing pharmacy stock and records.",
+        "skills": "Dispensing, Prescription Review, Patient Counselling, Stock Management, Billing, Drug Storage",
+        "strengths": "Accurate, Responsible, Patient-focused, Organized",
+        "hobbies": "Reading, Health Awareness, Music",
+        "education": [
+            "SSLC",
+            "Plus Two (Science)",
+            "D.Pharm / B.Pharm"
+        ],
+        "expTitle": "Pharmacist",
+        "expDesc": "Dispensed medicines against prescriptions, counselled patients on dosage and maintained stock and expiry records.",
+        "languages": [
+            [
+                "English",
+                "4"
+            ],
+            [
+                "Malayalam",
+                "5"
+            ],
+            [
+                "Hindi",
+                "3"
+            ]
+        ]
+    },
+    "civil": {
+        "title": "Civil Engineer",
+        "summary": "Civil engineer skilled in site supervision, estimation, drawings and quality control, committed to completing projects safely and on schedule.",
+        "skills": "Site Supervision, Estimation, AutoCAD, Quantity Surveying, Quality Control, Project Coordination",
+        "strengths": "Detail-oriented, Leadership, Problem solver, Responsible",
+        "hobbies": "Reading, Travelling, Sports",
+        "education": [
+            "SSLC",
+            "Plus Two",
+            "Diploma / BTech in Civil Engineering"
+        ],
+        "expTitle": "Civil Engineer",
+        "expDesc": "Supervised site works, checked drawings and measurements, coordinated contractors and ensured quality and safety.",
+        "languages": [
+            [
+                "English",
+                "4"
+            ],
+            [
+                "Malayalam",
+                "5"
+            ],
+            [
+                "Hindi",
+                "3"
+            ],
+            [
+                "Tamil",
+                "2"
+            ]
+        ]
+    },
+    "software": {
+        "title": "Software Developer",
+        "summary": "Software developer skilled in building web applications, writing clean code and solving problems, eager to contribute to a growing technology team.",
+        "skills": "JavaScript, HTML, CSS, React, Node.js, SQL, Git, REST APIs",
+        "strengths": "Problem solver, Quick learner, Analytical, Team player",
+        "hobbies": "Coding, Technology, Music",
+        "education": [
+            "SSLC",
+            "Plus Two",
+            "Degree / Diploma in Computer Science"
+        ],
+        "expTitle": "Software Developer",
+        "expDesc": "Developed and maintained web application features, fixed bugs and collaborated with the team using Git.",
+        "languages": [
+            [
+                "English",
+                "4"
+            ],
+            [
+                "Malayalam",
+                "5"
+            ],
+            [
+                "Hindi",
+                "3"
+            ]
+        ]
+    },
+    "marketing": {
+        "title": "Digital Marketing Executive",
+        "summary": "Creative digital marketing executive experienced in social media, content and online advertising that increases reach, leads and sales.",
+        "skills": "Social Media Marketing, Content Writing, SEO, Google Ads, Meta Ads, Canva, Analytics",
+        "strengths": "Creative, Target-oriented, Communication, Analytical",
+        "hobbies": "Photography, Social Media, Travelling",
+        "education": [
+            "SSLC",
+            "Plus Two",
+            "Degree / Digital Marketing Course"
+        ],
+        "expTitle": "Digital Marketing Executive",
+        "expDesc": "Planned social media content and ad campaigns, tracked results and improved engagement and enquiries.",
+        "languages": [
+            [
+                "English",
+                "4"
+            ],
+            [
+                "Malayalam",
+                "5"
+            ],
+            [
+                "Hindi",
+                "3"
+            ]
+        ]
+    },
+    "hr": {
+        "title": "HR / Administration Executive",
+        "summary": "Organized HR and administration executive experienced in recruitment support, employee records, payroll coordination and office administration.",
+        "skills": "Recruitment, Employee Records, Payroll Support, MS Office, Documentation, Office Administration",
+        "strengths": "Organized, Confidential, Communication, People-friendly",
+        "hobbies": "Reading, Music, Community Activities",
+        "education": [
+            "SSLC",
+            "Plus Two",
+            "Degree (BBA / BCom / BA)"
+        ],
+        "expTitle": "HR / Admin Executive",
+        "expDesc": "Supported recruitment and joining formalities, maintained employee files and coordinated daily office administration.",
+        "languages": [
+            [
+                "English",
+                "4"
+            ],
+            [
+                "Malayalam",
+                "5"
+            ],
+            [
+                "Hindi",
+                "3"
+            ]
+        ]
+    },
+    "receptionist": {
+        "title": "Receptionist / Front Office Executive",
+        "summary": "Friendly front office executive skilled in greeting visitors, handling calls and appointments and keeping the reception area professional.",
+        "skills": "Customer Service, Telephone Handling, Appointments, MS Office, Billing Support, Communication",
+        "strengths": "Pleasant, Punctual, Organized, Communication",
+        "hobbies": "Reading, Music, Travelling",
+        "education": [
+            "SSLC",
+            "Plus Two",
+            "Degree / Diploma"
+        ],
+        "expTitle": "Receptionist",
+        "expDesc": "Welcomed visitors and customers, handled phone calls and appointments and supported front-desk billing and records.",
+        "languages": [
+            [
+                "English",
+                "4"
+            ],
+            [
+                "Malayalam",
+                "5"
+            ],
+            [
+                "Hindi",
+                "3"
+            ],
+            [
+                "Arabic",
+                "2"
+            ]
+        ]
+    },
+    "cashier": {
+        "title": "Cashier",
+        "summary": "Accurate and trustworthy cashier experienced in billing, cash and card payments, daily cash reconciliation and customer service.",
+        "skills": "Billing, Cash Handling, POS Systems, UPI/Card Payments, Daily Reconciliation, Customer Service",
+        "strengths": "Honest, Accurate, Fast, Customer-focused",
+        "hobbies": "Music, Sports, Reading",
+        "education": [
+            "SSLC",
+            "Plus Two"
+        ],
+        "expTitle": "Cashier",
+        "expDesc": "Handled billing and payments accurately, reconciled daily cash and assisted customers at the counter.",
+        "languages": [
+            [
+                "English",
+                "3"
+            ],
+            [
+                "Malayalam",
+                "5"
+            ],
+            [
+                "Hindi",
+                "3"
+            ]
+        ]
+    },
+    "storekeeper": {
+        "title": "Store Keeper / Warehouse Assistant",
+        "summary": "Responsible store keeper experienced in stock receiving, inventory records, issuing materials and keeping the store organized and accurate.",
+        "skills": "Inventory Management, Stock Records, Material Issue, GRN, Excel, Warehouse Safety",
+        "strengths": "Organized, Accurate, Responsible, Hardworking",
+        "hobbies": "Sports, Reading, Music",
+        "education": [
+            "SSLC",
+            "Plus Two"
+        ],
+        "expTitle": "Store Keeper",
+        "expDesc": "Received and issued materials, maintained stock registers and verified inventory against records.",
+        "languages": [
+            [
+                "English",
+                "3"
+            ],
+            [
+                "Malayalam",
+                "5"
+            ],
+            [
+                "Hindi",
+                "3"
+            ],
+            [
+                "Arabic",
+                "2"
+            ]
+        ]
+    },
+    "welder": {
+        "title": "Welder / Fitter",
+        "summary": "Skilled welder and fitter experienced in arc/MIG welding, fabrication and fitting work, following safety standards and quality finishing.",
+        "skills": "Arc Welding, MIG Welding, Fabrication, Cutting, Fitting, Safety Procedures",
+        "strengths": "Hardworking, Safety-conscious, Precise, Reliable",
+        "hobbies": "Sports, Music, Repair Work",
+        "education": [
+            "SSLC",
+            "ITI (Welder / Fitter)"
+        ],
+        "expTitle": "Welder / Fitter",
+        "expDesc": "Performed welding and fabrication jobs, read measurements and completed work with quality finishing and safety.",
+        "languages": [
+            [
+                "English",
+                "3"
+            ],
+            [
+                "Malayalam",
+                "5"
+            ],
+            [
+                "Hindi",
+                "3"
+            ],
+            [
+                "Tamil",
+                "2"
+            ]
+        ]
+    },
+    "actechnician": {
+        "title": "AC / CCTV Technician",
+        "summary": "Skilled AC and CCTV technician experienced in installation, servicing and fault repair for homes, shops and offices.",
+        "skills": "AC Installation & Service, CCTV Installation, Wiring, Fault Finding, Maintenance, Customer Service",
+        "strengths": "Problem solver, Hardworking, Punctual, Detail-oriented",
+        "hobbies": "Technology, Sports, Music",
+        "education": [
+            "SSLC",
+            "ITI / AC & Refrigeration Course"
+        ],
+        "expTitle": "AC / CCTV Technician",
+        "expDesc": "Installed and serviced air conditioners and CCTV systems, diagnosed faults and completed repairs on time.",
+        "languages": [
+            [
+                "English",
+                "3"
+            ],
+            [
+                "Malayalam",
+                "5"
+            ],
+            [
+                "Hindi",
+                "3"
+            ]
+        ]
+    },
+    "designer": {
+        "title": "Graphic Designer",
+        "summary": "Creative graphic designer skilled in branding, social media creatives and print design with strong colour and layout sense.",
+        "skills": "Photoshop, Illustrator, CorelDRAW, Canva, Branding, Social Media Design, Print Design",
+        "strengths": "Creative, Detail-oriented, Deadline-focused, Visual sense",
+        "hobbies": "Drawing, Photography, Music",
+        "education": [
+            "SSLC",
+            "Plus Two",
+            "Diploma in Graphic Design"
+        ],
+        "expTitle": "Graphic Designer",
+        "expDesc": "Designed posters, social media creatives and branding materials, delivering print-ready files on schedule.",
+        "languages": [
+            [
+                "English",
+                "4"
+            ],
+            [
+                "Malayalam",
+                "5"
+            ],
+            [
+                "Hindi",
+                "2"
+            ]
+        ]
+    },
+    "bank": {
+        "title": "Bank / Finance Executive",
+        "summary": "Detail-oriented banking and finance executive skilled in customer accounts, documentation, KYC and financial product support.",
+        "skills": "Customer Accounts, KYC Documentation, Banking Operations, MS Excel, Customer Service, Compliance",
+        "strengths": "Trustworthy, Accurate, Communication, Organized",
+        "hobbies": "Reading, Finance, Music",
+        "education": [
+            "SSLC",
+            "Plus Two",
+            "Degree (BCom / BBA)"
+        ],
+        "expTitle": "Bank / Finance Executive",
+        "expDesc": "Assisted customers with accounts and documentation, verified KYC records and supported daily branch operations.",
+        "languages": [
+            [
+                "English",
+                "4"
+            ],
+            [
+                "Malayalam",
+                "5"
+            ],
+            [
+                "Hindi",
+                "3"
+            ]
+        ]
+    },
+    "housekeeping": {
+        "title": "Housekeeping Staff",
+        "summary": "Hardworking housekeeping professional experienced in cleaning, room preparation and hygiene standards for hotels, hospitals and offices.",
+        "skills": "Cleaning & Hygiene, Room Preparation, Laundry Support, Waste Management, Teamwork",
+        "strengths": "Hardworking, Hygienic, Reliable, Punctual",
+        "hobbies": "Music, Cooking, Sports",
+        "education": [
+            "SSLC"
+        ],
+        "expTitle": "Housekeeping Staff",
+        "expDesc": "Cleaned and prepared rooms and common areas to hygiene standards and supported laundry and waste handling.",
+        "languages": [
+            [
+                "English",
+                "2"
+            ],
+            [
+                "Malayalam",
+                "5"
+            ],
+            [
+                "Hindi",
+                "3"
+            ],
+            [
+                "Arabic",
+                "2"
+            ]
+        ]
+    },
+    "waiter": {
+        "title": "Waiter / F&B Service Staff",
+        "summary": "Energetic waiter experienced in table service, order taking and guest satisfaction in restaurants and hotels.",
+        "skills": "Table Service, Order Taking, Menu Knowledge, Billing Support, Guest Relations, Hygiene",
+        "strengths": "Friendly, Fast, Team player, Customer-focused",
+        "hobbies": "Cooking, Music, Sports",
+        "education": [
+            "SSLC",
+            "Plus Two / Hotel Management Course"
+        ],
+        "expTitle": "Waiter",
+        "expDesc": "Served guests at tables, took orders accurately and ensured a pleasant dining experience.",
+        "languages": [
+            [
+                "English",
+                "3"
+            ],
+            [
+                "Malayalam",
+                "5"
+            ],
+            [
+                "Hindi",
+                "3"
+            ],
+            [
+                "Arabic",
+                "2"
+            ]
+        ]
+    },
+    "beautician": {
+        "title": "Beautician",
+        "summary": "Skilled beautician experienced in facial, hair, makeup and bridal services, with a friendly approach and neat, quality finishing.",
+        "skills": "Facial Treatments, Hair Cutting & Styling, Makeup, Bridal Makeup, Mehndi, Customer Consultation",
+        "strengths": "Creative, Patient, Customer-focused, Detail-oriented",
+        "hobbies": "Makeup Art, Drawing, Music",
+        "education": [
+            "SSLC",
+            "Beautician Course"
+        ],
+        "expTitle": "Beautician",
+        "expDesc": "Provided facial, hair and makeup services including bridal packages, ensuring customer satisfaction.",
+        "languages": [
+            [
+                "English",
+                "3"
+            ],
+            [
+                "Malayalam",
+                "5"
+            ],
+            [
+                "Hindi",
+                "2"
+            ]
+        ]
+    },
+    "tailor": {
+        "title": "Tailor",
+        "summary": "Experienced tailor skilled in cutting, stitching and alteration of garments with accurate measurements and quality finishing on time.",
+        "skills": "Cutting, Stitching, Measurements, Alterations, Pattern Making, Machine Handling",
+        "strengths": "Precise, Patient, Creative, Reliable",
+        "hobbies": "Craft Work, Drawing, Music",
+        "education": [
+            "SSLC",
+            "Tailoring Course"
+        ],
+        "expTitle": "Tailor",
+        "expDesc": "Took measurements, cut and stitched garments and completed alterations with neat finishing on schedule.",
+        "languages": [
+            [
+                "English",
+                "2"
+            ],
+            [
+                "Malayalam",
+                "5"
+            ],
+            [
+                "Hindi",
+                "2"
+            ]
+        ]
+    }
+};
+window.__rbExtraCategories = EXTRA_CATEGORIES;
+
 const generatedContentIndex = { summary: 0, hobbies: 0, strengths: 0, skills: 0 };
 const generatedContent = {
     general: {
@@ -550,6 +1050,9 @@ const generatedContent = {
         skills: ['Stitching, Cutting, Measurements, Beauty Treatments, Customer Service, Design Sense']
     },
 };
+Object.entries(EXTRA_CATEGORIES).forEach(([key, c]) => {
+    generatedContent[key] = { summary: [c.summary], hobbies: [c.hobbies], strengths: [c.strengths], skills: [c.skills] };
+});
 
 window.generateResumeContent = function(type) {
     const category = document.getElementById('resumeCategory')?.value || 'general';
@@ -612,7 +1115,7 @@ window.generateResumeContent = function(type) {
 
 window.fillResumeLanguages = function() {
     const category = document.getElementById('resumeCategory')?.value || 'general';
-    const languages = {
+    const languageMap = {
         general: [['English', '5'], ['Malayalam', '5']],
         teacher: [['English', '5'], ['Malayalam', '5'], ['Hindi', '3'], ['Arabic', '3']],
         sales: [['English', '5'], ['Hindi', '3'], ['Malayalam', '5']],
@@ -629,7 +1132,8 @@ window.fillResumeLanguages = function() {
         fresher: [["English", "4"], ["Malayalam", "5"], ["Hindi", "3"]],
         psc: [["English", "4"], ["Malayalam", "5"], ["Hindi", "3"]],
         tailoring: [["English", "3"], ["Malayalam", "5"]],
-    }[category] || [];
+    };
+    const languages = languageMap[category] || (EXTRA_CATEGORIES[category] && EXTRA_CATEGORIES[category].languages) || [];
     const list = document.getElementById('languagesList');
     if (!list || !languages.length) return;
     list.innerHTML = languages.map(([name, level]) => `<div class="dynamic-item">
@@ -753,6 +1257,13 @@ const categoryDetailPresets = {
         projects: []
     },
 };
+Object.entries(EXTRA_CATEGORIES).forEach(([key, c]) => {
+    categoryDetailPresets[key] = {
+        education: c.education.map(degree => ({ degree, school: '', date: '' })),
+        experience: [{ title: c.expTitle, company: '', date: '', desc: c.expDesc }],
+        projects: []
+    };
+});
 
 function sectionHasData(listId) {
     const list = document.getElementById(listId);
@@ -878,7 +1389,7 @@ window.applyResumeCategory = function() {
             skills: 'Stitching, Cutting, Measurements, Beauty Treatments, Customer Service, Design Sense',
             hobbies: 'Craft Work, Drawing, Music'
         },
-    }[category];
+    }[category] || (EXTRA_CATEGORIES[category] ? { title: EXTRA_CATEGORIES[category].title, summary: EXTRA_CATEGORIES[category].summary, skills: EXTRA_CATEGORIES[category].skills, hobbies: EXTRA_CATEGORIES[category].hobbies } : null);
     if (!presets) return;
     const strengthsByCategory = {
         general: 'Hardworking, Positive attitude, Adaptable, Teamwork',
@@ -929,7 +1440,7 @@ window.applyResumeCategory = function() {
     setValue('#summaryInput', presets.summary);
     setValue('#skills', presets.skills);
     setValue('#hobbies', presets.hobbies);
-    setValue('#strengths', strengthsByCategory[category] || strengthsByCategory.general);
+    setValue('#strengths', strengthsByCategory[category] || (EXTRA_CATEGORIES[category] && EXTRA_CATEGORIES[category].strengths) || strengthsByCategory.general);
     if (!fillEmptyOnly || !hasLanguages) window.fillResumeLanguages();
     applyCategoryDetailPreset(category, fillEmptyOnly);
     ['prev-summary-container', 'prev-skills-container', 'prev-hobbies-container', 'prev-strengths-container', 'prev-languages-container', 'prev-education-container', 'prev-experience-container', 'prev-projects-container'].forEach((id) => {
@@ -1198,7 +1709,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!skillsContainer || !languagesContainer || !hobbiesContainer) return;
         const tagContainers = [skillsContainer, languagesContainer, hobbiesContainer, strengthsContainer].filter(Boolean);
 
-        if (template === 'template-3' || template === 'template-4') {
+        if (['template-3','template-4','template-14','template-17'].includes(template)) {
             tagContainers.forEach(el => {
                 el.classList.remove('sidebar-section');
                 el.classList.add('content-section');
@@ -1353,7 +1864,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return {
             template: document.getElementById('templateSelector')?.value || 'template-1',
             category: document.getElementById('resumeCategory')?.value || 'general',
-            language: document.documentElement.dataset.rbLang || 'en',
+            language: 'en',
             design: (window.__rbDesign && window.__rbDesign.get) ? window.__rbDesign.get() : null,
             photoShape: document.getElementById('profilePhotoShape')?.value || 'circle',
             sectionOrder: Array.from(document.querySelectorAll('#resumePreview .content-section, #resumePreview .sidebar-section')).map(el => el.id).filter(Boolean),
@@ -1519,7 +2030,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (data.design && window.__rbDesign && window.__rbDesign.set) {
             try { window.__rbDesign.set(data.design); } catch (e) {}
         }
-        if (data.language && window.__rbSetLanguage) window.__rbSetLanguage(data.language);
+        if (window.__rbSetLanguage) window.__rbSetLanguage('en'); // CV is English only
         if (data.headings && typeof data.headings === 'object') {
             Object.entries(data.headings).forEach(([id, text]) => {
                 const h4 = document.getElementById(id)?.querySelector('h4');

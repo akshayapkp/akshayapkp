@@ -133,13 +133,7 @@
       window.addEventListener('resize', () => { if (currentZoom === 'fit') doZoom('fit'); });
       doZoom('fit');
       setInterval(() => {
-        const warn = $('rbPageWarn');
-        if (!warn) return;
-        const h = preview.scrollHeight || preview.offsetHeight || 0;
-        if (h > A4_H + 24) {
-          warn.textContent = '⚠ Over one page (~' + Math.ceil(h / A4_H) + ' pages) — reduce font/spacing';
-          warn.style.display = 'inline';
-        } else warn.style.display = 'none';
+        // Page-count warning is owned by resume-phase7.js (auto-fit).
         if (currentZoom === 'fit') doZoom('fit');
       }, 1500);
     }
@@ -186,7 +180,9 @@
       const colours = {
         'template-1':'#1e293b','template-2':'#e5e7eb','template-3':'#ffffff','template-4':'#93c5fd',
         'template-5':'#a7f3d0','template-6':'#ddd6fe','template-7':'#7c3aed','template-8':'#0f766e',
-        'template-9':'#f97316','template-10':'#475569','template-11':'#059669','template-12':'#292524'
+        'template-9':'#ea580c','template-10':'#475569','template-11':'#0d9488','template-12':'#292524',
+        'template-13':'#5b1220','template-14':'#4f46e5','template-15':'#166534','template-16':'#122a5e',
+        'template-17':'#111827','template-18':'#0369a1','template-19':'#e7dcc0','template-20':'#f43f5e'
       };
       const btn = document.createElement('button');
       btn.type = 'button'; btn.id = 'rbTemplatesBtn'; btn.className = 'secondary-btn';
@@ -204,7 +200,7 @@
       const renderThumbs = () => {
         $('rbThumbGrid').innerHTML = Array.from(templateSelect.options).map(opt => {
           const colour = colours[opt.value] || '#334155';
-          const topLayout = (opt.value === 'template-3' || opt.value === 'template-4');
+          const topLayout = ['template-3','template-4','template-14','template-17'].includes(opt.value);
           const page = topLayout
             ? '<div style="display:flex;flex-direction:column;width:100%"><div class="rb-thumb-top" style="background:' + colour + '"></div><div class="rb-thumb-main">' + lines() + '</div></div>'
             : '<div class="rb-thumb-side" style="background:' + colour + '">' + lines() + '</div><div class="rb-thumb-main">' + lines() + '</div>';

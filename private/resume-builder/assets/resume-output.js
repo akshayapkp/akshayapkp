@@ -1,5 +1,5 @@
 /* Resume Builder Phase 6 outputs: WhatsApp share, Word (.docx) export,
-   cover letter (template + AI), Malayalam headings, AI experience polish,
+   cover letter (template + AI), AI experience polish,
    ATS keyword check, passport/ID expiry reminders.
    Loaded after resume-extras.js.
    Note: WhatsApp cannot receive a PDF attachment from a web link — the
@@ -19,35 +19,17 @@
     else alert(msg);
   };
 
-  /* ---------- Malayalam headings ---------- */
-  const HEADINGS = {
-    'SUMMARY': 'സംഗ്രഹം', 'SKILLS': 'കഴിവുകൾ', 'LANGUAGES': 'ഭാഷകൾ', 'HOBBIES': 'ഹോബികൾ',
-    'STRENGTHS': 'ശക്തികൾ', 'EDUCATION': 'വിദ്യാഭ്യാസം',
-    'PROFESSIONAL EXPERIENCE': 'തൊഴിൽ പരിചയം', 'PROJECTS': 'പ്രോജക്ടുകൾ',
-    'CERTIFICATIONS & TRAINING': 'സർട്ടിഫിക്കേഷനുകൾ', 'ACHIEVEMENTS & AWARDS': 'നേട്ടങ്ങൾ',
-    'REFERENCES': 'റഫറൻസുകൾ', 'DECLARATION': 'പ്രഖ്യാപനം', 'ID DETAILS': 'ഐഡി വിവരങ്ങൾ'
-  };
-  const LABELS = {
-    'Gender:': 'ലിംഗം:', 'Marital Status:': 'വൈവാഹിക നില:', 'Nationality:': 'ദേശീയത:',
-    'Date of Birth:': 'ജനനത്തീയതി:', 'Passport:': 'പാസ്പോർട്ട്:', 'Passport Expiry:': 'പാസ്പോർട്ട് കാലാവധി:',
-    'Visa Status:': 'വിസ നില:', 'Driving Licence:': 'ഡ്രൈവിംഗ് ലൈസൻസ്:', 'Place:': 'സ്ഥലം:', 'Date:': 'തീയതി:'
-  };
-  window.__rbSetLanguage = (lang) => {
-    document.documentElement.dataset.rbLang = lang;
-    document.querySelectorAll('#resumePreview h4').forEach(h4 => {
-      if (!h4.dataset.enText) h4.dataset.enText = h4.textContent.trim();
-      const en = h4.dataset.enText;
-      h4.textContent = lang === 'ml' ? (HEADINGS[en] || en) : en;
-    });
-    document.querySelectorAll('#resumePreview .personal-details-info strong, #prev-declaration-container strong').forEach(strong => {
-      if (!strong.dataset.enText) strong.dataset.enText = strong.textContent.trim();
-      const en = strong.dataset.enText;
-      strong.textContent = lang === 'ml' ? (LABELS[en] || en) : en;
+  /* ---------- English only CV ----------
+     Malayalam headings were removed at the owner's request: the CV is
+     always English. Old resumes saved with Malayalam headings load and
+     display in English. */
+  window.__rbSetLanguage = () => {
+    document.documentElement.dataset.rbLang = 'en';
+    document.querySelectorAll('#resumePreview h4, #resumePreview .personal-details-info strong, #prev-declaration-container strong').forEach(el => {
+      if (el.dataset.enText) el.textContent = el.dataset.enText;
     });
     const btn = $('rbLangBtn');
-    if (btn) btn.innerHTML = lang === 'ml'
-      ? '<i class="fas fa-language"></i> English Headings'
-      : '<i class="fas fa-language"></i> Malayalam Headings';
+    if (btn) btn.remove();
   };
 
   /* ---------- DOCX (store-only ZIP, no dependency) ---------- */
@@ -187,13 +169,6 @@
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
       toast('Word file downloaded: ' + fileBase() + '.docx');
-    });
-
-    /* Malayalam headings */
-    mkBtn('rbLangBtn', 'fa-language', 'Malayalam Headings').addEventListener('click', () => {
-      const next = document.documentElement.dataset.rbLang === 'ml' ? 'en' : 'ml';
-      window.__rbSetLanguage(next);
-      if (window.__rbMarkUnsaved) window.__rbMarkUnsaved();
     });
 
     /* Cover letter + AI polish + ATS modal */
