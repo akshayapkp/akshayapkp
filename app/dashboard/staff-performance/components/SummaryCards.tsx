@@ -4,6 +4,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { dedupeByBillId } from "@/app/dashboard/lib/billingLedger";
 
 import { PerformanceRecord } from "../types";
 
@@ -128,9 +129,10 @@ export default function SummaryCards({
   loadStaffData();
 }, []);
 
+  const uniqueRecords = useMemo(() => dedupeByBillId(records as any[]), [records]);
   const dailyRecords = useMemo(
     () =>
-      records.filter((record) => {
+      uniqueRecords.filter((record) => {
         const date = getDate(record);
 
         return (
@@ -146,12 +148,12 @@ export default function SummaryCards({
             dailyDate.getFullYear()
         );
       }),
-    [records, selectedStaff, dailyDate]
+    [uniqueRecords, selectedStaff, dailyDate]
   );
 
   const monthlyRecords = useMemo(
     () =>
-      records.filter((record) => {
+      uniqueRecords.filter((record) => {
         const date = getDate(record);
 
         return (
@@ -166,7 +168,7 @@ export default function SummaryCards({
         );
       }),
     [
-      records,
+      uniqueRecords,
       selectedMonth,
       selectedYear,
       selectedStaff,
@@ -175,7 +177,7 @@ export default function SummaryCards({
 
   const yearlyRecords = useMemo(
     () =>
-      records.filter((record) => {
+      uniqueRecords.filter((record) => {
         const date = getDate(record);
 
         return (
@@ -188,7 +190,7 @@ export default function SummaryCards({
         );
       }),
     [
-      records,
+      uniqueRecords,
       yearlyYear,
       selectedStaff,
     ]
@@ -266,12 +268,6 @@ export default function SummaryCards({
       selectedStaff,
     ]
   );
-console.log({
-  selectedStaff,
-  dailyBills,
-  monthlyBills,
-  yearlyBills,
-});
   const staff = useMemo(
     () =>
       staffRecords.find((row) =>

@@ -169,19 +169,19 @@ export function getDailyBilledTotals(
       if (seen.has(signature)) return;
       seen.add(signature);
 
-      totals.departmentFee += Number(
+      totals.departmentFee += qty * (Number(
         item.walletChg ??
           item.deptChg ??
           item.deptFee ??
           item.departmentFee ??
           0
-      ) || 0;
-      totals.serviceCharge += Number(
+      ) || 0);
+      totals.serviceCharge += qty * (Number(
         item.srvChg ??
           item.srvCharge ??
           item.serviceCharge ??
           0
-      ) || 0;
+      ) || 0);
       totals.totalAmount += total;
       // A detailed row can represent multiple service units.
       totals.count += Math.max(1, Number(item.qty ?? item.quantity ?? 1) || 1);
@@ -273,7 +273,7 @@ export function saveHolidays(
   );
 }
 export function formatDate(date: Date) {
-  return date.toISOString().split("T")[0];
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`; // local day, not UTC
 }
 
 export function isSameDate(

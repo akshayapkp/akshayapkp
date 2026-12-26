@@ -470,7 +470,7 @@ export default function StaffPerformancePage() {
     ]);
 
   return (
-    <div className="min-h-screen space-y-5 bg-gradient-to-br from-slate-50 via-white to-cyan-50/30 p-4 sm:p-5 lg:p-6">
+    <div className="luxury-portal min-h-screen space-y-5 p-4 sm:p-5 lg:p-6">
 
       <div className="flex flex-col items-start justify-between gap-4 rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl lg:flex-row lg:items-center">
 

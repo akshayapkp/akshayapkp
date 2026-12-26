@@ -144,6 +144,10 @@ export default function WalletManagementPage() {
   const handleCreateWallet = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!newWalletName.trim()) return;
+    if (wallets.some((w) => w.name.trim().toLowerCase() === newWalletName.trim().toLowerCase())) {
+      alert("A wallet with this name already exists — duplicate names break service-entry wallet matching.");
+      return;
+    }
 
     const initialBal = Number(newOpeningBalance) || 0;
     const timestamp = getFormattedTimestamp();
@@ -204,6 +208,7 @@ export default function WalletManagementPage() {
     }
 
     const tAmount = Number(transferAmount);
+    if (!Number.isFinite(tAmount) || tAmount <= 0) { alert("Transfer amount must be above ₹0."); return; }
     const timestamp = getFormattedTimestamp();
     const fromWallet = wallets.find((w) => w.id === fromWalletId);
     const toWallet = wallets.find((w) => w.id === toWalletId);
@@ -219,10 +224,19 @@ export default function WalletManagementPage() {
     });
 
     saveWalletsToStorage(updated);
+    // Both legs are recorded so Transaction History reconciles with balances
+    // (previously transfers moved money with no history at all).
+    saveTransactionToHistory({ id: "TX-" + Date.now() + "-out", walletId: fromWallet.id, walletName: fromWallet.name, type: "OUT", amount: tAmount, balanceAfter: updatedFromBalance, description: `Transfer to ${toWallet.name}`, date: timestamp, staffName: "System" });
+    saveTransactionToHistory({ id: "TX-" + Date.now() + "-in", walletId: toWallet.id, walletName: toWallet.name, type: "IN", amount: tAmount, balanceAfter: updatedToBalance, description: `Transfer from ${fromWallet.name}`, date: timestamp, staffName: "System" });
     closeAllModals();
   };
 
   const handleDeleteWallet = (id: string) => {
+    const wallet = wallets.find((w) => w.id === id);
+    if (wallet && Number(wallet.currentBalance || 0) !== 0) {
+      alert(`"${wallet.name}" still holds ₹${Number(wallet.currentBalance).toFixed(2)}. Transfer/adjust it to ₹0 before deleting, so money never disappears silently.`);
+      return;
+    }
     if (confirm("Are you sure you want to delete this wallet?")) {
       saveWalletsToStorage(wallets.filter((w) => w.id !== id));
     }
@@ -234,7 +248,7 @@ export default function WalletManagementPage() {
   if (!isMounted) return null;
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-[1500px] select-none space-y-5 bg-gradient-to-br from-slate-50 via-white to-cyan-50/30 p-4 font-sans sm:p-5 lg:p-6">
+    <div className="luxury-portal mx-auto min-h-screen w-full max-w-[1500px] select-none space-y-5 p-4 font-sans sm:p-5 lg:p-6">
       {/* Header Section */}
       <div className="flex flex-col items-start justify-between gap-4 rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:flex-row sm:items-center sm:p-6">
         <div>

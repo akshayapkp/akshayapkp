@@ -318,7 +318,7 @@ function TransactionHistoryContent() {
   if (!isMounted) return null;
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6 select-none font-sans">
+    <div className="luxury-portal p-6 max-w-7xl mx-auto space-y-6 select-none font-sans min-h-screen">
       
       {/* Green Header Banner */}
       <div className="bg-emerald-600 rounded-2xl p-6 text-white shadow-md flex flex-col md:flex-row justify-between items-start md:items-center gap-6">

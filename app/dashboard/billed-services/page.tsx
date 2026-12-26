@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import { deleteBillEverywhere } from '@/app/dashboard/lib/billingLedger';
 import { 
   Search, Download, Briefcase, ChevronDown, ChevronUp, 
   Pencil, Trash2, Calendar, RefreshCw, Phone
@@ -871,29 +872,14 @@ export default function BilledServicesPage() {
     if (!confirm("Are you sure you want to delete this bill?")) return;
 
     try {
-      const rawEntries = JSON.parse(localStorage.getItem('serviceEntries') || '[]');
       const billKey = String(item.billId || item.id || '').trim();
-      const updatedEntries = Array.isArray(rawEntries)
-        ? rawEntries.filter((entry: any) => {
-            const entryBillKey = String(
-              entry.billId || entry.billID || entry.invoiceId || entry.id || ''
-            ).trim();
-            return entryBillKey !== billKey;
-          })
-        : [];
-
-      localStorage.setItem('serviceEntries', JSON.stringify(updatedEntries));
-      localStorage.setItem('billedServicesData', JSON.stringify(updatedEntries));
-
-      const deletedIds = Array.from(new Set([
-        ...readSharedArray('deletedBillIds').map(String),
-        billKey,
-      ]));
-      localStorage.setItem('deletedBillIds', JSON.stringify(deletedIds));
-
-      // Persist the deletion marker together with the latest shared snapshot.
-      // The marker prevents another PC's stale local cache from resurrecting
-      // this bill after refresh.
+      // Reverse wallet + customer, remove staff-performance/credit rows,
+      // and mark deleted so sync cannot resurrect the bill.
+      let staff = 'Admin';
+      try { staff = JSON.parse(localStorage.getItem('loggedInUser') || '{}').username || staff; } catch {}
+      const missing = deleteBillEverywhere(billKey, staff);
+      if (missing.length) alert(`Wallet not found for reversal: ${[...new Set(missing)].join(', ')}. Bill removed; check wallet manually.`);
+      const deletedIds = readSharedArray('deletedBillIds').map(String);
       const remoteStore = await loadCentralSharedStoreForBilledServices();
       const central: SharedStorage = remoteStore ? { ...remoteStore } : {};
       central.deletedBillIds = deletedIds;
@@ -1172,7 +1158,7 @@ export default function BilledServicesPage() {
   const hasTotalReconciliationWarning = filteredServices.some(bill => Array.isArray(bill.originalData) && bill.originalData.length > 0) && Math.abs(totalReconciliationDifference) >= 0.01;
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6 bg-slate-50 min-h-screen">
+    <div className="luxury-portal p-6 max-w-7xl mx-auto space-y-6 min-h-screen">
       
       {/* Page Header */}
       <div className="flex justify-between items-center">

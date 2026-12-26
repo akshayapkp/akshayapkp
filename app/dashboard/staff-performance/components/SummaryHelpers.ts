@@ -3,6 +3,7 @@
 import { BillRecord, Summary } from "./types";
 import { PerformanceRecord } from "../types";
 import { normalizeLocalDateKey } from "../utils";
+import { dedupeByBillId } from "@/app/dashboard/lib/billingLedger";
 
 export const formatCurrency = (value: number) =>
   `₹${Number(value || 0).toLocaleString("en-IN", {
@@ -35,7 +36,7 @@ export const matchesStaff = (
     selectedStaff.trim().replace(/\s+/g, " ").toLowerCase();
 
 export const getCredit = (rows: BillRecord[]) =>
-  rows.reduce((sum, row: any) => {
+  dedupeByBillId(rows as any[]).reduce((sum, row: any) => {
     const amount =
       Number(row.credit) ||
       Number(row.owedAmount) ||

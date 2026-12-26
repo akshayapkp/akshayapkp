@@ -22,56 +22,46 @@ export function CustomerDetailsPage() {
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerRecord | null>(null);
 
   const loadCustomerDataFromEntries = () => {
-    const savedBills = JSON.parse(localStorage.getItem('savedBillsList') || '[]');
+    // Source of truth: completed serviceEntries (received/cash/gpay/pending
+    // shares sum exactly to each bill). Drafts (savedBillsList) must NOT
+    // create customer balances, and opening this page must never wipe the
+    // running totals maintained by Service Entry.
+    const readArr = (key: string) => { try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+    const entries = readArr('serviceEntries');
+    const stored = readArr('managedCustomers');
     const customerMap: { [key: string]: CustomerRecord } = {};
-
-    // Only load records that have proper customer name and mobile number
-    savedBills.forEach((bill: any) => {
-      const name = bill.customerName ? bill.customerName.trim() : '';
-      const mobile = bill.mobile ? bill.mobile.trim() : '';
-
-      // Skip entries without name or mobile, or generic Walk-in if preferred (keeping valid names/numbers)
-      if (name && mobile && name.toLowerCase() !== 'walk-in') {
-        const key = `${mobile}-${name.toLowerCase()}`;
-        
-        if (!customerMap[key]) {
-          customerMap[key] = {
-            id: 'CUST-' + Math.random(),
-            name: name,
-            mobile: mobile,
-            email: 'Not provided',
-            address: 'Not provided',
-            remarks: 'Auto-added via Service Entry',
-            totalPaid: 0,
-            gpayPaid: 0,
-            cashPaid: 0,
-            balance: 0
-          };
-        }
-
-        customerMap[key].balance -= Number(bill.totalAmount || 0);
+    const keyOf = (name: string, mobile: string) => `${mobile.trim()}-${name.trim().toLowerCase()}`;
+    const entryKeys = new Set<string>();
+    entries.forEach((entry: any) => {
+      const name = String(entry.customerName || entry.name || '').trim();
+      const mobile = String(entry.customerPhone || entry.phone || entry.mobile || '').trim();
+      if (!name || !mobile || name.toLowerCase() === 'walk-in') return;
+      const key = keyOf(name, mobile);
+      entryKeys.add(key);
+      if (!customerMap[key]) {
+        customerMap[key] = { id: 'CUST-' + mobile, name, mobile, email: 'Not provided', address: 'Not provided', remarks: 'Auto-added via Service Entry', totalPaid: 0, gpayPaid: 0, cashPaid: 0, balance: 0 };
+      }
+      const c = customerMap[key];
+      c.totalPaid += Number(entry.receivedAmount ?? entry.received ?? 0) || 0;
+      c.cashPaid += Number(entry.cashReceived ?? 0) || 0;
+      c.gpayPaid += Number(entry.gpayAmount ?? entry.gpay ?? 0) || 0;
+      c.balance += Number(entry.pendingAmount ?? entry.balance ?? 0) || 0;
+    });
+    stored.forEach((c: any) => {
+      if (!c?.name || !c?.mobile || String(c.name).toLowerCase() === 'walk-in') return;
+      const key = keyOf(String(c.name), String(c.mobile));
+      if (entryKeys.has(key)) {
+        // Keep profile fields, totals come from entries above.
+        customerMap[key] = { ...c, ...customerMap[key], email: c.email || customerMap[key].email, address: c.address || customerMap[key].address, remarks: c.remarks || customerMap[key].remarks, id: c.id || customerMap[key].id };
+      } else if (!customerMap[key]) {
+        customerMap[key] = c;
       }
     });
-
-    // Also check if any manually managed customers exist in localStorage
-    const storedCustomers = localStorage.getItem('managedCustomers');
-    if (storedCustomers) {
-      try {
-        const parsed = JSON.parse(storedCustomers);
-        parsed.forEach((c: any) => {
-          if (c.name && c.mobile && c.name.toLowerCase() !== 'walk-in') {
-            const key = `${c.mobile}-${c.name.toLowerCase()}`;
-            if (!customerMap[key]) {
-              customerMap[key] = c;
-            }
-          }
-        });
-      } catch (e) {
-        console.error("Error parsing managedCustomers", e);
-      }
-    }
-
-    const finalCustomerList = Object.values(customerMap);
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    const finalCustomerList = Object.values(customerMap).map((c) => ({
+      ...c, totalPaid: r2(Number(c.totalPaid || 0)), cashPaid: r2(Number(c.cashPaid || 0)),
+      gpayPaid: r2(Number(c.gpayPaid || 0)), balance: r2(Math.max(Number(c.balance || 0), 0)),
+    }));
     setCustomers(finalCustomerList);
     localStorage.setItem('managedCustomers', JSON.stringify(finalCustomerList));
   };
@@ -86,7 +76,7 @@ export function CustomerDetailsPage() {
   );
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-[1500px] space-y-5 bg-gradient-to-br from-slate-50 via-white to-cyan-50/30 p-4 text-slate-800 sm:p-5 lg:p-6">
+    <div className="luxury-portal mx-auto min-h-screen w-full max-w-[1500px] space-y-5 p-4 sm:p-5 lg:p-6">
       
       {/* Header Banner */}
       <div className="relative flex flex-col items-start justify-between gap-4 overflow-hidden rounded-[30px] border border-cyan-400/20 bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 p-6 text-white shadow-[0_22px_55px_rgba(15,23,42,0.2)] md:flex-row md:items-center sm:p-7">
