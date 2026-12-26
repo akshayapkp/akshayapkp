@@ -12,7 +12,8 @@ import {
 
 import { supabase } from "@/lib/supabase";
 import { PerformanceRecord, SalaryHistory } from "../types";
-import { getDate } from "./SummaryHelpers";
+import { getDate, calculateMonthlySalary } from "./SummaryHelpers";
+import { dedupeByBillId } from "@/app/dashboard/lib/billingLedger";
 
 interface SalarySectionProps {
   records: PerformanceRecord[];
@@ -44,12 +45,13 @@ export default function SalarySection({
   const [staffPaymentInfo, setStaffPaymentInfo] =
     useState<StaffPaymentInfo | null>(null);
   const [staffLoading, setStaffLoading] = useState(false);
+  const [allStaff, setAllStaff] = useState<StaffPaymentInfo[]>([]);
   const [showSalaryQr, setShowSalaryQr] = useState(false);
   // IMPORTANT: Salary Summary uses the exact same PerformanceRecord dataset
   // as Monthly Performance. Do not substitute serviceEntries/billedServicesData here.
   const monthlyRecords = useMemo(
     () =>
-      records.filter((record) => {
+      dedupeByBillId(records as any[]).filter((record) => {
         const date = getDate(record);
 
         const staffMatches =
@@ -67,7 +69,7 @@ export default function SalarySection({
     [records, selectedStaff, selectedMonth, selectedYear]
   );
 
-  const totalServices = monthlyRecords.length;
+  const totalServices = monthlyRecords.reduce((sum, r) => sum + (Number(r.totalServices || 0) > 0 ? Number(r.totalServices) : 1), 0);
 
   const totalCommission = monthlyRecords.reduce(
     (sum, record) => sum + Number(record.commission || 0),
@@ -88,43 +90,49 @@ export default function SalarySection({
 
   useEffect(() => {
     let cancelled = false;
-
     const loadStaffPaymentInfo = async () => {
-      if (!selectedStaff || selectedStaff === "All") {
-        setStaffPaymentInfo(null);
-        return;
-      }
-
       setStaffLoading(true);
-
-      const { data, error } = await supabase
-        .from("staff")
-        .select("name, salary, upi_id")
-        .ilike("name", selectedStaff)
-        .maybeSingle();
-
+      const { data, error } = await Promise.race([
+        supabase.from("staff").select("name, salary, upi_id").order("name", { ascending: true }),
+        new Promise<any>((resolve) =>
+          setTimeout(() => resolve({ data: null, error: new Error("timeout") }), 4000)
+        ),
+      ]);
       if (cancelled) return;
-
-      if (error) {
-        console.error("Failed to load staff payment details:", error);
-        setStaffPaymentInfo(null);
-      } else if (data) {
-        setStaffPaymentInfo({
-          name: String(data.name ?? selectedStaff),
-          salary: Number(data.salary ?? 0),
-          upiId: String(data.upi_id ?? "").trim(),
-        });
+      if (error || !data || data.length === 0) {
+        const local: StaffPaymentInfo[] = [];
+        for (const key of ["staff_members", "users", "akshaya_staffs", "smart_akshaya_staff"]) {
+          try {
+            const rows = JSON.parse(localStorage.getItem(key) || "[]");
+            if (!Array.isArray(rows)) continue;
+            rows.forEach((row: any) => {
+              const name = String(row?.name || row?.staffName || row?.username || "");
+              if (name && !local.some((x) => x.name === name))
+                local.push({ name, salary: Number(row?.salary || 0), upiId: String(row?.upiId || row?.upi_id || "") });
+            });
+          } catch {}
+        }
+        setAllStaff(local);
+        setStaffPaymentInfo(
+          selectedStaff === "All" ? null : local.find((r) => r.name.trim().toLowerCase() === selectedStaff.trim().toLowerCase()) || null
+        );
       } else {
-        setStaffPaymentInfo(null);
+        const rows: StaffPaymentInfo[] = (data ?? []).map((row: any) => ({
+          name: String(row.name ?? ""),
+          salary: Number(row.salary ?? 0),
+          upiId: String(row.upi_id ?? "").trim(),
+        })).filter((r: StaffPaymentInfo) => r.name);
+        setAllStaff(rows);
+        setStaffPaymentInfo(
+          selectedStaff === "All"
+            ? null
+            : rows.find((r) => r.name.trim().toLowerCase() === selectedStaff.trim().toLowerCase()) || null
+        );
       }
-
       setStaffLoading(false);
     };
-
     loadStaffPaymentInfo();
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [selectedStaff]);
 
   const currentMonthPaidAmount =
@@ -140,10 +148,18 @@ export default function SalarySection({
       ? Number(latestSalary.amount || 0)
       : 0;
 
-  const salaryAmount =
-    currentMonthPaidAmount > 0
-      ? currentMonthPaidAmount
-      : Number(staffPaymentInfo?.salary || 0);
+  const basicSalary = Number(staffPaymentInfo?.salary || 0);
+  const { bonus: monthlyBonus, finalSalary: finalSalary } =
+    calculateMonthlySalary(totalServiceCharge, basicSalary);
+  // QR amount is the FINAL payable (basic + bonus), same as Monthly card.
+  const salaryAmount = finalSalary;
+  const allStaffRows = allStaff.map((member) => {
+    const charge = monthlyRecords
+      .filter((r) => String(r.staffName || "").trim().toLowerCase() === member.name.trim().toLowerCase())
+      .reduce((sum, r) => sum + Number(r.serviceCharge || 0), 0);
+    const calc = calculateMonthlySalary(charge, member.salary);
+    return { ...member, serviceCharge: charge, bonus: calc.bonus, final: calc.finalSalary };
+  });
 
   const upiId = staffPaymentInfo?.upiId || "";
 
@@ -299,6 +315,12 @@ export default function SalarySection({
                   <p className="mt-1 text-3xl font-black text-emerald-600">
                     ₹{salaryAmount.toFixed(2)}
                   </p>
+                  {selectedStaff !== "All" && (
+                    <p className="mt-1 text-xs font-semibold text-slate-500">
+                      Basic ₹{basicSalary.toFixed(2)} + Bonus (5%) ₹{monthlyBonus.toFixed(2)}
+                      {currentMonthPaidAmount > 0 ? ` · Paid this month ₹${currentMonthPaidAmount.toFixed(2)}` : ""}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -324,7 +346,7 @@ export default function SalarySection({
                   !upiId
                     ? "Add the staff member's UPI ID in Staff Management"
                     : salaryAmount <= 0
-                      ? "Basic salary must be greater than ₹0"
+                      ? "Final salary must be greater than ₹0"
                       : "Show salary payment QR"
                 }
               >
@@ -338,7 +360,7 @@ export default function SalarySection({
                     ? "Select a specific staff member."
                     : !upiId
                       ? "Add UPI ID in Staff Management."
-                      : "Basic salary must be greater than ₹0."}
+                      : "Final salary must be greater than ₹0."}
                 </p>
               )}
             </div>
@@ -408,6 +430,36 @@ export default function SalarySection({
           </div>
         </div>
       </div>
+
+      {selectedStaff === "All" && allStaffRows.length > 0 && (
+        <div className="px-6 pb-6">
+          <div className="overflow-x-auto rounded-2xl border border-slate-200">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead className="bg-slate-50 text-left text-xs font-black uppercase text-slate-500">
+                <tr>{["Staff","Service Charge","Basic Salary","Bonus (5%)","Final Salary"].map(h=><th key={h} className="px-4 py-3">{h}</th>)}</tr>
+              </thead>
+              <tbody>
+                {allStaffRows.map((r) => (
+                  <tr key={r.name} className="border-t border-slate-100">
+                    <td className="px-4 py-3 font-bold text-slate-800">{r.name}</td>
+                    <td className="px-4 py-3">₹{r.serviceCharge.toFixed(2)}</td>
+                    <td className="px-4 py-3">₹{r.salary.toFixed(2)}</td>
+                    <td className="px-4 py-3">₹{r.bonus.toFixed(2)}</td>
+                    <td className="px-4 py-3 font-black text-emerald-700">₹{r.final.toFixed(2)}</td>
+                  </tr>
+                ))}
+                <tr className="border-t-2 border-slate-200 bg-slate-50 font-black">
+                  <td className="px-4 py-3">TOTAL</td>
+                  <td className="px-4 py-3">₹{allStaffRows.reduce((a,r)=>a+r.serviceCharge,0).toFixed(2)}</td>
+                  <td className="px-4 py-3">₹{allStaffRows.reduce((a,r)=>a+r.salary,0).toFixed(2)}</td>
+                  <td className="px-4 py-3">₹{allStaffRows.reduce((a,r)=>a+r.bonus,0).toFixed(2)}</td>
+                  <td className="px-4 py-3 text-emerald-700">₹{allStaffRows.reduce((a,r)=>a+r.final,0).toFixed(2)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       <div className="px-6 pb-6">
         <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6">

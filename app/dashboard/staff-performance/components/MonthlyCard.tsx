@@ -153,7 +153,7 @@ export default function MonthlyCard({
           />
 
           <StatRow
-            label="Monthly Credit"
+            label="Monthly Credit Pending"
             value={monthly.credit}
             color="text-emerald-300"
           />

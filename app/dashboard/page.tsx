@@ -2236,12 +2236,15 @@ setServiceDirectory(filteredWithUrls);
                 onClick={() => {
                   try {
                     const logs = JSON.parse(localStorage.getItem("staff_attendance_logs") || "[]");
+                    const markedAt = new Date();
                     logs.push({
                       id: Date.now().toString(),
                       staffName: currentUser.username,
                       role: currentUser.role,
-                      timestamp: new Date().toISOString(),
-                      loginTime: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                      timestamp: markedAt.toISOString(),
+                      loginTime: markedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                      // Office start 10:00; minutes past 10:00 count as late.
+                      lateMinutes: Math.max(0, markedAt.getHours() * 60 + markedAt.getMinutes() - 600),
                     });
                     localStorage.setItem("staff_attendance_logs", JSON.stringify(logs));
                     setAttendanceSaved(true);

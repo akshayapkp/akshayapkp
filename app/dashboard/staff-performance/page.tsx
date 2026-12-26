@@ -402,6 +402,7 @@ export default function StaffPerformancePage() {
           return {
             id: log.id || `${log.staffName}-${date}`,
             date,
+            timestamp: String(timestamp),
             staffName: log.staffName,
             loginTime: log.loginTime || "--",
             logoutTime: log.logoutTime || "--",
@@ -534,6 +535,8 @@ export default function StaffPerformancePage() {
             pendingBills={pendingBills}
             salaryHistory={salaryHistory}
             attendanceLogs={attendanceLogs}
+            holidays={holidays}
+            staffList={staffList}
             month={summaryMonth}
             year={summaryYear}
           />
@@ -632,6 +635,7 @@ export default function StaffPerformancePage() {
               records={attendanceRecords}
               holidays={holidays}
               selectedStaff={selectedStaff}
+              staffList={staffList}
               onDateClick={handleDateClick}
             />
           )}
@@ -653,9 +657,15 @@ export default function StaffPerformancePage() {
 
           {activeTab === "report" && (
             <StaffPerformanceReport
-              records={staffRecords}
-              attendanceRecords={attendanceRecords}
+              records={records}
+              attendanceLogs={attendanceLogs}
+              holidays={holidays}
+              pendingBills={pendingBills}
+              salaryHistory={salaryHistory}
+              staffList={staffList}
               selectedStaff={selectedStaff}
+              onStaffChange={setSelectedStaff}
+              staffLocked={!!currentUser && currentUser.role?.toLowerCase() !== "admin"}
             />
           )}
         </div>

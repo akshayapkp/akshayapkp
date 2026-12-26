@@ -930,7 +930,7 @@ export default function BilledServicesPage() {
           staffName: item.staffName,
           dateTime: item.dateTime,
           status: item.status,
-          createdAt: item.createdAt || new Date().toISOString(),
+          createdAt: item.createdAt || '', // never reset the 5-minute edit clock
           items: Array.isArray(item.originalData)
             ? [...item.originalData].reverse().map((entry: any) => ({
                 id: entry.id,

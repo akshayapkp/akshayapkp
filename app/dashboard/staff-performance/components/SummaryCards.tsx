@@ -96,14 +96,45 @@ export default function SummaryCards({
 
       setBillRecords(Array.isArray(bills) ? bills : []);
 
-      const { data, error } = await supabase
-        .from("staff")
-        .select("*")
-        .order("created_at", { ascending: true });
+      // Show local salary immediately; Supabase values replace them when loaded.
+      const localFirst: StaffRecord[] = [];
+      for (const key of ["staff_members", "users", "akshaya_staffs", "smart_akshaya_staff"]) {
+        try {
+          const rows = JSON.parse(localStorage.getItem(key) || "[]");
+          if (!Array.isArray(rows)) continue;
+          rows.forEach((row: any) => {
+            const name = String(row?.name || row?.staffName || row?.username || "");
+            if (name && !localFirst.some((x) => (x.staffName || x.name) === name)) {
+              localFirst.push({ id: name, staffName: name, name, salary: Number(row?.salary || 0) } as StaffRecord);
+            }
+          });
+        } catch {}
+      }
+      if (localFirst.length) setStaffRecords(localFirst);
 
-      if (error) {
-        console.error("Failed to load staff from Supabase:", error);
-        setStaffRecords([]);
+      const { data, error } = await Promise.race([
+        supabase.from("staff").select("*").order("created_at", { ascending: true }),
+        new Promise<any>((resolve) =>
+          setTimeout(() => resolve({ data: null, error: new Error("timeout") }), 4000)
+        ),
+      ]);
+
+      if (error || !data || data.length === 0) {
+        // Local fallback so salary/bonus still show if Supabase is unreachable.
+        const local: StaffRecord[] = [];
+        for (const key of ["staff_members", "users", "akshaya_staffs", "smart_akshaya_staff"]) {
+          try {
+            const rows = JSON.parse(localStorage.getItem(key) || "[]");
+            if (!Array.isArray(rows)) continue;
+            rows.forEach((row: any) => {
+              const name = String(row?.name || row?.staffName || row?.username || "");
+              if (name && !local.some((x) => (x.staffName || x.name) === name)) {
+                local.push({ id: name, staffName: name, name, salary: Number(row?.salary || 0) } as StaffRecord);
+              }
+            });
+          } catch {}
+        }
+        setStaffRecords(local);
         return;
       }
 
@@ -270,18 +301,32 @@ export default function SummaryCards({
   );
   const staff = useMemo(
     () =>
-      staffRecords.find((row) =>
-        matchesStaff(
-          selectedStaff,
-          row.staffName || row.name
-        )
-      ),
+      selectedStaff === "All"
+        ? undefined
+        : staffRecords.find((row) =>
+            matchesStaff(
+              selectedStaff,
+              row.staffName || row.name
+            )
+          ),
     [staffRecords, selectedStaff]
   );
 
-  const basicSalary = Number(
-    staff?.salary || 0
-  );
+  // "All Staff" salary = sum over every staff member, with the bonus rule
+  // applied per person (previously it silently used the first staff row).
+  const basicSalary =
+    selectedStaff === "All"
+      ? staffRecords.reduce((sum, row) => sum + Number(row.salary || 0), 0)
+      : Number(staff?.salary || 0);
+
+  const chargeByStaff = (rows: PerformanceRecord[]) => {
+    const map = new Map<string, number>();
+    rows.forEach((row) => {
+      const key = String(row.staffName || "").trim().replace(/\s+/g, " ").toLowerCase();
+      map.set(key, (map.get(key) || 0) + Number(row.serviceCharge || 0));
+    });
+    return map;
+  };
 
   const daily = createSummary(
     dailyRecords,
@@ -298,22 +343,38 @@ export default function SummaryCards({
     getCredit(yearlyBills)
   );
 
-  const {
-    bonus: monthlyBonus,
-    finalSalary: finalMonthlySalary,
-  } = calculateMonthlySalary(
-    monthly.serviceCharge,
-    basicSalary
-  );
+  const monthlySalaryCalc =
+    selectedStaff === "All"
+      ? (() => {
+          const charges = chargeByStaff(monthlyRecords);
+          let bonus = 0;
+          staffRecords.forEach((row) => {
+            const key = String(row.staffName || row.name || "").trim().replace(/\s+/g, " ").toLowerCase();
+            bonus += calculateMonthlySalary(charges.get(key) || 0, Number(row.salary || 0)).bonus;
+          });
+          return { bonus, finalSalary: basicSalary + bonus };
+        })()
+      : calculateMonthlySalary(monthly.serviceCharge, basicSalary);
+  const { bonus: monthlyBonus, finalSalary: finalMonthlySalary } = monthlySalaryCalc;
 
+  const yearlySalaryCalc =
+    selectedStaff === "All"
+      ? (() => {
+          const charges = chargeByStaff(yearlyRecords);
+          let bonus = 0;
+          staffRecords.forEach((row) => {
+            const key = String(row.staffName || row.name || "").trim().replace(/\s+/g, " ").toLowerCase();
+            bonus += calculateYearlySalary(charges.get(key) || 0, Number(row.salary || 0)).yearlyBonus;
+          });
+          const yearlySalary = basicSalary * 12;
+          return { yearlySalary, yearlyBonus: bonus, finalSalary: yearlySalary + bonus };
+        })()
+      : calculateYearlySalary(yearly.serviceCharge, basicSalary);
   const {
     yearlySalary,
     yearlyBonus,
     finalSalary: finalYearlySalary,
-  } = calculateYearlySalary(
-    yearly.serviceCharge,
-    basicSalary
-  );
+  } = yearlySalaryCalc;
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

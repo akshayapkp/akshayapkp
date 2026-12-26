@@ -51,7 +51,11 @@ export async function GET(request: Request) {
     return fail("Google did not return a refresh token. Revoke this app's access in your Google Account and try again with consent.", 502);
   }
 
-  const response = NextResponse.redirect(new URL("/dashboard/application-forms?driveAuth=success", requestUrl.origin));
+  const cookieValue = (name: string) => request.headers.get("cookie")?.split(";").map(v => v.trim()).find(v => v.startsWith(`${name}=`))?.split("=").slice(1).join("=");
+  const returnToRaw = decodeURIComponent(cookieValue("gdrive_return_to") || "");
+  const returnTo = /^\/dashboard\/[a-z0-9\/-]*$/i.test(returnToRaw) ? returnToRaw : "/dashboard/application-forms";
+  const response = NextResponse.redirect(new URL(`${returnTo}?driveAuth=success`, requestUrl.origin));
+  response.cookies.set("gdrive_return_to", "", { httpOnly: true, secure: requestUrl.protocol === "https:", sameSite: "lax", path: "/api/google-drive/callback", maxAge: 0 });
   response.cookies.set("gdrive_oauth_state", "", { httpOnly: true, secure: requestUrl.protocol === "https:", sameSite: "lax", path: "/api/google-drive/callback", maxAge: 0 });
   response.cookies.set("gdrive_refresh_token", tokens.refresh_token, {
     httpOnly: true, secure: requestUrl.protocol === "https:", sameSite: "lax",

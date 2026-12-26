@@ -340,6 +340,38 @@ const pushCurrentLocalStorageToCentral = async () => {
   await saveCentralSharedStore(merged);
 };
 
+
+// Staff may edit a billed entry only within 5 minutes of its creation;
+// after that only Admin can modify it (same rule as Billed Services).
+// Enforced here too so a direct ?edit= URL or a form left open past the
+// window cannot bypass the Billed Services guard.
+const EDIT_WINDOW_MS = 5 * 60 * 1000;
+const parseEntryTimestamp = (value: unknown): number => {
+  const raw = String(value ?? '').trim();
+  if (!raw) return NaN;
+  const m = raw.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?$/i);
+  if (m) {
+    let hour = Number(m[4]);
+    const mer = (m[7] || '').toLowerCase();
+    if (mer === 'pm' && hour < 12) hour += 12;
+    if (mer === 'am' && hour === 12) hour = 0;
+    return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), hour, Number(m[5]), Number(m[6] || 0)).getTime();
+  }
+  return new Date(raw).getTime();
+};
+const editWindowExpiredForCurrentUser = (createdAt: unknown, dateTime: unknown): boolean => {
+  try {
+    const user = JSON.parse(localStorage.getItem('loggedInUser') || '{}');
+    const role = String(user?.role || '').trim().toLowerCase();
+    const name = String(user?.username || '').trim().toLowerCase();
+    if (role.includes('admin') || name === 'admin' || name === 'admin user') return false;
+  } catch {}
+  const created = parseEntryTimestamp(createdAt);
+  const stamp = Number.isFinite(created) ? created : parseEntryTimestamp(dateTime);
+  if (!Number.isFinite(stamp)) return true; // unknown age: staff cannot edit
+  return Date.now() - stamp > EDIT_WINDOW_MS;
+};
+
 function ServiceEntryForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -654,6 +686,13 @@ function ServiceEntryForm() {
         }
 
         if (!editData || sourceItems.length === 0) return;
+
+        if (editWindowExpiredForCurrentUser(editData.createdAt, editData.dateTime)) {
+          alert('The 5-minute edit time limit has expired. Only Admin can edit this entry now.');
+          localStorage.removeItem('serviceEntryEditData');
+          router.push('/dashboard/billed-services');
+          return;
+        }
 
         editDataRef.current = editData;
         setCustomerName(String(editData.customerName || editData.name || ''));
@@ -1267,6 +1306,10 @@ function ServiceEntryForm() {
 
   const handleCompleteBill = async () => {
     if (submittingRef.current) return; // double-click / F9 repeat guard
+    if (editId && editWindowExpiredForCurrentUser(editDataRef.current?.createdAt, editDataRef.current?.dateTime)) {
+      alert('The 5-minute edit time limit has expired. Only Admin can edit this entry now.');
+      return;
+    }
     if (items.length === 0) { alert("⚠️ Add at least one service before completing the bill."); return; }
     const invalidItem = items.find((item) =>
       !item.name?.trim() || !(Number(item.qty) > 0) ||

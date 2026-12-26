@@ -35,15 +35,14 @@ export const matchesStaff = (
   (staffName || "").trim().replace(/\s+/g, " ").toLowerCase() ===
     selectedStaff.trim().replace(/\s+/g, " ").toLowerCase();
 
+// Credit shown in the boxes = amount STILL OWED on bills dated in the
+// period (outstanding). Settled bills drop out (owedAmount becomes 0).
 export const getCredit = (rows: BillRecord[]) =>
   dedupeByBillId(rows as any[]).reduce((sum, row: any) => {
-    const amount =
-      Number(row.credit) ||
-      Number(row.owedAmount) ||
-      Number(row.pendingAmount) ||
-      Number(row.balance) ||
-      0;
-
+    const amount = Math.max(
+      0,
+      Number(row.owedAmount ?? row.pendingAmount ?? row.balance ?? row.credit ?? 0) || 0
+    );
     return sum + amount;
   }, 0);
 
