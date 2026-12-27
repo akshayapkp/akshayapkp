@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 
 /**
  * Hairline-style cursor-reactive line animation for the dashboard welcome
- * banner. Dependency-free canvas layer: a bundle of fine violet/gold lines
+ * banner. Dependency-free canvas layer: a bundle of fine teal/mint/gold/coral lines
  * bends toward the pointer with lerped smoothing, and drifts gently when
  * the pointer is away. The layer never intercepts clicks
  * (pointer-events: none) and listens on window instead.
@@ -79,13 +79,25 @@ export default function HairlineLines() {
         const endY = height * 0.08 + offset * 0.35;
         const midY = focalY + offset * spread;
 
-        // Violet at the edges of the bundle, gold through the middle —
-        // matches the royal ink / violet / gold dashboard theme.
+        // Multi-colour bundle (2026-12-27 colour-freedom round):
+        // teal -> mint -> gold -> coral across the lines, brightest
+        // through the middle. Violet stays only on the logo/loader.
+        const STOPS: [number, number, number][] = [
+          [45, 212, 191], // teal
+          [110, 231, 183], // mint
+          [246, 217, 138], // gold
+          [251, 176, 120], // amber-coral
+          [251, 113, 133], // coral
+        ];
+        const seg = Math.min(STOPS.length - 2, Math.floor(t * (STOPS.length - 1)));
+        const frac = t * (STOPS.length - 1) - seg;
+        const [r1, g1, b1] = STOPS[seg];
+        const [r2, g2, b2] = STOPS[seg + 1];
+        const r = Math.round(r1 + (r2 - r1) * frac);
+        const g = Math.round(g1 + (g2 - g1) * frac);
+        const b = Math.round(b1 + (b2 - b1) * frac);
         const gold = 1 - Math.abs(t - 0.5) * 2;
-        const r = Math.round(192 + (246 - 192) * gold);
-        const g = Math.round(132 + (217 - 132) * gold);
-        const b = Math.round(252 + (138 - 252) * gold);
-        const alpha = 0.24 + gold * 0.46;
+        const alpha = 0.30 + gold * 0.44;
 
         ctx.beginPath();
         ctx.moveTo(-12, startY);

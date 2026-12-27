@@ -4,8 +4,8 @@ import { useEffect, useRef } from "react";
 
 /**
  * Small draggable CSS-3D emblem for the dashboard welcome banner.
- * Dependency-free (no three.js): a violet/gold cube staff can grab and
- * spin, with inertia and a gentle idle rotation.
+ * Dependency-free (no three.js): a multi-colour cube staff can grab, spin
+ * and throw — it tethers back home — with inertia and a gentle idle rotation.
  *
  * - Sits in the banner's reserved right-hand space; never covers the
  *   welcome text or the "Logged in as" box, and the Hairline canvas
@@ -23,32 +23,32 @@ const FACES: { transform: string; label: string; background: string }[] = [
   {
     transform: `rotateY(0deg) translateZ(${HALF}px)`,
     label: "A✓",
-    background: "linear-gradient(135deg,#7c3aed,#4c1d95)",
+    background: "linear-gradient(135deg,#7c3aed,#4c1d95)", // logo violet face
   },
   {
     transform: `rotateY(90deg) translateZ(${HALF}px)`,
     label: "അ",
-    background: "linear-gradient(135deg,#b45309,#f5c542)",
+    background: "linear-gradient(135deg,#0f766e,#2dd4bf)", // teal
   },
   {
     transform: `rotateY(180deg) translateZ(${HALF}px)`,
     label: "✦",
-    background: "linear-gradient(135deg,#1e3a8a,#7c3aed)",
+    background: "linear-gradient(135deg,#b45309,#f5c542)", // gold
   },
   {
     transform: `rotateY(-90deg) translateZ(${HALF}px)`,
     label: "✓",
-    background: "linear-gradient(135deg,#4c1d95,#b45309)",
+    background: "linear-gradient(135deg,#e11d48,#fb7185)", // coral
   },
   {
     transform: `rotateX(90deg) translateZ(${HALF}px)`,
     label: "✧",
-    background: "linear-gradient(135deg,#f5c542,#7c3aed)",
+    background: "linear-gradient(135deg,#047857,#6ee7b7)", // mint
   },
   {
     transform: `rotateX(-90deg) translateZ(${HALF}px)`,
     label: "A",
-    background: "linear-gradient(135deg,#312e81,#1e3a8a)",
+    background: "linear-gradient(135deg,#0369a1,#38bdf8)", // sky
   },
 ];
 
@@ -69,17 +69,34 @@ export default function DraggableEmblem3D() {
     let dragging = false;
     let lastX = 0;
     let lastY = 0;
+    // Throw + tether (reel effect 05): dragging pulls the cube away
+    // from its home spot; on release a spring pulls it back.
+    let posX = 0;
+    let posY = 0;
+    let posVelX = 0;
+    let posVelY = 0;
+    let dragStartX = 0;
+    let dragStartY = 0;
     let raf = 0;
     let running = true;
 
     const apply = () => {
-      cube.style.transform = `rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+      cube.style.transform = `translate3d(${posX}px, ${posY}px, 0) rotateX(${rotX}deg) rotateY(${rotY}deg)`;
     };
     apply();
 
     const tick = () => {
       if (!running) return;
       if (!dragging) {
+        // Tether spring back home, with the throw velocity carried in.
+        posVelX += -posX * 0.055;
+        posVelY += -posY * 0.055;
+        posVelX *= 0.84;
+        posVelY *= 0.84;
+        posX += posVelX;
+        posY += posVelY;
+        if (Math.abs(posX) < 0.05 && Math.abs(posVelX) < 0.05) posX = 0;
+        if (Math.abs(posY) < 0.05 && Math.abs(posVelY) < 0.05) posY = 0;
         rotY += velY;
         rotX += velX;
         // Inertia decays back to the idle spin.
@@ -96,6 +113,10 @@ export default function DraggableEmblem3D() {
       dragging = true;
       lastX = e.clientX;
       lastY = e.clientY;
+      dragStartX = e.clientX - posX / 0.55;
+      dragStartY = e.clientY - posY / 0.55;
+      posVelX = 0;
+      posVelY = 0;
       velX = 0;
       velY = 0;
       cube.setPointerCapture(e.pointerId);
@@ -111,6 +132,13 @@ export default function DraggableEmblem3D() {
       rotX = Math.max(-80, Math.min(80, rotX - dy * 0.6));
       velY = dx * 0.6;
       velX = -dy * 0.3;
+      const clamp = (v: number) => Math.max(-110, Math.min(110, v));
+      const nextX = clamp((e.clientX - dragStartX) * 0.55);
+      const nextY = clamp((e.clientY - dragStartY) * 0.55);
+      posVelX = nextX - posX;
+      posVelY = nextY - posY;
+      posX = nextX;
+      posY = nextY;
       apply();
     };
     const endDrag = () => {
@@ -119,6 +147,11 @@ export default function DraggableEmblem3D() {
       if (reduced) {
         velX = 0;
         velY = 0;
+        posX = 0;
+        posY = 0;
+        posVelX = 0;
+        posVelY = 0;
+        apply();
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
@@ -163,7 +196,7 @@ export default function DraggableEmblem3D() {
 
   return (
     <div
-      className="absolute right-[190px] top-1/2 z-10 hidden -translate-y-1/2 md:block"
+      className="absolute right-[190px] top-1/2 z-20 hidden -translate-y-1/2 md:block"
       style={{ perspective: 420 }}
       aria-hidden="false"
     >

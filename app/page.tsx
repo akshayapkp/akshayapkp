@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase";
 import { SERVICE_CATALOG } from "@/app/dashboard/tools/serviceDocumentCatalog";
 import styles from "./home.module.css";
 import BrandLoader from "./BrandLoader";
+import HeroAurora from "./HeroAurora";
 import { toPng } from "html-to-image";
 import { Printer } from "lucide-react";
 
@@ -241,18 +242,24 @@ export default function HomePage() {
       nodes.forEach(node => { node.dataset.revealed = "true"; node.classList.add(styles.revealVisible); });
       return;
     }
-    const observer = new IntersectionObserver(entries => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          const node = entry.target as HTMLElement;
-          node.dataset.revealed = "true";
-          node.classList.add(styles.revealVisible);
-          observer.unobserve(node);
-        }
-      });
-    }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
-    nodes.forEach(node => observer.observe(node));
-    return () => observer.disconnect();
+    const makeObserver = (options: IntersectionObserverInit) => {
+      const observer: IntersectionObserver = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            const node = entry.target as HTMLElement;
+            node.dataset.revealed = "true";
+            node.classList.add(styles.revealVisible);
+            observer.unobserve(node);
+          }
+        });
+      }, options);
+      return observer;
+    };
+    const observer = makeObserver({ threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
+    // Poster brush-reveal starts as soon as it peeks into view.
+    const posterObserver = makeObserver({ threshold: 0.01 });
+    nodes.forEach(node => (node.className.includes("posterViewport") ? posterObserver : observer).observe(node));
+    return () => { observer.disconnect(); posterObserver.disconnect(); };
   }, [loading, filtered.length, featuredServices.length, showAllServices, statusResult]);
 
   // Count-up for the verified catalogue size in the hero stats strip.
@@ -579,6 +586,7 @@ export default function HomePage() {
     </header>
 
     <section className={styles.heroCompact} ref={heroRef}>
+      <HeroAurora />
       <span className={styles.heroOrb + " " + styles.heroOrbOne} aria-hidden="true" />
       <span className={styles.heroOrb + " " + styles.heroOrbTwo} aria-hidden="true" />
       <span className={styles.heroOrb + " " + styles.heroOrbThree} aria-hidden="true" />
@@ -622,7 +630,7 @@ export default function HomePage() {
             {featuredServices.map((item, i) => <button key={item.id} aria-label={item.title} className={i === featuredIndex ? styles.sliderDotActive : styles.sliderDot} onClick={() => setFeaturedIndex(i)} />)}
           </div>
         </div>
-        <div className={styles.posterViewport} onMouseEnter={() => setFeaturedPaused(true)} onMouseLeave={() => setFeaturedPaused(false)} onTouchStart={() => setFeaturedPaused(true)}>
+        <div className={styles.posterViewport} data-reveal onMouseEnter={() => setFeaturedPaused(true)} onMouseLeave={() => setFeaturedPaused(false)} onTouchStart={() => setFeaturedPaused(true)}>
           <div className={styles.posterTrack} style={{ transform: `translateX(calc(${-featuredIndex} * (var(--poster-slide) + var(--poster-gap))))` }}>
             {featuredServices.map((item, i) => (
               <article className={styles.servicePoster} data-active={i === featuredIndex} data-variant={i % 3} key={item.id} style={{ "--poster-image": `url("${item.image}")` } as React.CSSProperties}>

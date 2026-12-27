@@ -1128,3 +1128,68 @@
 /* Heading layout fix: eyebrow above title, underline under title only */
 .updatesHeading h2 { display: block; width: fit-content; max-width: 100%; }
 .sectionHeading h2 { display: block; width: fit-content; max-width: 100%; margin-left: auto; margin-right: auto; }
+
+/* ============================================================
+   Animation improvement round (2026-12-27)
+   Reel effects adapted: 01 liquid cursor, 02 particles (canvas
+   in HeroAurora.tsx), 08/10 brushstroke reveal, 09 colour flood.
+   Colour freedom: teal/mint/gold/coral accents on Trust Blue.
+   ============================================================ */
+.heroCompact .container { position: relative; z-index: 1; }
+.heroCompact h1 span {
+  background: linear-gradient(95deg, #0b4fd6 0%, #0d9488 28%, #d97706 52%, #f2604c 74%, #0b4fd6 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.heroOrbTwo { background: radial-gradient(circle at 35% 35%, rgba(251, 146, 120, 0.34), rgba(251, 146, 120, 0.04) 68%); }
+.heroChipThree { color: #f2604c; }
+.heroChipFour { color: #d97706; }
+.sectionHeading h2::after, .updatesHeading h2::after {
+  background: linear-gradient(90deg, #0b4fd6, #14b8a6, #f5c542, #fb7185);
+}
+.posterProgress span { background: linear-gradient(90deg, #2dd4bf, #f5c542, #fb7185, #ffffff); }
+
+/* Brushstroke reveal: posters wipe in with a jagged painted edge.
+   Clip is on each poster (not viewport/track) so IntersectionObserver
+   still triggers and later slides are not clipped away. */
+.posterViewport:global([data-reveal]) { opacity: 1; transform: none; }
+.posterViewport:global([data-reveal]) .servicePoster {
+  clip-path: polygon(0 0, 0 0, 2% 18%, 0 38%, 3% 58%, 0 78%, 2% 100%, 0 100%);
+  will-change: clip-path;
+}
+.posterViewport:global([data-reveal]).revealVisible .servicePoster {
+  animation: brushReveal 1.05s cubic-bezier(0.22, 0.85, 0.24, 1) forwards;
+}
+@keyframes brushReveal {
+  0% { clip-path: polygon(0 0, 0 0, 2% 18%, 0 38%, 3% 58%, 0 78%, 2% 100%, 0 100%); }
+  45% { clip-path: polygon(0 0, 58% 0, 44% 18%, 66% 38%, 48% 58%, 62% 78%, 50% 100%, 0 100%); }
+  75% { clip-path: polygon(0 0, 96% 0, 84% 18%, 100% 38%, 88% 58%, 98% 78%, 90% 100%, 0 100%); }
+  100% { clip-path: polygon(0 0, 100% 0, 100% 18%, 100% 38%, 100% 58%, 100% 78%, 100% 100%, 0 100%); }
+}
+
+/* Colour flood hover on service cards (tint floods from bottom-left) */
+.serviceCard::after, .allServiceItem::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at 18% 88%, var(--flood, rgba(45, 212, 191, 0.20)), transparent 62%);
+  clip-path: circle(0% at 18% 88%);
+  transition: clip-path 0.55s cubic-bezier(0.22, 0.9, 0.28, 1);
+  pointer-events: none;
+}
+.serviceCard:hover::after, .allServiceItem:hover::after,
+.serviceCard:focus-visible::after, .allServiceItem:focus-visible::after {
+  clip-path: circle(135% at 18% 88%);
+}
+.serviceCard > *, .allServiceItem > * { position: relative; z-index: 1; }
+.serviceGrid .serviceCard:nth-child(4n+1), .allServicesGrid .allServiceItem:nth-child(4n+1) { --flood: rgba(45, 212, 191, 0.22); }
+.serviceGrid .serviceCard:nth-child(4n+2), .allServicesGrid .allServiceItem:nth-child(4n+2) { --flood: rgba(245, 197, 66, 0.26); }
+.serviceGrid .serviceCard:nth-child(4n+3), .allServicesGrid .allServiceItem:nth-child(4n+3) { --flood: rgba(251, 113, 133, 0.20); }
+.serviceGrid .serviceCard:nth-child(4n+4), .allServicesGrid .allServiceItem:nth-child(4n+4) { --flood: rgba(56, 189, 248, 0.22); }
+
+@media (prefers-reduced-motion: reduce) {
+  .posterViewport:global([data-reveal]) .servicePoster { clip-path: none !important; animation: none !important; }
+  .serviceCard::after, .allServiceItem::after { transition: none !important; }
+}
