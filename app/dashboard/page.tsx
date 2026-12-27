@@ -1205,6 +1205,44 @@ function resetToolTilt(event: React.MouseEvent<HTMLAnchorElement>) {
   el.style.setProperty("--ry", "0deg");
 }
 
+/* Animation round 2: stat count-up. Animates from the previously shown
+   value to the new one and always lands on the EXACT final value
+   (aria-label carries the exact figure; the moving digits are
+   aria-hidden). Reduced-motion / hidden tab: value shown instantly. */
+function CountUpValue({ value, decimals = 0, prefix = "" }: { value: number; decimals?: number; prefix?: string }) {
+  const [display, setDisplay] = useState(0);
+  const shownRef = useRef(0);
+  useEffect(() => {
+    const from = shownRef.current;
+    if (from === value) { setDisplay(value); return; }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden) {
+      shownRef.current = value;
+      setDisplay(value);
+      return;
+    }
+    let raf = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / 1100);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const current = t >= 1 ? value : from + (value - from) * eased;
+      shownRef.current = current;
+      setDisplay(current);
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return (
+    <span className={styles.countUp} aria-label={`${prefix}${value.toFixed(decimals)}`}>
+      <span aria-hidden="true">{prefix}{display.toFixed(decimals)}</span>
+    </span>
+  );
+}
+
+/* Animation round 2: rotating Malayalam greeting in the welcome banner. */
+const GREETING_WORDS = ["സ്വാഗതം", "ശുഭദിനം", "നല്ലൊരു ദിവസം ആകട്ടെ", "സേവനം തുടങ്ങാം"];
+
 export default function DashboardPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [currentUser, setCurrentUser] = useState({
@@ -1221,6 +1259,17 @@ export default function DashboardPage() {
   const [showAttendancePopup, setShowAttendancePopup] = useState(false);
   const [attendanceSaved, setAttendanceSaved] = useState(false);
   const [currentTime, setCurrentTime] = useState("");
+  const [greetingIndex, setGreetingIndex] = useState(0);
+
+  // Rotate the Malayalam greeting; paused while tab hidden, and static
+  // (first word) for reduced-motion users.
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setGreetingIndex(i => (i + 1) % GREETING_WORDS.length);
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [todayDate, setTodayDate] = useState("");
   const [showUpdateBubble, setShowUpdateBubble] = useState(false);
 
@@ -2390,6 +2439,9 @@ setServiceDirectory(filteredWithUrls);
           <div className="relative z-10 pr-2 sm:pr-52">
             <p className="mb-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-blue-200">{todayDate}</p>
             <h3 className={`${styles.welcomeTitle} text-xl font-black tracking-tight sm:text-2xl`}>Welcome back, {currentUser.username}!</h3>
+            <p className={styles.greetingLine} aria-hidden="true">
+              <span key={greetingIndex} className={styles.greetingWord}>{GREETING_WORDS[greetingIndex]}</span>
+            </p>
           </div>
           <div className="absolute bottom-3 right-4 z-10 hidden min-w-[150px] rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-right backdrop-blur-xl sm:block">
             <p className="text-[10px] opacity-80 uppercase font-semibold">Logged in as</p>
@@ -2401,7 +2453,7 @@ setServiceDirectory(filteredWithUrls);
           <div className={`${styles.statCard} ${styles.rise} group flex h-[78px] items-center justify-between gap-2 p-3`} style={{ "--delay": "140ms" } as React.CSSProperties}>
             <div>
               <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">Today's Entries</p>
-              <p className="mt-0.5 text-lg font-bold leading-none">{todayEntriesCount}</p>
+              <p className="mt-0.5 text-lg font-bold leading-none"><CountUpValue value={todayEntriesCount} /></p>
             </div>
             <div className={`${styles.statIcon} bg-emerald-50 p-2 text-emerald-600`}>
               <FileText size={19} />
@@ -2411,7 +2463,7 @@ setServiceDirectory(filteredWithUrls);
           <div className={`${styles.statCard} ${styles.rise} group flex h-[78px] items-center justify-between gap-2 p-3`} style={{ "--delay": "210ms" } as React.CSSProperties}>
             <div>
               <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">Completed Today</p>
-              <p className="mt-0.5 text-lg font-bold leading-none">{completedTodayCount}</p>
+              <p className="mt-0.5 text-lg font-bold leading-none"><CountUpValue value={completedTodayCount} /></p>
             </div>
             <div className={`${styles.statIcon} bg-blue-50 p-2 text-blue-600`}>
               <Wallet size={22} />
@@ -2421,7 +2473,7 @@ setServiceDirectory(filteredWithUrls);
           <div className={`${styles.statCard} ${styles.rise} group flex h-[78px] items-center justify-between gap-2 p-3`} style={{ "--delay": "280ms" } as React.CSSProperties}>
             <div>
               <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">Total Cash Collection</p>
-              <p className="mt-0.5 text-lg font-bold leading-none">₹{totalCashCollection.toFixed(2)}</p>
+              <p className="mt-0.5 text-lg font-bold leading-none"><CountUpValue value={totalCashCollection} decimals={2} prefix="₹" /></p>
             </div>
             <div className={`${styles.statIcon} bg-rose-50 p-2 text-rose-600`}>
               <DollarSign size={22} />
@@ -2440,7 +2492,7 @@ setServiceDirectory(filteredWithUrls);
                 Net Wallet Balance {showWalletDetails ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
               </p>
               <p className={`mt-0.5 text-lg font-bold leading-none ${netWalletBalance < 0 ? "text-rose-600" : "text-emerald-600"}`}>
-                ₹{netWalletBalance.toFixed(2)}
+                <CountUpValue value={netWalletBalance} decimals={2} prefix="₹" />
               </p>
             </div>
             <div className={`${styles.statIcon} bg-fuchsia-50 p-2 text-fuchsia-600`}>

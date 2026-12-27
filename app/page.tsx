@@ -70,6 +70,9 @@ const defaultFeaturedServices = [
   { id: "poster-passport", title: "പാസ്‌പോർട്ട് സേവനങ്ങൾ", subtitle: "New Passport • Renewal • Support — സഹായം ഉറപ്പ്", image: "/demo-posters/passport.svg", serviceName: "Passport Services", apply: true },
 ];
 
+/* Services marquee strip (animation round 2): popular services, decorative. */
+const MARQUEE_SERVICES = ["ആധാർ സേവനങ്ങൾ", "PAN കാർഡ്", "പാസ്‌പോർട്ട്", "സർട്ടിഫിക്കറ്റുകൾ", "റേഷൻ കാർഡ്", "ഡ്രൈവിംഗ് ലൈസൻസ്", "സ്കോളർഷിപ്പ്", "ബിൽ പേയ്‌മെന്റ്", "PSC അപേക്ഷകൾ", "വോട്ടർ ID"];
+
 const maskMobile = (mobile: string) => {
   const digits = String(mobile || "").replace(/\D/g, "");
   if (!digits) return "—";
@@ -141,6 +144,8 @@ export default function HomePage() {
   const [activeBar, setActiveBar] = useState(0);
   const [serviceCount, setServiceCount] = useState(0);
   const heroRef = useRef<HTMLElement>(null);
+  const scrollProgressRef = useRef<HTMLSpanElement>(null);
+  const marqueeRef = useRef<HTMLDivElement>(null);
   const [receiptBusy, setReceiptBusy] = useState(false);
   const [receiptMessage, setReceiptMessage] = useState("");
   const [homepageSettings, setHomepageSettings] = useState<HomepageSettings>({
@@ -310,6 +315,77 @@ export default function HomePage() {
       window.removeEventListener("scroll", onScroll);
     };
   }, []);
+
+  // Animation round 2: gradient scroll-progress bar (rAF-throttled,
+  // direct style write, no re-render). Functional, so kept for
+  // reduced-motion too — it only mirrors the scroll position.
+  useEffect(() => {
+    const bar = scrollProgressRef.current;
+    if (!bar) return;
+    let raf = 0;
+    const update = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        const ratio = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+        bar.style.transform = `scaleX(${ratio})`;
+      });
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+
+  // Animation round 2: pause the services marquee while it is offscreen
+  // or the tab is hidden (saves battery on customer phones).
+  useEffect(() => {
+    const el = marqueeRef.current;
+    if (!el) return;
+    let inView = true;
+    const sync = () => { el.dataset.paused = String(!inView || document.hidden); };
+    const observer = "IntersectionObserver" in window
+      ? new IntersectionObserver(entries => { inView = entries[0]?.isIntersecting ?? true; sync(); }, { threshold: 0.05 })
+      : null;
+    observer?.observe(el);
+    document.addEventListener("visibilitychange", sync);
+    sync();
+    return () => { observer?.disconnect(); document.removeEventListener("visibilitychange", sync); };
+  }, []);
+
+  // Animation round 2: magnetic primary CTA — desktop fine-pointer only,
+  // springs back on leave. Uses the CSS `translate` property so it
+  // composes with the existing heroRise/pulse `transform` animations.
+  function handleMagneticMove(e: React.MouseEvent<HTMLAnchorElement>) {
+    // Desktop mouse only: skip touch-only devices (coarse pointer, no fine).
+    if (window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(any-pointer: fine)").matches) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const el = e.currentTarget;
+    const r = el.getBoundingClientRect();
+    const dx = (e.clientX - (r.left + r.width / 2)) * 0.32;
+    const dy = (e.clientY - (r.top + r.height / 2)) * 0.42;
+    el.style.setProperty("--mag-x", `${Math.max(-16, Math.min(16, dx)).toFixed(1)}px`);
+    el.style.setProperty("--mag-y", `${Math.max(-10, Math.min(10, dy)).toFixed(1)}px`);
+  }
+  function handleMagneticLeave(e: React.MouseEvent<HTMLAnchorElement>) {
+    e.currentTarget.style.setProperty("--mag-x", "0px");
+    e.currentTarget.style.setProperty("--mag-y", "0px");
+  }
+
+  // Animation round 2: cursor spotlight position for service cards
+  // (combines with the existing colour-flood ::after).
+  function handleCardSpotlight(e: React.MouseEvent<HTMLElement>) {
+    // Desktop mouse only: skip touch-only devices (coarse pointer, no fine).
+    if (window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(any-pointer: fine)").matches) return;
+    const el = e.currentTarget;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty("--spot-x", `${(((e.clientX - r.left) / r.width) * 100).toFixed(1)}%`);
+    el.style.setProperty("--spot-y", `${(((e.clientY - r.top) / r.height) * 100).toFixed(1)}%`);
+  }
 
   useEffect(() => {
     if (featuredPaused || featuredServices.length < 2) return;
@@ -578,6 +654,7 @@ export default function HomePage() {
 
   return <main className={styles.page} style={{ "--home-primary": homepageSettings.theme.primary, "--home-accent": homepageSettings.theme.accent, "--home-background": homepageSettings.theme.background } as any}>
     <BrandLoader />
+    <div className={styles.scrollProgress} aria-hidden="true"><span ref={scrollProgressRef} /></div>
     <header className={styles.header}>
       <div className={styles.container + " " + styles.headerInner}>
         <Link href="/" className={styles.brand}><img src="/akshaya-pookiparamb-logo-violet.svg" alt="അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ് ലോഗോ" className={styles.logo}/><div><strong>അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ്</strong><span>ഡിജിറ്റൽ സേവന കേന്ദ്രം</span></div></Link>
@@ -598,10 +675,15 @@ export default function HomePage() {
       <span className={styles.heroChip + " " + styles.heroChipFive} aria-hidden="true"><MessageCircle size={18}/></span>
       <div className={styles.container}>
         <span className={styles.eyebrow}><ShieldCheck size={15}/> ഡിജിറ്റൽ സേവന കേന്ദ്രം · പൂക്കിപ്പറമ്പ്</span>
-        <h1>സർക്കാർ സേവനങ്ങൾ <span>എളുപ്പത്തിൽ, വേഗത്തിൽ</span></h1>
+        <h1>
+          <span className={styles.heroWord} style={{ "--word-delay": "0.15s" } as React.CSSProperties}>സർക്കാർ</span>{" "}
+          <span className={styles.heroWord} style={{ "--word-delay": "0.32s" } as React.CSSProperties}>സേവനങ്ങൾ</span>{" "}
+          <span className={styles.heroWordAccent} style={{ "--word-delay": "0.52s" } as React.CSSProperties}>എളുപ്പത്തിൽ,</span>{" "}
+          <span className={styles.heroWordAccent} style={{ "--word-delay": "0.72s" } as React.CSSProperties}>വേഗത്തിൽ</span>
+        </h1>
         <p>സേവനം തിരഞ്ഞെടുത്ത് അപേക്ഷിക്കാം, അപേക്ഷ നമ്പർ ഉപയോഗിച്ച് status അറിയാം, ആവശ്യമായ രേഖകൾ WhatsApp വഴി അയയ്ക്കാം.</p>
         <div className={styles.heroActions}>
-          <a href="#services" className={styles.primaryButton}><FileText size={19}/> സേവനത്തിന് അപേക്ഷിക്കൂ</a>
+          <a href="#services" className={styles.primaryButton + " " + styles.magneticCta} onMouseMove={handleMagneticMove} onMouseLeave={handleMagneticLeave}><FileText size={19}/> സേവനത്തിന് അപേക്ഷിക്കൂ</a>
           <a href="#status" className={styles.secondaryButton}><ListChecks size={19}/> അപേക്ഷാ സ്റ്റാറ്റസ് അറിയൂ</a>
           <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" className={styles.whatsappButton}><MessageCircle size={19}/> WhatsApp ബന്ധപ്പെടുക</a>
         </div>
@@ -617,6 +699,18 @@ export default function HomePage() {
         </div>
       </div>
     </section>
+
+    <div className={styles.marquee} ref={marqueeRef} aria-label="ജനപ്രിയ സേവനങ്ങൾ">
+      <div className={styles.marqueeTrack}>
+        {[0, 1].map(copy => (
+          <div className={styles.marqueeGroup} key={copy} aria-hidden={copy === 1 ? true : undefined}>
+            {MARQUEE_SERVICES.map(name => (
+              <span className={styles.marqueeChip} key={name}><i aria-hidden="true">{iconFor(name)}</i>{name}</span>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
 
     <section className={styles.updatesSection}>
       <div className={styles.container}>
@@ -713,7 +807,7 @@ export default function HomePage() {
         {!loading && (selectedCategory || search) && (
           <div className={styles.serviceGrid}>
             {filtered.map((s, i) => (
-              <button key={String(s.id || i)} onClick={() => openService(s)} className={styles.serviceCard} data-reveal style={{ "--reveal-delay": `${(i % 6) * 70}ms` } as React.CSSProperties}>
+              <button key={String(s.id || i)} onClick={() => openService(s)} onMouseMove={handleCardSpotlight} className={styles.serviceCard} data-reveal style={{ "--reveal-delay": `${(i % 6) * 70}ms` } as React.CSSProperties}>
                 <div className={styles.serviceEmoji}>{iconFor(serviceName(s))}</div>
                 <div className={styles.serviceText}>
                   <h3>{serviceName(s)}</h3>
@@ -828,6 +922,7 @@ export default function HomePage() {
                     key={String(s.id || i)}
                     type="button"
                     className={styles.allServiceItem}
+                    onMouseMove={handleCardSpotlight}
                     data-reveal
                     style={{ "--reveal-delay": `${(i % 9) * 45}ms` } as React.CSSProperties}
                     onClick={() => { setShowAllServices(false); setDocumentActionMessage(""); setDocumentListService(s); }}

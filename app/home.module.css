@@ -1193,3 +1193,157 @@
   .posterViewport:global([data-reveal]) .servicePoster { clip-path: none !important; animation: none !important; }
   .serviceCard::after, .allServiceItem::after { transition: none !important; }
 }
+
+/* ============================================================
+   Animation round 2 (2026-12-27) — Irfan: "Iniyum animation venam"
+   1 word-by-word hero  2 magnetic CTA  3 scroll progress
+   4 services marquee   5 service-card cursor spotlight
+   Colour freedom: teal/mint/gold/coral/sky on Trust Blue.
+   Transform/opacity only; reduced-motion disables decorative.
+   ============================================================ */
+
+/* --- 1. Word-by-word hero headline (whole words, Malayalam-safe) --- */
+.heroCompact h1 { opacity: 1; animation: none; }
+.heroCompact h1 .heroWord,
+.heroCompact h1 .heroWordAccent {
+  display: inline-block;
+  opacity: 0;
+  animation: heroWordIn 0.85s cubic-bezier(0.22, 1.25, 0.36, 1) var(--word-delay, 0s) forwards;
+  will-change: transform, opacity, filter;
+}
+.heroCompact h1 .heroWord {
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  color: #0d2c66;
+  padding-bottom: 0.08em;
+}
+.heroCompact h1 .heroWordAccent {
+  background: linear-gradient(95deg, #0b4fd6 0%, #0d9488 30%, #d97706 55%, #f2604c 78%, #0b4fd6 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  padding-bottom: 0.08em; /* Malayalam descenders not clipped */
+  animation:
+    heroWordIn 0.85s cubic-bezier(0.22, 1.25, 0.36, 1) var(--word-delay, 0s) forwards,
+    gradientTextShift 7s linear infinite,
+    heroWordGlow 3.6s ease-in-out 1.6s infinite;
+}
+@keyframes heroWordIn {
+  0% { opacity: 0; transform: translateY(34px) rotate(2.5deg) scale(0.94); filter: blur(7px); }
+  60% { opacity: 1; filter: blur(0); }
+  100% { opacity: 1; transform: translateY(0) rotate(0deg) scale(1); filter: blur(0); }
+}
+
+/* --- 2. Magnetic primary CTA (translate composes with transform) --- */
+.magneticCta {
+  translate: var(--mag-x, 0px) var(--mag-y, 0px);
+  transition:
+    translate 0.5s cubic-bezier(0.22, 1.45, 0.36, 1),
+    transform 0.18s ease,
+    box-shadow 0.25s ease;
+  will-change: translate;
+}
+/* Touch devices never set --mag-* (JS gate), so no media query needed. */
+
+/* --- 3. Gradient scroll-progress bar --- */
+.scrollProgress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  z-index: 90;
+  pointer-events: none;
+  background: rgba(11, 79, 214, 0.10);
+}
+.scrollProgress span {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform: scaleX(0);
+  transform-origin: left;
+  background: linear-gradient(90deg, #0b4fd6, #14b8a6, #f5c542, #fb7185);
+  box-shadow: 0 1px 8px rgba(20, 184, 166, 0.55);
+  will-change: transform;
+}
+
+/* --- 4. Services marquee strip --- */
+.marquee {
+  overflow: hidden;
+  padding: 14px 0 4px;
+  background: linear-gradient(180deg, #ffffff, #f4f9ff);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+}
+.marqueeTrack {
+  display: flex;
+  width: max-content;
+  animation: marqueeSlide 36s linear infinite;
+  will-change: transform;
+}
+.marquee:hover .marqueeTrack,
+.marquee:active .marqueeTrack,
+.marquee:focus-within .marqueeTrack,
+.marquee[data-paused="true"] .marqueeTrack {
+  animation-play-state: paused;
+}
+.marqueeGroup {
+  display: flex;
+  gap: 12px;
+  padding-right: 12px;
+}
+.marqueeChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #0d2c66;
+  background: #ffffff;
+  border: 1.5px solid #dbe7f5;
+  box-shadow: 0 8px 20px rgba(13, 44, 102, 0.08);
+}
+.marqueeChip i { font-style: normal; font-size: 17px; }
+.marqueeGroup .marqueeChip:nth-child(5n+1) { border-color: rgba(20, 184, 166, 0.55); background: linear-gradient(120deg, #ffffff, #e6fff8); }
+.marqueeGroup .marqueeChip:nth-child(5n+2) { border-color: rgba(245, 197, 66, 0.65); background: linear-gradient(120deg, #ffffff, #fff8e1); }
+.marqueeGroup .marqueeChip:nth-child(5n+3) { border-color: rgba(251, 113, 133, 0.55); background: linear-gradient(120deg, #ffffff, #fff1f3); }
+.marqueeGroup .marqueeChip:nth-child(5n+4) { border-color: rgba(56, 189, 248, 0.55); background: linear-gradient(120deg, #ffffff, #eef8ff); }
+.marqueeGroup .marqueeChip:nth-child(5n+5) { border-color: rgba(11, 79, 214, 0.45); background: linear-gradient(120deg, #ffffff, #eaf2ff); }
+@keyframes marqueeSlide {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+/* --- 5. Service-card cursor spotlight (with colour flood) --- */
+@media (hover: hover), (pointer: fine), (pointer: none) {
+  .serviceCard:hover, .serviceCard:focus-visible {
+    background:
+      radial-gradient(240px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(45, 212, 191, 0.20), rgba(245, 197, 66, 0.10) 45%, transparent 68%),
+      #ffffff;
+  }
+  .allServiceItem:hover, .allServiceItem:focus-visible {
+    background:
+      radial-gradient(220px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(56, 189, 248, 0.20), rgba(251, 113, 133, 0.08) 48%, transparent 68%),
+      linear-gradient(145deg, #ffffff, #f7fbff);
+  }
+}
+
+/* --- Reduced motion: round-2 decorative off, content visible --- */
+@media (prefers-reduced-motion: reduce) {
+  .heroCompact h1 .heroWord,
+  .heroCompact h1 .heroWordAccent {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    animation: none !important;
+  }
+  .magneticCta { translate: none !important; transition: none !important; }
+  .marquee { overflow-x: auto; -webkit-mask-image: none; mask-image: none; }
+  .marqueeTrack { animation: none !important; }
+  .marqueeGroup[aria-hidden="true"] { display: none; }
+}

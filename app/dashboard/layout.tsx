@@ -209,6 +209,37 @@ export default function DashboardLayout({
   const [sidebarPinned, setSidebarPinned] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [railScrollIndex, setRailScrollIndex] = useState(0);
+  // Animation round 2: sliding sidebar active indicator (measured pill
+  // that glides to the active menu item; falls back to the static
+  // .navActive background until measured / when Settings is active).
+  const navRef = useRef<HTMLElement | null>(null);
+  const [navIndicator, setNavIndicator] = useState<{ top: number; height: number } | null>(null);
+
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    let raf = 0;
+    const measure = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
+        if (!active || !sidebarOpen) { setNavIndicator(null); return; }
+        const navRect = nav.getBoundingClientRect();
+        const rect = active.getBoundingClientRect();
+        if (rect.height === 0) { setNavIndicator(null); return; }
+        setNavIndicator({ top: rect.top - navRect.top + nav.scrollTop, height: rect.height });
+      });
+    };
+    measure();
+    const observer = "ResizeObserver" in window ? new ResizeObserver(measure) : null;
+    observer?.observe(nav);
+    window.addEventListener("resize", measure);
+    return () => {
+      cancelAnimationFrame(raf);
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [pathname, sidebarOpen, allowedMenus]);
 
   // Theme State
   const [isDarkMode, setIsDarkMode] = useState(false);
@@ -761,9 +792,18 @@ export default function DashboardLayout({
             </div>
 
             <nav
-              className="flex-1 space-y-3 overflow-y-auto pr-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              ref={navRef}
+              data-indicator={navIndicator ? "true" : undefined}
+              className={`${shell.navList} flex-1 space-y-3 overflow-y-auto pr-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
               style={{ msOverflowStyle: "none" }}
             >
+              {navIndicator && (
+                <span
+                  aria-hidden="true"
+                  className={shell.navIndicator}
+                  style={{ transform: `translateY(${navIndicator.top}px)`, height: navIndicator.height }}
+                />
+              )}
               {sections.map((sectionName) => {
                 const sectionItems = allowedMenus.filter(
                   (item) =>

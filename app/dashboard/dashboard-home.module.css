@@ -482,3 +482,57 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ============================================================
+   Animation round 2 (2026-12-27) — stat count-up + shimmer,
+   rotating Malayalam greeting. (Tool-card cascade already
+   exists via .toolWrap rise3d with per-card --delay.)
+   ============================================================ */
+
+/* --- Rotating Malayalam greeting --- */
+.greetingLine {
+  margin-top: 5px;
+  height: 1.45em;
+  overflow: hidden;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #f6d98a;
+  text-shadow: 0 2px 12px rgba(4, 1, 20, 0.55);
+}
+.greetingWord {
+  display: inline-block;
+  animation: greetingIn 0.65s cubic-bezier(0.22, 1.25, 0.36, 1) both;
+  will-change: transform, opacity, filter;
+}
+@keyframes greetingIn {
+  0% { opacity: 0; transform: translateY(16px) rotate(1.5deg); filter: blur(4px); }
+  100% { opacity: 1; transform: translateY(0) rotate(0deg); filter: blur(0); }
+}
+
+/* --- Stat count-up digits + one shimmer sweep per card on entry --- */
+.countUp { font-variant-numeric: tabular-nums; }
+.statCard { position: relative; overflow: hidden; }
+.statCard::after {
+  content: "";
+  position: absolute;
+  top: -30%;
+  bottom: -30%;
+  left: -45%;
+  width: 42%;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 240, 200, 0.55), rgba(45, 212, 191, 0.28), transparent);
+  transform: translateX(-160%) rotate(14deg);
+  animation: statShimmer 1.5s cubic-bezier(0.22, 0.85, 0.28, 1) calc(var(--delay, 0ms) + 650ms) 1 both;
+}
+@keyframes statShimmer {
+  from { transform: translateX(-160%) rotate(14deg); }
+  to { transform: translateX(420%) rotate(14deg); }
+}
+:global(html.dark) .statCard::after {
+  background: linear-gradient(100deg, transparent, rgba(246, 217, 138, 0.30), rgba(45, 212, 191, 0.18), transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .greetingWord { animation: none !important; }
+  .statCard::after { display: none; }
+}
