@@ -7,6 +7,7 @@ import Tesseract from "tesseract.js";
 import { supabase } from "@/lib/supabase";
 import { SERVICE_CATALOG } from "@/app/dashboard/tools/serviceDocumentCatalog";
 import styles from "./home.module.css";
+import BrandLoader from "./BrandLoader";
 import { toPng } from "html-to-image";
 import { Printer } from "lucide-react";
 
@@ -569,6 +570,7 @@ export default function HomePage() {
   }
 
   return <main className={styles.page} style={{ "--home-primary": homepageSettings.theme.primary, "--home-accent": homepageSettings.theme.accent, "--home-background": homepageSettings.theme.background } as any}>
+    <BrandLoader />
     <header className={styles.header}>
       <div className={styles.container + " " + styles.headerInner}>
         <Link href="/" className={styles.brand}><img src="/akshaya-pookiparamb-logo-violet.svg" alt="അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ് ലോഗോ" className={styles.logo}/><div><strong>അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ്</strong><span>ഡിജിറ്റൽ സേവന കേന്ദ്രം</span></div></Link>

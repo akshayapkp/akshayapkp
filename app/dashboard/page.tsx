@@ -55,6 +55,7 @@ import {
 } from "lucide-react";
 import styles from "./dashboard-home.module.css";
 import HairlineLines from "./components/HairlineLines";
+import DraggableEmblem3D from "./components/DraggableEmblem3D";
 
 interface WalletItem {
   id: string;
@@ -2385,6 +2386,7 @@ setServiceDirectory(filteredWithUrls);
           <span className={`${styles.heroOrb} ${styles.heroOrbB}`} aria-hidden="true" />
           <span className={`${styles.heroOrb} ${styles.heroOrbC}`} aria-hidden="true" />
           <HairlineLines />
+          <DraggableEmblem3D />
           <div className="relative z-10 pr-2 sm:pr-52">
             <p className="mb-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-blue-200">{todayDate}</p>
             <h3 className={`${styles.welcomeTitle} text-xl font-black tracking-tight sm:text-2xl`}>Welcome back, {currentUser.username}!</h3>
