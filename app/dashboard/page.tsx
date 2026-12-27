@@ -56,6 +56,7 @@ import {
 import styles from "./dashboard-home.module.css";
 import HairlineLines from "./components/HairlineLines";
 import DraggableEmblem3D from "./components/DraggableEmblem3D";
+import { FestivalConfetti, FestivalGarland, FestivalDismissButton, FestivalThemeToggle, useActiveFestival } from "../FestivalCelebration";
 
 interface WalletItem {
   id: string;
@@ -1260,16 +1261,22 @@ export default function DashboardPage() {
   const [attendanceSaved, setAttendanceSaved] = useState(false);
   const [currentTime, setCurrentTime] = useState("");
   const [greetingIndex, setGreetingIndex] = useState(0);
+  // Automatic festival theme layer (app/lib/festivals.ts; ?festival=onam etc).
+  const activeFestival = useActiveFestival();
+  const greetingWords = activeFestival
+    ? [`${activeFestival.festival.icon} ${activeFestival.festival.greetingEn} · ${activeFestival.festival.greetingMl}`, ...GREETING_WORDS]
+    : GREETING_WORDS;
 
   // Rotate the Malayalam greeting; paused while tab hidden, and static
   // (first word) for reduced-motion users.
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = window.setInterval(() => {
-      if (!document.hidden) setGreetingIndex(i => (i + 1) % GREETING_WORDS.length);
+      if (!document.hidden) setGreetingIndex(i => (i + 1) % greetingWords.length);
     }, 3000);
     return () => window.clearInterval(timer);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [greetingWords.length]);
   const [todayDate, setTodayDate] = useState("");
   const [showUpdateBubble, setShowUpdateBubble] = useState(false);
 
@@ -2435,12 +2442,16 @@ setServiceDirectory(filteredWithUrls);
           <span className={`${styles.heroOrb} ${styles.heroOrbB}`} aria-hidden="true" />
           <span className={`${styles.heroOrb} ${styles.heroOrbC}`} aria-hidden="true" />
           <HairlineLines />
+          <FestivalGarland active={activeFestival} small />
+          <FestivalConfetti active={activeFestival} surface="dashboard" delayMs={700} />
+          <FestivalThemeToggle />
+          <FestivalDismissButton active={activeFestival} style={{ position: "absolute", top: 10, right: 12, zIndex: 21 }} />
           <DraggableEmblem3D />
           <div className="relative z-10 pr-2 sm:pr-52">
             <p className="mb-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-blue-200">{todayDate}</p>
             <h3 className={`${styles.welcomeTitle} text-xl font-black tracking-tight sm:text-2xl`}>Welcome back, {currentUser.username}!</h3>
             <p className={styles.greetingLine} aria-hidden="true">
-              <span key={greetingIndex} className={styles.greetingWord}>{GREETING_WORDS[greetingIndex]}</span>
+              <span key={greetingIndex} className={styles.greetingWord}>{greetingWords[greetingIndex % greetingWords.length]}</span>
             </p>
           </div>
           <div className="absolute bottom-3 right-4 z-10 hidden min-w-[150px] rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-right backdrop-blur-xl sm:block">

@@ -9,6 +9,7 @@ import { SERVICE_CATALOG } from "@/app/dashboard/tools/serviceDocumentCatalog";
 import styles from "./home.module.css";
 import BrandLoader from "./BrandLoader";
 import HeroAurora from "./HeroAurora";
+import { FestivalBadge, FestivalConfetti, FestivalGarland, FestivalSparkles, useActiveFestival } from "./FestivalCelebration";
 import { toPng } from "html-to-image";
 import { Printer } from "lucide-react";
 
@@ -144,6 +145,7 @@ export default function HomePage() {
   const [activeBar, setActiveBar] = useState(0);
   const [serviceCount, setServiceCount] = useState(0);
   const heroRef = useRef<HTMLElement>(null);
+  const activeFestival = useActiveFestival();
   const scrollProgressRef = useRef<HTMLSpanElement>(null);
   const marqueeRef = useRef<HTMLDivElement>(null);
   const [receiptBusy, setReceiptBusy] = useState(false);
@@ -664,6 +666,9 @@ export default function HomePage() {
 
     <section className={styles.heroCompact} ref={heroRef}>
       <HeroAurora />
+      <FestivalGarland active={activeFestival} />
+      <FestivalSparkles active={activeFestival} />
+      <FestivalConfetti active={activeFestival} surface="home" delayMs={1100} />
       <span className={styles.heroOrb + " " + styles.heroOrbOne} aria-hidden="true" />
       <span className={styles.heroOrb + " " + styles.heroOrbTwo} aria-hidden="true" />
       <span className={styles.heroOrb + " " + styles.heroOrbThree} aria-hidden="true" />
@@ -674,6 +679,7 @@ export default function HomePage() {
       <span className={styles.heroChip + " " + styles.heroChipFour} aria-hidden="true"><Phone size={18}/></span>
       <span className={styles.heroChip + " " + styles.heroChipFive} aria-hidden="true"><MessageCircle size={18}/></span>
       <div className={styles.container}>
+        <FestivalBadge active={activeFestival} />
         <span className={styles.eyebrow}><ShieldCheck size={15}/> ഡിജിറ്റൽ സേവന കേന്ദ്രം · പൂക്കിപ്പറമ്പ്</span>
         <h1>
           <span className={styles.heroWord} style={{ "--word-delay": "0.15s" } as React.CSSProperties}>സർക്കാർ</span>{" "}
