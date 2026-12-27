@@ -14,7 +14,8 @@ const SESSION_KEY = "akshaya-brand-loader-shown";
  * - `pointer-events: none` always, so content underneath is clickable even
  *   while the intro is on screen.
  * - Pure-CSS failsafe: the overlay fades itself out and becomes
- *   `visibility: hidden` within ~0.95s even if JS never runs.
+ *   `visibility: hidden` within ~1.7s even if JS never runs. The design
+ *   stays fully visible ~1.3s (Irfan asked for time to see it), then fades.
  * - Shows once per browser session (sessionStorage); repeat navigation
  *   hides it before paint.
  * - `prefers-reduced-motion`: shortened to a brief fade.
@@ -37,7 +38,7 @@ export default function BrandLoader() {
       setGone(true);
       return;
     }
-    const timer = window.setTimeout(() => setGone(true), 1000);
+    const timer = window.setTimeout(() => setGone(true), 1800);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -50,21 +51,21 @@ export default function BrandLoader() {
           position:fixed;inset:0;z-index:90;pointer-events:none;
           display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
           background:radial-gradient(120% 120% at 50% 0%,#16407e 0%,#0b2547 55%,#071a33 100%);
-          animation:akshaya-loader-out .35s ease .6s forwards;
+          animation:akshaya-loader-out .4s ease 1.3s forwards;
         }
         .akshaya-brand-loader__logo{
           width:92px;height:92px;border-radius:50%;object-fit:cover;
           box-shadow:0 0 0 3px rgba(245,197,66,.85),0 18px 44px rgba(0,0,0,.45),0 0 54px rgba(124,58,237,.55);
-          animation:akshaya-loader-pop .5s cubic-bezier(.2,1.4,.36,1) both;
+          animation:akshaya-loader-pop .6s cubic-bezier(.2,1.4,.36,1) both;
         }
         .akshaya-brand-loader__name{
           color:#fff;font-weight:800;letter-spacing:.22em;font-size:15px;text-align:center;
-          animation:akshaya-loader-rise .45s ease .12s both;
+          animation:akshaya-loader-rise .5s ease .18s both;
         }
         .akshaya-brand-loader__name span{color:#f5c542}
         .akshaya-brand-loader__ml{
           color:#bcd4f5;font-size:13px;font-weight:600;text-align:center;margin-top:-8px;
-          animation:akshaya-loader-rise .45s ease .2s both;
+          animation:akshaya-loader-rise .5s ease .3s both;
         }
         .akshaya-brand-loader__bar{
           width:150px;height:3px;border-radius:999px;background:rgba(255,255,255,.18);overflow:hidden;
@@ -72,7 +73,7 @@ export default function BrandLoader() {
         .akshaya-brand-loader__bar i{
           display:block;height:100%;width:100%;border-radius:999px;
           background:linear-gradient(90deg,#7c3aed,#f5c542);
-          transform-origin:left;animation:akshaya-loader-bar .58s ease .05s both;
+          transform-origin:left;animation:akshaya-loader-bar 1.15s ease .1s both;
         }
         @keyframes akshaya-loader-pop{from{opacity:0;transform:scale(.72) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}
         @keyframes akshaya-loader-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
