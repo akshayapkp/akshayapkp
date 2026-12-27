@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   activeFestivalFallback,
   type ActiveFestival,
@@ -19,6 +20,15 @@ import {
 
 const TOGGLE_KEY = "akshaya-festival-theme"; // "auto" (default) | "off"
 const TOGGLE_EVENT = "akshaya-festival-theme-change";
+/** Floating Animation ON/OFF (per-visitor, default ON). */
+export const ANIMATION_KEY = "akshaya-animation"; // "on" (default) | "off"
+export function isAnimationOff(): boolean {
+  try {
+    return localStorage.getItem(ANIMATION_KEY) === "off";
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Per-visitor dismiss: pressing ✕ hides the decoration ONLY in that
@@ -45,44 +55,56 @@ export function dismissFestival(active: ActiveFestival): void {
   window.dispatchEvent(new Event(TOGGLE_EVENT));
 }
 
-export function useActiveFestival(): ActiveFestival | null {
-  const [active, setActive] = useState<ActiveFestival | null>(null);
+export interface FestivalState {
+  /** Festival to show (null on normal days / when suppressed). */
+  active: ActiveFestival | null;
+  /** Festival for today before dismiss/toggle suppression. */
+  rawActive: ActiveFestival | null;
+  /** True when decoration is hidden by ✕, Animation OFF, staff Off or ?festival=off. */
+  suppressed: boolean;
+  animationOff: boolean;
+  dismissed: boolean;
+  staffOff: boolean;
+}
+
+export function useFestivalState(): FestivalState {
+  const [state, setState] = useState<FestivalState>({
+    active: null, rawActive: null, suppressed: false, animationOff: false, dismissed: false, staffOff: false,
+  });
   useEffect(() => {
     let cancelled = false;
+    const apply = (raw: ActiveFestival | null, previewOff: boolean) => {
+      if (cancelled) return;
+      const animationOff = isAnimationOff();
+      let staffOff = false;
+      try { staffOff = localStorage.getItem(TOGGLE_KEY) === "off"; } catch { /* automatic */ }
+      const dismissed = isFestivalDismissed(raw);
+      const suppressed = previewOff || animationOff || staffOff || dismissed;
+      setState({ active: suppressed ? null : raw, rawActive: raw, suppressed, animationOff, dismissed, staffOff });
+    };
     const compute = async () => {
       const params = new URLSearchParams(window.location.search);
       const override = params.get("festival");
       const legacy = params.get("newyear");
-      // Preview params resolve instantly from theme definitions.
+      if (override === "off" || legacy === "off") { apply(null, true); return; }
+      // ?festival=none|bubbles previews a normal (non-festival) day.
+      if (override === "none" || override === "bubbles") { apply(null, false); return; }
       if (override || legacy) {
-        const preview = activeFestivalFallback(new Date(), override, legacy);
-        if (!cancelled) setActive(isFestivalDismissed(preview) ? null : preview);
+        apply(activeFestivalFallback(new Date(), override, legacy), false);
         return;
       }
-      // Staff per-device Off toggle (dashboard).
-      try {
-        if (localStorage.getItem(TOGGLE_KEY) === "off") {
-          if (!cancelled) setActive(null);
-          return;
-        }
-      } catch {
-        /* storage unavailable: stay automatic */
-      }
+      // Provisional from the fallback snapshot so dismiss/toggle state
+      // is respected immediately; the feed answer refines it below.
+      apply(activeFestivalFallback(new Date()), false);
       // Automatic: server fetches the Kerala calendar feeds (weekly
-      // cache) and returns today's active festival. Page render never
-      // waits on this; decoration fades in when the answer arrives.
-      // Any failure falls back to the built-in snapshot dates.
+      // cache). Render never waits; failure falls back to snapshot.
       try {
-        const res = await fetch("/api/festival-theme", {
-          signal: AbortSignal.timeout(6000),
-        });
+        const res = await fetch("/api/festival-theme", { signal: AbortSignal.timeout(6000) });
         if (!res.ok) throw new Error(String(res.status));
         const data = (await res.json()) as { active: ActiveFestival | null };
-        const next = data.active ?? null;
-        if (!cancelled) setActive(isFestivalDismissed(next) ? null : next);
+        apply(data.active ?? null, false);
       } catch {
-        const fallback = activeFestivalFallback(new Date());
-        if (!cancelled) setActive(isFestivalDismissed(fallback) ? null : fallback);
+        apply(activeFestivalFallback(new Date()), false);
       }
     };
     void compute();
@@ -97,7 +119,11 @@ export function useActiveFestival(): ActiveFestival | null {
       window.removeEventListener(TOGGLE_EVENT, onToggle);
     };
   }, []);
-  return active;
+  return state;
+}
+
+export function useActiveFestival(): ActiveFestival | null {
+  return useFestivalState().active;
 }
 
 /** ✕ close button: hides decoration for this visitor/browser only. */
@@ -189,6 +215,72 @@ export function FestivalThemeToggle() {
       🎉 Festival: {off ? "Off" : "Auto"}
     </button>
     </>
+  );
+}
+
+/**
+ * Floating Animation ON/OFF pill (bottom corner, per-visitor only).
+ * OFF stops the interactive particles + festival decoration on this
+ * device; ON restores them and clears any ✕ dismiss for the current
+ * festival, so decoration can always be brought back with one press.
+ */
+export function AnimationToggle({ state, surface = "home" }: { state: FestivalState; surface?: "home" | "dashboard" }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const on = !state.animationOff && !state.dismissed && !state.staffOff;
+  const toggle = () => {
+    try {
+      if (on) {
+        localStorage.setItem(ANIMATION_KEY, "off");
+      } else {
+        localStorage.setItem(ANIMATION_KEY, "on");
+        localStorage.setItem(TOGGLE_KEY, "auto");
+        if (state.rawActive) localStorage.removeItem(festivalDismissKey(state.rawActive));
+      }
+    } catch {
+      /* storage unavailable: event below still re-renders this view */
+    }
+    window.dispatchEvent(new Event(TOGGLE_EVENT));
+  };
+  if (!mounted) return null;
+  return createPortal(
+    <>
+      <style>{`@media (max-width:900px){.akshaya-anim-toggle{bottom:calc(92px + env(safe-area-inset-bottom)) !important}}`}</style>
+      <button
+        type="button"
+        onClick={toggle}
+        data-animation-toggle={on ? "on" : "off"}
+        aria-pressed={on}
+        aria-label={on ? "അനിമേഷൻ ഓഫ് ചെയ്യുക · Turn animation off" : "അനിമേഷൻ ഓൺ ചെയ്യുക · Turn animation on"}
+        title={on ? "Animation on (only this device) — press to turn off" : "Animation off (only this device) — press to turn on"}
+        className="akshaya-anim-toggle"
+        style={{
+          position: "fixed",
+          left: 14,
+          bottom: surface === "dashboard" ? "calc(78px + env(safe-area-inset-bottom))" : "calc(14px + env(safe-area-inset-bottom))",
+          zIndex: 70,
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 6,
+          minHeight: 38,
+          padding: "7px 13px",
+          borderRadius: 999,
+          border: "1px solid rgba(255,255,255,.35)",
+          background: on ? "rgba(13,44,102,.88)" : "rgba(71,85,105,.88)",
+          color: "#fff",
+          fontSize: 12,
+          fontWeight: 800,
+          cursor: "pointer",
+          boxShadow: "0 10px 26px rgba(13,44,102,.35)",
+          backdropFilter: "blur(8px)",
+          opacity: on ? 1 : 0.85,
+        }}
+      >
+        <span aria-hidden="true">{on ? "✨" : "☆"}</span>
+        Animation {on ? "ON" : "OFF"}
+      </button>
+    </>,
+    document.body,
   );
 }
 

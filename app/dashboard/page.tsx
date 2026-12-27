@@ -56,7 +56,8 @@ import {
 import styles from "./dashboard-home.module.css";
 import HairlineLines from "./components/HairlineLines";
 import DraggableEmblem3D from "./components/DraggableEmblem3D";
-import { FestivalConfetti, FestivalGarland, FestivalDismissButton, FestivalThemeToggle, useActiveFestival } from "../FestivalCelebration";
+import { AnimationToggle, FestivalConfetti, FestivalGarland, FestivalDismissButton, FestivalThemeToggle, useFestivalState } from "../FestivalCelebration";
+import InteractiveFestivalParticles from "../InteractiveFestivalParticles";
 
 interface WalletItem {
   id: string;
@@ -1262,7 +1263,8 @@ export default function DashboardPage() {
   const [currentTime, setCurrentTime] = useState("");
   const [greetingIndex, setGreetingIndex] = useState(0);
   // Automatic festival theme layer (app/lib/festivals.ts; ?festival=onam etc).
-  const activeFestival = useActiveFestival();
+  const festivalState = useFestivalState();
+  const activeFestival = festivalState.active;
   const greetingWords = activeFestival
     ? [`${activeFestival.festival.icon} ${activeFestival.festival.greetingEn} · ${activeFestival.festival.greetingMl}`, ...GREETING_WORDS]
     : GREETING_WORDS;
@@ -2444,7 +2446,9 @@ setServiceDirectory(filteredWithUrls);
           <HairlineLines />
           <FestivalGarland active={activeFestival} small />
           <FestivalConfetti active={activeFestival} surface="dashboard" delayMs={700} />
+          <InteractiveFestivalParticles state={festivalState} surface="dashboard" />
           <FestivalThemeToggle />
+          <AnimationToggle state={festivalState} surface="dashboard" />
           <FestivalDismissButton active={activeFestival} style={{ position: "absolute", top: 10, right: 12, zIndex: 21 }} />
           <DraggableEmblem3D />
           <div className="relative z-10 pr-2 sm:pr-52">

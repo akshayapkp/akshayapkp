@@ -9,7 +9,8 @@ import { SERVICE_CATALOG } from "@/app/dashboard/tools/serviceDocumentCatalog";
 import styles from "./home.module.css";
 import BrandLoader from "./BrandLoader";
 import HeroAurora from "./HeroAurora";
-import { FestivalBadge, FestivalConfetti, FestivalGarland, FestivalSparkles, useActiveFestival } from "./FestivalCelebration";
+import { AnimationToggle, FestivalBadge, FestivalConfetti, FestivalGarland, FestivalSparkles, useFestivalState } from "./FestivalCelebration";
+import InteractiveFestivalParticles from "./InteractiveFestivalParticles";
 import { toPng } from "html-to-image";
 import { Printer } from "lucide-react";
 
@@ -145,7 +146,8 @@ export default function HomePage() {
   const [activeBar, setActiveBar] = useState(0);
   const [serviceCount, setServiceCount] = useState(0);
   const heroRef = useRef<HTMLElement>(null);
-  const activeFestival = useActiveFestival();
+  const festivalState = useFestivalState();
+  const activeFestival = festivalState.active;
   const scrollProgressRef = useRef<HTMLSpanElement>(null);
   const marqueeRef = useRef<HTMLDivElement>(null);
   const [receiptBusy, setReceiptBusy] = useState(false);
@@ -656,6 +658,7 @@ export default function HomePage() {
 
   return <main className={styles.page} style={{ "--home-primary": homepageSettings.theme.primary, "--home-accent": homepageSettings.theme.accent, "--home-background": homepageSettings.theme.background } as any}>
     <BrandLoader />
+    <AnimationToggle state={festivalState} />
     <div className={styles.scrollProgress} aria-hidden="true"><span ref={scrollProgressRef} /></div>
     <header className={styles.header}>
       <div className={styles.container + " " + styles.headerInner}>
@@ -668,6 +671,7 @@ export default function HomePage() {
       <HeroAurora />
       <FestivalGarland active={activeFestival} />
       <FestivalSparkles active={activeFestival} />
+      <InteractiveFestivalParticles state={festivalState} surface="home" />
       <FestivalConfetti active={activeFestival} surface="home" delayMs={1100} />
       <span className={styles.heroOrb + " " + styles.heroOrbOne} aria-hidden="true" />
       <span className={styles.heroOrb + " " + styles.heroOrbTwo} aria-hidden="true" />
