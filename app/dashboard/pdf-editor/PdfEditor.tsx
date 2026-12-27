@@ -1,0 +1,926 @@
+"use client";
+/* AKSHAYA POOKIPARAMB PDF Editor (staff tool).
+   Modelled on the reference editor Irfan showed us, built our own way:
+   pdf.js renders, pdf-lib writes, Malayalam via embedded Noto Sans
+   Malayalam. Files are processed entirely in this browser — nothing
+   is uploaded to any server or external service. */
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Upload, Type, Eraser, Image as ImageIcon, PenLine, Shapes, Highlighter,
+  Undo2, Redo2, Download, Printer, ZoomIn, ZoomOut, Search, Replace,
+  Plus, Trash2, ChevronUp, ChevronDown, RotateCw, Link2, FormInput,
+  MousePointer2, FileText, X, Check, ShieldCheck, Sparkles,
+} from "lucide-react";
+import { EditItem, EditorPage, ExistingField, uid } from "./types";
+
+type Tool = "select" | "text" | "whiteout" | "image" | "sign" | "shape" |
+  "highlight" | "underline" | "strikeout" | "draw" | "note" | "link" | "field";
+
+interface TextItem { str: string; x: number; y: number; w: number; h: number; fontSize: number }
+interface Snapshot { pages: EditorPage[]; edits: EditItem[]; formValues: Record<string, string> }
+
+const TOOLS: { id: Tool; label: string; icon: React.ElementType; hint: string }[] = [
+  { id: "select", label: "Edit text", icon: MousePointer2, hint: "Click any text on the page to edit it. Click an added item to move or delete it." },
+  { id: "text", label: "Add text", icon: Type, hint: "Click on the page to add text. Malayalam & English supported." },
+  { id: "whiteout", label: "Whiteout", icon: Eraser, hint: "Drag a box over an area to cover it." },
+  { id: "image", label: "Image", icon: ImageIcon, hint: "Choose an image, then click on the page to place it." },
+  { id: "sign", label: "Sign", icon: PenLine, hint: "Draw your signature, then click on the page to place it." },
+  { id: "shape", label: "Shapes", icon: Shapes, hint: "Drag on the page to draw the shape." },
+  { id: "highlight", label: "Highlight", icon: Highlighter, hint: "Drag over text to highlight / underline / strike out." },
+  { id: "note", label: "Note", icon: FileText, hint: "Click on the page to add a note." },
+  { id: "link", label: "Link", icon: Link2, hint: "Drag a box over an area to make it a link." },
+  { id: "field", label: "Form field", icon: FormInput, hint: "Click on the page to place a new form field." },
+];
+
+export default function PdfEditor() {
+  const [fileName, setFileName] = useState("");
+  const [pages, setPages] = useState<EditorPage[]>([]);
+  const [edits, setEdits] = useState<EditItem[]>([]);
+  const [formValues, setFormValues] = useState<Record<string, string>>({});
+  const [existingFields, setExistingFields] = useState<ExistingField[]>([]);
+  const [thumbs, setThumbs] = useState<Record<number, string>>({});
+  const [current, setCurrent] = useState(0);
+  const [tool, setTool] = useState<Tool>("select");
+  const [zoom, setZoom] = useState(1.15);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [compress, setCompress] = useState(false);
+  const [showFind, setShowFind] = useState(false);
+  const [findText, setFindText] = useState("");
+  const [replaceText, setReplaceText] = useState("");
+  const [showSign, setShowSign] = useState(false);
+  const [inlineEdit, setInlineEdit] = useState<{ id: string; value: string } | null>(null);
+
+  // tool options
+  const [optSize, setOptSize] = useState(14);
+  const [optColor, setOptColor] = useState("#111827");
+  const [optBold, setOptBold] = useState(false);
+  const [optItalic, setOptItalic] = useState(false);
+  const [optFont, setOptFont] = useState("Helvetica");
+  const [optShape, setOptShape] = useState<EditItem["shape"]>("rect");
+  const [optFill, setOptFill] = useState(false);
+  const [optAnnot, setOptAnnot] = useState<"highlight" | "underline" | "strikeout" | "draw">("highlight");
+  const [optUrl, setOptUrl] = useState("https://");
+  const [optFieldKind, setOptFieldKind] = useState<NonNullable<EditItem["fieldKind"]>>("text");
+  const [optFieldName, setOptFieldName] = useState("field");
+  const [optFieldOptions, setOptFieldOptions] = useState("Yes,No");
+
+  const originalBytes = useRef<ArrayBuffer | null>(null);
+  const pdfDoc = useRef<any>(null);
+  const textItems = useRef<Record<number, TextItem[]>>({});
+  const pendingImage = useRef<string | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<any>(null);
+  const [dragBox, setDragBox] = useState<any>(null);
+  const history = useRef<Snapshot[]>([]);
+  const future = useRef<Snapshot[]>([]);
+  const [, forceHist] = useState(0);
+
+  const page = pages[current];
+  const scale = zoom;
+  const selected = edits.find((e) => e.id === selectedId) || null;
+
+  const snapshot = useCallback((): Snapshot => ({
+    pages: JSON.parse(JSON.stringify(pages)),
+    edits: JSON.parse(JSON.stringify(edits)),
+    formValues: { ...formValues },
+  }), [pages, edits, formValues]);
+
+  const commit = useCallback((next: Partial<Snapshot>) => {
+    history.current.push(snapshot());
+    if (history.current.length > 60) history.current.shift();
+    future.current = [];
+    if (next.pages) setPages(next.pages);
+    if (next.edits) setEdits(next.edits);
+    if (next.formValues) setFormValues(next.formValues);
+    forceHist((n) => n + 1);
+  }, [snapshot]);
+
+  const undo = () => {
+    const prev = history.current.pop();
+    if (!prev) return;
+    future.current.push(snapshot());
+    setPages(prev.pages); setEdits(prev.edits); setFormValues(prev.formValues);
+    setSelectedId(null); forceHist((n) => n + 1);
+  };
+  const redo = () => {
+    const next = future.current.pop();
+    if (!next) return;
+    history.current.push(snapshot());
+    setPages(next.pages); setEdits(next.edits); setFormValues(next.formValues);
+    setSelectedId(null); forceHist((n) => n + 1);
+  };
+
+  /* ---------- loading ---------- */
+  const loadFile = async (file: File) => {
+    setBusy(true); setStatus("Opening PDF…");
+    try {
+      const buf = await file.arrayBuffer();
+      originalBytes.current = buf;
+      const pdfjs = await import("pdfjs-dist");
+      pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+        "pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url
+      ).toString();
+      const doc = await pdfjs.getDocument({ data: buf.slice(0) }).promise;
+      pdfDoc.current = doc;
+      const pgs: EditorPage[] = [];
+      const items: Record<number, TextItem[]> = {};
+      for (let i = 1; i <= doc.numPages; i++) {
+        const pg = await doc.getPage(i);
+        const vp = pg.getViewport({ scale: 1 });
+        pgs.push({ id: uid(), srcIndex: i - 1, width: vp.width, height: vp.height, rotate: 0 });
+        const tc = await pg.getTextContent();
+        items[i - 1] = tc.items
+          .filter((it: any) => "str" in it && it.str.trim())
+          .map((it: any) => {
+            const fs = Math.hypot(it.transform[2], it.transform[3]) || it.height || 12;
+            return {
+              str: it.str,
+              x: it.transform[4],
+              y: vp.height - it.transform[5] - fs,
+              w: it.width || it.str.length * fs * 0.55,
+              h: fs * 1.25,
+              fontSize: Math.round(fs * 10) / 10,
+            };
+          });
+      }
+      textItems.current = items;
+      // existing form fields via pdf-lib
+      const fields: ExistingField[] = [];
+      try {
+        const { PDFDocument, PDFTextField, PDFCheckBox, PDFDropdown } = await import("pdf-lib");
+        const lib = await PDFDocument.load(buf.slice(0), { ignoreEncryption: true });
+        const libPages = lib.getPages();
+        for (const f of lib.getForm().getFields()) {
+          const widgets = (f as any).acroField?.getWidgets?.() || [];
+          for (const w of widgets) {
+            const rect = w.getRectangle();
+            const pref = w.P?.();
+            const srcIndex = libPages.findIndex((p) => pref && p.ref === pref);
+            const idx = srcIndex >= 0 ? srcIndex : 0;
+            const ph = pgs[idx]?.height || 842;
+            fields.push({
+              name: f.getName(),
+              kind: f instanceof PDFTextField ? "text" : f instanceof PDFCheckBox ? "checkbox" : f instanceof PDFDropdown ? "dropdown" : "other",
+              srcIndex: idx,
+              x: rect.x, y: ph - rect.y - rect.height, w: rect.width, h: rect.height,
+              value: f instanceof PDFTextField ? (f.getText() || "") : f instanceof PDFCheckBox ? String(f.isChecked()) : f instanceof PDFDropdown ? (f.getSelected()[0] || "") : "",
+              options: f instanceof PDFDropdown ? f.getOptions() : undefined,
+            });
+          }
+        }
+      } catch { /* no form */ }
+      setExistingFields(fields);
+      setFormValues(Object.fromEntries(fields.map((f) => [f.name, f.value])));
+      setPages(pgs); setEdits([]); setCurrent(0); setSelectedId(null);
+      history.current = []; future.current = [];
+      setFileName(file.name);
+      setStatus(`${doc.numPages} page(s) loaded. Click any text to edit it.`);
+      // thumbnails
+      const th: Record<number, string> = {};
+      for (let i = 1; i <= doc.numPages; i++) {
+        const pg = await doc.getPage(i);
+        const vp = pg.getViewport({ scale: 0.22 });
+        const c = document.createElement("canvas");
+        c.width = vp.width; c.height = vp.height;
+        await pg.render({ canvas: c, viewport: vp } as any).promise;
+        th[i - 1] = c.toDataURL("image/png");
+      }
+      setThumbs(th);
+    } catch (err) {
+      console.error(err);
+      setStatus("Could not open this PDF. It may be password-protected or damaged.");
+    } finally { setBusy(false); }
+  };
+
+  /* ---------- rendering current page ---------- */
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!pdfDoc.current || !page || page.srcIndex === null || !canvasRef.current) return;
+      const pg = await pdfDoc.current.getPage(page.srcIndex + 1);
+      const vp = pg.getViewport({ scale: scale * 1.6, rotation: (pg.rotate + page.rotate) % 360 });
+      const c = canvasRef.current;
+      c.width = vp.width; c.height = vp.height;
+      if (!cancelled) await pg.render({ canvas: c, viewport: vp } as any).promise;
+    })();
+    return () => { cancelled = true; };
+  }, [page, scale, fileName]);
+
+  /* ---------- pointer interactions on the page overlay ---------- */
+  const toPage = (ev: React.PointerEvent) => {
+    const r = overlayRef.current!.getBoundingClientRect();
+    return { x: (ev.clientX - r.left) / scale, y: (ev.clientY - r.top) / scale };
+  };
+
+  const addEdit = (e: Omit<EditItem, "id" | "pageId">) => {
+    if (!page) return;
+    const item: EditItem = { ...e, id: uid(), pageId: page.id };
+    commit({ edits: [...edits, item] });
+    setSelectedId(item.id);
+    return item;
+  };
+
+  const updateEdit = (id: string, patch: Partial<EditItem>, record = true) => {
+    const next = edits.map((e) => (e.id === id ? { ...e, ...patch } : e));
+    if (record) commit({ edits: next }); else setEdits(next);
+  };
+
+  const onTextItemClick = (t: TextItem) => {
+    if (tool !== "select" || !page) return;
+    const existing = edits.find(
+      (e) => e.pageId === page.id && e.cover && Math.abs(e.x - t.x) < 2 && Math.abs(e.y - t.y) < 2
+    );
+    if (existing) { setSelectedId(existing.id); setInlineEdit({ id: existing.id, value: existing.text || "" }); return; }
+    const item = addEdit({
+      type: "text", x: t.x, y: t.y, w: Math.max(t.w, 30), h: t.h,
+      text: t.str, fontSize: t.fontSize, fontFamily: optFont, color: optColor,
+      bold: optBold, italic: optItalic, cover: true, coverColor: "#ffffff",
+    });
+    if (item) setInlineEdit({ id: item.id, value: t.str });
+  };
+
+  const onOverlayDown = (ev: React.PointerEvent) => {
+    if (!page || inlineEdit) return;
+    const p = toPage(ev);
+    if (tool === "text" || tool === "note") {
+      const item = addEdit({
+        type: tool === "note" ? "note" : "text",
+        x: p.x, y: p.y, w: 220, h: optSize * 1.4,
+        text: tool === "note" ? "Note" : "Type here",
+        fontSize: optSize, fontFamily: optFont, color: optColor, bold: optBold, italic: optItalic,
+      });
+      if (item) setInlineEdit({ id: item.id, value: item.text || "" });
+      return;
+    }
+    if ((tool === "image" || tool === "sign") && pendingImage.current) {
+      addEdit({ type: "image", x: p.x, y: p.y, w: 180, h: tool === "sign" ? 70 : 140, imageData: pendingImage.current });
+      pendingImage.current = null;
+      setTool("select");
+      return;
+    }
+    if (tool === "field") {
+      addEdit({
+        type: "field", x: p.x, y: p.y,
+        w: optFieldKind === "checkbox" ? 18 : 200, h: optFieldKind === "checkbox" ? 18 : 24,
+        fieldKind: optFieldKind, fieldName: optFieldName || "field", fieldOptions: optFieldOptions,
+      });
+      return;
+    }
+    if (["whiteout", "shape", "highlight", "underline", "strikeout", "link"].includes(tool) ||
+        (tool === "highlight" && optAnnot === "draw")) {
+      dragRef.current = { kind: "box", start: p, points: [p] };
+      setDragBox({ x: p.x, y: p.y, w: 0, h: 0 });
+      (ev.target as HTMLElement).setPointerCapture?.(ev.pointerId);
+      return;
+    }
+    if (tool === "select") setSelectedId(null);
+  };
+
+  const onOverlayMove = (ev: React.PointerEvent) => {
+    const d = dragRef.current;
+    if (!d) return;
+    const p = toPage(ev);
+    if (d.kind === "box") {
+      d.points.push(p);
+      setDragBox({
+        x: Math.min(d.start.x, p.x), y: Math.min(d.start.y, p.y),
+        w: Math.abs(p.x - d.start.x), h: Math.abs(p.y - d.start.y),
+        rawW: p.x - d.start.x, rawH: p.y - d.start.y, start: d.start, points: d.points,
+      });
+    } else if (d.kind === "move") {
+      updateEdit(d.id, { x: d.orig.x + (p.x - d.start.x), y: d.orig.y + (p.y - d.start.y) }, false);
+    }
+  };
+
+  const onOverlayUp = () => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    if (!d) return;
+    if (d.kind === "move") { commit({ edits }); return; }
+    const b = dragBox;
+    setDragBox(null);
+    if (!b || (b.w < 4 && b.h < 4 && optAnnot !== "draw")) return;
+    if (tool === "whiteout") {
+      addEdit({ type: "whiteout", x: b.x, y: b.y, w: b.w, h: b.h, coverColor: "#ffffff" });
+    } else if (tool === "shape") {
+      addEdit({
+        type: "shape", shape: optShape, fill: optFill, color: optColor, strokeWidth: 2,
+        x: optShape === "line" || optShape === "arrow" ? b.start.x : b.x,
+        y: optShape === "line" || optShape === "arrow" ? b.start.y : b.y,
+        w: optShape === "line" || optShape === "arrow" ? b.rawW : b.w,
+        h: optShape === "line" || optShape === "arrow" ? b.rawH : b.h,
+      });
+    } else if (tool === "link") {
+      addEdit({ type: "link", x: b.x, y: b.y, w: b.w, h: Math.max(b.h, 14), url: optUrl });
+    } else if (tool === "highlight") {
+      if (optAnnot === "draw") {
+        const pts = b.points as { x: number; y: number }[];
+        const xs = pts.map((q) => q.x), ys = pts.map((q) => q.y);
+        addEdit({
+          type: "draw", points: pts, color: optColor, strokeWidth: 2,
+          x: Math.min(...xs), y: Math.min(...ys),
+          w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys),
+        });
+      } else {
+        addEdit({
+          type: optAnnot, x: b.x, y: b.y, w: b.w, h: Math.max(b.h, 10),
+          color: optAnnot === "highlight" ? "#fde047" : optColor,
+        });
+      }
+    }
+  };
+
+  /* ---------- find & replace ---------- */
+  const findCount = () => {
+    if (!findText) return 0;
+    let n = 0;
+    for (const p of pages) {
+      if (p.srcIndex === null) continue;
+      for (const t of textItems.current[p.srcIndex] || []) if (t.str.includes(findText)) n++;
+    }
+    return n;
+  };
+  const replaceAll = () => {
+    if (!findText) return;
+    const next = [...edits];
+    let n = 0;
+    for (const p of pages) {
+      if (p.srcIndex === null) continue;
+      for (const t of textItems.current[p.srcIndex] || []) {
+        if (!t.str.includes(findText)) continue;
+        if (next.some((e) => e.pageId === p.id && e.cover && Math.abs(e.x - t.x) < 2 && Math.abs(e.y - t.y) < 2)) continue;
+        next.push({
+          id: uid(), pageId: p.id, type: "text", x: t.x, y: t.y,
+          w: Math.max(t.w, 30), h: t.h, text: t.str.split(findText).join(replaceText),
+          fontSize: t.fontSize, fontFamily: optFont, color: optColor, cover: true, coverColor: "#ffffff",
+        });
+        n++;
+      }
+    }
+    if (n) { commit({ edits: next }); setStatus(`Replaced in ${n} place(s).`); }
+    else setStatus("Nothing replaced — text not found or already edited.");
+  };
+
+  /* ---------- page operations ---------- */
+  const movePage = (dir: -1 | 1) => {
+    const j = current + dir;
+    if (j < 0 || j >= pages.length) return;
+    const next = [...pages];
+    [next[current], next[j]] = [next[j], next[current]];
+    commit({ pages: next }); setCurrent(j);
+  };
+  const insertBlank = () => {
+    if (!page) return;
+    const blank: EditorPage = { id: uid(), srcIndex: null, width: page.width, height: page.height, rotate: 0 };
+    const next = [...pages.slice(0, current + 1), blank, ...pages.slice(current + 1)];
+    commit({ pages: next }); setCurrent(current + 1);
+  };
+  const deletePage = () => {
+    if (pages.length <= 1) { setStatus("A PDF must keep at least one page."); return; }
+    const next = pages.filter((_, i) => i !== current);
+    commit({ pages: next, edits: edits.filter((e) => e.pageId !== page.id) });
+    setCurrent(Math.max(0, current - 1));
+  };
+  const rotatePage = () => {
+    if (!page) return;
+    commit({ pages: pages.map((p, i) => i === current ? { ...p, rotate: (p.rotate + 90) % 360 } : p) });
+  };
+
+  /* ---------- export ---------- */
+  const buildBlob = async (): Promise<Blob> => {
+    const { buildEditedPdf } = await import("./exportPdf");
+    const fetchFont = async (name: string) => {
+      try { const r = await fetch(`/fonts/${name}`); return r.ok ? await r.arrayBuffer() : null; }
+      catch { return null; }
+    };
+    const bytes = await buildEditedPdf({
+      originalBytes: originalBytes.current!.slice(0),
+      pages, edits, formValues, existingFields, compress,
+      malayalamFontBytes: await fetchFont("NotoSansMalayalam-Regular.ttf"),
+      malayalamBoldBytes: await fetchFont("NotoSansMalayalam-Bold.ttf"),
+    });
+    return new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer],
+      { type: "application/pdf" });
+  };
+  const download = async () => {
+    setBusy(true);
+    try {
+      const blob = await buildBlob();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = fileName.replace(/\.pdf$/i, "") + "-edited.pdf";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      setStatus("Edited PDF downloaded. No watermark, no limits.");
+    } catch (err) { console.error(err); setStatus("Download failed — please try again."); }
+    finally { setBusy(false); }
+  };
+  const printPdf = async () => {
+    setBusy(true);
+    try {
+      const blob = await buildBlob();
+      const url = URL.createObjectURL(blob);
+      const w = window.open(url, "_blank");
+      if (w) w.addEventListener("load", () => setTimeout(() => w.print(), 600));
+    } catch { setStatus("Print failed — download the PDF and print it instead."); }
+    finally { setBusy(false); }
+  };
+
+  const pickImage = (file: File, isSign = false) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      pendingImage.current = String(reader.result);
+      setTool(isSign ? "sign" : "image");
+      setStatus(isSign ? "Click on the page to place the signature." : "Click on the page to place the image.");
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const pageEdits = page ? edits.filter((e) => e.pageId === page.id) : [];
+  const pageFields = page && page.srcIndex !== null
+    ? existingFields.filter((f) => f.srcIndex === page.srcIndex) : [];
+  const pageText = page && page.srcIndex !== null ? (textItems.current[page.srcIndex] || []) : [];
+  const hint = TOOLS.find((t) => t.id === tool)?.hint || "";
+
+  /* ---------- UI ---------- */
+  const btn = "flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition";
+  const toolBtn = (active: boolean) =>
+    `${btn} flex-col !gap-1 !px-2 !py-2 w-[4.4rem] text-center ${
+      active
+        ? "bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white shadow-lg shadow-violet-500/30"
+        : "bg-white/70 text-slate-700 hover:bg-white dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/20"
+    }`;
+
+  if (!fileName) {
+    return (
+      <div className="mx-auto max-w-4xl p-4 sm:p-6">
+        <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#17102e] via-[#2a1650] to-[#4c1d95] p-8 text-white shadow-2xl">
+          <p className="text-xs font-bold uppercase tracking-[0.25em] text-amber-300">AKSHAYA POOKIPARAMB · Staff Tool</p>
+          <h1 className="mt-2 text-3xl font-black">PDF Editor</h1>
+          <p className="mt-2 max-w-xl text-sm text-violet-200">
+            Edit text, sign, fill forms, annotate — right in your browser.
+            Malayalam &amp; English text supported.
+          </p>
+          <label
+            className="mt-6 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-violet-300/50 bg-white/5 px-6 py-12 text-center transition hover:bg-white/10"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) loadFile(f); }}
+          >
+            <Upload size={40} className="text-amber-300" />
+            <span className="mt-3 text-lg font-bold">Upload a PDF to edit</span>
+            <span className="mt-1 text-sm text-violet-200">Click to browse, or drag &amp; drop a PDF file here</span>
+            <span className="mt-4 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 px-5 py-2 text-sm font-black text-slate-900 shadow-lg">
+              {busy ? "Opening…" : "Choose PDF"}
+            </span>
+            <input type="file" accept="application/pdf" className="hidden"
+              onChange={(e) => e.target.files?.[0] && loadFile(e.target.files[0])} />
+          </label>
+          <p className="mt-5 flex items-center gap-2 text-xs text-violet-200">
+            <ShieldCheck size={16} className="text-emerald-300" />
+            Files are processed entirely in your browser — nothing is uploaded to a server.
+            No watermark, no page limits.
+          </p>
+          {status && <p className="mt-3 text-sm font-semibold text-amber-200">{status}</p>}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-3 sm:p-4">
+      {/* header bar */}
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl bg-gradient-to-r from-[#17102e] via-[#2a1650] to-[#4c1d95] px-4 py-3 text-white shadow-xl">
+        <div className="min-w-0 flex-1">
+          <h1 className="flex items-center gap-2 text-base font-black">
+            <Sparkles size={18} className="text-amber-300" /> PDF Editor
+            <span className="hidden text-xs font-semibold text-violet-300 sm:inline">AKSHAYA POOKIPARAMB</span>
+          </h1>
+          <p className="truncate text-xs text-violet-200">{fileName} · page {current + 1} / {pages.length}</p>
+        </div>
+        <button className={`${btn} bg-white/10 hover:bg-white/20 disabled:opacity-40`} onClick={undo} disabled={!history.current.length}><Undo2 size={15} /> Undo</button>
+        <button className={`${btn} bg-white/10 hover:bg-white/20 disabled:opacity-40`} onClick={redo} disabled={!future.current.length}><Redo2 size={15} /> Redo</button>
+        <button className={`${btn} bg-white/10 hover:bg-white/20`} onClick={() => setZoom((z) => Math.max(0.5, z - 0.15))}><ZoomOut size={15} /></button>
+        <span className="text-xs font-bold">{Math.round(zoom * 100)}%</span>
+        <button className={`${btn} bg-white/10 hover:bg-white/20`} onClick={() => setZoom((z) => Math.min(2.5, z + 0.15))}><ZoomIn size={15} /></button>
+        <button className={`${btn} bg-white/10 hover:bg-white/20`} onClick={() => setShowFind((s) => !s)}><Search size={15} /> Find</button>
+        <label className="flex items-center gap-1.5 text-xs font-semibold" title="Extra: save with object streams (may shrink the file)">
+          <input type="checkbox" checked={compress} onChange={(e) => setCompress(e.target.checked)} /> Compress
+        </label>
+        <button className={`${btn} bg-white/10 hover:bg-white/20`} onClick={printPdf} disabled={busy}><Printer size={15} /> Print</button>
+        <button className={`${btn} bg-gradient-to-r from-amber-400 to-orange-500 !px-4 !py-2 text-slate-900 shadow-lg hover:brightness-110`} onClick={download} disabled={busy}>
+          <Download size={16} /> {busy ? "Working…" : "Apply & Download"}
+        </button>
+        <button className={`${btn} bg-white/10 hover:bg-white/20`} onClick={() => { setFileName(""); setPages([]); setEdits([]); setStatus(""); }}>
+          <X size={15} /> New file
+        </button>
+      </div>
+
+      {showFind && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl bg-white p-3 shadow dark:bg-slate-800">
+          <Search size={16} className="text-violet-600" />
+          <input value={findText} onChange={(e) => setFindText(e.target.value)} placeholder="Find"
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-900" />
+          <span className="text-xs font-semibold text-slate-500">{findText ? `${findCount()} found` : ""}</span>
+          <Replace size={16} className="text-violet-600" />
+          <input value={replaceText} onChange={(e) => setReplaceText(e.target.value)} placeholder="Replace with"
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-900" />
+          <button className={`${btn} bg-violet-600 text-white hover:bg-violet-700`} onClick={replaceAll}>Replace all</button>
+        </div>
+      )}
+
+      <div className="flex gap-3">
+        {/* tools */}
+        <div className="flex w-[5.2rem] shrink-0 flex-col items-center gap-1.5 rounded-2xl bg-slate-100/80 p-2 shadow-inner dark:bg-slate-800/80">
+          {TOOLS.map((t) => (
+            <button key={t.id} className={toolBtn(tool === t.id)}
+              onClick={() => {
+                if (t.id === "sign") { setShowSign(true); return; }
+                if (t.id === "image") { document.getElementById("pdf-editor-image-input")?.click(); return; }
+                setTool(t.id);
+              }}>
+              <t.icon size={19} /> {t.label}
+            </button>
+          ))}
+          <input id="pdf-editor-image-input" type="file" accept="image/png,image/jpeg" className="hidden"
+            onChange={(e) => e.target.files?.[0] && pickImage(e.target.files[0])} />
+        </div>
+
+        {/* page thumbnails + page ops */}
+        <div className="hidden w-28 shrink-0 flex-col gap-2 md:flex">
+          <div className="max-h-[62vh] space-y-2 overflow-y-auto rounded-2xl bg-slate-100/80 p-2 dark:bg-slate-800/80">
+            {pages.map((p, i) => (
+              <button key={p.id} onClick={() => setCurrent(i)}
+                className={`block w-full overflow-hidden rounded-lg border-2 bg-white ${i === current ? "border-violet-600 shadow-lg" : "border-transparent opacity-80 hover:opacity-100"}`}>
+                {p.srcIndex !== null && thumbs[p.srcIndex]
+                  ? <img src={thumbs[p.srcIndex]} alt={`Page ${i + 1}`} className="w-full" style={{ transform: `rotate(${p.rotate}deg)` }} />
+                  : <div className="flex h-24 items-center justify-center text-xs font-bold text-slate-400">Blank</div>}
+                <span className="block bg-slate-900/80 py-0.5 text-[11px] font-bold text-white">{i + 1}</span>
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button className={`${btn} justify-center bg-white shadow dark:bg-slate-800`} onClick={() => movePage(-1)} title="Move page up"><ChevronUp size={15} /></button>
+            <button className={`${btn} justify-center bg-white shadow dark:bg-slate-800`} onClick={() => movePage(1)} title="Move page down"><ChevronDown size={15} /></button>
+            <button className={`${btn} justify-center bg-white shadow dark:bg-slate-800`} onClick={insertBlank} title="Insert blank page after"><Plus size={15} /> Page</button>
+            <button className={`${btn} justify-center bg-white shadow dark:bg-slate-800`} onClick={rotatePage} title="Rotate page (extra)"><RotateCw size={15} /></button>
+            <button className={`${btn} col-span-2 justify-center bg-rose-50 text-rose-700 shadow dark:bg-rose-950`} onClick={deletePage}><Trash2 size={15} /> Delete page</button>
+          </div>
+        </div>
+
+        {/* canvas */}
+        <div className="min-w-0 flex-1 overflow-auto rounded-2xl bg-slate-200/70 p-4 dark:bg-slate-900/70" style={{ maxHeight: "78vh" }}>
+          {page && (
+            <div className="relative mx-auto bg-white shadow-2xl"
+              style={{ width: page.width * scale, height: page.height * scale }}>
+              {page.srcIndex !== null
+                ? <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
+                : <div className="absolute inset-0 flex items-center justify-center text-sm font-bold text-slate-300">Blank page</div>}
+              <div ref={overlayRef} className="absolute inset-0 touch-none"
+                style={{ cursor: tool === "select" ? "default" : "crosshair" }}
+                onPointerDown={onOverlayDown} onPointerMove={onOverlayMove} onPointerUp={onOverlayUp}>
+                {/* clickable original text */}
+                {tool === "select" && pageText.map((t, i) => (
+                  <div key={i} title="Click to edit this text"
+                    onClick={(e) => { e.stopPropagation(); onTextItemClick(t); }}
+                    className="absolute rounded-sm hover:bg-violet-400/25 hover:outline hover:outline-1 hover:outline-violet-500"
+                    style={{ left: t.x * scale, top: t.y * scale, width: Math.max(t.w, 14) * scale, height: t.h * scale, cursor: "text" }} />
+                ))}
+                {/* existing form fields */}
+                {pageFields.map((f) => (
+                  <div key={f.name} className="absolute" style={{ left: f.x * scale, top: f.y * scale, width: f.w * scale, height: f.h * scale }}>
+                    {f.kind === "checkbox" ? (
+                      <input type="checkbox" className="h-full w-full accent-violet-600"
+                        checked={formValues[f.name] === "true"}
+                        onChange={(e) => commit({ formValues: { ...formValues, [f.name]: String(e.target.checked) } })} />
+                    ) : f.kind === "dropdown" ? (
+                      <select className="h-full w-full rounded border border-violet-400 bg-violet-50/80 px-1 text-xs"
+                        value={formValues[f.name] || ""}
+                        onChange={(e) => commit({ formValues: { ...formValues, [f.name]: e.target.value } })}>
+                        <option value="">—</option>
+                        {(f.options || []).map((o) => <option key={o} value={o}>{o}</option>)}
+                      </select>
+                    ) : (
+                      <input className="h-full w-full rounded border border-violet-400 bg-violet-50/80 px-1 text-xs"
+                        value={formValues[f.name] || ""} placeholder={f.name}
+                        onChange={(e) => setFormValues({ ...formValues, [f.name]: e.target.value })}
+                        onBlur={() => commit({ formValues })} />
+                    )}
+                  </div>
+                ))}
+                {/* edits */}
+                {pageEdits.map((e) => (
+                  <EditView key={e.id} e={e} scale={scale} selected={e.id === selectedId}
+                    onSelect={(ev) => {
+                      ev.stopPropagation();
+                      setSelectedId(e.id);
+                      const p = toPage(ev as any);
+                      dragRef.current = { kind: "move", id: e.id, start: p, orig: { x: e.x, y: e.y } };
+                    }}
+                    onDouble={() => { if (e.type === "text" || e.type === "note") setInlineEdit({ id: e.id, value: e.text || "" }); }} />
+                ))}
+                {dragBox && (
+                  <div className="pointer-events-none absolute border-2 border-dashed border-violet-600 bg-violet-400/20"
+                    style={{ left: dragBox.x * scale, top: dragBox.y * scale, width: dragBox.w * scale, height: dragBox.h * scale }} />
+                )}
+                {inlineEdit && (() => {
+                  const e = edits.find((x) => x.id === inlineEdit.id);
+                  if (!e) return null;
+                  return (
+                    <div className="absolute z-20 flex items-start gap-1"
+                      style={{ left: e.x * scale, top: e.y * scale }}>
+                      <textarea autoFocus value={inlineEdit.value} rows={2}
+                        onChange={(ev) => setInlineEdit({ id: e.id, value: ev.target.value })}
+                        onKeyDown={(ev) => {
+                          if (ev.key === "Enter" && !ev.shiftKey) {
+                            ev.preventDefault();
+                            updateEdit(e.id, { text: inlineEdit.value, w: Math.max(e.w, inlineEdit.value.length * (e.fontSize || 14) * 0.55) });
+                            setInlineEdit(null);
+                          }
+                          if (ev.key === "Escape") setInlineEdit(null);
+                        }}
+                        className="rounded border-2 border-violet-600 bg-white px-1 shadow-xl outline-none"
+                        style={{ fontSize: (e.fontSize || 14) * scale, width: Math.max(e.w * scale, 180) }} />
+                      <button className="rounded-full bg-emerald-600 p-1.5 text-white shadow"
+                        onClick={() => { updateEdit(e.id, { text: inlineEdit.value }); setInlineEdit(null); }}>
+                        <Check size={14} />
+                      </button>
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
+          )}
+          <p className="mt-3 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">{hint}</p>
+          {status && <p className="mt-1 text-center text-xs font-bold text-violet-700 dark:text-violet-300">{status}</p>}
+        </div>
+
+        {/* options panel */}
+        <div className="hidden w-56 shrink-0 space-y-3 lg:block">
+          <div className="rounded-2xl bg-white p-3 shadow dark:bg-slate-800">
+            <h3 className="mb-2 text-xs font-black uppercase tracking-wider text-slate-500">Options</h3>
+            {(tool === "text" || tool === "select" || tool === "note") && (
+              <div className="space-y-2 text-xs font-semibold">
+                <label className="block">Font
+                  <select value={optFont} onChange={(e) => setOptFont(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 dark:border-slate-600 dark:bg-slate-900">
+                    <option>Helvetica</option><option>Times</option><option>Courier</option>
+                  </select>
+                </label>
+                <p className="text-[11px] font-normal text-slate-400">Malayalam text automatically uses Noto Sans Malayalam.</p>
+                <label className="block">Size
+                  <input type="number" min={6} max={96} value={optSize}
+                    onChange={(e) => setOptSize(Number(e.target.value) || 14)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 dark:border-slate-600 dark:bg-slate-900" />
+                </label>
+                <div className="flex items-center gap-2">
+                  <button className={`${btn} ${optBold ? "bg-violet-600 text-white" : "bg-slate-100 dark:bg-slate-700"}`} onClick={() => setOptBold(!optBold)}>B</button>
+                  <button className={`${btn} italic ${optItalic ? "bg-violet-600 text-white" : "bg-slate-100 dark:bg-slate-700"}`} onClick={() => setOptItalic(!optItalic)}>I</button>
+                  <input type="color" value={optColor} onChange={(e) => setOptColor(e.target.value)} className="h-8 w-10 cursor-pointer rounded" />
+                </div>
+              </div>
+            )}
+            {tool === "shape" && (
+              <div className="space-y-2 text-xs font-semibold">
+                <div className="flex flex-wrap gap-1">
+                  {(["rect", "ellipse", "line", "arrow", "check", "cross"] as const).map((s) => (
+                    <button key={s} onClick={() => setOptShape(s)}
+                      className={`${btn} capitalize ${optShape === s ? "bg-violet-600 text-white" : "bg-slate-100 dark:bg-slate-700"}`}>{s}</button>
+                  ))}
+                </div>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={optFill} onChange={(e) => setOptFill(e.target.checked)} /> Fill</label>
+                <input type="color" value={optColor} onChange={(e) => setOptColor(e.target.value)} className="h-8 w-10 cursor-pointer rounded" />
+              </div>
+            )}
+            {tool === "highlight" && (
+              <div className="flex flex-wrap gap-1 text-xs font-semibold">
+                {(["highlight", "underline", "strikeout", "draw"] as const).map((s) => (
+                  <button key={s} onClick={() => setOptAnnot(s)}
+                    className={`${btn} capitalize ${optAnnot === s ? "bg-violet-600 text-white" : "bg-slate-100 dark:bg-slate-700"}`}>{s}</button>
+                ))}
+                <input type="color" value={optColor} onChange={(e) => setOptColor(e.target.value)} className="h-8 w-10 cursor-pointer rounded" />
+              </div>
+            )}
+            {tool === "link" && (
+              <label className="block text-xs font-semibold">URL
+                <input value={optUrl} onChange={(e) => setOptUrl(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 dark:border-slate-600 dark:bg-slate-900" />
+              </label>
+            )}
+            {tool === "field" && (
+              <div className="space-y-2 text-xs font-semibold">
+                <label className="block">Field type
+                  <select value={optFieldKind} onChange={(e) => setOptFieldKind(e.target.value as any)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 dark:border-slate-600 dark:bg-slate-900">
+                    <option value="text">Text field</option>
+                    <option value="checkbox">Checkbox</option>
+                    <option value="dropdown">Dropdown</option>
+                    <option value="date">Date field</option>
+                    <option value="signature">Signature field</option>
+                  </select>
+                </label>
+                <label className="block">Field name
+                  <input value={optFieldName} onChange={(e) => setOptFieldName(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 dark:border-slate-600 dark:bg-slate-900" />
+                </label>
+                {optFieldKind === "dropdown" && (
+                  <label className="block">Options (comma separated)
+                    <input value={optFieldOptions} onChange={(e) => setOptFieldOptions(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 dark:border-slate-600 dark:bg-slate-900" />
+                  </label>
+                )}
+              </div>
+            )}
+            {tool === "whiteout" && <p className="text-xs text-slate-500">Covers the area with white. The original content underneath is hidden, not removed from the file.</p>}
+            {tool === "image" && <p className="text-xs text-slate-500">Choose an image, then click on the page to place it. Drag to move.</p>}
+            {tool === "sign" && <p className="text-xs text-slate-500">Draw your signature, then click on the page to place it.</p>}
+          </div>
+
+          {selected && (
+            <div className="rounded-2xl bg-white p-3 shadow dark:bg-slate-800">
+              <h3 className="mb-2 text-xs font-black uppercase tracking-wider text-slate-500">Selected item</h3>
+              {(selected.type === "text" || selected.type === "note") && (
+                <div className="space-y-2 text-xs font-semibold">
+                  <textarea value={selected.text || ""} rows={2}
+                    onChange={(e) => updateEdit(selected.id, { text: e.target.value }, false)}
+                    onBlur={() => commit({ edits })}
+                    className="w-full rounded-lg border border-slate-300 px-2 py-1.5 dark:border-slate-600 dark:bg-slate-900" />
+                  <label className="block">Size
+                    <input type="number" min={6} max={96} value={selected.fontSize || 14}
+                      onChange={(e) => updateEdit(selected.id, { fontSize: Number(e.target.value) || 14 })}
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 dark:border-slate-600 dark:bg-slate-900" />
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <button className={`${btn} ${selected.bold ? "bg-violet-600 text-white" : "bg-slate-100 dark:bg-slate-700"}`}
+                      onClick={() => updateEdit(selected.id, { bold: !selected.bold })}>B</button>
+                    <button className={`${btn} italic ${selected.italic ? "bg-violet-600 text-white" : "bg-slate-100 dark:bg-slate-700"}`}
+                      onClick={() => updateEdit(selected.id, { italic: !selected.italic })}>I</button>
+                    <input type="color" value={selected.color || "#111827"}
+                      onChange={(e) => updateEdit(selected.id, { color: e.target.value }, false)}
+                      onBlur={() => commit({ edits })} className="h-8 w-10 cursor-pointer rounded" />
+                  </div>
+                </div>
+              )}
+              {(selected.type === "image" || selected.type === "field" || selected.type === "whiteout" || selected.type === "shape") && (
+                <label className="block text-xs font-semibold">Width
+                  <input type="range" min={20} max={page ? page.width : 600} value={selected.w}
+                    onChange={(e) => {
+                      const w = Number(e.target.value);
+                      updateEdit(selected.id, { w, h: selected.h * (w / selected.w) }, false);
+                    }}
+                    onMouseUp={() => commit({ edits })} className="w-full accent-violet-600" />
+                </label>
+              )}
+              <button className={`${btn} mt-2 w-full justify-center bg-rose-50 text-rose-700 dark:bg-rose-950`}
+                onClick={() => { commit({ edits: edits.filter((e) => e.id !== selected.id) }); setSelectedId(null); }}>
+                <Trash2 size={15} /> Delete item
+              </button>
+            </div>
+          )}
+          <p className="flex items-start gap-1.5 px-1 text-[11px] text-slate-400">
+            <ShieldCheck size={14} className="mt-0.5 shrink-0 text-emerald-500" />
+            Processed entirely in this browser. Nothing is uploaded.
+          </p>
+        </div>
+      </div>
+
+      {showSign && (
+        <SignaturePad
+          onCancel={() => setShowSign(false)}
+          onDone={(dataUrl) => {
+            pendingImage.current = dataUrl;
+            setShowSign(false);
+            setTool("sign");
+            setStatus("Click on the page to place the signature.");
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function EditView({ e, scale, selected, onSelect, onDouble }: {
+  e: EditItem; scale: number; selected: boolean;
+  onSelect: (ev: React.PointerEvent) => void; onDouble: () => void;
+}) {
+  const base: React.CSSProperties = {
+    left: e.x * scale, top: e.y * scale, width: Math.abs(e.w) * scale, height: Math.abs(e.h) * scale,
+    outline: selected ? "2px solid #7c3aed" : undefined, cursor: "move",
+  };
+  const common = {
+    className: "absolute select-none",
+    style: base,
+    onPointerDown: onSelect,
+    onDoubleClick: onDouble,
+  };
+  switch (e.type) {
+    case "whiteout":
+      return <div {...common} style={{ ...base, background: e.coverColor || "#fff" }} />;
+    case "highlight":
+      return <div {...common} style={{ ...base, background: e.color || "#fde047", opacity: 0.4 }} />;
+    case "underline":
+      return <div {...common} style={{ ...base, borderBottom: `2px solid ${e.color || "#111"}` }} />;
+    case "strikeout":
+      return <div {...common}><div style={{ position: "absolute", top: "50%", left: 0, right: 0, borderTop: `2px solid ${e.color || "#111"}` }} /></div>;
+    case "text":
+    case "note":
+      return (
+        <div {...common} style={{
+          ...base, height: "auto", minHeight: Math.abs(e.h) * scale,
+          background: e.cover ? (e.coverColor || "#fff") : e.type === "note" ? "#fef9c3" : "transparent",
+          color: e.color || "#111827",
+          fontSize: (e.fontSize || 14) * scale,
+          fontWeight: e.bold ? 700 : 400,
+          fontStyle: e.italic ? "italic" : "normal",
+          fontFamily: e.fontFamily === "Times" ? "Georgia, serif" : e.fontFamily === "Courier" ? "monospace" : "inherit",
+          lineHeight: 1.25, whiteSpace: "pre-wrap", wordBreak: "break-word",
+        }}>{e.text}</div>
+      );
+    case "image":
+      return <img {...common} src={e.imageData} alt="" draggable={false} />;
+    case "field":
+      return (
+        <div {...common} style={{ ...base, border: "1.5px dashed #7c3aed", background: "rgba(124,58,237,0.08)" }}
+          className="absolute flex items-center justify-center text-[10px] font-bold text-violet-700 select-none">
+          {e.fieldKind}: {e.fieldName}
+        </div>
+      );
+    case "link":
+      return <div {...common} style={{ ...base, border: "1.5px dashed #0284c7", background: "rgba(2,132,199,0.10)" }} title={e.url} />;
+    case "draw": {
+      const pts = (e.points || []).map((p) => `${p.x * scale},${p.y * scale}`).join(" ");
+      return (
+        <svg className="absolute inset-0 h-full w-full" style={{ pointerEvents: "none" }}>
+          <polyline points={pts} fill="none" stroke={e.color || "#111"} strokeWidth={2} />
+        </svg>
+      );
+    }
+    case "shape": {
+      const c = e.color || "#111827";
+      if (e.shape === "ellipse")
+        return <div {...common} style={{ ...base, border: `2px solid ${c}`, borderRadius: "50%", background: e.fill ? c : "transparent" }} />;
+      if (e.shape === "rect")
+        return <div {...common} style={{ ...base, border: `2px solid ${c}`, background: e.fill ? c : "transparent" }} />;
+      const x1 = e.x * scale, y1 = e.y * scale, x2 = (e.x + e.w) * scale, y2 = (e.y + e.h) * scale;
+      return (
+        <svg className="absolute inset-0 h-full w-full" style={{ pointerEvents: "none" }}>
+          {e.shape === "check" ? (
+            <polyline fill="none" stroke={c} strokeWidth={3}
+              points={`${x1},${y1 + Math.abs(e.h) * scale * 0.55} ${x1 + Math.abs(e.w) * scale * 0.38},${y1 + Math.abs(e.h) * scale} ${x1 + Math.abs(e.w) * scale},${y1}`} />
+          ) : e.shape === "cross" ? (
+            <>
+              <line x1={x1} y1={y1} x2={x1 + Math.abs(e.w) * scale} y2={y1 + Math.abs(e.h) * scale} stroke={c} strokeWidth={3} />
+              <line x1={x1} y1={y1 + Math.abs(e.h) * scale} x2={x1 + Math.abs(e.w) * scale} y2={y1} stroke={c} strokeWidth={3} />
+            </>
+          ) : (
+            <>
+              <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={c} strokeWidth={2.5} />
+              {e.shape === "arrow" && <circle cx={x2} cy={y2} r={4} fill={c} />}
+            </>
+          )}
+        </svg>
+      );
+    }
+    default:
+      return null;
+  }
+}
+
+function SignaturePad({ onDone, onCancel }: { onDone: (d: string) => void; onCancel: () => void }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const drawing = useRef(false);
+  const pos = (ev: React.PointerEvent) => {
+    const r = ref.current!.getBoundingClientRect();
+    return { x: (ev.clientX - r.left) * (ref.current!.width / r.width), y: (ev.clientY - r.top) * (ref.current!.height / r.height) };
+  };
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+      <div className="w-full max-w-lg rounded-3xl bg-white p-5 shadow-2xl dark:bg-slate-800">
+        <h3 className="text-base font-black">Draw your signature</h3>
+        <canvas ref={ref} width={640} height={240}
+          className="mt-3 w-full touch-none rounded-2xl border-2 border-dashed border-violet-300 bg-white"
+          onPointerDown={(ev) => {
+            drawing.current = true;
+            const ctx = ref.current!.getContext("2d")!;
+            const p = pos(ev); ctx.beginPath(); ctx.moveTo(p.x, p.y);
+            ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.strokeStyle = "#1e1b4b";
+          }}
+          onPointerMove={(ev) => {
+            if (!drawing.current) return;
+            const ctx = ref.current!.getContext("2d")!;
+            const p = pos(ev); ctx.lineTo(p.x, p.y); ctx.stroke();
+          }}
+          onPointerUp={() => { drawing.current = false; }} />
+        <div className="mt-4 flex justify-end gap-2">
+          <button className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-bold dark:bg-slate-700"
+            onClick={() => ref.current!.getContext("2d")!.clearRect(0, 0, 640, 240)}>Clear</button>
+          <button className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-bold dark:bg-slate-700" onClick={onCancel}>Cancel</button>
+          <button className="rounded-lg bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-2 text-sm font-black text-white"
+            onClick={() => onDone(ref.current!.toDataURL("image/png"))}>Add to page</button>
+        </div>
+      </div>
+    </div>
+  );
+}

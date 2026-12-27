@@ -394,6 +394,7 @@ export default function DashboardLayout({
 
       const allowed =
         pathname === "/dashboard" ||
+        pathname === "/dashboard/pdf-editor" ||
         filteredMenus.some((m) => m.path === pathname);
 
       if (!allowed) {

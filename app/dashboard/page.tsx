@@ -1463,6 +1463,13 @@ export default function DashboardPage() {
       bgColor: "from-blue-600 to-violet-700",
       isInternal: true,
     },
+    {
+      id: "pdf-editor",
+      name: "PDF Editor",
+      url: "/dashboard/pdf-editor",
+      bgColor: "from-violet-600 to-fuchsia-600",
+      isInternal: true,
+    },
   ]);
 
   const [announcements, setAnnouncements] = useState<any[]>([]);
@@ -2577,7 +2584,8 @@ setServiceDirectory(filteredWithUrls);
               const isCropResize = isInternalTool && (tool.name.toLowerCase().includes("crop") || (tool.url && tool.url.toLowerCase().includes("crop")));
               const isPsc = isInternalTool && (tool.name.toLowerCase().includes("psc") || (tool.url && tool.url.toLowerCase().includes("psc")));
               const isPassport = isInternalTool && (tool.name.toLowerCase().includes("passport") || (tool.url && tool.url.toLowerCase().includes("passport")));
-              const isPdfTool = isInternalTool && (tool.name.toLowerCase().includes("pdf") || tool.url === "pdf-toolkit-modal");
+              const isPdfEditor = isInternalTool && tool.url === "/dashboard/pdf-editor";
+              const isPdfTool = isInternalTool && !isPdfEditor && (tool.name.toLowerCase().includes("pdf") || tool.url === "pdf-toolkit-modal");
               const isTranslatorTool = isInternalTool && (tool.name.toLowerCase().includes("translator") || tool.url === "translator-modal");
               const isConverterTool = isInternalTool && (tool.name.toLowerCase().includes("converter") || tool.url === "converter-modal");
               const isImageToTextTool = isInternalTool && (tool.name.toLowerCase().includes("image") || tool.url === "image-to-text-modal");
