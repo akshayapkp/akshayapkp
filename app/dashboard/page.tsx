@@ -54,6 +54,7 @@ import {
   Globe,
 } from "lucide-react";
 import styles from "./dashboard-home.module.css";
+import HairlineLines from "./components/HairlineLines";
 
 interface WalletItem {
   id: string;
@@ -2383,11 +2384,12 @@ setServiceDirectory(filteredWithUrls);
           <span className={`${styles.heroOrb} ${styles.heroOrbA}`} aria-hidden="true" />
           <span className={`${styles.heroOrb} ${styles.heroOrbB}`} aria-hidden="true" />
           <span className={`${styles.heroOrb} ${styles.heroOrbC}`} aria-hidden="true" />
+          <HairlineLines />
           <div className="relative z-10 pr-2 sm:pr-52">
             <p className="mb-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-blue-200">{todayDate}</p>
             <h3 className={`${styles.welcomeTitle} text-xl font-black tracking-tight sm:text-2xl`}>Welcome back, {currentUser.username}!</h3>
           </div>
-          <div className="absolute bottom-3 right-4 hidden min-w-[150px] rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-right backdrop-blur-xl sm:block">
+          <div className="absolute bottom-3 right-4 z-10 hidden min-w-[150px] rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-right backdrop-blur-xl sm:block">
             <p className="text-[10px] opacity-80 uppercase font-semibold">Logged in as</p>
             <p className="text-xs font-bold">{displayRoleTitle}</p>
           </div>
