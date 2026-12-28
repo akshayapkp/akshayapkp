@@ -37,6 +37,8 @@ import PettyService from "./components/PettyService";
 import {
   clearLoginSession,
   getLocalDateKey,
+  getMillisecondsUntilNextMidnight,
+  isSessionFromPreviousDay,
 } from "@/lib/session-date";
 
 
@@ -237,6 +239,7 @@ export default function DashboardLayout({
   // that glides to the active menu item; falls back to the static
   // .navActive background until measured / when Settings is active).
   const navRef = useRef<HTMLElement | null>(null);
+  const loggingOutRef = useRef(false);
   const [navIndicator, setNavIndicator] = useState<{ top: number; height: number } | null>(null);
 
   useEffect(() => {
@@ -310,6 +313,12 @@ export default function DashboardLayout({
     window.addEventListener("storage", handleCrossTabLogout);
 
     const loadLayout = async () => {
+      // A login from a previous day is over, even if the cookie somehow
+      // survived: expire fully (server cookie included) and re-login.
+      if (isSessionFromPreviousDay()) {
+        expireSession();
+        return;
+      }
       // Verify the signed HttpOnly session cookie before rendering protected pages.
       try {
         const sessionResponse = await fetch("/api/auth/session", { cache: "no-store" });
@@ -480,6 +489,35 @@ export default function DashboardLayout({
     };
   }, [router]);
 
+  // Automatic logout at 12 AM IST while the dashboard stays open, and
+  // on wake-up (visibility/focus) if the tab slept across midnight.
+  // The server token also expires at IST midnight, so APIs stop too.
+  useEffect(() => {
+    let expired = false;
+    const expireForNewDay = () => {
+      if (expired) return;
+      expired = true;
+      clearLoginSession();
+      localStorage.removeItem("akshayaLastActivity");
+      fetch("/api/auth/logout", { method: "POST", keepalive: true }).catch(() => {});
+      router.replace("/login");
+    };
+    const checkDayRollover = () => {
+      if (isSessionFromPreviousDay()) expireForNewDay();
+    };
+    const midnightTimer = window.setTimeout(expireForNewDay, getMillisecondsUntilNextMidnight());
+    const onVisible = () => {
+      if (document.visibilityState === "visible") checkDayRollover();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", checkDayRollover);
+    return () => {
+      window.clearTimeout(midnightTimer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", checkDayRollover);
+    };
+  }, [router]);
+
   useEffect(() => {
     const writerMode = pathname === "/dashboard/affidavit-writer";
     document.body.classList.toggle("affidavit-writer-mode", writerMode);
@@ -519,10 +557,19 @@ export default function DashboardLayout({
     });
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (loggingOutRef.current) return;
+    loggingOutRef.current = true;
     // Persist the shared QR attendance logout time when a QR entry exists.
-    // keepalive lets the request finish while the dashboard navigates away.
-    fetch("/api/attendance", { method: "PATCH", keepalive: true }).catch(() => {});
+    // Await it (short timeout) BEFORE killing the session cookie, since
+    // the attendance API needs the logged-in session; a slow network
+    // must not block logout itself.
+    try {
+      await Promise.race([
+        fetch("/api/attendance", { method: "PATCH", keepalive: true }).catch(() => {}),
+        new Promise((resolve) => window.setTimeout(resolve, 2500)),
+      ]);
+    } catch {}
     try {
       const logs = JSON.parse(
         localStorage.getItem("staff_attendance_logs") || "[]"
@@ -553,9 +600,19 @@ export default function DashboardLayout({
       console.error("Error saving logout time", err);
     }
 
-    localStorage.removeItem("loggedInUser");
-    localStorage.removeItem("loginSessionDate");
-    router.push("/login");
+    // Kill the HttpOnly server session cookie — this was missing, so
+    // /login saw a still-valid cookie and bounced back to the
+    // dashboard ("logout aavunnilla"). Await it so the login form
+    // really stays; keepalive + timeout keep logout unblockable.
+    try {
+      await Promise.race([
+        fetch("/api/auth/logout", { method: "POST", keepalive: true }).catch(() => {}),
+        new Promise((resolve) => window.setTimeout(resolve, 3000)),
+      ]);
+    } catch {}
+    clearLoginSession();
+    localStorage.removeItem("akshayaLastActivity");
+    router.replace("/login");
   };
 
   const isActive = (path: string) => pathname === path;

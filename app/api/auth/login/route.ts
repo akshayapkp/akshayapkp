@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { createResumeSessionToken, resumeSessionCookie } from "@/lib/resume-auth";
+import { createResumeSessionToken, resumeSessionCookie, resumeSessionCookieOptions } from "@/lib/resume-auth";
 import { createHash, timingSafeEqual } from "node:crypto";
 
 export const runtime = "nodejs";
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
     }
 
     const response = NextResponse.json({ success: true, username: displayName, role });
-    response.cookies.set(resumeSessionCookie.name, createResumeSessionToken(displayName, role), resumeSessionCookie);
+    response.cookies.set(resumeSessionCookie.name, createResumeSessionToken(displayName, role), resumeSessionCookieOptions());
     return response;
   } catch {
     return NextResponse.json({ success: false, message: "Login request could not be processed." }, { status: 500 });

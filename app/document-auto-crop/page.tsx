@@ -21,7 +21,11 @@ export default function DocumentAutoCropPage() {
 
   useEffect(() => {
     const expireSession = () => {
+      // Also kill the HttpOnly server cookie, not just localStorage,
+      // or /login would bounce straight back in.
       clearLoginSession();
+      localStorage.removeItem("akshayaLastActivity");
+      fetch("/api/auth/logout", { method: "POST", keepalive: true }).catch(() => {});
       router.replace("/login");
     };
     let user: { username?: string } = {};

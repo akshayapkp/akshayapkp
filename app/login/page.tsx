@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { hashPassword, supabase } from "@/lib/supabase";
-import { getLocalDateKey } from "@/lib/session-date";
+import { clearLoginSession, getLocalDateKey } from "@/lib/session-date";
 import "./login-glass.css";
 
 function Icon({ name }: { name: string }) {
@@ -38,8 +38,19 @@ export default function LoginPage() {
     fetch("/api/auth/session", { cache: "no-store" })
       .then(async response => response.ok ? response.json() : null)
       .then(session => {
-        if (!active || !session?.authenticated) return;
+        if (!active) return;
+        if (!session?.authenticated) {
+          // No valid server session (logged out, or a new day): drop any
+          // stale local login so no phantom logged-in state remains,
+          // and stay on the login form.
+          if (localStorage.getItem("loggedInUser")) {
+            clearLoginSession();
+            localStorage.removeItem("akshayaLastActivity");
+          }
+          return;
+        }
         localStorage.setItem("loggedInUser", JSON.stringify({ username: session.username, role: session.role }));
+        localStorage.setItem("loginSessionDate", getLocalDateKey());
         if (!localStorage.getItem("akshayaLastActivity")) localStorage.setItem("akshayaLastActivity", String(Date.now()));
         router.replace("/dashboard");
       })
