@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireStaff } from "@/app/lib/status-center-server";
 
 const COMPOSE_ORIGIN = "https://compose.kerala.gov.in";
 const TRACKING_PAGE = "/citizengazttracking";
@@ -446,6 +447,8 @@ async function getSession(): Promise<{ session: ComposeSession; reused: boolean 
 }
 
 export async function POST(request: Request) {
+  const denied = await requireStaff();
+  if (denied) return denied;
   try {
     const body = await request.json();
 

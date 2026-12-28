@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireStaff } from "@/app/lib/status-center-server";
 
 const EDISTRICT_ORIGIN = "https://edistrict.kerala.gov.in";
 const SEARCH_URL = `${EDISTRICT_ORIGIN}/openSearch.do`;
@@ -332,6 +333,8 @@ function parseResult(
 }
 
 export async function POST(request: Request) {
+  const denied = await requireStaff();
+  if (denied) return denied;
   try {
     const body = await request.json();
 

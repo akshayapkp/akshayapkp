@@ -4,7 +4,7 @@
    Gazette status, extracted unchanged from the old dashboard popup. */
 
 import React, { useState } from "react";
-import { ArrowLeft, ArrowUpRight, ClipboardCheck, ScrollText } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ClipboardCheck, ScrollText, Landmark, FileSearch, ReceiptText, ShieldCheck } from "lucide-react";
 
 /* Status Center embedded tools: no iframe, no nested Dashboard/sidebar. */
 type CertificateOption = {
@@ -1093,7 +1093,562 @@ function StatusGazetteTool() {
 }
 
 
-type StatusView = "center" | "edistrict" | "gazette";
+/* ---------- New in-site status services (2026-12-28) ----------
+   Irfan's rule: only services whose status is checked and shown
+   directly inside our site — no link-redirect options. Revenue
+   application status (incl. Tharam Mattam), Pokkuvaravu,
+   Thandaper/Tax Dues and PEARL EC (captcha relay: staff types the
+   captcha shown here). Ration/Passport/Aadhaar left out — see
+   status-center-new-demo/REPORT.md. */
+
+type GovResult = { found: boolean; message: string; rows: string[][] };
+type GovOption = { value: string; label: string };
+
+const DISTRICTS: GovOption[] = [
+  { value: "01", label: "തിരുവനന്തപുരം" },
+  { value: "02", label: "കൊല്ലം" },
+  { value: "03", label: "പത്തനംതിട്ട" },
+  { value: "04", label: "ആലപ്പുഴ" },
+  { value: "05", label: "കോട്ടയം" },
+  { value: "06", label: "ഇടുക്കി" },
+  { value: "07", label: "എറണാകുളം" },
+  { value: "08", label: "തൃശ്ശൂർ" },
+  { value: "09", label: "പാലക്കാട്" },
+  { value: "10", label: "മലപ്പുറം" },
+  { value: "11", label: "കോഴിക്കോട്" },
+  { value: "12", label: "വയനാട്" },
+  { value: "13", label: "കണ്ണൂർ" },
+  { value: "14", label: "കാസർഗോഡ്" },
+];
+
+async function postJson(url: string, payload: unknown) {
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(CLIENT_TIMEOUT_MS),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.success === false) {
+    throw new Error(
+      data.error || "Status എടുക്കാൻ കഴിഞ്ഞില്ല. വീണ്ടും try ചെയ്യൂ."
+    );
+  }
+  return data;
+}
+
+function govErrorText(err: unknown): string {
+  return err instanceof Error &&
+    (err.name === "TimeoutError" || err.name === "AbortError")
+    ? CLIENT_SLOW_MSG
+    : err instanceof Error
+      ? err.message
+      : "Status എടുക്കാൻ കഴിഞ്ഞില്ല. വീണ്ടും try ചെയ്യൂ.";
+}
+
+const govInputClass =
+  "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100";
+const govLabelClass =
+  "mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500";
+
+function GovShell({
+  title,
+  subtitle,
+  hint,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  hint: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <main className="bg-[#f3f9ff] p-4 text-[#16324f] sm:p-6">
+      <div className="mx-auto max-w-[1050px]">
+        <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
+        <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
+        <section className="mt-4 rounded-2xl border border-blue-100 bg-white p-4 shadow-sm sm:p-5">
+          {children}
+          <p className="mt-3 text-xs text-slate-500">{hint}</p>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function GovResultView({
+  result,
+  source,
+}: {
+  result: GovResult;
+  source: string;
+}) {
+  if (!result.found) {
+    return (
+      <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        {result.message}
+      </div>
+    );
+  }
+  return (
+    <section className="mt-4 overflow-hidden rounded-xl border border-emerald-200 bg-white">
+      <div className="border-b border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-extrabold text-emerald-800">
+        Status കിട്ടി — {source}
+      </div>
+      {result.message && (
+        <p className="whitespace-pre-line px-4 py-3 text-sm font-semibold text-slate-800">
+          {result.message}
+        </p>
+      )}
+      {result.rows.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <tbody>
+              {result.rows.map((row, i) => (
+                <tr key={i} className={i % 2 ? "bg-slate-50" : "bg-white"}>
+                  {row.map((cell, j) => (
+                    <td
+                      key={j}
+                      className={`border-b border-slate-100 px-4 py-2.5 align-top ${
+                        j === 0 && row.length > 1
+                          ? "w-56 font-bold text-slate-600"
+                          : "font-semibold text-slate-900"
+                      }`}
+                    >
+                      {cell || "—"}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={() => window.print()}
+        className="m-4 h-10 rounded-lg bg-teal-700 px-4 text-sm font-bold text-white hover:bg-teal-800 print:hidden"
+      >
+        Print
+      </button>
+    </section>
+  );
+}
+
+function useGovSearch(source: string) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<GovResult | null>(null);
+
+  async function run(fn: () => Promise<GovResult>) {
+    setLoading(true);
+    setError("");
+    setResult(null);
+    try {
+      setResult(await fn());
+    } catch (err) {
+      setError(govErrorText(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const feedback = (
+    <>
+      {loading && <StatusLoading source={source} />}
+      {error && (
+        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+      {result && <GovResultView result={result} source={source} />}
+    </>
+  );
+
+  return { loading, error, setError, result, run, feedback };
+}
+
+const REVENUE_SERVICES: GovOption[] = [
+  { value: "3", label: "തരമാറ്റം (Tharam Mattam)" },
+  { value: "1", label: "തണ്ടപ്പേർ പകർപ്പ് (Thandapper Pakarppu)" },
+  { value: "2", label: "Location Map" },
+  { value: "5", label: "FMB" },
+  { value: "6", label: "e-BTR" },
+  { value: "50", label: "LTIN" },
+];
+
+function StatusRevenueApplicationTool() {
+  const [service, setService] = useState("3");
+  const [applicationNumber, setApplicationNumber] = useState("");
+  const search = useGovSearch("Revenue");
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const number = applicationNumber.trim();
+    if (!number) {
+      search.setError("Application Number enter ചെയ്യൂ.");
+      return;
+    }
+    void search.run(async () => {
+      const data = await postJson("/api/revenue-status", {
+        kind: "application",
+        service,
+        applicationNumber: number,
+      });
+      return { found: !!data.found, message: data.message ?? "", rows: data.rows ?? [] };
+    });
+  }
+
+  return (
+    <GovShell
+      title="Revenue Application Status"
+      subtitle="തരമാറ്റം ഉൾപ്പെടെ Revenue അപേക്ഷകളുടെ status"
+      hint="Customer കയ്യിൽ കരുതേണ്ടത്: അപേക്ഷിച്ചപ്പോൾ കിട്ടിയ Application Number (ഉദാ: 1/2022/1134). Source: Revenue Department, Kerala."
+    >
+      <form onSubmit={submit} className="grid gap-4 sm:grid-cols-[1fr_1.2fr_auto] sm:items-end">
+        <div>
+          <label className={govLabelClass} htmlFor="rev-service">Service</label>
+          <select id="rev-service" className={govInputClass} value={service} onChange={(e) => setService(e.target.value)}>
+            {REVENUE_SERVICES.map((s) => (
+              <option key={s.value} value={s.value}>{s.label}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className={govLabelClass} htmlFor="rev-appno">Application Number</label>
+          <input
+            id="rev-appno"
+            className={govInputClass}
+            value={applicationNumber}
+            onChange={(e) => setApplicationNumber(e.target.value)}
+            placeholder="ഉദാ: 1/2022/1134"
+            autoComplete="off"
+          />
+        </div>
+        <button type="submit" disabled={search.loading} className="h-11 rounded-lg bg-blue-600 px-5 text-sm font-bold text-white disabled:opacity-60">
+          {search.loading ? "Checking..." : "Check Status"}
+        </button>
+      </form>
+      {search.feedback}
+    </GovShell>
+  );
+}
+
+async function fetchRevenueOptions(payload: Record<string, string>): Promise<GovOption[]> {
+  const data = await postJson("/api/revenue-status", { kind: "options", ...payload });
+  return Array.isArray(data.options) ? data.options : [];
+}
+
+function StatusPokkuvaravuTool() {
+  const [district, setDistrict] = useState("10");
+  const [sros, setSros] = useState<GovOption[]>([]);
+  const [sro, setSro] = useState("");
+  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [docNo, setDocNo] = useState("");
+  const [docDate, setDocDate] = useState("");
+  const [optionsLoading, setOptionsLoading] = useState(false);
+  const search = useGovSearch("Revenue Pokkuvaravu");
+  const years = React.useMemo(() => {
+    const now = new Date().getFullYear();
+    return Array.from({ length: now - 2014 }, (_, i) => String(now - i));
+  }, []);
+
+  React.useEffect(() => {
+    let alive = true;
+    setOptionsLoading(true);
+    setSro("");
+    fetchRevenueOptions({ option: "sro", district })
+      .then((options) => { if (alive) setSros(options); })
+      .catch(() => { if (alive) setSros([]); })
+      .finally(() => { if (alive) setOptionsLoading(false); });
+    return () => { alive = false; };
+  }, [district]);
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!sro || !docNo.trim()) {
+      search.setError("SRO select ചെയ്ത് Document Number enter ചെയ്യൂ.");
+      return;
+    }
+    const [y, m, d] = docDate.split("-");
+    void search.run(async () => {
+      const data = await postJson("/api/revenue-status", {
+        kind: "pokkuvaravu",
+        district,
+        sro,
+        year,
+        docNo: docNo.trim(),
+        docDate: docDate ? `${d}-${m}-${y}` : "",
+      });
+      return { found: !!data.found, message: data.message ?? "", rows: data.rows ?? [] };
+    });
+  }
+
+  return (
+    <GovShell
+      title="പോക്കുവരവ് Status"
+      subtitle="Pokkuvaravu (mutation) — registered document വെച്ച് check ചെയ്യാം"
+      hint="Customer കയ്യിൽ കരുതേണ്ടത്: registered deed-ന്റെ Document Number, Year, SRO, Document Date. Source: Revenue Department Verify Land."
+    >
+      <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div>
+          <label className={govLabelClass} htmlFor="pv-district">District</label>
+          <select id="pv-district" className={govInputClass} value={district} onChange={(e) => setDistrict(e.target.value)}>
+            {DISTRICTS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className={govLabelClass} htmlFor="pv-sro">Sub-Registrar Office (SRO)</label>
+          <select id="pv-sro" className={govInputClass} value={sro} onChange={(e) => setSro(e.target.value)} disabled={optionsLoading}>
+            <option value="">{optionsLoading ? "SRO list എടുക്കുന്നു…" : "SRO select ചെയ്യൂ"}</option>
+            {sros.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className={govLabelClass} htmlFor="pv-year">Year</label>
+          <select id="pv-year" className={govInputClass} value={year} onChange={(e) => setYear(e.target.value)}>
+            {years.map((y) => <option key={y} value={y}>{y}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className={govLabelClass} htmlFor="pv-docno">Document Number</label>
+          <input id="pv-docno" className={govInputClass} value={docNo} onChange={(e) => setDocNo(e.target.value.replace(/\D/g, ""))} placeholder="Document No" inputMode="numeric" autoComplete="off" />
+        </div>
+        <div>
+          <label className={govLabelClass} htmlFor="pv-docdate">Document Date</label>
+          <input id="pv-docdate" type="date" className={govInputClass} value={docDate} onChange={(e) => setDocDate(e.target.value)} />
+        </div>
+        <div className="flex items-end">
+          <button type="submit" disabled={search.loading} className="h-11 w-full rounded-lg bg-blue-600 px-5 text-sm font-bold text-white disabled:opacity-60">
+            {search.loading ? "Checking..." : "Check Status"}
+          </button>
+        </div>
+      </form>
+      {search.feedback}
+    </GovShell>
+  );
+}
+
+function StatusThandaperTool() {
+  const [district, setDistrict] = useState("10");
+  const [taluks, setTaluks] = useState<GovOption[]>([]);
+  const [taluk, setTaluk] = useState("");
+  const [villages, setVillages] = useState<GovOption[]>([]);
+  const [village, setVillage] = useState("");
+  const [searchTypes, setSearchTypes] = useState<GovOption[]>([]);
+  const [searchType, setSearchType] = useState("");
+  const [blocks, setBlocks] = useState<GovOption[]>([]);
+  const [block, setBlock] = useState("");
+  const [mode, setMode] = useState<"tp" | "survey">("tp");
+  const [number, setNumber] = useState("");
+  const [subNumber, setSubNumber] = useState("");
+  const search = useGovSearch("Revenue Thandaper");
+
+  React.useEffect(() => {
+    setTaluk(""); setVillage(""); setSearchType(""); setBlock("");
+    fetchRevenueOptions({ option: "taluk", district }).then(setTaluks).catch(() => setTaluks([]));
+  }, [district]);
+  React.useEffect(() => {
+    setVillage(""); setSearchType(""); setBlock("");
+    if (taluk) fetchRevenueOptions({ option: "village", district, taluk }).then(setVillages).catch(() => setVillages([]));
+  }, [district, taluk]);
+  React.useEffect(() => {
+    setSearchType(""); setBlock("");
+    if (village) fetchRevenueOptions({ option: "searchtype", district, taluk, village }).then(setSearchTypes).catch(() => setSearchTypes([]));
+  }, [district, taluk, village]);
+  React.useEffect(() => {
+    setBlock("");
+    if (searchType) fetchRevenueOptions({ option: "block", district, taluk, village, searchType }).then(setBlocks).catch(() => setBlocks([]));
+  }, [district, taluk, village, searchType]);
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!taluk || !village || !block || !number.trim()) {
+      search.setError("Taluk, Village, Block select ചെയ്ത് Number enter ചെയ്യൂ.");
+      return;
+    }
+    void search.run(async () => {
+      const data = await postJson("/api/revenue-status", {
+        kind: "thandaper",
+        district, taluk, village, block, mode,
+        number: number.trim(), subNumber: subNumber.trim(),
+      });
+      return { found: !!data.found, message: data.message ?? "", rows: data.rows ?? [] };
+    });
+  }
+
+  const cascade = (
+    id: string, label: string, value: string,
+    options: GovOption[], onChange: (v: string) => void, placeholder: string
+  ) => (
+    <div>
+      <label className={govLabelClass} htmlFor={id}>{label}</label>
+      <select id={id} className={govInputClass} value={value} onChange={(e) => onChange(e.target.value)} disabled={options.length === 0}>
+        <option value="">{placeholder}</option>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+    </div>
+  );
+
+  return (
+    <GovShell
+      title="തണ്ടപ്പേര് / നികുതി കുടിശ്ശിക"
+      subtitle="Thandaper / Tax Dues & Ownership check"
+      hint="Customer കയ്യിൽ കരുതേണ്ടത്: പഴയ tax receipt (തണ്ടപ്പേർ number-ഉം village-ഉം അതിലുണ്ട്). Source: Revenue Department Verify Land."
+    >
+      <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div>
+          <label className={govLabelClass} htmlFor="tp-district">District</label>
+          <select id="tp-district" className={govInputClass} value={district} onChange={(e) => setDistrict(e.target.value)}>
+            {DISTRICTS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+          </select>
+        </div>
+        {cascade("tp-taluk", "Taluk", taluk, taluks, setTaluk, "Taluk select ചെയ്യൂ")}
+        {cascade("tp-village", "Village", village, villages, setVillage, "Village select ചെയ്യൂ")}
+        {cascade("tp-searchtype", "Search By", searchType, searchTypes, setSearchType, "Search type select ചെയ്യൂ")}
+        {cascade("tp-block", "Block", block, blocks, setBlock, "Block select ചെയ്യൂ")}
+        <div>
+          <span className={govLabelClass}>Number Type</span>
+          <div className="flex h-11 items-center gap-4 text-sm font-semibold text-slate-700">
+            <label className="flex items-center gap-1.5">
+              <input type="radio" name="tp-mode" checked={mode === "tp"} onChange={() => setMode("tp")} />
+              തണ്ടപ്പേർ No
+            </label>
+            <label className="flex items-center gap-1.5">
+              <input type="radio" name="tp-mode" checked={mode === "survey"} onChange={() => setMode("survey")} />
+              Survey No
+            </label>
+          </div>
+        </div>
+        <div>
+          <label className={govLabelClass} htmlFor="tp-number">{mode === "tp" ? "Thandaper Number" : "Survey Number"}</label>
+          <input id="tp-number" className={govInputClass} value={number} onChange={(e) => setNumber(e.target.value.replace(/\D/g, ""))} placeholder={mode === "tp" ? "TP No" : "Survey No"} inputMode="numeric" autoComplete="off" />
+        </div>
+        <div>
+          <label className={govLabelClass} htmlFor="tp-sub">Sub Number (ഉണ്ടെങ്കിൽ)</label>
+          <input id="tp-sub" className={govInputClass} value={subNumber} onChange={(e) => setSubNumber(e.target.value)} placeholder="Sub No" autoComplete="off" />
+        </div>
+        <div className="flex items-end">
+          <button type="submit" disabled={search.loading} className="h-11 w-full rounded-lg bg-blue-600 px-5 text-sm font-bold text-white disabled:opacity-60">
+            {search.loading ? "Checking..." : "Check"}
+          </button>
+        </div>
+      </form>
+      {search.feedback}
+    </GovShell>
+  );
+}
+
+function StatusEcTool() {
+  const [transactionId, setTransactionId] = useState("");
+  const [captcha, setCaptcha] = useState("");
+  const [captchaImage, setCaptchaImage] = useState("");
+  const [sessionId, setSessionId] = useState("");
+  const [captchaLoading, setCaptchaLoading] = useState(false);
+  const search = useGovSearch("PEARL EC");
+
+  const loadCaptcha = React.useCallback(async () => {
+    setCaptchaLoading(true);
+    setCaptcha("");
+    try {
+      const response = await fetch("/api/ec-status/captcha", {
+        signal: AbortSignal.timeout(CLIENT_TIMEOUT_MS),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.success === false) {
+        throw new Error(data.error || "Captcha എടുക്കാൻ കഴിഞ്ഞില്ല.");
+      }
+      setSessionId(data.sessionId);
+      setCaptchaImage(data.captchaImage);
+    } catch (err) {
+      setCaptchaImage("");
+      search.setError(govErrorText(err));
+    } finally {
+      setCaptchaLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  React.useEffect(() => { void loadCaptcha(); }, [loadCaptcha]);
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!transactionId.trim() || !captcha.trim()) {
+      search.setError("Transaction ID-ഉം captcha-യും enter ചെയ്യൂ.");
+      return;
+    }
+    if (!sessionId) {
+      search.setError("Captcha refresh ചെയ്തിട്ട് വീണ്ടും try ചെയ്യൂ.");
+      return;
+    }
+    void search.run(async () => {
+      try {
+        const data = await postJson("/api/ec-status/status", {
+          sessionId,
+          transactionId: transactionId.trim(),
+          captcha: captcha.trim(),
+        });
+        return { found: !!data.found, message: data.message ?? "", rows: data.rows ?? [] };
+      } finally {
+        // Captcha is single-use; load a fresh one for the next search.
+        void loadCaptcha();
+      }
+    });
+  }
+
+  return (
+    <GovShell
+      title="Encumbrance Certificate (EC) Status"
+      subtitle="PEARL — Registration Department application status"
+      hint="Customer കയ്യിൽ കരുതേണ്ടത്: EC apply ചെയ്തപ്പോൾ SMS-ൽ വന്ന Transaction ID (ആദ്യത്തെ അക്ഷരം P/E/T ഉൾപ്പെടെ full number). Captcha ചിത്രത്തിൽ കാണുന്നത് അതേപടി type ചെയ്യൂ."
+    >
+      <form onSubmit={submit} className="grid gap-4 sm:grid-cols-[1.2fr_1fr_auto] sm:items-end">
+        <div>
+          <label className={govLabelClass} htmlFor="ec-txn">Transaction ID / Token No</label>
+          <input
+            id="ec-txn"
+            className={govInputClass}
+            value={transactionId}
+            onChange={(e) => setTransactionId(e.target.value.toUpperCase())}
+            placeholder="ഉദാ: E123456789"
+            autoComplete="off"
+          />
+        </div>
+        <div>
+          <label className={govLabelClass} htmlFor="ec-captcha">Captcha</label>
+          <div className="flex items-center gap-2">
+            {captchaImage ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={captchaImage} alt="Captcha" className="h-11 rounded-lg border border-slate-300 bg-white" />
+            ) : (
+              <div className="flex h-11 w-[120px] items-center justify-center rounded-lg border border-slate-300 bg-slate-50 text-xs text-slate-500">
+                {captchaLoading ? "Loading…" : "—"}
+              </div>
+            )}
+            <button type="button" onClick={() => void loadCaptcha()} disabled={captchaLoading} className="h-11 rounded-lg bg-slate-200 px-3 text-sm font-bold text-slate-700 disabled:opacity-60" aria-label="Captcha refresh">
+              ↻
+            </button>
+            <input
+              id="ec-captcha"
+              className={govInputClass}
+              value={captcha}
+              onChange={(e) => setCaptcha(e.target.value)}
+              placeholder="Captcha"
+              autoComplete="off"
+            />
+          </div>
+        </div>
+        <button type="submit" disabled={search.loading || captchaLoading} className="h-11 rounded-lg bg-blue-600 px-5 text-sm font-bold text-white disabled:opacity-60">
+          {search.loading ? "Checking..." : "Check Status"}
+        </button>
+      </form>
+      {search.feedback}
+    </GovShell>
+  );
+}
+
+
+type StatusView = "center" | "edistrict" | "gazette" | "revenue-application" | "pokkuvaravu" | "thandaper" | "ec";
 
 export default function StatusCenterTool() {
   const [view, setView] = useState<StatusView>("center");
@@ -1110,7 +1665,19 @@ export default function StatusCenterTool() {
             <ArrowLeft size={14} /> Status Center
           </button>
           <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-            {view === "edistrict" ? <StatusEdistrictTool /> : <StatusGazetteTool />}
+            {view === "edistrict" ? (
+              <StatusEdistrictTool />
+            ) : view === "gazette" ? (
+              <StatusGazetteTool />
+            ) : view === "revenue-application" ? (
+              <StatusRevenueApplicationTool />
+            ) : view === "pokkuvaravu" ? (
+              <StatusPokkuvaravuTool />
+            ) : view === "thandaper" ? (
+              <StatusThandaperTool />
+            ) : (
+              <StatusEcTool />
+            )}
           </div>
         </div>
       </div>
@@ -1162,6 +1729,60 @@ export default function StatusCenterTool() {
               Gazette application status
             </p>
           </button>
+          {[
+            {
+              view: "revenue-application" as const,
+              title: "Revenue Application",
+              desc: "തരമാറ്റം, തണ്ടപ്പേർ പകർപ്പ്, FMB… status",
+              icon: <Landmark size={19} />,
+              ring: "border-emerald-100 hover:border-emerald-300",
+              bg: "from-emerald-50 to-white",
+              chip: "bg-emerald-600",
+            },
+            {
+              view: "pokkuvaravu" as const,
+              title: "പോക്കുവരവ്",
+              desc: "Pokkuvaravu (mutation) status",
+              icon: <FileSearch size={19} />,
+              ring: "border-teal-100 hover:border-teal-300",
+              bg: "from-teal-50 to-white",
+              chip: "bg-teal-600",
+            },
+            {
+              view: "thandaper" as const,
+              title: "തണ്ടപ്പേര് / നികുതി",
+              desc: "Thandaper, tax dues & ownership",
+              icon: <ReceiptText size={19} />,
+              ring: "border-amber-100 hover:border-amber-300",
+              bg: "from-amber-50 to-white",
+              chip: "bg-amber-600",
+            },
+            {
+              view: "ec" as const,
+              title: "EC Status",
+              desc: "Encumbrance Certificate (PEARL)",
+              icon: <ShieldCheck size={19} />,
+              ring: "border-rose-100 hover:border-rose-300",
+              bg: "from-rose-50 to-white",
+              chip: "bg-rose-600",
+            },
+          ].map((card) => (
+            <button
+              key={card.view}
+              type="button"
+              onClick={() => setView(card.view)}
+              className={`group min-h-[128px] rounded-2xl border bg-gradient-to-br p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${card.ring} ${card.bg}`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className={`flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-sm ${card.chip}`}>
+                  {card.icon}
+                </div>
+                <ArrowUpRight size={16} className="text-slate-300 transition group-hover:text-blue-600" />
+              </div>
+              <h3 className="mt-3 text-sm font-black text-slate-800">{card.title}</h3>
+              <p className="mt-0.5 text-xs leading-4 text-slate-500">{card.desc}</p>
+            </button>
+          ))}
         </div>
       </div>
     </div>
