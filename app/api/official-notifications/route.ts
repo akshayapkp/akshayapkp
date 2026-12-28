@@ -3,7 +3,12 @@
  *
  * Same public API as the official posters (see ../official-posters):
  * /api/latest_notifications first, /api/news-events merged in for
- * anything newer. Server-side fetch, cached 1 hour (notifications are
+ * anything newer. Only items dated within the last 60 days are shown
+ * (verified 2026-12-28: the feed is mostly district centre-selection
+ * notices, so stale items would just confuse customers; when nothing
+ * is fresh the strip hides). Items carry no link field upstream, so
+ * none is invented — they render as plain text. Server-side fetch,
+ * cached 1 hour (notifications are
  * fresher than posters), 10-minute negative cache, short timeout, and
  * any failure returns an empty list with HTTP 200 so the homepage
  * simply hides the strip. Reuse permission is not yet confirmed —
@@ -18,6 +23,7 @@ const CACHE_MS = 60 * 60 * 1000; // 1 hour
 const NEGATIVE_CACHE_MS = 10 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 6000;
 const MAX_ITEMS = 6;
+const MAX_AGE_MS = 60 * 24 * 60 * 60 * 1000; // show only the last 60 days
 
 export type OfficialNotification = {
   id: string;
@@ -140,7 +146,9 @@ async function loadNotifications(): Promise<CacheEntry> {
     return true;
   });
   merged.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-  return { at: Date.now(), items: merged.slice(0, MAX_ITEMS) };
+  const cutoff = Date.now() - MAX_AGE_MS;
+  const fresh = merged.filter((item) => item.date && new Date(item.date).getTime() >= cutoff);
+  return { at: Date.now(), items: fresh.slice(0, MAX_ITEMS) };
 }
 
 export async function GET() {
