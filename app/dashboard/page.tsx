@@ -42,6 +42,7 @@ import {
   FileUser,
   BadgeCheck,
   LayoutGrid,
+  Crop,
 } from "lucide-react";
 import styles from "./dashboard-home.module.css";
 import HairlineLines from "./components/HairlineLines";
@@ -159,6 +160,7 @@ function toolIconFor(tool: QuickLinkItem) {
   if (url === "/cash-counter" || name.includes("cash")) return Banknote;
   if (url === "/passport-size" || name.includes("passport")) return IdCard;
   if (url === "/translator" || name.includes("translator")) return Languages;
+  if (url === "/document-auto-crop" || name.includes("auto crop")) return Crop;
   if (url === "/pdf-editor" || name.includes("pdf")) return FileType2;
   if (url === "/converter" || name.includes("converter")) return Ruler;
   if (url === "/image-to-text" || name.includes("image")) return ScanText;
@@ -453,6 +455,13 @@ export default function DashboardPage() {
       name: "PDF Editor",
       url: "/pdf-editor",
       bgColor: "from-violet-600 to-fuchsia-600",
+      isInternal: true,
+    },
+    {
+      id: "document-auto-crop",
+      name: "Document Auto Crop",
+      url: "/document-auto-crop",
+      bgColor: "from-indigo-600 to-fuchsia-600",
       isInternal: true,
     },
   ]);
