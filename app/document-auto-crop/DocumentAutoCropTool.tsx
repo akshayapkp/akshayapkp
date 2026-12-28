@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, Camera, Crop, Download, FileImage, ImagePlus, Loader2,
-  Printer, RefreshCw, RotateCcw, RotateCw, ShieldCheck, Sparkles,
+  Pipette, Printer, RefreshCw, RotateCcw, RotateCw, ShieldCheck, Sparkles,
   Trash2, TriangleAlert, Wand2, X,
 } from "lucide-react";
 import {
@@ -17,9 +17,10 @@ import {
   rgbaToCanvas, warpPerspective, type Rgba,
 } from "@/app/dashboard/lib/photoEnhance";
 import {
-  PRESETS, autoColourRgba, detectDocumentCorners, enhanceRgba, fitInsideBox,
-  orderCorners, quadAspect, ratioMismatch, suggestPreset,
-  type ColourStrength, type Preset, type Pt,
+  PRESETS, applyLevelsEyedropperRgba, autoColourRgba, detectDocumentCorners,
+  enhanceRgba, fitInsideBox, hasLevelsPoints, invertLevelsRgb, isSpreadAspect, levelsMapRgb, orderCorners,
+  quadAspect, ratioMismatch, sampleAverageRgba, suggestPreset,
+  type ColourStrength, type LevelsPoints, type Preset, type Pt, type Rgb,
 } from "./documentCropCore";
 
 type EnhanceMode = "none" | "auto" | "xerox";
@@ -38,6 +39,9 @@ type DocItem = {
   customH: number;
   enhance: EnhanceMode; // "auto" = Auto Colour, ON by default
   colourStrength: ColourStrength;
+  levels: LevelsPoints; // Photoshop Levels eyedropper points (manual refinement)
+  presetTouched?: boolean; // staff picked size manually — auto logic backs off
+  spreadAuto?: boolean; // booklet-spread + landscape auto-applied
   straighten: boolean;
   scale: number; // 0.5..1.5
   warped: string; // data URL of straightened (+ auto colour) document
@@ -45,7 +49,9 @@ type DocItem = {
   aspect: number;
 };
 
-const A4 = { w: 210, h: 297 };
+const A4_PORTRAIT = { w: 210, h: 297 };
+const A4_LANDSCAPE = { w: 297, h: 210 };
+type SheetOrientation = "portrait" | "landscape";
 let uid = 0;
 const nextId = () => `doc-${++uid}-${Date.now()}`;
 
@@ -80,9 +86,12 @@ async function buildDoc(label: string, src: string): Promise<DocItem> {
     id: nextId(), label, src,
     w: img.naturalWidth, h: img.naturalHeight,
     corners, detected: !!det, confidence: det ? det.confidence : 0,
-    presetId: det ? suggestion.presetId : "id",
+    // Single landscape spread-ratio doc: default A4 + suggestion chip
+    // (could be A4 landscape). Two spreads together auto-apply in
+    // addFiles — front/back booklet context resolves the ambiguity.
+    presetId: det ? (isSpreadAspect(aspect) ? "a4" : suggestion.presetId) : "id",
     customW: 178, customH: 76,
-    enhance: "auto", colourStrength: "normal", straighten: true, scale: 1,
+    enhance: "auto", colourStrength: "normal", levels: {}, straighten: true, scale: 1,
     warped: "", warpedOriginal: "", aspect,
   };
 }
@@ -97,6 +106,11 @@ function applyColourMode(
   if (doc.enhance === "auto")
     autoColourRgba(rgba.data, rgba.width, rgba.height, doc.colourStrength);
   else enhanceRgba(rgba.data, doc.enhance);
+  // Photoshop Levels eyedropper points: manual refinement applied AFTER
+  // Auto Colour (sampled from the displayed preview, so what staff
+  // clicks is what gets corrected). With Auto Colour off ("Original")
+  // the eyedroppers act alone, exactly like Photoshop.
+  applyLevelsEyedropperRgba(rgba.data, doc.levels || {});
 }
 
 /** Warp/straighten one document; returns auto-colour result + the same
@@ -133,16 +147,29 @@ type Placement = { doc: DocItem; x: number; y: number; w: number; h: number };
 /** Flow-layout documents on A4 sheets (mm). Never distorts: each document
  *  keeps its detected aspect inside its preset box. */
 function layoutSheets(
-  docs: DocItem[], margin: number, gap: number, stacked: boolean
+  docs: DocItem[], margin: number, gap: number, stacked: boolean,
+  sheetDims: { w: number; h: number } = A4_PORTRAIT
 ): Placement[][] {
   const sheets: Placement[][] = [];
   let sheet: Placement[] = [];
   let cx = margin, cy = margin, rowH = 0;
-  const innerW = A4.w - margin * 2, innerH = A4.h - margin * 2;
+  const innerW = sheetDims.w - margin * 2, innerH = sheetDims.h - margin * 2;
   const newSheet = () => { if (sheet.length) sheets.push(sheet); sheet = []; cx = margin; cy = margin; rowH = 0; };
 
   for (const doc of docs) {
     const preset = presetOf(doc);
+    if (preset.spread) {
+      // Booklet spread: own row on the landscape sheet — Front spread
+      // top row, Back spread bottom row, centred, aspect preserved
+      // (never squash; row height limits width at correct ratio).
+      if (cx > margin) { cx = margin; cy += rowH + gap; rowH = 0; }
+      const boxH = Math.min((innerH - gap) / 2, preset.hMm * doc.scale * 1.6);
+      const fit = fitInsideBox(innerW, Math.max(boxH, 40), doc.aspect);
+      if (cy + fit.h > sheetDims.h - margin + 0.01 && sheet.length) newSheet();
+      sheet.push({ doc, x: margin + (innerW - fit.w) / 2, y: cy, w: fit.w, h: fit.h });
+      cy += fit.h + gap; cx = margin; rowH = 0;
+      continue;
+    }
     let boxW: number, boxH: number;
     if (preset.fullPage) {
       boxW = innerW; boxH = innerH;
@@ -153,8 +180,8 @@ function layoutSheets(
     const fit = fitInsideBox(boxW, boxH, doc.aspect);
     const w = fit.w, h = fit.h;
     if (stacked && sheet.length && cx > margin) { cx = margin; cy += rowH + gap; rowH = 0; }
-    if (cx + w > A4.w - margin + 0.01 && cx > margin) { cx = margin; cy += rowH + gap; rowH = 0; }
-    if (cy + h > A4.h - margin + 0.01 && sheet.length) newSheet();
+    if (cx + w > sheetDims.w - margin + 0.01 && cx > margin) { cx = margin; cy += rowH + gap; rowH = 0; }
+    if (cy + h > sheetDims.h - margin + 0.01 && sheet.length) newSheet();
     sheet.push({ doc, x: cx, y: cy, w, h });
     cx += w + gap;
     rowH = Math.max(rowH, h);
@@ -164,10 +191,13 @@ function layoutSheets(
   return sheets.length ? sheets : [[]];
 }
 
-async function renderSheetCanvas(placements: Placement[]): Promise<HTMLCanvasElement> {
+async function renderSheetCanvas(
+  placements: Placement[], orientation: SheetOrientation = "portrait"
+): Promise<HTMLCanvasElement> {
   const DPI = 300, mm = DPI / 25.4;
   const canvas = document.createElement("canvas");
-  canvas.width = 2480; canvas.height = 3508; // A4 @300dpi
+  if (orientation === "landscape") { canvas.width = 3508; canvas.height = 2480; }
+  else { canvas.width = 2480; canvas.height = 3508; } // A4 @300dpi
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
   ctx.fillStyle = "#ffffff";
@@ -193,6 +223,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
   const [margin, setMargin] = useState(10);
   const [gap, setGap] = useState(4);
   const [stacked, setStacked] = useState(false);
+  const [orientationMode, setOrientationMode] = useState<"auto" | SheetOrientation>("auto");
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
   const [dragOver, setDragOver] = useState(false);
@@ -202,9 +233,17 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
   const replaceTarget = useRef<string | null>(null);
 
   const selected = docs.find((d) => d.id === selectedId) || docs[0] || null;
+  // Landscape auto-switches for booklet-spread presets; staff can force
+  // Portrait/Landscape in Sheet layout (Auto = follow the documents).
+  const orientation: SheetOrientation =
+    orientationMode !== "auto"
+      ? orientationMode
+      : docs.some((d) => presetOf(d).spread) ? "landscape" : "portrait";
+  const sheetDims = orientation === "landscape" ? A4_LANDSCAPE : A4_PORTRAIT;
   const sheets = useMemo(
-    () => layoutSheets(docs, margin, gap, stacked),
-    [docs, margin, gap, stacked]
+    () => layoutSheets(docs, margin, gap, stacked, sheetDims),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [docs, margin, gap, stacked, orientation]
   );
 
   const patch = useCallback((id: string, p: Partial<DocItem>) => {
@@ -216,7 +255,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     let cancelled = false;
     (async () => {
       for (const doc of docs) {
-        const key = JSON.stringify([doc.corners, doc.enhance, doc.colourStrength, doc.straighten, doc.src.length]);
+        const key = JSON.stringify([doc.corners, doc.enhance, doc.colourStrength, doc.levels, doc.straighten, doc.src.length]);
         if ((doc as DocItem & { _key?: string })._key === key && doc.warped) continue;
         const { warped, original } = await warpDoc(doc);
         if (cancelled) return;
@@ -231,7 +270,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [docs.map((d) => [d.id, d.corners, d.enhance, d.colourStrength, d.straighten].join("|")).join(";")]);
+  }, [docs.map((d) => [d.id, d.corners, d.enhance, d.colourStrength, JSON.stringify(d.levels || {}), d.straighten].join("|")).join(";")]);
 
   const labelFor = (index: number) =>
     index === 0 ? "Front side (മുൻവശം)" : index === 1 ? "Back side (പിൻവശം)" : `Page ${index + 1}`;
@@ -262,7 +301,34 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
         }
       }
       if (newDocs.length) {
-        setDocs((prev) => [...prev, ...newDocs]);
+        // Booklet-spread auto logic: TWO landscape spread-ratio docs
+        // (front+back) = passport/ration booklet -> auto-apply spread
+        // preset + landscape sheet. One alone only gets a suggestion
+        // chip (it might be a plain A4 landscape page).
+        const combined = [...docs, ...newDocs];
+        const candidates = combined.filter(
+          (d) => d.detected && isSpreadAspect(d.aspect) && !d.presetTouched
+        );
+        if (candidates.length >= 2) {
+          const candIds = new Set(candidates.map((d) => d.id));
+          const onlySpreads = combined.length === candidates.length;
+          let candIdx = 0;
+          const applied = combined.map((d) => {
+            if (!candIds.has(d.id)) return d;
+            const label = onlySpreads
+              ? candIdx === 0
+                ? "Front spread (മുൻവശം — രണ്ടു പേജ്)"
+                : candIdx === 1
+                  ? "Back spread (പിൻവശം — രണ്ടു പേജ്)"
+                  : `Spread page ${candIdx + 1}`
+              : d.label;
+            candIdx++;
+            return { ...d, presetId: "passport-spread", spreadAuto: true, label };
+          });
+          setDocs(applied);
+        } else {
+          setDocs(combined);
+        }
         setSelectedId(newDocs[0].id);
       }
     } catch {
@@ -291,7 +357,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
         : await fileToDataUrl(file);
       const old = docs.find((d) => d.id === id);
       const fresh = await buildDoc(old?.label || "Document", src);
-      setDocs((prev) => prev.map((d) => (d.id === id ? { ...fresh, id, enhance: old?.enhance ?? fresh.enhance, colourStrength: old?.colourStrength ?? fresh.colourStrength } : d)));
+      setDocs((prev) => prev.map((d) => (d.id === id ? { ...fresh, id, enhance: old?.enhance ?? fresh.enhance, colourStrength: old?.colourStrength ?? fresh.colourStrength, levels: old?.levels ?? {} } : d)));
       setSelectedId(id);
     } catch {
       setMessage("ഈ file തുറക്കാൻ കഴിഞ്ഞില്ല.");
@@ -308,12 +374,12 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     ctx.rotate((dir * Math.PI) / 2);
     ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
     const fresh = await buildDoc(doc.label, canvas.toDataURL("image/jpeg", 0.92));
-    setDocs((prev) => prev.map((d) => (d.id === doc.id ? { ...fresh, id: doc.id, presetId: doc.presetId, enhance: doc.enhance, colourStrength: doc.colourStrength } : d)));
+    setDocs((prev) => prev.map((d) => (d.id === doc.id ? { ...fresh, id: doc.id, presetId: doc.presetId, enhance: doc.enhance, colourStrength: doc.colourStrength, levels: doc.levels } : d)));
   };
 
   const redetect = async (doc: DocItem) => {
     const fresh = await buildDoc(doc.label, doc.src);
-    setDocs((prev) => prev.map((d) => (d.id === doc.id ? { ...fresh, id: doc.id, enhance: doc.enhance, colourStrength: doc.colourStrength } : d)));
+    setDocs((prev) => prev.map((d) => (d.id === doc.id ? { ...fresh, id: doc.id, enhance: doc.enhance, colourStrength: doc.colourStrength, levels: doc.levels } : d)));
     if (!fresh.detected)
       setMessage("Document auto detect ചെയ്യാൻ കഴിഞ്ഞില്ല — corner-കൾ manual ആയി ശരിയാക്കൂ.");
   };
@@ -323,11 +389,11 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     setBusy("A4 PDF ഉണ്ടാക്കുന്നു…");
     try {
       const { jsPDF } = await import("jspdf");
-      const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+      const pdf = new jsPDF({ unit: "mm", format: "a4", orientation });
       for (let i = 0; i < sheets.length; i++) {
-        if (i > 0) pdf.addPage("a4", "portrait");
-        const canvas = await renderSheetCanvas(sheets[i]);
-        pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, A4.w, A4.h);
+        if (i > 0) pdf.addPage("a4", orientation);
+        const canvas = await renderSheetCanvas(sheets[i], orientation);
+        pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, sheetDims.w, sheetDims.h);
       }
       pdf.save("AKSHAYA-Document-Auto-Crop-A4.pdf");
       setMessage("A4 PDF download ആയി ✅");
@@ -339,11 +405,13 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     setBusy("JPG ഉണ്ടാക്കുന്നു…");
     try {
       for (let i = 0; i < sheets.length; i++) {
-        const canvas = await renderSheetCanvas(sheets[i]);
+        const canvas = await renderSheetCanvas(sheets[i], orientation);
         download(canvas.toDataURL("image/jpeg", 0.92),
           `AKSHAYA-Document-Sheet${i + 1}.jpg`);
       }
-      setMessage("JPG download ആയി ✅ (2480 × 3508, 300 DPI)");
+      setMessage(orientation === "landscape"
+        ? "JPG download ആയി ✅ (3508 × 2480, Landscape, 300 DPI)"
+        : "JPG download ആയി ✅ (2480 × 3508, 300 DPI)");
     } finally { setBusy(""); }
   };
 
@@ -353,7 +421,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     try {
       const imgs: string[] = [];
       for (const sheet of sheets) {
-        const canvas = await renderSheetCanvas(sheet);
+        const canvas = await renderSheetCanvas(sheet, orientation);
         imgs.push(canvas.toDataURL("image/jpeg", 0.92));
       }
       const iframe = document.createElement("iframe");
@@ -365,7 +433,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
       const doc = iframe.contentDocument;
       if (!doc) return;
       doc.open();
-      doc.write(`<html><head><style>@page{size:A4;margin:0}html,body{margin:0;padding:0}img{width:210mm;height:297mm;display:block;page-break-after:always}</style></head><body>${imgs.map((s) => `<img src="${s}">`).join("")}</body></html>`);
+      doc.write(`<html><head><style>@page{size:A4 ${orientation};margin:0}html,body{margin:0;padding:0}img{width:${sheetDims.w}mm;height:${sheetDims.h}mm;display:block;page-break-after:always}</style></head><body>${imgs.map((s) => `<img src="${s}">`).join("")}</body></html>`);
       doc.close();
       iframe.onload = () => {
         iframe.contentWindow?.focus();
@@ -478,11 +546,11 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                 {doc.detected && suggestion.presetId !== doc.presetId && (
                   <button
                     className="mt-2 flex w-full items-center gap-2 rounded-xl bg-fuchsia-50 px-3 py-2 text-left text-xs font-bold text-fuchsia-800 ring-1 ring-fuchsia-200 transition hover:bg-fuchsia-100"
-                    onClick={(e) => { e.stopPropagation(); patch(doc.id, { presetId: suggestion.presetId }); }}>
+                    onClick={(e) => { e.stopPropagation(); patch(doc.id, { presetId: suggestion.presetId, presetTouched: true }); }}>
                     <Sparkles size={15} /> {suggestion.labelMl} — tap ചെയ്ത് apply ചെയ്യൂ
                   </button>
                 )}
-                {doc.detected && suggestion.presetId === doc.presetId && (
+                {doc.detected && suggestion.presetId === doc.presetId && !doc.spreadAuto && (
                   <p className="mt-2 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200">
                     <Sparkles size={15} /> {suggestion.labelMl} — auto apply ചെയ്തു ✓
                   </p>
@@ -500,6 +568,24 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                   </p>
                 )}
 
+                {doc.spreadAuto && (
+                  <p className="mt-2 flex items-center gap-2 rounded-xl bg-teal-50 px-3 py-2 text-xs font-bold text-teal-900 ring-1 ring-teal-200">
+                    📖 Passport/Ration booklet spread പോലെ തോന്നുന്നു — Landscape sheet
+                    auto set ചെയ്തു ✓ (Front മുകളിൽ, Back താഴെ)
+                  </p>
+                )}
+                {hasLevelsPoints(doc.levels) && (
+                  <p className="mt-2 flex items-center gap-2 rounded-xl bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-900 ring-1 ring-indigo-200">
+                    💧 Levels eyedropper apply ചെയ്തു
+                    ({[
+                      doc.levels.black && "കറുപ്പ് point",
+                      doc.levels.gray && "ചാര point",
+                      doc.levels.white && "വെള്ള point",
+                    ].filter(Boolean).join(" + ")})
+                    — Adjust-ൽ മാറ്റാം/reset ചെയ്യാം
+                  </p>
+                )}
+
                 {doc.detected && doc.confidence < 0.75 && (
                   <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
                     Result automatic ആയി ready ആണ്. Shadow/കൈ കാരണം crop ശരിയായില്ലെങ്കിൽ താഴെ Adjust-ൽ corner ശരിയാക്കാം.
@@ -511,7 +597,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                     <label className="block text-xs font-bold text-slate-600">
                       Document size / type
                       <select value={doc.presetId}
-                        onChange={(e) => patch(doc.id, { presetId: e.target.value })}
+                        onChange={(e) => patch(doc.id, { presetId: e.target.value, presetTouched: true, spreadAuto: false })}
                         className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm font-semibold">
                         {PRESETS.map((p) => (
                           <option key={p.id} value={p.id}>
@@ -581,6 +667,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                         Straighten (നേരെയാക്കൂ)
                       </label>
                     </div>
+                    <LevelsEyedropper doc={doc} patch={patch} />
                     <label className="block text-xs font-bold text-slate-600">
                       Size scale: {Math.round(doc.scale * 100)}%
                       <input type="range" min={50} max={150} value={Math.round(doc.scale * 100)}
@@ -608,6 +695,26 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                   Stacked (ഒന്നിനു താഴെ)
                 </button>
               </div>
+              <p className="mt-3 text-xs font-bold text-slate-600">
+                Sheet orientation
+                {orientationMode === "auto" && (
+                  <span className="font-semibold text-teal-700">
+                    {" "}— Auto ({orientation === "landscape" ? "Landscape" : "Portrait"})
+                  </span>
+                )}
+              </p>
+              <div className="mt-1 grid grid-cols-3 gap-2">
+                {([
+                  ["auto", "Auto"],
+                  ["portrait", "Portrait ↕"],
+                  ["landscape", "Landscape ↔"],
+                ] as const).map(([mode, label]) => (
+                  <button key={mode} onClick={() => setOrientationMode(mode)}
+                    className={`rounded-lg px-2 py-2 text-xs font-bold ring-1 transition ${orientationMode === mode ? "bg-teal-600 text-white ring-teal-600" : "bg-white ring-slate-300 hover:bg-teal-50"}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
               <label className="mt-3 block text-xs font-bold text-slate-600">
                 Sheet margin: {margin} mm
                 <input type="range" min={0} max={25} value={margin}
@@ -630,7 +737,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
         <section className="flex min-h-0 flex-col lg:overflow-y-auto">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <p className="mr-auto text-sm font-extrabold text-slate-700">
-              A4 Sheet preview {docs.length ? `· ${sheets.length} sheet` : ""}
+              A4 Sheet preview {docs.length ? `· ${sheets.length} sheet · ${orientation === "landscape" ? "Landscape ↔" : "Portrait ↕"}` : ""}
             </p>
             <button disabled={!docs.length || !!busy} onClick={() => void exportPdf()}
               className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-2.5 text-sm font-extrabold text-white shadow transition hover:opacity-90 disabled:opacity-40">
@@ -662,21 +769,21 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
           ) : (
             <div className="flex flex-wrap items-start justify-center gap-4 pb-4">
               {sheets.map((sheet, si) => (
-                <figure key={si} className="w-full max-w-[520px]">
+                <figure key={si} className={`w-full ${orientation === "landscape" ? "max-w-[760px]" : "max-w-[520px]"}`}>
                   <div className="relative w-full overflow-hidden rounded-md bg-white shadow-xl ring-1 ring-slate-300"
-                    style={{ aspectRatio: "210 / 297" }}>
+                    style={{ aspectRatio: `${sheetDims.w} / ${sheetDims.h}` }}>
                     {sheet.filter((p) => p.doc.warped).map((p) => (
                       <img key={p.doc.id} src={p.doc.warped} alt={p.doc.label}
                         className="absolute cursor-pointer outline outline-1 outline-violet-200 transition hover:outline-violet-500"
                         style={{
-                          left: `${(p.x / A4.w) * 100}%`, top: `${(p.y / A4.h) * 100}%`,
-                          width: `${(p.w / A4.w) * 100}%`, height: `${(p.h / A4.h) * 100}%`,
+                          left: `${(p.x / sheetDims.w) * 100}%`, top: `${(p.y / sheetDims.h) * 100}%`,
+                          width: `${(p.w / sheetDims.w) * 100}%`, height: `${(p.h / sheetDims.h) * 100}%`,
                         }}
                         onClick={() => setSelectedId(p.doc.id)} />
                     ))}
                   </div>
                   <figcaption className="mt-1.5 text-center text-xs font-semibold text-slate-500">
-                    Sheet {si + 1} of {sheets.length} · A4
+                    Sheet {si + 1} of {sheets.length} · A4 {orientation === "landscape" ? "Landscape" : "Portrait"}
                   </figcaption>
                 </figure>
               ))}
@@ -695,6 +802,186 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
           }}
           onRedetect={() => void redetect(adjustDoc)}
         />
+      )}
+    </div>
+  );
+}
+
+type DropperKind = "black" | "gray" | "white";
+
+const DROPPERS: {
+  kind: DropperKind; labelMl: string; hintMl: string; dot: string;
+}[] = [
+  { kind: "black", labelMl: "കറുപ്പ് point", hintMl: "ഏറ്റവും ഇരുണ്ട സ്ഥലം (text) click ചെയ്യൂ → ശുദ്ധ കറുപ്പ് ആകും", dot: "#111827" },
+  { kind: "gray", labelMl: "ചാര point", hintMl: "ചാര നിറം ആകേണ്ട സ്ഥലം click ചെയ്യൂ → colour cast മാറും", dot: "#9ca3af" },
+  { kind: "white", labelMl: "വെള്ള point", hintMl: "വെള്ള ആകേണ്ട സ്ഥലം (paper) click ചെയ്യൂ → വെള്ള ആയി colour clear ആകും", dot: "#ffffff" },
+];
+
+const rgbCss = (c: Rgb) =>
+  `rgb(${Math.round(c.r)},${Math.round(c.g)},${Math.round(c.b)})`;
+const rgbText = (c: Rgb) =>
+  `${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)}`;
+
+/** Photoshop Levels eyedroppers (Ctrl+L droppers) as manual refinement.
+ *  Fully-automatic flow is untouched: Auto Colour already ran; staff
+ *  only come here when they want the Photoshop white-point trick.
+ *  Points are sampled from the displayed preview, converted back to
+ *  pre-eyedropper space, and stored per document. */
+function LevelsEyedropper({ doc, patch }: {
+  doc: DocItem;
+  patch: (id: string, p: Partial<DocItem>) => void;
+}) {
+  const [armed, setArmed] = useState<DropperKind | null>(null);
+  const [hover, setHover] = useState<Rgb | null>(null);
+  const pixelsRef = useRef<{ src: string; data: Uint8ClampedArray; w: number; h: number } | null>(null);
+  const loadingRef = useRef<Promise<void> | null>(null);
+  const levels = doc.levels || {};
+
+  const ensurePixels = useCallback(async () => {
+    if (pixelsRef.current?.src === doc.warped) return;
+    if (loadingRef.current) return loadingRef.current;
+    loadingRef.current = (async () => {
+      const img = await loadImageEl(doc.warped);
+      const canvas = imageToCanvas(img, 1600);
+      const rgba = canvasToRgba(canvas);
+      pixelsRef.current = { src: doc.warped, data: rgba.data, w: rgba.width, h: rgba.height };
+    })();
+    try { await loadingRef.current; } finally { loadingRef.current = null; }
+  }, [doc.warped]);
+
+  const sampleAt = async (e: React.PointerEvent<HTMLImageElement>): Promise<Rgb | null> => {
+    // Capture geometry synchronously: currentTarget is null after await.
+    const rect = e.currentTarget.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width;
+    const ny = (e.clientY - rect.top) / rect.height;
+    await ensurePixels();
+    const px = pixelsRef.current;
+    if (!px) return null;
+    if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return null;
+    // 11x11 average, like Photoshop's sample size (noise-proof).
+    return sampleAverageRgba(px.data, px.w, px.h, nx * px.w, ny * px.h, 5);
+  };
+
+  const pick = async (e: React.PointerEvent<HTMLImageElement>) => {
+    if (!armed) return;
+    const sampled = await sampleAt(e);
+    if (!sampled) return;
+    // Preview already includes current points; store in pre-point space.
+    const stored = invertLevelsRgb(levels, sampled);
+    patch(doc.id, {
+      levels: { ...levels, [armed]: stored },
+      // Eyedropper on top of Xerox B/W is meaningless; go back to colour.
+      ...(doc.enhance === "xerox" ? { enhance: "auto" as EnhanceMode } : {}),
+    });
+    setArmed(null);
+    setHover(null);
+  };
+
+  const armedInfo = DROPPERS.find((d) => d.kind === armed);
+  const hoverResult = armed && hover
+    ? levelsMapRgb(
+        { ...levels, [armed]: invertLevelsRgb(levels, hover) },
+        invertLevelsRgb(levels, hover)
+      )
+    : null;
+
+  return (
+    <div className="rounded-xl bg-indigo-50/70 p-2.5 ring-1 ring-indigo-200">
+      <p className="flex items-center gap-1.5 text-xs font-extrabold text-indigo-900">
+        <Pipette size={15} /> Levels Eyedropper
+        <span className="font-semibold text-indigo-600">(Photoshop Ctrl+L droppers പോലെ)</span>
+      </p>
+      <p className="mt-1 text-[11px] font-medium leading-snug text-slate-600">
+        Auto Colour-ന് പുറമെ ഒരു manual refinement ആണ് ഇത് — സാധാരണ വേണ്ട.
+        Colour-ൽ ‘Original’ തിരഞ്ഞെടുത്താൽ Photoshop-ലെ പോലെ തന്നെ work ചെയ്യും.
+      </p>
+
+      {/* Irfan's Photoshop habit: the third (white) dropper. */}
+      <button
+        onClick={() => { setArmed(armed === "white" ? null : "white"); void ensurePixels(); }}
+        className={`mt-2 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-extrabold shadow-sm ring-1 transition ${
+          armed === "white"
+            ? "bg-indigo-600 text-white ring-indigo-600"
+            : "bg-white text-indigo-900 ring-indigo-300 hover:bg-indigo-100"
+        }`}>
+        <span className="inline-block h-4 w-4 rounded-full border-2 border-slate-400 bg-white" />
+        വെള്ള point — paper-ൽ click ചെയ്യൂ
+        <span className="text-[11px] font-bold opacity-75">(Photoshop 3-ാമത്തെ dropper)</span>
+      </button>
+
+      <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+        {DROPPERS.map((d) => (
+          <button key={d.kind}
+            onClick={() => { setArmed(armed === d.kind ? null : d.kind); void ensurePixels(); }}
+            className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-extrabold ring-1 transition ${
+              armed === d.kind
+                ? "bg-indigo-600 text-white ring-indigo-600"
+                : "bg-white text-slate-700 ring-slate-300 hover:bg-indigo-100"
+            }`}>
+            <span className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-slate-400"
+              style={{ background: d.dot }} />
+            {d.labelMl}
+            {levels[d.kind] ? " ✓" : ""}
+          </button>
+        ))}
+      </div>
+
+      {armedInfo && (
+        <p className="mt-2 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white">
+          💧 {armedInfo.labelMl}: {armedInfo.hintMl}
+          <span className="block font-medium text-indigo-100">
+            താഴത്തെ document preview-യിൽ click ചെയ്യൂ. Cancel ചെയ്യാൻ button വീണ്ടും അമർത്തൂ.
+          </span>
+        </p>
+      )}
+
+      {doc.warped && (
+        <img src={doc.warped} alt={`${doc.label} — eyedropper preview`}
+          draggable={false}
+          className={`mt-2 w-full rounded-lg border bg-white object-contain ${
+            armed ? "cursor-crosshair outline outline-2 outline-indigo-500" : ""
+          }`}
+          onPointerMove={(e) => { if (armed) void sampleAt(e).then(setHover); }}
+          onPointerLeave={() => setHover(null)}
+          onClick={(e) => void pick(e as unknown as React.PointerEvent<HTMLImageElement>)} />
+      )}
+
+      {armed && hover && hoverResult && (
+        <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700">
+          <span className="inline-block h-5 w-8 rounded border border-slate-300"
+            style={{ background: rgbCss(hover) }} />
+          ഇപ്പോൾ: RGB {rgbText(hover)}
+          <span aria-hidden>→</span>
+          <span className="inline-block h-5 w-8 rounded border border-slate-300"
+            style={{ background: rgbCss(hoverResult) }} />
+          click ചെയ്താൽ: RGB {rgbText(hoverResult)}
+        </p>
+      )}
+
+      {hasLevelsPoints(levels) && (
+        <div className="mt-2 space-y-1">
+          {DROPPERS.filter((d) => levels[d.kind]).map((d) => {
+            const c = levels[d.kind] as Rgb;
+            const mapped = levelsMapRgb(levels, c);
+            return (
+              <p key={d.kind} className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700">
+                <span className="inline-block h-4 w-6 rounded border border-slate-300"
+                  style={{ background: rgbCss(c) }} />
+                {d.labelMl}: RGB {rgbText(c)} → {rgbText(mapped)}
+                <button aria-label={`${d.labelMl} remove`}
+                  className="rounded px-1 text-red-600 hover:bg-red-50"
+                  onClick={() => patch(doc.id, { levels: { ...levels, [d.kind]: null } })}>
+                  <X size={14} />
+                </button>
+              </p>
+            );
+          })}
+          <button
+            onClick={() => { patch(doc.id, { levels: {} }); setArmed(null); }}
+            className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-extrabold text-red-700 ring-1 ring-red-200 transition hover:bg-red-50">
+            <RotateCcw size={14} /> Eyedropper reset (Auto Colour മാത്രം)
+          </button>
+        </div>
       )}
     </div>
   );

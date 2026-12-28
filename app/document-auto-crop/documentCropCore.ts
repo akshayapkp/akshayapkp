@@ -13,12 +13,19 @@ export type Preset = {
   wMm: number;
   hMm: number;
   fullPage?: boolean;
+  /** Booklet spread (two facing pages scanned as one landscape image):
+   *  printed as rows on a LANDSCAPE A4 sheet, aspect preserved. */
+  spread?: boolean;
 };
 
 export const PRESETS: Preset[] = [
   { id: "id", labelMl: "ID കാർഡ് (Aadhaar/PAN/Voter/DL)", labelEn: "ID Card", wMm: 85.6, hMm: 54 },
   { id: "ration", labelMl: "റേഷൻ കാർഡ് (ഏകദേശം)", labelEn: "Ration Card", wMm: 178, hMm: 76 },
-  { id: "passport-page", labelMl: "പാസ്‌പോർട്ട് പേജ്", labelEn: "Passport Page", wMm: 125, hMm: 88 },
+  // Indian passport single page is 88x125mm PORTRAIT; an open spread
+  // (photo page + facing page) is ~176x125mm LANDSCAPE, ratio ~1.41.
+  { id: "passport-page", labelMl: "പാസ്‌പോർട്ട് ഒറ്റ പേജ്", labelEn: "Passport Single Page", wMm: 88, hMm: 125 },
+  { id: "passport-spread", labelMl: "പാസ്‌പോർട്ട് Front/Back Spread (രണ്ടു പേജ് ഒരുമിച്ച്, Landscape)", labelEn: "Passport Spread", wMm: 176, hMm: 125, spread: true },
+  { id: "ration-booklet-spread", labelMl: "റേഷൻ കാർഡ് Booklet Spread (ആദ്യ+രണ്ടാം പേജ്, ഏകദേശം, Landscape)", labelEn: "Ration Booklet Spread", wMm: 210, hMm: 148, spread: true },
   { id: "cheque", labelMl: "ചെക്ക്", labelEn: "Cheque", wMm: 203, hMm: 92 },
   { id: "a4", labelMl: "A4 മുഴുവൻ പേജ്", labelEn: "A4 Full Page", wMm: 210, hMm: 297, fullPage: true },
   { id: "a5", labelMl: "A5 പേജ്", labelEn: "A5", wMm: 148, hMm: 210 },
@@ -218,14 +225,20 @@ export function detectDocumentCorners(
 
 /** Suggest a preset from detected aspect ratio. Never forces: UI shows a
  *  chip staff can accept or override. */
+/** Landscape booklet-spread ratio: passport spread 176/125=1.41,
+ *  ration booklet spread ~1.42. NOTE ambiguity: A4 landscape is also
+ *  1.414 — context resolves it (two front/back spreads = booklet,
+ *  single landscape page = suggestion chip only, staff can override). */
+export const isSpreadAspect = (aspect: number) => aspect >= 1.34 && aspect <= 1.47;
+
 export function suggestPreset(aspect: number): { presetId: string; labelMl: string } {
   const near = (target: number, tol: number) => Math.abs(aspect - target) / target <= tol;
-  if (near(85.6 / 54, 0.09))
+  if (isSpreadAspect(aspect))
+    return { presetId: "passport-spread", labelMl: "ഇത് Passport/Ration booklet spread (രണ്ടു പേജ് ഒരുമിച്ച്) പോലെ തോന്നുന്നു" };
+  if (near(85.6 / 54, 0.06))
     return { presetId: "id", labelMl: "ഇത് ID കാർഡ് (Aadhaar/PAN/Voter/DL) പോലെ തോന്നുന്നു" };
   if (aspect >= 2.05 && aspect <= 2.65)
     return { presetId: "ration", labelMl: "ഇത് റേഷൻ കാർഡ് / വീതിയുള്ള document പോലെ തോന്നുന്നു" };
-  if (near(125 / 88, 0.08))
-    return { presetId: "passport-page", labelMl: "ഇത് പാസ്‌പോർട്ട് പേജ് പോലെ തോന്നുന്നു" };
   if (near(210 / 297, 0.09) || near(297 / 210, 0.09))
     return { presetId: "a4", labelMl: "ഇത് A4 മുഴുവൻ പേജ് പോലെ തോന്നുന്നു" };
   if (aspect < 0.9)
@@ -523,4 +536,161 @@ export function enhanceRgba(
     }
     data[i] = r; data[i + 1] = g; data[i + 2] = b;
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Photoshop Levels eyedroppers (Ctrl+L -> three droppers on the     */
+/* right). Manual refinement inside Adjust; the fully-automatic flow  */
+/* never needs them.                                                  */
+/*   1st dropper = Black Point: click the darkest area (e.g. text)    */
+/*     -> that colour becomes pure black (0,0,0), everything darker   */
+/*     clips, contrast stretches.                                     */
+/*   2nd dropper = Gray Point: click an area that should be neutral   */
+/*     grey -> its colour cast is neutralised (R=G=B) at the same     */
+/*     brightness, midtones shift per channel (gamma).                */
+/*   3rd dropper = White Point: click an area that should be white    */
+/*     (e.g. paper) -> that colour becomes (255,255,255): each        */
+/*     channel is scaled by 255/sample, so a yellow cast (low blue)   */
+/*     gets a big blue gain and the cast disappears while the whole   */
+/*     image brightens. Pixels brighter than the sample clip.         */
+/* Points compose: black+white per-channel stretch first, then gray   */
+/* neutralisation. Recomputed from the pre-eyedropper image each      */
+/* time, so re-clicking / resetting is exact. A soft knee near white  */
+/* and a gain cap keep a mis-click on a dark area from blowing the    */
+/* whole document out (Photoshop clips harder).                       */
+/* ------------------------------------------------------------------ */
+
+export type Rgb = { r: number; g: number; b: number };
+export type LevelsPoints = {
+  black?: Rgb | null;
+  gray?: Rgb | null;
+  white?: Rgb | null;
+};
+
+export const hasLevelsPoints = (p?: LevelsPoints | null): boolean =>
+  !!(p && (p.black || p.gray || p.white));
+
+/** Average RGB over a (2*radius+1)^2 patch — Photoshop's sample size.
+ *  Averaging avoids one noisy/JPEG-artifact pixel skewing the point. */
+export function sampleAverageRgba(
+  data: Uint8ClampedArray, W: number, H: number,
+  cx: number, cy: number, radius = 5
+): Rgb {
+  let n = 0, sr = 0, sg = 0, sb = 0;
+  const x0 = Math.max(0, Math.round(cx) - radius);
+  const x1 = Math.min(W - 1, Math.round(cx) + radius);
+  const y0 = Math.max(0, Math.round(cy) - radius);
+  const y1 = Math.min(H - 1, Math.round(cy) + radius);
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++) {
+      const i = (y * W + x) * 4;
+      if (data[i + 3] < 200) continue;
+      sr += data[i]; sg += data[i + 1]; sb += data[i + 2]; n++;
+    }
+  if (!n) return { r: 255, g: 255, b: 255 };
+  return { r: sr / n, g: sg / n, b: sb / n };
+}
+
+const LEVELS_MAX_GAIN = 3.5; // white-point gain cap (mis-click guard)
+
+/** Per-channel LUTs for the given points. Exported for tests/UI preview
+ *  of what a sampled colour will become. */
+export function levelsLuts(points: LevelsPoints): {
+  r: Uint8ClampedArray; g: Uint8ClampedArray; b: Uint8ClampedArray;
+} {
+  const chans = ["r", "g", "b"] as const;
+  // Effective black/white per channel, sanity-clamped so black < white
+  // with a usable range even if staff clicks odd spots.
+  const black: Rgb = { r: 0, g: 0, b: 0 };
+  const white: Rgb = { r: 255, g: 255, b: 255 };
+  for (const ch of chans) {
+    if (points.black) black[ch] = clampN(points.black[ch], 0, 160);
+    if (points.white) {
+      // Gain cap: effective white no lower than 255/MAX_GAIN.
+      white[ch] = clampN(points.white[ch], 255 / LEVELS_MAX_GAIN, 255);
+    }
+    if (white[ch] - black[ch] < 60) {
+      // Degenerate pair: keep the clicked white, pull black down.
+      black[ch] = Math.max(0, white[ch] - 60);
+    }
+  }
+  const stretch = (ch: "r" | "g" | "b", v: number) =>
+    clampN((v - black[ch]) / (white[ch] - black[ch]), 0, 1);
+
+  // Gray point: after the stretch, neutralise via per-channel gamma so
+  // the sampled grey lands on R=G=B at its own luminance.
+  const gamma: Rgb = { r: 1, g: 1, b: 1 };
+  if (points.gray) {
+    const gs = {
+      r: stretch("r", points.gray.r),
+      g: stretch("g", points.gray.g),
+      b: stretch("b", points.gray.b),
+    };
+    const target = clampN(lumOf(gs.r, gs.g, gs.b), 0.04, 0.96);
+    for (const ch of chans) {
+      const v = clampN(gs[ch], 0.02, 0.98);
+      // v^gamma = target  =>  gamma = ln(target)/ln(v)
+      gamma[ch] = clampN(Math.log(target) / Math.log(v), 0.45, 2.2);
+    }
+  }
+
+  const make = (ch: "r" | "g" | "b") => {
+    const lut = new Uint8ClampedArray(256);
+    for (let v = 0; v < 256; v++) {
+      let t = stretch(ch, v);
+      if (gamma[ch] !== 1) t = Math.pow(t, gamma[ch]);
+      // Soft knee: last 4% rolls off instead of hard-clipping, so
+      // photo highlights / stamp detail survive a white-point click.
+      if (t > 0.96) t = 0.96 + (t - 0.96) * 0.72;
+      lut[v] = clampN(t * 255, 0, 255);
+    }
+    return lut;
+  };
+  return { r: make("r"), g: make("g"), b: make("b") };
+}
+
+/** What a colour becomes under these points (for UI "RGB -> RGB"). */
+export function levelsMapRgb(points: LevelsPoints, c: Rgb): Rgb {
+  const luts = levelsLuts(points);
+  return {
+    r: luts.r[Math.round(clampN(c.r, 0, 255))],
+    g: luts.g[Math.round(clampN(c.g, 0, 255))],
+    b: luts.b[Math.round(clampN(c.b, 0, 255))],
+  };
+}
+
+/** Apply Levels eyedropper points to RGBA in place. */
+export function applyLevelsEyedropperRgba(
+  data: Uint8ClampedArray, points: LevelsPoints
+): void {
+  if (!hasLevelsPoints(points)) return;
+  const luts = levelsLuts(points);
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 200) continue;
+    data[i] = luts.r[data[i]];
+    data[i + 1] = luts.g[data[i + 1]];
+    data[i + 2] = luts.b[data[i + 2]];
+  }
+}
+
+/** Inverse of levelsMapRgb (per-channel LUT search). The pick preview
+ *  shows the already-corrected image; a colour sampled from it must be
+ *  converted back to pre-eyedropper space before storing, otherwise
+ *  picking a second point would double-apply the first. */
+export function invertLevelsRgb(points: LevelsPoints, c: Rgb): Rgb {
+  if (!hasLevelsPoints(points)) return { ...c };
+  const luts = levelsLuts(points);
+  const inv = (lut: Uint8ClampedArray, target: number) => {
+    let best = 0, bestErr = Infinity;
+    for (let v = 0; v < 256; v++) {
+      const err = Math.abs(lut[v] - target);
+      if (err < bestErr) { bestErr = err; best = v; }
+    }
+    return best;
+  };
+  return {
+    r: inv(luts.r, clampN(c.r, 0, 255)),
+    g: inv(luts.g, clampN(c.g, 0, 255)),
+    b: inv(luts.b, clampN(c.b, 0, 255)),
+  };
 }
