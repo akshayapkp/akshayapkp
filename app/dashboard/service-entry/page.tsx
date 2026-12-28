@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { useRouter, useSearchParams } from 'next/navigation';
 import QuickReceiptScan from "./components/QuickReceiptScan";
 import { supabase } from '@/lib/supabase';
+import { allocateShares, applyWalletEffects, adjustCustomerTotals, billStateFromEntries, round2, walletEffectsForBill } from '@/app/dashboard/lib/billingLedger';
 import { 
   User, Phone, Search, Plus, Trash2, 
   ReceiptText, CreditCard, Calculator, Printer, Share2, QrCode, Lock, ShieldCheck, X, Palette
@@ -75,6 +76,7 @@ const SHARED_STORAGE_KEYS = [
   "smart_akshaya_bills",
   "performanceRecords",
   "billedServicesData",
+  "deletedBillIds",
 ] as const;
 
 type SharedStorageKey = (typeof SHARED_STORAGE_KEYS)[number];
@@ -283,6 +285,16 @@ const syncCentralStorage = async (): Promise<SharedStorage> => {
     );
   }
 
+  // Deleted bills must never resurrect from a stale central/local snapshot.
+  const deletedIds = new Set((merged.deletedBillIds || []).map(String));
+  if (deletedIds.size) {
+    for (const key of SHARED_STORAGE_KEYS) {
+      if (key === "deletedBillIds" || !Array.isArray(merged[key])) continue;
+      merged[key] = (merged[key] as any[]).filter(
+        (item: any) => !deletedIds.has(String(item?.billId || item?.billID || item?.invoiceId || item?.billNumber || item?.id || "")),
+      );
+    }
+  }
   writeLocalSharedStore(merged);
 
   // Initialize/update the central row only after a successful read. This
@@ -315,8 +327,49 @@ const pushCurrentLocalStorageToCentral = async () => {
     );
   }
 
+  const deletedIds = new Set((merged.deletedBillIds || []).map(String));
+  if (deletedIds.size) {
+    for (const key of SHARED_STORAGE_KEYS) {
+      if (key === "deletedBillIds" || !Array.isArray(merged[key])) continue;
+      merged[key] = (merged[key] as any[]).filter(
+        (item: any) => !deletedIds.has(String(item?.billId || item?.billID || item?.invoiceId || item?.billNumber || item?.id || "")),
+      );
+    }
+  }
   writeLocalSharedStore(merged);
   await saveCentralSharedStore(merged);
+};
+
+
+// Staff may edit a billed entry only within 5 minutes of its creation;
+// after that only Admin can modify it (same rule as Billed Services).
+// Enforced here too so a direct ?edit= URL or a form left open past the
+// window cannot bypass the Billed Services guard.
+const EDIT_WINDOW_MS = 5 * 60 * 1000;
+const parseEntryTimestamp = (value: unknown): number => {
+  const raw = String(value ?? '').trim();
+  if (!raw) return NaN;
+  const m = raw.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?$/i);
+  if (m) {
+    let hour = Number(m[4]);
+    const mer = (m[7] || '').toLowerCase();
+    if (mer === 'pm' && hour < 12) hour += 12;
+    if (mer === 'am' && hour === 12) hour = 0;
+    return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), hour, Number(m[5]), Number(m[6] || 0)).getTime();
+  }
+  return new Date(raw).getTime();
+};
+const editWindowExpiredForCurrentUser = (createdAt: unknown, dateTime: unknown): boolean => {
+  try {
+    const user = JSON.parse(localStorage.getItem('loggedInUser') || '{}');
+    const role = String(user?.role || '').trim().toLowerCase();
+    const name = String(user?.username || '').trim().toLowerCase();
+    if (role.includes('admin') || name === 'admin' || name === 'admin user') return false;
+  } catch {}
+  const created = parseEntryTimestamp(createdAt);
+  const stamp = Number.isFinite(created) ? created : parseEntryTimestamp(dateTime);
+  if (!Number.isFinite(stamp)) return true; // unknown age: staff cannot edit
+  return Date.now() - stamp > EDIT_WINDOW_MS;
 };
 
 function ServiceEntryForm() {
@@ -327,7 +380,7 @@ function ServiceEntryForm() {
   const editDataRef = useRef<any>(null);
 
   // Theme State
-  const [currentTheme, setCurrentTheme] = useState<string>('slate');
+  const [currentTheme, setCurrentTheme] = useState<string>('royal');
 
   const [staffList, setStaffList] = useState<StaffUser[]>(DEFAULT_STAFF_MEMBERS);
   const [currentStaff, setCurrentStaff] = useState<string>('Admin User');
@@ -374,6 +427,8 @@ function ServiceEntryForm() {
   const qrBoxRef = useRef<HTMLDivElement>(null);
   const paymentQrBoxRef = useRef<HTMLDivElement>(null);
   const [billCompleted, setBillCompleted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [customerPaidInput, setCustomerPaidInput] = useState<string>('');
   const [centralStorageReady, setCentralStorageReady] = useState(false);
 
@@ -631,6 +686,13 @@ function ServiceEntryForm() {
         }
 
         if (!editData || sourceItems.length === 0) return;
+
+        if (editWindowExpiredForCurrentUser(editData.createdAt, editData.dateTime)) {
+          alert('The 5-minute edit time limit has expired. Only Admin can edit this entry now.');
+          localStorage.removeItem('serviceEntryEditData');
+          router.push('/dashboard/billed-services');
+          return;
+        }
 
         editDataRef.current = editData;
         setCustomerName(String(editData.customerName || editData.name || ''));
@@ -1167,97 +1229,8 @@ function ServiceEntryForm() {
     }
   };
 
-  const processWalletUpdates = () => {
-    const savedWallets = localStorage.getItem('managedWallets');
-    if (!savedWallets) return;
-
-    let walletsList = JSON.parse(savedWallets);
-    let transactionsList = JSON.parse(localStorage.getItem('walletTransactions') || '[]');
-    const timestamp = new Date().toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true });
-
-    items.forEach(item => {
-      if (item.wallet && item.wallet !== 'Select Wallet') {
-        const deductionAmt = Number(item.walletChg) * Number(item.qty);
-        if (deductionAmt > 0) {
-          const wIndex = walletsList.findIndex((w: any) => w.name.toLowerCase() === item.wallet.toLowerCase());
-          if (wIndex !== -1) {
-            walletsList[wIndex].currentBalance = Number((walletsList[wIndex].currentBalance - deductionAmt).toFixed(2));
-            walletsList[wIndex].lastUpdated = timestamp;
-
-            transactionsList.unshift({
-              id: "TX-" + Date.now() + Math.random(),
-              walletId: walletsList[wIndex].id,
-              walletName: walletsList[wIndex].name,
-              type: "OUT",
-              amount: deductionAmt,
-              balanceAfter: walletsList[wIndex].currentBalance,
-              description: `Service Charge Deduction: ${item.name}`,
-              date: timestamp,
-              staffName: currentStaff,
-              wallet: walletsList[wIndex].name
-            });
-          }
-        }
-      }
-    });
-
-    const gpayAmt = Number(gpay);
-    const cashAmt = Number(cash);
-
-    if (gpayAmt > 0) {
-      let bankWallet = walletsList.find((w: any) => w.name.toLowerCase().includes('bank') || w.name.toLowerCase().includes('upi') || w.name.toLowerCase().includes('gpay'));
-      if (!bankWallet && walletsList.length > 0) bankWallet = walletsList[0];
-
-      if (bankWallet) {
-        const wIndex = walletsList.findIndex((w: any) => w.id === bankWallet.id);
-        walletsList[wIndex].currentBalance = Number((walletsList[wIndex].currentBalance + gpayAmt).toFixed(2));
-        walletsList[wIndex].lastUpdated = timestamp;
-
-        transactionsList.unshift({
-          id: "TX-" + Date.now() + "-gpay",
-          walletId: bankWallet.id,
-          walletName: bankWallet.name,
-          type: "IN",
-          amount: gpayAmt,
-          balanceAfter: walletsList[wIndex].currentBalance,
-          description: `Customer UPI/GPay Payment (${customerName || 'Walk-in'})`,
-          date: timestamp,
-          staffName: currentStaff,
-          wallet: bankWallet.name
-        });
-      }
-    }
-
-    if (cashAmt > 0) {
-      let cashWallet = walletsList.find((w: any) => w.name.toLowerCase().includes('cash'));
-      if (!cashWallet && walletsList.length > 0) cashWallet = walletsList[0];
-
-      if (cashWallet) {
-        const wIndex = walletsList.findIndex((w: any) => w.id === cashWallet.id);
-        walletsList[wIndex].currentBalance = Number((walletsList[wIndex].currentBalance + cashAmt).toFixed(2));
-        walletsList[wIndex].lastUpdated = timestamp;
-
-        transactionsList.unshift({
-          id: "TX-" + Date.now() + "-cash",
-          walletId: cashWallet.id,
-          walletName: cashWallet.name,
-          type: "IN",
-          amount: cashAmt,
-          balanceAfter: walletsList[wIndex].currentBalance,
-          description: `Customer Cash Payment (${customerName || 'Walk-in'})`,
-          date: timestamp,
-          staffName: currentStaff,
-          wallet: cashWallet.name
-        });
-      }
-    }
-
-    localStorage.setItem('managedWallets', JSON.stringify(walletsList));
-    localStorage.setItem('walletTransactions', JSON.stringify(transactionsList));
-    loadWallets();
-  };
-
   const handleSaveBill = async () => {
+    if (submittingRef.current) return;
     if (hasCompletedItems) {
       alert("⚠️ 'Completed' സ്റ്റാറ്റസ് ഉള്ള ബില്ലുകൾ സേവ് ചെയ്യാൻ കഴിയില്ല. 'Complete Bill' ചെയ്യുക!");
       return;
@@ -1268,6 +1241,8 @@ function ServiceEntryForm() {
       return;
     }
 
+    submittingRef.current = true; setIsSubmitting(true);
+    try {
     registerNewServicesIfNeeded();
 
     // Save is only a draft. Do not create a billed-service transaction yet.
@@ -1325,10 +1300,24 @@ function ServiceEntryForm() {
 
     router.push('/dashboard/service-entry');
     setTimeout(() => serviceInputRef.current?.focus(), 150);
+    } finally { submittingRef.current = false; setIsSubmitting(false); }
   };
 
 
   const handleCompleteBill = async () => {
+    if (submittingRef.current) return; // double-click / F9 repeat guard
+    if (editId && editWindowExpiredForCurrentUser(editDataRef.current?.createdAt, editDataRef.current?.dateTime)) {
+      alert('The 5-minute edit time limit has expired. Only Admin can edit this entry now.');
+      return;
+    }
+    if (items.length === 0) { alert("⚠️ Add at least one service before completing the bill."); return; }
+    const invalidItem = items.find((item) =>
+      !item.name?.trim() || !(Number(item.qty) > 0) ||
+      Number(item.walletChg) < 0 || Number(item.srvChg) < 0 ||
+      !Number.isFinite(Number(item.walletChg)) || !Number.isFinite(Number(item.srvChg)) ||
+      (Number(item.walletChg) > 0 && (!item.wallet || item.wallet === 'Select Wallet')));
+    if (invalidItem) { alert("⚠️ Check service rows: quantity/amounts must be valid and a wallet is required when dept fee is above ₹0."); return; }
+    if (Number(cash) < 0 || Number(gpay) < 0 || Number(previousBalance) < 0) { alert("⚠️ Cash/GPay/previous balance cannot be negative."); return; }
     if (hasInProgressItems) {
       alert("⚠️ 'In Progress' സ്റ്റാറ്റസ് ഉള്ളതിനാൽ കംപ്ലീറ്റ് ചെയ്യാനാകില്ല. സേവ് (Save) ചെയ്യുക!");
       return;
@@ -1340,13 +1329,34 @@ function ServiceEntryForm() {
       return;
     }
 
+    submittingRef.current = true; setIsSubmitting(true);
+    try {
     registerNewServicesIfNeeded();
-    if (!editId) {
-      processWalletUpdates();
+    const billId = editId || resumeId || createUniqueBillId("BILL");
+    // Edit and credit-settle resume start from an already-counted bill:
+    // reverse its old wallet/customer effects, then apply the new state,
+    // so only the difference moves money (no double-count on settle).
+    const isCreditResume = !editId && !!resumeId && (() => {
+      try { return JSON.parse(localStorage.getItem("smart_akshaya_bills") || "[]")
+        .some((b: any) => String(b.id || b.billId || "") === String(resumeId)); } catch { return false; }
+    })();
+    const oldState = (editId || isCreditResume) ? billStateFromEntries(billId) : null;
+    const walletNames = (() => { try { return JSON.parse(localStorage.getItem('managedWallets') || '[]').map((w: any) => String(w.name || '')); } catch { return []; } })();
+    if (oldState) {
+      applyWalletEffects(walletEffectsForBill(oldState.items, oldState.cash, oldState.gpay, walletNames, -1), billId, currentStaff, editId ? "Bill edited — reversal" : "Credit settle — reversal");
+    }
+    const missingWallets = applyWalletEffects(walletEffectsForBill(items, Number(cash), Number(gpay), walletNames, 1), billId, currentStaff, editId ? "Bill edited" : "Service bill");
+    loadWallets();
+    if (missingWallets.length) alert(`⚠️ Wallet not found, amount not moved: ${[...new Set(missingWallets)].join(", ")}. Check Wallet Management.`);
+    if (oldState) {
+      adjustCustomerTotals(customerName || oldState.customerName, mobile || oldState.mobile, {
+        paid: round2(totalPaid - oldState.paid), cash: round2(Number(cash) - oldState.cash),
+        gpay: round2(Number(gpay) - oldState.gpay), pending: round2(Math.max(balance, 0) - oldState.pending),
+      });
+      loadSavedCustomers();
+    } else if (!editId) {
       saveCustomerToDirectory();
     }
-
-    const billId = editId || resumeId || createUniqueBillId("BILL");
     const existingEditData = editDataRef.current;
     const billDate = editId
       ? String(existingEditData?.dateTime || new Date().toLocaleDateString('en-GB'))
@@ -1366,14 +1376,19 @@ function ServiceEntryForm() {
         )
       : [];
 
-    items.forEach((item) => {
+    const itemTotals = items.map((item) =>
+      (Number(item.walletChg || 0) + Number(item.srvChg || 0)) * (Number(item.qty) || 1));
+    // Exact-paise allocation: shares sum precisely to the bill-level
+    // cash/gpay/pending applied to these items (previous balance excluded).
+    const applied = (amt: number) => totalAmount > 0 ? round2((amt * billTotal) / totalAmount) : 0;
+    const cashShares = allocateShares(applied(Number(cash)), itemTotals);
+    const gpayShares = allocateShares(applied(Number(gpay)), itemTotals);
+    const pendingShares = allocateShares(applied(Math.max(balance, 0)), itemTotals);
+    items.forEach((item, itemIndex) => {
       const itemQty = Number(item.qty) || 1;
-      const itemTotal =
-        (Number(item.walletChg || 0) + Number(item.srvChg || 0)) * itemQty;
-      const paidShare =
-        totalAmount > 0 ? (Number(totalPaid) * itemTotal) / totalAmount : 0;
-      const pendingShare =
-        totalAmount > 0 ? (Number(balance) * itemTotal) / totalAmount : 0;
+      const itemTotal = itemTotals[itemIndex];
+      const paidShare = round2(cashShares[itemIndex] + gpayShares[itemIndex]);
+      const pendingShare = pendingShares[itemIndex];
 
       entriesWithoutThisBill.unshift({
         id: "SE-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
@@ -1388,15 +1403,11 @@ function ServiceEntryForm() {
         walletChg: Number(item.walletChg) || 0,
         srvChg: Number(item.srvChg) || 0,
         totalAmount: Number(itemTotal.toFixed(2)),
-        receivedAmount: Number(paidShare.toFixed(2)),
-        cashReceived: Number(
-          (totalAmount > 0 ? (Number(cash) * itemTotal) / totalAmount : 0).toFixed(2)
-        ),
-        gpayAmount: Number(
-          (totalAmount > 0 ? (Number(gpay) * itemTotal) / totalAmount : 0).toFixed(2)
-        ),
+        receivedAmount: paidShare,
+        cashReceived: cashShares[itemIndex],
+        gpayAmount: gpayShares[itemIndex],
         pendingAmount: Number(pendingShare.toFixed(2)),
-        staffName: currentStaff,
+        staffName: editId && existingEditData?.staffName ? existingEditData.staffName : currentStaff,
         status: isCredit ? 'credit' : 'completed',
       });
     });
@@ -1421,7 +1432,7 @@ function ServiceEntryForm() {
         mobileNumber: mobile,
         date: billDate,
         dateTime: billTimestamp,
-        staffName: currentStaff,
+        staffName: editId && existingEditData?.staffName ? existingEditData.staffName : currentStaff,
         status: "Credit",
         totalAmount,
         paidAmount: totalPaid,
@@ -1456,13 +1467,15 @@ function ServiceEntryForm() {
       billId,
       date: billDate,
       timestamp: new Date().toISOString(),
-      staffName: currentStaff,
+      staffName: editId && existingEditData?.staffName ? existingEditData.staffName : currentStaff,
       customerName: customerName || "Walk-in",
       phone: mobile,
       totalServices: items.length,
       departmentFee,
       serviceCharge,
       totalAmount,
+      billTotal: round2(billTotal),
+      balance: round2(balance),
       cashAmount: Number(cash),
       gpayUpiAmount: Number(gpay),
       openingBalance: Number(previousBalance),
@@ -1533,6 +1546,7 @@ function ServiceEntryForm() {
 
     router.push('/dashboard/service-entry');
     setTimeout(() => serviceInputRef.current?.focus(), 150);
+    } finally { submittingRef.current = false; setIsSubmitting(false); }
   };
 
 
@@ -1622,6 +1636,7 @@ function ServiceEntryForm() {
 
   // Theme Class Mapping (Both background and cards match the selected pastel theme)
   const themeClasses: Record<string, { bg: string, cardBg: string, text: string, border: string, hoverColor: string }> = {
+    royal: { bg: 'luxury-portal-bg', cardBg: 'bg-white/85', text: 'text-[#1c1830]', border: 'border-amber-300/50', hoverColor: 'hover:bg-violet-100' },
     slate: { bg: 'bg-gradient-to-br from-slate-50 via-white to-cyan-50/40', cardBg: 'bg-white/85', text: 'text-slate-900', border: 'border-slate-200', hoverColor: 'hover:bg-cyan-50' },
     green: { bg: 'bg-gradient-to-br from-emerald-50 via-white to-teal-50', cardBg: 'bg-white/85', text: 'text-emerald-950', border: 'border-emerald-200', hoverColor: 'hover:bg-emerald-100' },
     blue: { bg: 'bg-gradient-to-br from-blue-50 via-white to-cyan-50', cardBg: 'bg-white/85', text: 'text-blue-950', border: 'border-blue-200', hoverColor: 'hover:bg-blue-100' },
@@ -1630,7 +1645,7 @@ function ServiceEntryForm() {
     rose: { bg: 'bg-[#fff1f2]', cardBg: 'bg-[#ffe4e6]', text: 'text-rose-950', border: 'border-rose-200', hoverColor: 'hover:bg-rose-200' },
   };
 
-  const activeTheme = themeClasses[currentTheme] || themeClasses.slate;
+  const activeTheme = themeClasses[currentTheme] || themeClasses.royal;
 
   return (
     <>
@@ -1650,7 +1665,7 @@ function ServiceEntryForm() {
         </div>
       )}
 
-      <div data-theme={currentTheme} className={`service-entry-shell premium-enter w-full max-w-none mx-auto space-y-1.5 relative min-h-screen transition-colors duration-300 px-2 py-1.5 lg:px-3 lg:py-1.5 ${activeTheme.bg} ${activeTheme.text}`} ref={customerDropdownRef}>
+      <div data-theme={currentTheme} className={`service-entry-shell luxury-portal premium-enter w-full max-w-none mx-auto space-y-1.5 relative min-h-screen transition-colors duration-300 px-2 py-1.5 lg:px-3 lg:py-1.5 ${activeTheme.bg} ${activeTheme.text}`} ref={customerDropdownRef}>
         {showStaffModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-md">
             <div className="w-full rounded-3xl border border-slate-200/80 bg-white/95 px-5 py-4 shadow-[0_25px_70px_rgba(15,23,42,0.18)] backdrop-blur-xl">
@@ -1953,7 +1968,7 @@ function ServiceEntryForm() {
             </div>
 
             <div className="shrink-0">
-              <QuickReceiptScan theme={currentTheme as "slate" | "green" | "blue" | "purple" | "amber" | "rose"} />
+              <QuickReceiptScan theme={(currentTheme === "royal" ? "purple" : currentTheme) as "slate" | "green" | "blue" | "purple" | "amber" | "rose"} />
             </div>
 
             <button
@@ -1973,6 +1988,7 @@ function ServiceEntryForm() {
                 onChange={(e) => setCurrentTheme(e.target.value)}
                 className="max-w-[110px] bg-transparent text-[10px] font-bold text-slate-700 outline-none"
               >
+                <option value="royal">Royal Luxury</option>
                 <option value="slate">Light Slate</option>
                 <option value="green">Soft Green</option>
                 <option value="blue">Soft Blue</option>
@@ -2345,7 +2361,7 @@ function ServiceEntryForm() {
               </button>
               <button
                 onClick={handleSaveBill}
-                disabled={hasCompletedItems}
+                disabled={hasCompletedItems || isSubmitting}
                 className={`rounded-lg px-2 py-2 text-[10px] font-black shadow-sm transition ${hasCompletedItems ? 'cursor-not-allowed bg-slate-300 text-slate-500 shadow-none' : 'bg-amber-500 text-white hover:bg-amber-600'}`}
                 title={hasCompletedItems ? "Cannot save when status is Completed. Use Complete Bill." : "Save bill"}
               >
@@ -2396,7 +2412,7 @@ function ServiceEntryForm() {
         <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white/80 p-2 shadow-sm sm:flex-row sm:items-center sm:justify-end">
           <button
             onClick={handleCompleteBill}
-            disabled={hasInProgressItems}
+            disabled={hasInProgressItems || isSubmitting}
             className={`order-first rounded-lg px-4 py-2 text-[11px] font-black text-white shadow-sm transition sm:order-none ${hasInProgressItems ? 'cursor-not-allowed bg-slate-300 text-slate-500 shadow-none' : 'bg-emerald-600 hover:bg-emerald-700'}`}
             title={hasInProgressItems ? "Cannot complete bill while items are In Progress. Use Save instead." : "Complete bill"}
           >

@@ -421,6 +421,7 @@ export default function StaffPerformancePage() {
           return {
             id: log.id || `${log.staffName}-${date}`,
             date,
+            timestamp: String(timestamp),
             staffName: log.staffName,
             loginTime: log.loginTime || "--",
             logoutTime: log.logoutTime || "--",
@@ -493,7 +494,7 @@ export default function StaffPerformancePage() {
     ]);
 
   return (
-    <div className="min-h-screen space-y-5 bg-gradient-to-br from-slate-50 via-white to-cyan-50/30 p-4 sm:p-5 lg:p-6">
+    <div className="luxury-portal min-h-screen space-y-5 p-4 sm:p-5 lg:p-6">
 
       <div className="flex flex-col items-start justify-between gap-4 rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl lg:flex-row lg:items-center">
 
@@ -565,6 +566,8 @@ export default function StaffPerformancePage() {
             pendingBills={pendingBills}
             salaryHistory={salaryHistory}
             attendanceLogs={attendanceLogs}
+            holidays={holidays}
+            staffList={staffList}
             month={summaryMonth}
             year={summaryYear}
           />
@@ -663,6 +666,7 @@ export default function StaffPerformancePage() {
               records={attendanceRecords}
               holidays={holidays}
               selectedStaff={selectedStaff}
+              staffList={staffList}
               onDateClick={handleDateClick}
             />
           )}
@@ -684,9 +688,15 @@ export default function StaffPerformancePage() {
 
           {activeTab === "report" && (
             <StaffPerformanceReport
-              records={staffRecords}
-              attendanceRecords={attendanceRecords}
+              records={records}
+              attendanceLogs={attendanceLogs}
+              holidays={holidays}
+              pendingBills={pendingBills}
+              salaryHistory={salaryHistory}
+              staffList={staffList}
               selectedStaff={selectedStaff}
+              onStaffChange={setSelectedStaff}
+              staffLocked={!!currentUser && currentUser.role?.toLowerCase() !== "admin"}
             />
           )}
         </div>

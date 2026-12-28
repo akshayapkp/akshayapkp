@@ -376,7 +376,7 @@ export default function ExpensesPage() {
   if (!isMounted) return null;
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-[1500px] select-none space-y-5 bg-gradient-to-br from-slate-50 via-white to-cyan-50/30 p-4 font-sans text-slate-700 sm:p-5 lg:p-6">
+    <div className="luxury-portal mx-auto min-h-screen w-full max-w-[1500px] select-none space-y-5 p-4 font-sans sm:p-5 lg:p-6">
       
       {/* Top Header Label */}
       <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">Expenses</h1>

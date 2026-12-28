@@ -5,6 +5,7 @@ import { Award, Calculator, CheckCircle2, Copy, RotateCcw, X, Minus, Plus, Spark
 
 interface Props {
   onClose: () => void;
+  standalone?: boolean;
 }
 
 const INSTITUTIONS = [
@@ -56,7 +57,7 @@ const isKeralaGradeSystem = (name: string) =>
 
 const isCbseTen = (name: string) => name === "CBSE Class X";
 
-export default function SSLCCalculatorTool({ onClose }: Props) {
+export default function SSLCCalculatorTool({ onClose, standalone = false }: Props) {
   const [institution, setInstitution] = useState<string>("Kerala SSLC");
   const [mode, setMode] = useState<"grades" | "marks" | "cgpa">("grades");
   const [grades, setGrades] = useState<Record<GradeKey, number>>({
@@ -157,14 +158,14 @@ export default function SSLCCalculatorTool({ onClose }: Props) {
   const gradeMode = mode === "grades";
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-slate-950/65 p-3 backdrop-blur-md sm:p-5">
+    <div className={standalone ? "relative flex h-full min-h-0 w-full items-start justify-center overflow-y-auto bg-gradient-to-br from-slate-100 via-white to-blue-50 p-3 sm:p-5" : "fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-slate-950/65 p-3 backdrop-blur-md sm:p-5"}>
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         <div className="absolute -left-20 -top-20 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
         <div className="absolute right-0 top-1/3 h-80 w-80 rounded-full bg-teal-400/15 blur-3xl" />
         <div className="absolute bottom-0 left-1/3 h-64 w-64 rounded-full bg-amber-400/15 blur-3xl" />
       </div>
 
-      <div className="premium-enter relative my-5 flex max-h-[94vh] w-full max-w-5xl flex-col overflow-y-auto rounded-[30px] border border-white/80 bg-white/95 shadow-[0_30px_100px_rgba(15,23,42,0.28)] backdrop-blur-2xl sm:my-8">
+      <div className={standalone ? "premium-enter relative flex w-full max-w-6xl flex-col overflow-y-auto rounded-[30px] border border-white/80 bg-white/95 shadow-[0_30px_100px_rgba(15,23,42,0.28)] backdrop-blur-2xl sm:my-8" : "premium-enter relative my-5 flex max-h-[94vh] w-full max-w-5xl flex-col overflow-y-auto rounded-[30px] border border-white/80 bg-white/95 shadow-[0_30px_100px_rgba(15,23,42,0.28)] backdrop-blur-2xl sm:my-8"}>
         <div className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200/70 bg-white/90 px-4 py-4 backdrop-blur-xl sm:px-6">
           <div className="flex items-center gap-3">
             <div className="premium-tilt rounded-2xl bg-gradient-to-br from-indigo-500 via-teal-500 to-amber-500 p-2.5 text-white shadow-lg shadow-indigo-500/20">
@@ -181,9 +182,9 @@ export default function SSLCCalculatorTool({ onClose }: Props) {
             <button onClick={reset} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50">
               <RotateCcw size={14} /> Reset
             </button>
-            <button type="button" onClick={onClose} aria-label="Close Percentage Calculator" className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-slate-900">
+            {!standalone && <button type="button" onClick={onClose} aria-label="Close Percentage Calculator" className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-slate-900">
               <X aria-hidden />
-            </button>
+            </button>}
           </div>
         </div>
 

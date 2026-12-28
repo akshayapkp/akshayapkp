@@ -25,7 +25,7 @@ export default function ResumeBuilderStandalonePage() {
         <h1 className="truncate text-base font-bold text-slate-800 sm:text-lg">Resume Builder</h1>
       </header>
       <iframe
-        src="/resume-builder/index.html"
+        src="/api/resume-builder/app"
         title="Resume Builder"
         className="min-h-0 w-full flex-1 border-0 bg-white"
       />

@@ -122,7 +122,7 @@ export default function DailyCard({
         />
 
         <StatRow
-          label="Daily Credit"
+          label="Today Credit Pending"
           value={daily.credit}
           color="text-emerald-300"
         />

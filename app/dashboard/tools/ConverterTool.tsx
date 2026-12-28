@@ -5,9 +5,10 @@ import { ArrowLeftRight, Ruler, Sparkles } from "lucide-react";
 
 interface ConverterProps {
   onClose: () => void;
+  standalone?: boolean;
 }
 
-export default function LandAreaConverterTool({ onClose }: ConverterProps) {
+export default function LandAreaConverterTool({ onClose, standalone = false }: ConverterProps) {
   const [converterValue, setConverterValue] = useState("");
   const [fromUnit, setFromUnit] = useState("Square Meter");
   const [toUnit, setToUnit] = useState("Square Feet");
@@ -39,14 +40,14 @@ export default function LandAreaConverterTool({ onClose }: ConverterProps) {
   }, [converterValue, fromUnit, toUnit]);
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-slate-950/65 p-3 backdrop-blur-md sm:p-5">
+    <div className={standalone ? "relative flex h-full min-h-0 w-full items-start justify-center overflow-y-auto bg-gradient-to-br from-slate-100 via-white to-blue-50 p-3 sm:p-5" : "fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-slate-950/65 p-3 backdrop-blur-md sm:p-5"}>
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         <div className="absolute -left-20 -top-20 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
         <div className="absolute right-0 top-1/3 h-80 w-80 rounded-full bg-teal-400/15 blur-3xl" />
         <div className="absolute bottom-0 left-1/3 h-64 w-64 rounded-full bg-amber-400/15 blur-3xl" />
       </div>
 
-      <div className="premium-enter relative w-full max-w-3xl overflow-hidden rounded-[30px] border border-white/80 bg-white/95 shadow-[0_30px_100px_rgba(15,23,42,0.28)] backdrop-blur-2xl">
+      <div className={`premium-enter relative w-full ${standalone ? "max-w-4xl" : "max-w-3xl"} overflow-hidden rounded-[30px] border border-white/80 bg-white/95 shadow-[0_30px_100px_rgba(15,23,42,0.28)] backdrop-blur-2xl`}>
         <div className="flex items-center justify-between border-b border-white/10 bg-gradient-to-br from-indigo-600 via-teal-600 to-amber-500 px-5 py-4 text-white shadow-lg sm:px-6 sm:py-5">
           <div className="flex items-center gap-3">
             <span className="premium-tilt flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20"><Ruler size={19}/></span>
@@ -55,7 +56,7 @@ export default function LandAreaConverterTool({ onClose }: ConverterProps) {
               <p className="text-[11px] font-medium text-indigo-50/90">Convert between Square Meter, Square Feet, Cent, Are, Hectare and Acre.</p>
             </div>
           </div>
-          <button
+          {!standalone && (<button
             onClick={() => {
               onClose();
               setConverterValue("");
@@ -66,7 +67,7 @@ export default function LandAreaConverterTool({ onClose }: ConverterProps) {
             className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-white transition-all hover:-translate-y-0.5 hover:bg-white/20"
           >
             ✕
-          </button>
+          </button>)}
         </div>
 
         <div className="p-4 sm:p-6">

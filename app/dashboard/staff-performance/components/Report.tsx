@@ -1,334 +1,459 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { CalendarDays, Download, FileText, Search, Users } from "lucide-react";
-import { PerformanceRecord } from "../types";
-import { normalizeLocalDateKey } from "../utils";
+import { useEffect, useMemo, useState } from "react";
+import { CalendarDays, Download, FileText, Printer, Search, Users } from "lucide-react";
 import jsPDF from "jspdf";
+import { supabase } from "@/lib/supabase";
+import type { Holiday, PendingBill, PerformanceRecord, SalaryHistory } from "../types";
+import { dedupeByBillId } from "@/app/dashboard/lib/billingLedger";
+import {
+  attendanceSummaries,
+  creditOutstanding,
+  dateKeyOf,
+  expensesInRange,
+  lateMinutesForLog,
+  normStaff,
+  recordInRange,
+  salaryForRange,
+  staffTotals,
+  todayKey,
+} from "../reporting";
 
 interface ReportProps {
   records: PerformanceRecord[];
-  attendanceRecords: PerformanceRecord[];
+  attendanceLogs: any[];
+  holidays: Holiday[];
+  pendingBills: PendingBill[];
+  salaryHistory: SalaryHistory[];
+  staffList: string[];
   selectedStaff: string;
+  onStaffChange: (staff: string) => void;
+  staffLocked?: boolean;
 }
 
-const dateKey = (value: string) => normalizeLocalDateKey(value);
+const money = (n: number) =>
+  `₹${Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const pdfMoney = (n: number) =>
+  `Rs. ${Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const fmtDate = (key: string) =>
+  key ? new Date(`${key}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "-";
 
-const money = (n: number) => `₹${Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+function readLocal(key: string): any[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
 
 export default function StaffPerformanceReport({
   records,
-  attendanceRecords,
+  attendanceLogs,
+  holidays,
+  pendingBills,
+  salaryHistory,
+  staffList,
   selectedStaff,
+  onStaffChange,
+  staffLocked = false,
 }: ReportProps) {
   const now = new Date();
-  const initialTo = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const initialFrom = new Date(now.getFullYear(), now.getMonth(), 1);
-  const toInput = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
-  const [fromDate, setFromDate] = useState(toInput(initialFrom));
-  const [toDate, setToDate] = useState(toInput(initialTo));
+  const toInput = (d: Date) => todayKey(d);
+  const [fromDate, setFromDate] = useState(toInput(new Date(now.getFullYear(), now.getMonth(), 1)));
+  const [toDate, setToDate] = useState(toInput(now));
   const [appliedFrom, setAppliedFrom] = useState(fromDate);
   const [appliedTo, setAppliedTo] = useState(toDate);
+  const [creditBills, setCreditBills] = useState<any[]>([]);
+  const [expenses, setExpenses] = useState<any[]>([]);
+  const [salaryMap, setSalaryMap] = useState<Map<string, number>>(new Map());
 
-  const reportRows = useMemo(() => {
-    const start = appliedFrom;
-    const end = appliedTo;
-    return records.filter((r) => {
-      const key = dateKey(r.date || r.timestamp);
-      const staff = String(r.staffName || "").trim().toLowerCase();
-      const wanted = String(selectedStaff || "All").trim().toLowerCase();
-      return key && key >= start && key <= end && (wanted === "all" || staff === wanted);
-    });
-  }, [records, selectedStaff, appliedFrom, appliedTo]);
+  const refreshLocal = () => {
+    setCreditBills(readLocal("smart_akshaya_bills"));
+    setExpenses(readLocal("expensesData"));
+  };
+  useEffect(refreshLocal, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const map = new Map<string, number>();
+      // Local fallback first (staff_members / users may carry salary).
+      for (const key of ["staff_members", "users", "akshaya_staffs", "smart_akshaya_staff"]) {
+        for (const row of readLocal(key)) {
+          const name = row?.name || row?.staffName || row?.username;
+          if (name && Number(row?.salary || 0) > 0) map.set(normStaff(name), Number(row.salary));
+        }
+      }
+      try {
+        const { data, error } = await Promise.race([
+        supabase.from("staff").select("name, salary"),
+        new Promise<any>((resolve) => setTimeout(() => resolve({ data: null, error: new Error("timeout") }), 4000)),
+      ]);
+        if (!error) {
+          for (const row of data ?? []) {
+            if (row?.name) map.set(normStaff(row.name), Number(row.salary || 0));
+          }
+        }
+      } catch {}
+      if (!cancelled) setSalaryMap(map);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const staffNames = useMemo(
+    () => staffList.filter((n) => n !== "All"),
+    [staffList]
+  );
+  const wanted = normStaff(selectedStaff);
+  const isAll = wanted === "all" || !wanted;
+
+  const reportRows = useMemo(
+    () =>
+      dedupeByBillId(records as any[]).filter(
+        (r) =>
+          recordInRange(r, appliedFrom, appliedTo) &&
+          (isAll || normStaff(r.staffName || r.staff) === wanted)
+      ),
+    [records, appliedFrom, appliedTo, isAll, wanted]
+  );
+
+  const perStaff = useMemo(
+    () => staffTotals(records as any[], appliedFrom, appliedTo).filter((x) => isAll || normStaff(x.staffName) === wanted),
+    [records, appliedFrom, appliedTo, isAll, wanted]
+  );
+
+  const totals = useMemo(
+    () => ({
+      services: perStaff.reduce((s, x) => s + x.services, 0),
+      bills: perStaff.reduce((s, x) => s + x.bills, 0),
+      dept: perStaff.reduce((s, x) => s + x.deptFee, 0),
+      charge: perStaff.reduce((s, x) => s + x.serviceCharge, 0),
+      cash: perStaff.reduce((s, x) => s + x.cash, 0),
+      upi: perStaff.reduce((s, x) => s + x.upi, 0),
+      total: perStaff.reduce((s, x) => s + x.totalAmount, 0),
+    }),
+    [perStaff]
+  );
 
   const daily = useMemo(() => {
-    const map = new Map<string, { services:number; dept:number; charge:number; upi:number; cash:number }>();
-    reportRows.forEach((r) => {
-      const key = dateKey(r.date || r.timestamp);
+    const map = new Map<string, { services: number; dept: number; charge: number; upi: number; cash: number }>();
+    reportRows.forEach((r: any) => {
+      const key = dateKeyOf(r.date || r.dateTime || r.timestamp);
       const x = map.get(key) || { services: 0, dept: 0, charge: 0, upi: 0, cash: 0 };
-      x.services += Number(r.totalServices || 0);
+      x.services += Number(r.totalServices || 0) > 0 ? Number(r.totalServices) : 1;
       x.dept += Number(r.departmentFee || 0);
       x.charge += Number(r.serviceCharge || 0);
       x.upi += Number(r.gpayUpiAmount || 0);
       x.cash += Number(r.cashAmount || 0);
       map.set(key, x);
     });
-    return [...map.entries()].sort((a,b)=>a[0].localeCompare(b[0]));
+    return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [reportRows]);
 
-  const totals = useMemo(() => ({
-    // Keep Report's service count consistent with Monthly Performance:
-    // one PerformanceRecord represents one billed service summary row.
-    services: reportRows.reduce((sum, r) => sum + (Number(r.totalServices || 0) > 0 ? Number(r.totalServices) : 1), 0),
-    dept: reportRows.reduce((s,r)=>s+Number(r.departmentFee||0),0),
-    charge: reportRows.reduce((s,r)=>s+Number(r.serviceCharge||0),0),
-    upi: reportRows.reduce((s,r)=>s+Number(r.gpayUpiAmount||0),0),
-    cash: reportRows.reduce((s,r)=>s+Number(r.cashAmount||0),0),
-    bills: new Set(reportRows.map(r=>String(r.id || `${r.staffName}|${r.date}|${r.customerName}`))).size,
-  }), [reportRows]);
+  const attendance = useMemo(
+    () =>
+      attendanceSummaries(
+        attendanceLogs,
+        appliedFrom,
+        appliedTo,
+        holidays,
+        isAll ? staffNames : [selectedStaff]
+      ).filter((x) => isAll || normStaff(x.staffName) === wanted),
+    [attendanceLogs, appliedFrom, appliedTo, holidays, isAll, staffNames, selectedStaff, wanted]
+  );
 
+  // Live QR/GPS attendance detail (late/early-logout), grafted onto the
+  // reporting.ts summaries: one row per staff per day from the raw logs,
+  // first record wins (cloud rows are loaded before local rows, so cloud
+  // stays authoritative). Stored lateMinutes (configurable opening time)
+  // wins; old local logs without it fall back to minutes after 10:00.
   const monthlyAttendance = useMemo(() => {
-    const wanted = String(selectedStaff || "All").trim().toLowerCase();
-    const rows = attendanceRecords.filter((record) => {
-      const key = dateKey(record.date || record.timestamp);
-      const staff = String(record.staffName || "").trim().toLowerCase();
-      const loginTime = String(record.loginTime || "").trim();
-      return Boolean(
-        key &&
-        key >= appliedFrom &&
-        key <= appliedTo &&
-        (wanted === "all" || staff === wanted) &&
-        loginTime &&
-        loginTime !== "--"
-      );
-    });
-
-    // Count one attendance per staff per local date, preferring the first
-    // record for a staff/day to avoid duplicate local/cloud sync rows.
-    const unique = new Map<string, PerformanceRecord>();
-    rows.forEach((record) => {
-      const key = dateKey(record.date || record.timestamp);
-      const staff = String(record.staffName || "").trim().toLowerCase();
-      const identity = `${staff}|${key}`;
-      if (!unique.has(identity)) unique.set(identity, record);
-    });
-    const dailyRows = [...unique.values()].sort((a, b) =>
-      dateKey(a.date || a.timestamp).localeCompare(dateKey(b.date || b.timestamp))
-    );
-    const lateRows = dailyRows.filter((r) => Number(r.lateMinutes || 0) > 0);
-    const earlyRows = dailyRows.filter((r) => Number(r.earlyLogoutMinutes || 0) > 0);
+    const unique = new Map<string, {
+      id?: string; staffName: string; date: string; loginTime: string;
+      logoutTime: string; lateMinutes: number; earlyLogoutMinutes: number;
+    }>();
+    for (const log of attendanceLogs || []) {
+      const staffName = String(log?.staffName || log?.staff || "").trim().replace(/\s+/g, " ");
+      const key = dateKeyOf(log?.date || log?.timestamp || log?.createdAt);
+      const loginTime = String(log?.loginTime || "").trim();
+      if (!staffName || !key || key < appliedFrom || key > appliedTo) continue;
+      if (!isAll && normStaff(staffName) !== wanted) continue;
+      if (!loginTime || loginTime === "--") continue;
+      const identity = `${normStaff(staffName)}|${key}`;
+      if (unique.has(identity)) continue;
+      unique.set(identity, {
+        id: log?.id ? String(log.id) : undefined,
+        staffName,
+        date: key,
+        loginTime,
+        logoutTime: String(log?.logoutTime || "--"),
+        lateMinutes: Math.max(0, log?.lateMinutes != null ? Number(log.lateMinutes || 0) : lateMinutesForLog(log)),
+        earlyLogoutMinutes: Math.max(0, Number(log?.earlyLogoutMinutes || 0)),
+      });
+    }
+    const rows = [...unique.values()].sort((a, b) => a.date.localeCompare(b.date) || a.staffName.localeCompare(b.staffName));
+    const lateRows = rows.filter((r) => r.lateMinutes > 0);
+    const earlyRows = rows.filter((r) => r.earlyLogoutMinutes > 0);
     return {
-      rows: dailyRows,
-      presentDays: dailyRows.length,
+      rows,
+      presentDays: rows.length,
       lateDays: lateRows.length,
-      totalLateMinutes: lateRows.reduce((sum, r) => sum + Math.max(0, Number(r.lateMinutes || 0)), 0),
+      totalLateMinutes: lateRows.reduce((s, r) => s + r.lateMinutes, 0),
       earlyDays: earlyRows.length,
-      totalEarlyMinutes: earlyRows.reduce((sum, r) => sum + Math.max(0, Number(r.earlyLogoutMinutes || 0)), 0),
+      totalEarlyMinutes: earlyRows.reduce((s, r) => s + r.earlyLogoutMinutes, 0),
     };
-  }, [attendanceRecords, selectedStaff, appliedFrom, appliedTo]);
+  }, [attendanceLogs, appliedFrom, appliedTo, isAll, wanted]);
 
   const presentDays = monthlyAttendance.presentDays;
+  const monthLabel = new Date(`${appliedFrom}T00:00:00`).toLocaleString("en-IN", { month: "long", year: "numeric" });
 
-  const workingDays = useMemo(() => {
-    const start = new Date(`${appliedFrom}T00:00:00`);
-    const end = new Date(`${appliedTo}T00:00:00`);
-    let count = 0;
-    for (let d = new Date(start); d <= end; d.setDate(d.getDate()+1)) {
-      if (d.getDay() !== 0) count++;
-    }
-    return count;
-  }, [appliedFrom, appliedTo]);
+  const credit = useMemo(() => {
+    const all = creditOutstanding(creditBills, appliedFrom, appliedTo);
+    if (isAll) return all;
+    const rows = all.rows.filter((x) => normStaff(x.staffName) === wanted);
+    const allRows = all.allRows.filter((x) => normStaff(x.staffName) === wanted);
+    return {
+      ...all,
+      rows,
+      allRows,
+      periodAmount: rows.reduce((s, x) => s + x.owed, 0),
+      periodCount: rows.length,
+      totalAmount: allRows.reduce((s, x) => s + x.owed, 0),
+      totalCount: allRows.length,
+      byStaff: all.byStaff.filter((x) => normStaff(x.staffName) === wanted),
+    };
+  }, [creditBills, appliedFrom, appliedTo, isAll, wanted]);
 
-  const attendancePercent = workingDays ? Math.round((presentDays / workingDays) * 100) : 0;
+  const pendingList = useMemo(() => {
+    const fromCredit = credit.allRows.map((x) => ({
+      customer: String(x.bill.customerName || "Customer"),
+      phone: String(x.bill.mobileNumber || x.bill.customerPhone || x.bill.phone || ""),
+      staff: x.staffName,
+      date: x.date,
+      amount: x.owed,
+    }));
+    const legacy = (pendingBills || [])
+      .filter((b) => isAll || normStaff(b.staffName) === wanted)
+      .map((b) => ({
+        customer: b.customerName || "Customer",
+        phone: b.phone || "",
+        staff: b.staffName || "",
+        date: dateKeyOf(b.timestamp),
+        amount: Number(b.totalAmount || 0),
+      }))
+      .filter((b) => b.amount > 0 && !fromCredit.some((c) => c.customer === b.customer && c.amount === b.amount));
+    return [...fromCredit, ...legacy].sort((a, b) => b.amount - a.amount);
+  }, [credit, pendingBills, isAll, wanted]);
 
-  const monthLabel = new Date(`${appliedFrom}T00:00:00`).toLocaleString("en-IN", { month:"long", year:"numeric" });
+  const expense = useMemo(() => expensesInRange(expenses, appliedFrom, appliedTo), [expenses, appliedFrom, appliedTo]);
+
+  const salaryRows = useMemo(() => {
+    const names = isAll
+      ? Array.from(new Set([...staffNames, ...perStaff.map((x) => x.staffName)]))
+      : [selectedStaff];
+    return names
+      .map((name) => {
+        const basic = salaryMap.get(normStaff(name)) || 0;
+        const calc = salaryForRange(records as any[], name, basic, appliedFrom, appliedTo);
+        const paid = (salaryHistory || [])
+          .filter(
+            (h) =>
+              normStaff(h.staffName) === normStaff(name) &&
+              dateKeyOf(h.paymentDate) >= appliedFrom &&
+              dateKeyOf(h.paymentDate) <= appliedTo
+          )
+          .reduce((s, h) => s + Number(h.amount || 0), 0);
+        return { name, ...calc, paid };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [isAll, staffNames, perStaff, selectedStaff, salaryMap, records, appliedFrom, appliedTo, salaryHistory]);
 
   const downloadPdf = () => {
     const doc = new jsPDF({ unit: "mm", format: "a4" });
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
     const margin = 14;
-    let y = 18;
-
-    const addPageIfNeeded = (height = 8) => {
-      if (y + height > pageHeight - 14) {
+    const width = pageWidth - margin * 2;
+    let y = 22;
+    const need = (h = 10) => {
+      if (y + h > pageHeight - 14) {
         doc.addPage();
         y = 18;
       }
     };
+    const heading = (text: string) => {
+      need(14);
+      y += 4;
+      doc.setFillColor(49, 27, 105);
+      doc.rect(margin, y - 5, width, 8, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.text(text, margin + 3, y);
+      y += 8;
+      doc.setTextColor(30, 41, 59);
+    };
+    const table = (headers: string[], rows: string[][], colW: number[]) => {
+      const drawHead = () => {
+        doc.setFillColor(237, 233, 254);
+        doc.rect(margin, y - 4.5, width, 7, "F");
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(7);
+        let x = margin;
+        headers.forEach((h, i) => {
+          doc.text(h, x + 1.5, y);
+          x += colW[i];
+        });
+        y += 6;
+      };
+      need(14);
+      drawHead();
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.5);
+      rows.forEach((row) => {
+        need(8);
+        if (y === 18) drawHead();
+        let x = margin;
+        row.forEach((v, i) => {
+          doc.text(String(v).slice(0, 34), x + 1.5, y);
+          x += colW[i];
+        });
+        doc.setDrawColor(226, 232, 240);
+        doc.line(margin, y + 1.8, margin + width, y + 1.8);
+        y += 6;
+      });
+      if (!rows.length) {
+        doc.text("No records in this period.", margin + 1.5, y);
+        y += 6;
+      }
+    };
 
-    doc.setFillColor(79, 70, 229);
-    doc.rect(0, 0, pageWidth, 13, "F");
+    doc.setFillColor(49, 27, 105);
+    doc.rect(0, 0, pageWidth, 14, "F");
     doc.setTextColor(255, 255, 255);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(18);
-    doc.text("Staff Performance Report", margin, 9);
+    doc.setFontSize(16);
+    doc.text("AKSHAYA POOKIPARAMB", margin, 9);
     doc.setFontSize(9);
-    doc.text(
-      selectedStaff === "All" ? "All Staff Members" : selectedStaff,
-      pageWidth - margin,
-      9,
-      { align: "right" }
-    );
-
-    y = 22;
-    doc.setTextColor(31, 41, 55);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.text(
-      `Period: ${new Date(`${appliedFrom}T00:00:00`).toLocaleDateString("en-GB")} - ${new Date(`${appliedTo}T00:00:00`).toLocaleDateString("en-GB")}`,
-      margin,
-      y
-    );
-    y += 9;
-
-    const summary = [
-      ["Total Services", String(totals.services)],
-      ["Department Fee", money(totals.dept)],
-      ["Service Charge", money(totals.charge)],
-      ["UPI / GPAY", money(totals.upi)],
-      ["Cash", money(totals.cash)],
-      ["Total Bills", String(totals.bills)],
-      ["Days Present", String(presentDays)],
-      ["Days Absent", String(Math.max(workingDays - presentDays, 0))],
-      ["Attendance", `${attendancePercent}%`],
-      ["Late Days", String(monthlyAttendance.lateDays)],
-      ["Total Late", `${monthlyAttendance.totalLateMinutes} min`],
-      ["Early Logout Days", String(monthlyAttendance.earlyDays)],
-      ["Total Early", `${monthlyAttendance.totalEarlyMinutes} min`],
-    ];
-
-    doc.setFontSize(9);
-    const boxW = (pageWidth - margin * 2 - 6) / 2;
-    summary.forEach(([label, value], index) => {
-      const col = index % 2;
-      const row = Math.floor(index / 2);
-      const x = margin + col * (boxW + 6);
-      const yy = y + row * 14;
-      doc.setFillColor(248, 250, 252);
-      doc.setDrawColor(224, 231, 239);
-      doc.roundedRect(x, yy - 5, boxW, 11, 2, 2, "FD");
-      doc.setTextColor(100, 116, 139);
-      doc.setFont("helvetica", "normal");
-      doc.text(label, x + 4, yy);
-      doc.setTextColor(15, 23, 42);
-      doc.setFont("helvetica", "bold");
-      doc.text(value, x + boxW - 4, yy, { align: "right" });
-    });
-    y += 78;
-
+    doc.text(isAll ? "All Staff Members" : selectedStaff, pageWidth - margin, 9, { align: "right" });
     doc.setTextColor(30, 41, 59);
-    doc.setFont("helvetica", "bold");
     doc.setFontSize(12);
-    doc.text("Daily Performance Breakdown", margin, y);
-    y += 7;
-
-    const columns = [
-      { title: "DATE", x: margin, w: 30 },
-      { title: "SERVICES", x: margin + 30, w: 22 },
-      { title: "DEPT FEE", x: margin + 52, w: 31 },
-      { title: "SVC CHARGE", x: margin + 83, w: 31 },
-      { title: "UPI", x: margin + 114, w: 30 },
-      { title: "CASH", x: margin + 144, w: 38 },
-    ];
-
-    const drawHeader = () => {
-      doc.setFillColor(238, 242, 255);
-      doc.setDrawColor(199, 210, 254);
-      doc.rect(margin, y - 5, pageWidth - margin * 2, 8, "FD");
-      doc.setTextColor(71, 85, 105);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(7);
-      columns.forEach((col) => doc.text(col.title, col.x + 2, y));
-      y += 8;
-    };
-
-    drawHeader();
-    doc.setFontSize(7.5);
+    doc.text("Staff Performance - Full Report", margin, y);
+    y += 6;
     doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.text(`Period: ${fmtDate(appliedFrom)} to ${fmtDate(appliedTo)}`, margin, y);
+    y += 4;
 
-    daily.forEach(([date, row]) => {
-      addPageIfNeeded(9);
-      if (y === 18) drawHeader();
-      doc.setTextColor(51, 65, 85);
-      const values = [
-        new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
-        String(row.services),
-        money(row.dept),
-        money(row.charge),
-        money(row.upi),
-        money(row.cash),
-      ];
-      columns.forEach((col, i) => doc.text(values[i], col.x + 2, y));
-      doc.setDrawColor(226, 232, 240);
-      doc.line(margin, y + 2, pageWidth - margin, y + 2);
-      y += 7;
-    });
+    heading("Summary");
+    table(
+      ["Item", "Amount / Count"],
+      [
+        ["Total Services", String(totals.services)],
+        ["Total Bills", String(totals.bills)],
+        ["Department Fee", pdfMoney(totals.dept)],
+        ["Service Charge", pdfMoney(totals.charge)],
+        ["Cash Received", pdfMoney(totals.cash)],
+        ["UPI / GPay Received", pdfMoney(totals.upi)],
+        ["Credit Pending (bills in period, still owed)", `${pdfMoney(credit.periodAmount)} (${credit.periodCount} bills)`],
+        ["Total Credit Pending (all time)", `${pdfMoney(credit.totalAmount)} (${credit.totalCount} bills)`],
+        ["Expenses (period)", pdfMoney(expense.total)],
+        ["Late Days", String(monthlyAttendance.lateDays)],
+        ["Total Late", `${monthlyAttendance.totalLateMinutes} min`],
+        ["Early Logout Days", String(monthlyAttendance.earlyDays)],
+        ["Total Early Logout", `${monthlyAttendance.totalEarlyMinutes} min`],
+      ],
+      [110, 72]
+    );
 
-    addPageIfNeeded(16);
-    y += 3;
-    doc.setFillColor(238, 242, 255);
-    doc.rect(margin, y - 5, pageWidth - margin * 2, 10, "F");
-    doc.setTextColor(30, 41, 59);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8);
-    const totalValues = [
-      "TOTAL",
-      String(totals.services),
-      money(totals.dept),
-      money(totals.charge),
-      money(totals.upi),
-      money(totals.cash),
-    ];
-    columns.forEach((col, i) => doc.text(totalValues[i], col.x + 2, y));
-    y += 16;
+    heading("Staff-wise Performance");
+    table(
+      ["Staff", "Services", "Bills", "Dept Fee", "Svc Charge", "Cash", "UPI"],
+      perStaff.map((x) => [x.staffName, String(x.services), String(x.bills), pdfMoney(x.deptFee), pdfMoney(x.serviceCharge), pdfMoney(x.cash), pdfMoney(x.upi)]),
+      [36, 18, 14, 28, 28, 28, 30]
+    );
 
-    doc.setFont("helvetica", "normal");
+    heading("Attendance (late = minutes after 10:00 AM)");
+    table(
+      ["Staff", "Present", "Working", "Absent", "Att. %", "Late Days", "Total Late"],
+      attendance.map((x) => [
+        x.staffName,
+        String(x.presentWorkingDays),
+        String(x.workingDays),
+        String(x.absentDays),
+        `${x.attendancePercent}%`,
+        String(x.lateDays),
+        `${x.totalLateMinutes} min`,
+      ]),
+      [40, 20, 20, 18, 18, 24, 42]
+    );
+
+    heading("Daily Attendance Details");
+    table(
+      ["Date", "Staff", "Login", "Logout", "Late (min)", "Early (min)"],
+      monthlyAttendance.rows.map((r) => [
+        new Date(`${r.date}T00:00:00`).toLocaleDateString("en-GB"),
+        r.staffName,
+        r.loginTime,
+        r.logoutTime,
+        String(r.lateMinutes),
+        String(r.earlyLogoutMinutes),
+      ]),
+      [28, 44, 34, 34, 21, 21]
+    );
+
+    heading("Salary & Bonus (bonus = 5% of service charge above basic)");
+    table(
+      ["Staff", "Svc Charge", "Basic", "Bonus", "Final Salary", "Paid (history)"],
+      salaryRows.map((x) => [x.name, pdfMoney(x.serviceCharge), pdfMoney(x.basic), pdfMoney(x.bonus), pdfMoney(x.final), pdfMoney(x.paid)]),
+      [36, 30, 28, 28, 32, 28]
+    );
+
+    heading("Pending Bills / Credit Still Owed");
+    table(
+      ["Customer", "Phone", "Staff", "Bill Date", "Pending"],
+      pendingList.map((x) => [x.customer, x.phone, x.staff, fmtDate(x.date), pdfMoney(x.amount)]),
+      [48, 32, 36, 30, 36]
+    );
+
+    heading("Expenses");
+    table(
+      ["Date", "Category", "Amount"],
+      expense.rows.map((e: any) => [fmtDate(dateKeyOf(e.date || e.createdAt)), String(e.category || e.name || "-"), pdfMoney(Number(e.amount || 0))]),
+      [36, 100, 46]
+    );
+
+    heading("Daily Breakdown");
+    table(
+      ["Date", "Services", "Dept Fee", "Svc Charge", "UPI", "Cash"],
+      daily.map(([k, x]) => [fmtDate(k), String(x.services), pdfMoney(x.dept), pdfMoney(x.charge), pdfMoney(x.upi), pdfMoney(x.cash)]),
+      [36, 22, 32, 32, 30, 30]
+    );
+
+    need(12);
     doc.setFontSize(7);
     doc.setTextColor(100, 116, 139);
-    doc.text(
-      `Generated on ${new Date().toLocaleString("en-IN")}`,
-      margin,
-      pageHeight - 8
-    );
-
-    addPageIfNeeded(24);
-    y += 4;
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.setTextColor(30, 41, 59);
-    doc.text("Daily Attendance Details", margin, y);
-    y += 7;
-    const attendanceCols = [
-      { title: "DATE", x: margin, w: 34 },
-      { title: "STAFF", x: margin + 34, w: 42 },
-      { title: "LOGIN", x: margin + 76, w: 30 },
-      { title: "LOGOUT", x: margin + 106, w: 30 },
-      { title: "LATE (MIN)", x: margin + 136, w: 22 },
-      { title: "EARLY (MIN)", x: margin + 158, w: 24 },
-    ];
-    const drawAttendanceHeader = () => {
-      doc.setFillColor(236, 253, 245);
-      doc.setDrawColor(167, 243, 208);
-      doc.rect(margin, y - 5, pageWidth - margin * 2, 8, "FD");
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(7);
-      doc.setTextColor(71, 85, 105);
-      attendanceCols.forEach((col) => doc.text(col.title, col.x + 1, y));
-      y += 8;
-    };
-    drawAttendanceHeader();
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7);
-    monthlyAttendance.rows.forEach((record) => {
-      addPageIfNeeded(9);
-      if (y === 18) drawAttendanceHeader();
-      const key = dateKey(record.date || record.timestamp);
-      const values = [
-        key ? new Date(`${key}T00:00:00`).toLocaleDateString("en-GB") : "--",
-        String(record.staffName || "--").slice(0, 22),
-        String(record.loginTime || "--"),
-        String(record.logoutTime || "--"),
-        String(Math.max(0, Number(record.lateMinutes || 0))),
-        String(Math.max(0, Number(record.earlyLogoutMinutes || 0))),
-      ];
-      doc.setTextColor(51, 65, 85);
-      attendanceCols.forEach((col, i) => doc.text(values[i], col.x + 1, y));
-      doc.setDrawColor(226, 232, 240);
-      doc.line(margin, y + 2, pageWidth - margin, y + 2);
-      y += 7;
-    });
-    if (monthlyAttendance.rows.length === 0) {
-      doc.setFontSize(8);
-      doc.text("No attendance records found for this period.", margin, y);
-    }
-
-    doc.save(`staff-performance-${appliedFrom}-to-${appliedTo}.pdf`);
+    doc.text(`Generated on ${new Date().toLocaleString("en-IN")} - AKSHAYA POOKIPARAMB`, margin, pageHeight - 8);
+    doc.save(`staff-full-report-${isAll ? "all-staff" : selectedStaff.replace(/\s+/g, "-")}-${appliedFrom}-to-${appliedTo}.pdf`);
   };
 
+  const summaryCards = [
+    ["Total Services", String(totals.services)],
+    ["Total Bills", String(totals.bills)],
+    ["Department Fee", money(totals.dept)],
+    ["Service Charge", money(totals.charge)],
+    ["Cash", money(totals.cash)],
+    ["UPI / GPay", money(totals.upi)],
+    ["Credit Pending (period bills)", `${money(credit.periodAmount)} · ${credit.periodCount}`],
+    ["Total Credit Pending", `${money(credit.totalAmount)} · ${credit.totalCount}`],
+    ["Expenses", money(expense.total)],
+  ];
+
   return (
-    <div className="space-y-4 text-slate-700">
+    <div className="space-y-5 text-slate-700">
       <style jsx global>{`
         @media print {
           body * { visibility: hidden !important; }
@@ -337,37 +462,61 @@ export default function StaffPerformanceReport({
         }
       `}</style>
 
-      <div id="staff-performance-report" className="space-y-5">
-        <div className="rounded-2xl border border-indigo-100 bg-white/80 p-5">
-          <div className="flex flex-wrap items-end gap-4">
-            <label className="flex flex-col gap-1 text-xs font-black uppercase tracking-wide text-slate-600">
-              <span><CalendarDays className="mr-1 inline h-4 w-4 text-indigo-500" />From Date</span>
-              <input type="date" value={fromDate} onChange={e=>setFromDate(e.target.value)} className="h-10 rounded-xl border border-indigo-100 bg-white px-3 text-sm font-semibold outline-none focus:ring-4 focus:ring-indigo-500/10" />
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-black uppercase tracking-wide text-slate-600">
-              <span><CalendarDays className="mr-1 inline h-4 w-4 text-indigo-500" />To Date</span>
-              <input type="date" value={toDate} onChange={e=>setToDate(e.target.value)} className="h-10 rounded-xl border border-indigo-100 bg-white px-3 text-sm font-semibold outline-none focus:ring-4 focus:ring-indigo-500/10" />
-            </label>
-            <button type="button" onClick={()=>{setAppliedFrom(fromDate);setAppliedTo(toDate)}} className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 px-5 text-sm font-black text-white shadow-lg shadow-indigo-500/20">
-              <Search size={16}/> Fetch Report
-            </button>
-          </div>
+      <div className="rounded-2xl border border-violet-200 bg-white/80 p-5">
+        <div className="flex flex-wrap items-end gap-4">
+          <label className="flex flex-col gap-1 text-xs font-black uppercase tracking-wide text-slate-600">
+            <span><Users className="mr-1 inline h-4 w-4 text-violet-600" />Report For</span>
+            <select
+              value={selectedStaff}
+              disabled={staffLocked}
+              onChange={(e) => onStaffChange(e.target.value)}
+              className="h-10 min-w-52 rounded-xl border border-violet-200 bg-white px-3 text-sm font-bold outline-none focus:ring-4 focus:ring-violet-500/10 disabled:bg-slate-100"
+            >
+              <option value="All">All Staff Members</option>
+              {staffNames.map((n) => (
+                <option key={n} value={n}>{n}</option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-black uppercase tracking-wide text-slate-600">
+            <span><CalendarDays className="mr-1 inline h-4 w-4 text-violet-600" />From Date</span>
+            <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="h-10 rounded-xl border border-violet-200 bg-white px-3 text-sm font-semibold outline-none focus:ring-4 focus:ring-violet-500/10" />
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-black uppercase tracking-wide text-slate-600">
+            <span><CalendarDays className="mr-1 inline h-4 w-4 text-violet-600" />To Date</span>
+            <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="h-10 rounded-xl border border-violet-200 bg-white px-3 text-sm font-semibold outline-none focus:ring-4 focus:ring-violet-500/10" />
+          </label>
+          <button
+            type="button"
+            onClick={() => {
+              setAppliedFrom(fromDate <= toDate ? fromDate : toDate);
+              setAppliedTo(fromDate <= toDate ? toDate : fromDate);
+              refreshLocal();
+            }}
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-5 text-sm font-black text-white shadow-lg shadow-violet-500/20"
+          >
+            <Search size={16} /> Fetch Report
+          </button>
+          <button type="button" onClick={downloadPdf} className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-700 px-5 text-sm font-black text-white shadow-lg shadow-indigo-500/20">
+            <Download size={16} /> Full Report PDF
+          </button>
+          <button type="button" onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-xl border border-violet-200 bg-white px-5 text-sm font-black text-violet-700">
+            <Printer size={16} /> Print
+          </button>
         </div>
+        <p className="mt-3 text-xs font-medium text-slate-400">
+          {isAll ? "All Staff Members" : selectedStaff} · {fmtDate(appliedFrom)} — {fmtDate(appliedTo)} · Credit = still-owed amount on bills. Late = minutes after 10:00 AM.
+        </p>
+      </div>
 
-        <div className="rounded-2xl border border-slate-100 bg-white/90 p-5 shadow-sm">
-          <div className="grid gap-5 lg:grid-cols-[270px_repeat(5,minmax(0,1fr))] lg:items-center">
-            <div className="border-r border-slate-200 pr-5">
-              <div className="flex items-center gap-2 text-lg font-black text-slate-800"><Users size={18} className="text-indigo-500"/> My Performance</div>
-              <p className="text-sm text-slate-500">{new Date(`${appliedFrom}T00:00:00`).toLocaleDateString("en-GB")} — {new Date(`${appliedTo}T00:00:00`).toLocaleDateString("en-GB")}</p>
-              <div className="mt-1 text-4xl font-black text-slate-900">{totals.services}</div>
-              <p className="text-sm text-slate-400">Total Services</p>
+      <div id="staff-performance-report" className="space-y-5">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
+          {summaryCards.map(([label, value]) => (
+            <div key={label} className="rounded-2xl border border-violet-100 bg-white p-4 shadow-sm">
+              <p className="text-[11px] font-black uppercase tracking-wide text-slate-400">{label}</p>
+              <p className="mt-1 text-xl font-black text-slate-900">{value}</p>
             </div>
-            <div><p className="text-xs font-black uppercase text-slate-500">Department Fee</p><p className="text-lg font-black">{money(totals.dept)}</p></div>
-            <div><p className="text-xs font-black uppercase text-slate-500">Service Charge</p><p className="text-lg font-black">{money(totals.charge)}</p></div>
-            <div><p className="text-xs font-black uppercase text-slate-500">UPI / GPAY</p><p className="text-lg font-black">{money(totals.upi)}</p></div>
-            <div><p className="text-xs font-black uppercase text-slate-500">Cash</p><p className="text-lg font-black">{money(totals.cash)}</p></div>
-            <div><p className="text-xs font-black uppercase text-slate-500">Total Bills</p><p className="text-lg font-black">{totals.bills}</p></div>
-          </div>
+          ))}
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -378,20 +527,26 @@ export default function StaffPerformanceReport({
           <div className="rounded-xl border border-rose-100 bg-white px-4 py-2 font-bold"><span className="text-rose-600">{monthlyAttendance.earlyDays}</span> Early Logout Days</div>
           <div className="rounded-xl border border-rose-100 bg-white px-4 py-2 font-bold"><span className="text-rose-600">{monthlyAttendance.totalEarlyMinutes}</span> Early Minutes</div>
         </div>
+        <Section title="Staff-wise Performance">
+          <Table
+            head={["Staff", "Services", "Bills", "Dept Fee", "Service Charge", "Cash", "UPI"]}
+            rows={perStaff.map((x) => [x.staffName, x.services, x.bills, money(x.deptFee), money(x.serviceCharge), money(x.cash), money(x.upi)])}
+          />
+        </Section>
 
-        <button type="button" onClick={downloadPdf} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-indigo-500/20">
-          <Download size={16}/> Download My Report PDF
-        </button>
+        <Section title="Attendance — Present / Absent / % / Late">
+          <Table
+            head={["Staff", "Present", "Working Days", "Absent", "Attendance %", "Late Days", "Total Late"]}
+            rows={attendance.map((x) => [x.staffName, x.presentWorkingDays, x.workingDays, x.absentDays, `${x.attendancePercent}%`, x.lateDays, `${x.totalLateMinutes} min`])}
+          />
+        </Section>
 
-        <div className="rounded-2xl border border-indigo-100 bg-white/80 p-5">
-          <h3 className="mb-3 flex items-center gap-2 font-black text-slate-700"><CalendarDays size={18} className="text-indigo-500"/> Attendance in Range</h3>
-          <div className="grid max-w-xl grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-indigo-100 bg-white p-3 text-center"><b className="block text-2xl text-emerald-500">{presentDays}</b><span className="text-xs font-bold text-slate-500">PRESENT</span></div>
-            <div className="rounded-xl border border-indigo-100 bg-white p-3 text-center"><b className="block text-2xl text-indigo-500">{workingDays}</b><span className="text-xs font-bold text-slate-500">WORKING DAYS</span></div>
-            <div className="rounded-xl border border-indigo-100 bg-white p-3 text-center"><b className="block text-2xl text-rose-500">{Math.max(workingDays - presentDays, 0)}</b><span className="text-xs font-bold text-slate-500">ABSENT</span></div>
-            <div className="rounded-xl border border-indigo-100 bg-white p-3 text-center"><b className="block text-2xl text-indigo-500">{attendancePercent}%</b><span className="text-xs font-bold text-slate-500">ATTENDANCE %</span></div>
-          </div>
-        </div>
+        <Section title="Salary & Bonus">
+          <Table
+            head={["Staff", "Service Charge", "Basic Salary", "Bonus (5%)", "Final Salary", "Paid (history)"]}
+            rows={salaryRows.map((x) => [x.name, money(x.serviceCharge), money(x.basic), money(x.bonus), money(x.final), money(x.paid)])}
+          />
+        </Section>
 
         <div className="rounded-2xl border border-emerald-100 bg-white/80 p-5">
           <h3 className="mb-3 font-black text-slate-700">Daily Attendance Details</h3>
@@ -399,7 +554,7 @@ export default function StaffPerformanceReport({
             <table className="w-full min-w-[720px] text-sm">
               <thead className="bg-emerald-50"><tr>{["DATE","STAFF","LOGIN","LOGOUT","LATE (MIN)","EARLY LOGOUT (MIN)"].map(h=><th key={h} className="px-3 py-2 text-left text-xs font-black text-slate-500">{h}</th>)}</tr></thead>
               <tbody>
-                {monthlyAttendance.rows.map((r, i) => { const k = dateKey(r.date || r.timestamp); return <tr key={r.id || `${r.staffName}-${k}-${i}`} className="border-t border-emerald-50"><td className="px-3 py-2">{k ? new Date(`${k}T00:00:00`).toLocaleDateString("en-GB") : "--"}</td><td className="px-3 py-2 font-semibold">{r.staffName}</td><td className="px-3 py-2">{r.loginTime || "--"}</td><td className="px-3 py-2">{r.logoutTime || "--"}</td><td className="px-3 py-2">{Math.max(0, Number(r.lateMinutes || 0))}</td><td className="px-3 py-2">{Math.max(0, Number(r.earlyLogoutMinutes || 0))}</td></tr>; })}
+                {monthlyAttendance.rows.map((r, i) => { const k = r.date; return <tr key={r.id || `${r.staffName}-${k}-${i}`} className="border-t border-emerald-50"><td className="px-3 py-2">{new Date(`${k}T00:00:00`).toLocaleDateString("en-GB")}</td><td className="px-3 py-2 font-semibold">{r.staffName}</td><td className="px-3 py-2">{r.loginTime || "--"}</td><td className="px-3 py-2">{r.logoutTime || "--"}</td><td className="px-3 py-2">{Math.max(0, Number(r.lateMinutes || 0))}</td><td className="px-3 py-2">{Math.max(0, Number(r.earlyLogoutMinutes || 0))}</td></tr>; })}
                 {monthlyAttendance.rows.length === 0 && <tr><td colSpan={6} className="px-3 py-5 text-center text-slate-400">No attendance records for this period.</td></tr>}
               </tbody>
             </table>
@@ -421,7 +576,7 @@ export default function StaffPerformanceReport({
                   const isInRange = k >= appliedFrom && k <= appliedTo;
                   const isFuture = dayDate > new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
                   const isWorkingDay = dayDate.getDay() !== 0;
-                  const isPresent = monthlyAttendance.rows.some((r) => dateKey(r.date || r.timestamp) === k);
+                  const isPresent = monthlyAttendance.rows.some((r) => r.date === k);
                   const colorClass = !isInRange || isFuture || !isWorkingDay
                     ? "bg-white text-slate-500"
                     : isPresent
@@ -434,20 +589,69 @@ export default function StaffPerformanceReport({
             </div>
           </div>
         </div>
+        <Section title="Pending Bills / Credit Still Owed">
+          <Table
+            head={["Customer", "Phone", "Staff", "Bill Date", "Pending"]}
+            rows={pendingList.map((x) => [x.customer, x.phone || "-", x.staff, fmtDate(x.date), money(x.amount)])}
+          />
+        </Section>
 
-        <div>
-          <h3 className="mb-3 flex items-center gap-2 font-black text-slate-700"><FileText size={18} className="text-indigo-500"/> Daily Performance Breakdown</h3>
-          <div className="overflow-x-auto rounded-xl border border-indigo-100">
-            <table className="w-full min-w-[760px] text-sm">
-              <thead className="bg-indigo-50"><tr>{["DATE","SERVICES","DEPT FEE","SVC CHARGE","UPI","CASH"].map(h=><th key={h} className="px-3 py-2 text-left text-xs font-black text-slate-500">{h}</th>)}</tr></thead>
-              <tbody>
-                {daily.map(([k,x])=><tr key={k} className="border-t border-indigo-50"><td className="px-3 py-2 font-semibold">{new Date(`${k}T00:00:00`).toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})}</td><td className="px-3 py-2">{x.services}</td><td className="px-3 py-2">{money(x.dept)}</td><td className="px-3 py-2">{money(x.charge)}</td><td className="px-3 py-2">{money(x.upi)}</td><td className="px-3 py-2">{money(x.cash)}</td></tr>)}
-                <tr className="border-t-2 border-indigo-200 bg-indigo-50 font-black"><td className="px-3 py-2">TOTAL</td><td className="px-3 py-2">{totals.services}</td><td className="px-3 py-2">{money(totals.dept)}</td><td className="px-3 py-2">{money(totals.charge)}</td><td className="px-3 py-2">{money(totals.upi)}</td><td className="px-3 py-2">{money(totals.cash)}</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <Section title="Expenses">
+          <Table
+            head={["Date", "Category", "Amount"]}
+            rows={expense.rows.map((e: any) => [fmtDate(dateKeyOf(e.date || e.createdAt)), String(e.category || e.name || "-"), money(Number(e.amount || 0))])}
+          />
+        </Section>
+
+        <Section title="Daily Breakdown">
+          <Table
+            head={["Date", "Services", "Dept Fee", "Service Charge", "UPI", "Cash"]}
+            rows={daily.map(([k, x]) => [fmtDate(k), x.services, money(x.dept), money(x.charge), money(x.upi), money(x.cash)])}
+          />
+        </Section>
       </div>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-violet-100 bg-white/90 p-5 shadow-sm">
+      <h3 className="mb-3 flex items-center gap-2 font-black text-slate-800">
+        <FileText size={17} className="text-violet-600" /> {title}
+      </h3>
+      {children}
+    </div>
+  );
+}
+
+function Table({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
+  return (
+    <div className="overflow-x-auto rounded-xl border border-violet-100">
+      <table className="w-full min-w-[680px] text-sm">
+        <thead className="bg-violet-50">
+          <tr>
+            {head.map((h) => (
+              <th key={h} className="px-3 py-2 text-left text-xs font-black uppercase text-slate-500">{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.length ? (
+            rows.map((row, i) => (
+              <tr key={i} className="border-t border-violet-50">
+                {row.map((v, j) => (
+                  <td key={j} className={`px-3 py-2 ${j === 0 ? "font-bold text-slate-800" : ""}`}>{v}</td>
+                ))}
+              </tr>
+            ))
+          ) : (
+            <tr>
+              <td colSpan={head.length} className="px-3 py-4 text-center text-slate-400">No records in this period.</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
     </div>
   );
 }

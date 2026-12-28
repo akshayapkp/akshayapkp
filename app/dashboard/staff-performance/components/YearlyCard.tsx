@@ -110,7 +110,7 @@ export default function YearlyCard({
         />
 
         <StatRow
-          label="Yearly Credit"
+          label="Yearly Credit Pending"
           value={yearly.credit}
           color="text-emerald-300"
         />

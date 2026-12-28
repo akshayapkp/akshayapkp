@@ -180,6 +180,13 @@ const initialPermissions: PermissionItem[] = [
   staffAccess: false,
   onlineStaffAccess: false,
 },
+{
+  id: "25",
+  featureName: "Notices",
+  accountantAccess: true,
+  staffAccess: true,
+  onlineStaffAccess: true,
+},
 ];
 
 export default function FeaturePermissionsPage() {

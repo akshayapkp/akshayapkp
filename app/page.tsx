@@ -1,13 +1,20 @@
 "use client";
 
+import BackToTop from "./components/BackToTop";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Camera, CheckCircle2, FileText, MapPin, MessageCircle, Phone, Search, ShieldCheck, X, Sparkles } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, Camera, CheckCircle2, ChevronLeft, ChevronRight, Copy, FileText, ListChecks, MapPin, MessageCircle, Phone, Search, ShieldCheck, X, Sparkles } from "lucide-react";
 import Tesseract from "tesseract.js";
 import { supabase } from "@/lib/supabase";
 import { SERVICE_CATALOG } from "@/app/dashboard/tools/serviceDocumentCatalog";
 import styles from "./home.module.css";
-import "./home-new.css";
+import BrandLoader from "./BrandLoader";
+import HeroAurora from "./HeroAurora";
+import { AnimationToggle, FestivalBadge, FestivalConfetti, FestivalGarland, FestivalSparkles, useFestivalState } from "./FestivalCelebration";
+import InteractiveFestivalParticles from "./InteractiveFestivalParticles";
+import HomeNotices from "./components/HomeNotices";
+import { toPng } from "html-to-image";
+import { Printer } from "lucide-react";
 
 type ServiceItem = {
   id?: string;
@@ -21,7 +28,7 @@ type ServiceItem = {
 
 type FieldKey = "name" | "mobile" | "address" | "dob" | "aadhaar" | "parentName";
 type CustomerApplication = { applicationNumber: string; service: string; audience: string; customer: Record<string, string>; documentNames: string[]; submittedAt: string; status: string; note?: string; updatedAt?: string; };
-type HomepagePoster = { id: string; title: string; subtitle: string; image: string; serviceName: string; apply: boolean };
+type HomepagePoster = { id: string; title: string; subtitle: string; image: string; serviceName: string; apply: boolean; official?: boolean };
 type HomepageSettings = {
   contact: { email: string; mobile: string; mobile2: string; whatsapp: string; address: string };
   theme: { primary: string; accent: string; background: string };
@@ -69,6 +76,14 @@ const maskName = (name: string) => {
   if (chars.length <= 2) return chars[0] + "*".repeat(Math.max(1, chars.length - 1));
   return chars.slice(0, 2).join("") + "*".repeat(Math.max(2, chars.length - 4)) + chars.slice(-2).join("");
 };
+const defaultFeaturedServices: HomepagePoster[] = [
+  { id: "poster-aadhaar", title: "ആധാർ സേവനങ്ങൾ", subtitle: "Update • Correction • Enrolment — എല്ലാം ഇവിടെ ചെയ്യാം", image: "/demo-posters/aadhaar-update.svg", serviceName: "Aadhaar Services", apply: true },
+  { id: "poster-pan", title: "PAN കാർഡ് സേവനം", subtitle: "New PAN • Correction • Reprint — വേഗത്തിൽ ലഭിക്കും", image: "/demo-posters/pan-card.svg", serviceName: "PAN Card Service", apply: true },
+  { id: "poster-passport", title: "പാസ്‌പോർട്ട് സേവനങ്ങൾ", subtitle: "New Passport • Renewal • Support — സഹായം ഉറപ്പ്", image: "/demo-posters/passport.svg", serviceName: "Passport Services", apply: true },
+];
+
+/* Services marquee strip (animation round 2): popular services, decorative. */
+const MARQUEE_SERVICES = ["ആധാർ സേവനങ്ങൾ", "PAN കാർഡ്", "പാസ്‌പോർട്ട്", "സർട്ടിഫിക്കറ്റുകൾ", "റേഷൻ കാർഡ്", "ഡ്രൈവിംഗ് ലൈസൻസ്", "സ്കോളർഷിപ്പ്", "ബിൽ പേയ്‌മെന്റ്", "PSC അപേക്ഷകൾ", "വോട്ടർ ID"];
 
 const maskMobile = (mobile: string) => {
   const digits = String(mobile || "").replace(/\D/g, "");
@@ -121,6 +136,9 @@ export default function HomePage() {
   const [selectedCategory, setSelectedCategory] = useState("");
   const [showCategoryMenu, setShowCategoryMenu] = useState(false);
   const [showAllServices, setShowAllServices] = useState(false);
+  const [documentListService, setDocumentListService] = useState<ServiceItem | null>(null);
+  const [documentActionMessage, setDocumentActionMessage] = useState("");
+  const documentShareRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<ServiceItem | null>(null);
   const [audience, setAudience] = useState("");
@@ -133,13 +151,26 @@ export default function HomePage() {
   const [statusLoading, setStatusLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [featuredIndex, setFeaturedIndex] = useState(0);
+  const [officialPosters, setOfficialPosters] = useState<HomepagePoster[]>([]);
   const [featuredPaused, setFeaturedPaused] = useState(false);
   const [tvPosters, setTvPosters] = useState<HomepagePoster[]>([]);
+  const posterViewportRef = useRef<HTMLDivElement>(null);
+  const posterInViewRef = useRef(true);
+  const posterTouchXRef = useRef<number | null>(null);
+  const posterResumeTimerRef = useRef<number | null>(null);
+  const [copiedNumber, setCopiedNumber] = useState(false);
+  const [activeBar, setActiveBar] = useState(0);
+  const [serviceCount, setServiceCount] = useState(0);
+  const heroRef = useRef<HTMLElement>(null);
+  const festivalState = useFestivalState();
+  const activeFestival = festivalState.active;
+  const scrollProgressRef = useRef<HTMLSpanElement>(null);
+  const marqueeRef = useRef<HTMLDivElement>(null);
   const [receiptBusy, setReceiptBusy] = useState(false);
   const [receiptMessage, setReceiptMessage] = useState("");
   const [homepageSettings, setHomepageSettings] = useState<HomepageSettings>({
     contact: { email: "", mobile: "", mobile2: "", whatsapp: "", address: "" },
-    theme: { primary: "#155eef", accent: "#06b6d4", background: "#f7fbff" },
+    theme: { primary: "#0b4fd6", accent: "#06b6d4", background: "#f7faff" },
     posters: [],
     serviceConfigs: {},
   });
@@ -182,12 +213,37 @@ export default function HomePage() {
     return digits;
   };
   const whatsappNumber = normalizeWhatsAppNumber(homepageSettings.contact.whatsapp) || normalizeWhatsAppNumber(homepageSettings.contact.mobile) || normalizeWhatsAppNumber(process.env.NEXT_PUBLIC_AKSHAYA_WHATSAPP || "");
-  const homepagePosters = homepageSettings.posters;
-  const visibleFeaturedServices: HomepagePoster[] = [
-    ...homepagePosters,
-    ...tvPosters.filter(tv => !homepagePosters.some(home => home.id === tv.id)),
-  ];
-  const sliderItems = visibleFeaturedServices;
+  // Poster precedence: staff-set posters first (centre's own notices), then TV ads,
+  // then the official Akshaya Kerala service posters fetched server-side
+  // via /api/official-posters. With no staff posters the official set
+  // replaces the built-in defaults; if the official feed is unavailable
+  // the defaults keep the carousel working exactly as before.
+  const featuredServices: HomepagePoster[] = (() => {
+    const staff = homepageSettings.posters;
+    const tv = tvPosters.filter(item => !staff.some(home => home.id === item.id || home.image === item.image));
+    const centre = [...staff, ...tv];
+    if (!officialPosters.length) return centre.length ? centre : defaultFeaturedServices;
+    if (!centre.length) return officialPosters;
+    const seen = new Set(centre.map(item => item.image));
+    return [...centre, ...officialPosters.filter(item => !seen.has(item.image))];
+  })();
+  const posterCount = featuredServices.length;
+  const activePosterIndex = posterCount ? ((featuredIndex % posterCount) + posterCount) % posterCount : 0;
+  // Circular offset from the centre poster: 0 = centre, -1 = left peek,
+  // +1 = right peek, anything further is hidden behind/outside. Wrapping
+  // the offset (instead of a linear track) keeps prev/next visible on
+  // both sides even with only 3 posters, and the poster that wraps
+  // crosses behind the centre one, so the loop has no visible jump.
+  const posterOffset = (index: number) => {
+    if (posterCount < 2) return 0;
+    let offset = index - activePosterIndex;
+    if (offset > posterCount / 2) offset -= posterCount;
+    if (offset < -posterCount / 2) offset += posterCount;
+    return offset;
+  };
+  const goToPoster = (index: number) => {
+    if (posterCount) setFeaturedIndex(((index % posterCount) + posterCount) % posterCount);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -242,6 +298,172 @@ export default function HomePage() {
     });
   }, [services, search, selectedCategory]);
 
+  // Official Akshaya Kerala posters (server-cached, see
+  // app/api/official-posters). Any failure simply leaves the
+  // staff/default posters in place.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/official-posters")
+      .then(response => (response.ok ? response.json() : null))
+      .then(data => {
+        if (cancelled || !Array.isArray(data?.posters)) return;
+        const posters = data.posters
+          .filter((item: any) => item && typeof item.image === "string" && typeof item.title === "string")
+          .map((item: any) => ({
+            id: String(item.id || item.image),
+            title: String(item.title),
+            subtitle: "",
+            image: String(item.image),
+            serviceName: String(item.serviceName || item.title),
+            apply: true,
+            official: true,
+          }));
+        if (posters.length) setOfficialPosters(posters);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
+
+  // Reveal-on-scroll is handled site-wide by RevealManager
+  // (app/components/RevealManager.tsx): fade-up, once-only, replay
+  // on refresh, Animation OFF / reduced-motion safe.
+
+  // Count-up for the verified catalogue size in the hero stats strip.
+  useEffect(() => {
+    const target = SERVICE_CATALOG.length;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || localStorage.getItem("akshaya-animation") === "off") {
+      setServiceCount(target);
+      return;
+    }
+    let raf = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / 1600);
+      setServiceCount(Math.round(target * (1 - Math.pow(1 - t, 3))));
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  // Hero parallax: orbs/chips drift with mouse (desktop) and scroll.
+  useEffect(() => {
+    const hero = heroRef.current;
+    if (!hero) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let raf = 0;
+    const fine = window.matchMedia("(pointer: fine)").matches;
+    const onMove = (e: MouseEvent) => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const r = hero.getBoundingClientRect();
+        hero.style.setProperty("--par-x", String(((e.clientX - r.left) / r.width - 0.5) * 2));
+        hero.style.setProperty("--par-y", String(((e.clientY - r.top) / r.height - 0.5) * 2));
+      });
+    };
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        hero.style.setProperty("--scroll-p", String(Math.min(1, window.scrollY / 500)));
+      });
+    };
+    if (fine) hero.addEventListener("mousemove", onMove);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => {
+      cancelAnimationFrame(raf);
+      hero.removeEventListener("mousemove", onMove);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
+
+  // Animation round 2: gradient scroll-progress bar (rAF-throttled,
+  // direct style write, no re-render). Functional, so kept for
+  // reduced-motion too — it only mirrors the scroll position.
+  useEffect(() => {
+    const bar = scrollProgressRef.current;
+    if (!bar) return;
+    let raf = 0;
+    const update = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        const ratio = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+        bar.style.transform = `scaleX(${ratio})`;
+      });
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+
+  // Animation round 2: pause the services marquee while it is offscreen
+  // or the tab is hidden (saves battery on customer phones).
+  useEffect(() => {
+    const el = marqueeRef.current;
+    if (!el) return;
+    let inView = true;
+    const sync = () => { el.dataset.paused = String(!inView || document.hidden); };
+    const observer = "IntersectionObserver" in window
+      ? new IntersectionObserver(entries => { inView = entries[0]?.isIntersecting ?? true; sync(); }, { threshold: 0.05 })
+      : null;
+    observer?.observe(el);
+    document.addEventListener("visibilitychange", sync);
+    sync();
+    return () => { observer?.disconnect(); document.removeEventListener("visibilitychange", sync); };
+  }, []);
+
+  // Animation round 2: magnetic primary CTA — desktop fine-pointer only,
+  // springs back on leave. Uses the CSS `translate` property so it
+  // composes with the existing heroRise/pulse `transform` animations.
+  function handleMagneticMove(e: React.MouseEvent<HTMLAnchorElement>) {
+    // Desktop mouse only: skip touch-only devices (coarse pointer, no fine).
+    if (window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(any-pointer: fine)").matches) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const el = e.currentTarget;
+    const r = el.getBoundingClientRect();
+    const dx = (e.clientX - (r.left + r.width / 2)) * 0.32;
+    const dy = (e.clientY - (r.top + r.height / 2)) * 0.42;
+    el.style.setProperty("--mag-x", `${Math.max(-16, Math.min(16, dx)).toFixed(1)}px`);
+    el.style.setProperty("--mag-y", `${Math.max(-10, Math.min(10, dy)).toFixed(1)}px`);
+  }
+  function handleMagneticLeave(e: React.MouseEvent<HTMLAnchorElement>) {
+    e.currentTarget.style.setProperty("--mag-x", "0px");
+    e.currentTarget.style.setProperty("--mag-y", "0px");
+  }
+
+  // Animation round 2: cursor spotlight position for service cards
+  // (combines with the existing colour-flood ::after).
+  function handleCardSpotlight(e: React.MouseEvent<HTMLElement>) {
+    // Desktop mouse only: skip touch-only devices (coarse pointer, no fine).
+    if (window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(any-pointer: fine)").matches) return;
+    const el = e.currentTarget;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty("--spot-x", `${(((e.clientX - r.left) / r.width) * 100).toFixed(1)}%`);
+    el.style.setProperty("--spot-y", `${(((e.clientY - r.top) / r.height) * 100).toFixed(1)}%`);
+  }
+
+  // KSEB-style poster carousel: autoplay every 4s, infinite loop.
+  // Paused on hover/focus/touch (featuredPaused), while the section is
+  // off-screen, and while the tab is hidden. No autoplay at all for
+  // reduced-motion users. Depending on featuredIndex resets the 4s
+  // timer after any manual navigation (arrow/dot/side-click/swipe).
+  useEffect(() => {
+    const el = posterViewportRef.current;
+    if (!el || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(entries => {
+      posterInViewRef.current = entries[0]?.isIntersecting ?? true;
+    }, { threshold: 0.15 });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     const loadTVPosters = async () => {
@@ -269,17 +491,41 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    const count = sliderItems.length;
-    setFeaturedIndex(current => count ? current % count : 0);
-  }, [sliderItems.length]);
-
-  useEffect(() => {
-    if (featuredPaused || sliderItems.length < 2) return;
+    if (featuredPaused || featuredServices.length < 2) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = window.setInterval(() => {
-      setFeaturedIndex(current => (current + 1) % sliderItems.length);
-    }, 3800);
+      if (document.hidden || !posterInViewRef.current) return;
+      setFeaturedIndex(current => (current + 1) % featuredServices.length);
+    }, 4000);
     return () => window.clearInterval(timer);
-  }, [featuredPaused, sliderItems.length]);
+  }, [featuredPaused, featuredServices.length, featuredIndex]);
+
+  function pausePosters() {
+    if (posterResumeTimerRef.current) window.clearTimeout(posterResumeTimerRef.current);
+    setFeaturedPaused(true);
+  }
+  function resumePosters(delay = 0) {
+    if (posterResumeTimerRef.current) window.clearTimeout(posterResumeTimerRef.current);
+    if (delay > 0) {
+      posterResumeTimerRef.current = window.setTimeout(() => setFeaturedPaused(false), delay);
+    } else {
+      setFeaturedPaused(false);
+    }
+  }
+  function handlePosterTouchStart(e: React.TouchEvent) {
+    pausePosters();
+    posterTouchXRef.current = e.touches[0]?.clientX ?? null;
+  }
+  function handlePosterTouchEnd(e: React.TouchEvent) {
+    const startX = posterTouchXRef.current;
+    posterTouchXRef.current = null;
+    const endX = e.changedTouches[0]?.clientX;
+    if (startX !== null && endX !== undefined && Math.abs(endX - startX) > 42) {
+      goToPoster(activePosterIndex + (endX < startX ? 1 : -1));
+    }
+    // Give the customer a few seconds to read after touching/swiping.
+    resumePosters(3500);
+  }
 
   function normalizeServiceKey(value: string) {
     return value.toLowerCase().replace(/[^a-z0-9\u0D00-\u0D7F]+/g, "");
@@ -358,6 +604,49 @@ export default function HomePage() {
   }
 
   const flow = selected ? getConfiguredFlow(serviceName(selected)) : null;
+
+  function getDocumentList(name: string): string[] {
+    const catalog = getCatalogDocuments(name);
+    if (catalog?.length) return catalog;
+    const configured = homepageSettings.serviceConfigs[name]?.documents;
+    if (configured?.length) return configured;
+    return getFlow(name).docs;
+  }
+
+  function getPortalUrl(service: ServiceItem): string {
+    const raw = String(service.portalUrl || (service as any).websiteUrl || (service as any).externalUrl || (service as any).url || (service as any).link || "").trim();
+    if (!raw) return "";
+    try {
+      const parsed = new URL(raw, window.location.origin);
+      return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : "";
+    } catch { return ""; }
+  }
+
+  async function copyDocumentListImage() {
+    const node = documentShareRef.current;
+    if (!node) return;
+    try {
+      await document.fonts?.ready;
+      const dataUrl = await toPng(node, { pixelRatio: 2, backgroundColor: "#ffffff", cacheBust: true, width: node.scrollWidth, height: node.scrollHeight });
+      const blob = await fetch(dataUrl).then(response => response.blob());
+      if (!navigator.clipboard?.write || !window.ClipboardItem) throw new Error("Image clipboard is not supported");
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      setDocumentActionMessage("ഡോക്യുമെന്റ് ലിസ്റ്റ് ചിത്രം ക്ലിപ്പ്ബോർഡിൽ കോപ്പിയായി. WhatsApp-ൽ പേസ്റ്റ് ചെയ്യാം.");
+    } catch {
+      setDocumentActionMessage("ചിത്രം കോപ്പി ചെയ്യാൻ കഴിഞ്ഞില്ല. Clipboard permission അനുവദിച്ച് വീണ്ടും ശ്രമിക്കുക.");
+    }
+  }
+
+  function printDocumentList() {
+    if (!documentListService) return;
+    const name = serviceName(documentListService);
+    const docs = getDocumentList(name);
+    const popup = window.open("", "_blank", "width=900,height=700");
+    if (!popup) { setDocumentActionMessage("Print window തുറക്കാൻ കഴിഞ്ഞില്ല. Pop-up അനുവദിക്കുക."); return; }
+    const rows = docs.map((doc, index) => "<tr><td>" + (index + 1) + "</td><td>" + doc.replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c] || c)) + "</td><td>□</td></tr>").join("");
+    popup.document.write("<!doctype html><html><head><meta charset='utf-8'><title>Document List</title><style>@page{size:A4 portrait;margin:18mm}body{font-family:Arial,'Noto Sans Malayalam',sans-serif;color:#10213f}h1{text-align:center;font-size:22px;color:#155eef}h2{text-align:center;font-size:17px;margin:8px 0 22px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #9aa9bd;padding:12px;text-align:left}th{background:#eaf2ff}td:first-child,td:last-child{text-align:center;width:55px}.center{text-align:center;margin-top:35px;color:#52637d;font-size:12px}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><h1>Akshaya e Centre</h1><h2>" + name.replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c] || c)) + " — ആവശ്യമായ രേഖകൾ</h2><table><thead><tr><th>Sl. No.</th><th>Required Documents</th><th>✓</th></tr></thead><tbody>" + rows + "</tbody></table><p class='center'>POOKIPARAMB, MALAPPURAM</p><script>window.onload=function(){window.print();}</script></body></html>");
+    popup.document.close();
+  }
 
   function openService(s: ServiceItem) {
     setSelected(s);
@@ -455,200 +744,346 @@ export default function HomePage() {
     window.open("https://wa.me/" + whatsappNumber + "?text=" + encodeURIComponent(lines), "_blank", "noopener,noreferrer");
   }
 
+  // Trust Blue pilot: map staff status text to the 3-step timeline.
+  function statusStep(status: string): number {
+    const t = String(status || "").toLowerCase();
+    if (/(ready|complete|completed|delivered|done|റെഡി|പൂർത്തി)/.test(t)) return 3;
+    if (/(pending|submitted|received|new|കാത്തിരി|ലഭിച്ചു)/.test(t)) return 1;
+    return 2;
+  }
+
+  async function copyApplicationNumber() {
+    try {
+      await navigator.clipboard.writeText(applicationNumber);
+      setCopiedNumber(true);
+      window.setTimeout(() => setCopiedNumber(false), 2500);
+    } catch {
+      setCopiedNumber(false);
+    }
+  }
+
   function closeApplicationPopup() {
     setShowApplicationPopup(false);
   }
 
-  return <main className={`${styles.page} nhRoot`} style={{ "--home-primary": homepageSettings.theme.primary, "--home-accent": homepageSettings.theme.accent, "--home-background": homepageSettings.theme.background } as any}>
-    <header className="nhHeader">
-      <div className="nhWrap"><nav className="nhNav nhGlass">
-        <Link href="/" className="nhBrand"><img src="/akshaya-logo.png" alt="Akshaya"/><div><strong>അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ്</strong><small>ഡിജിറ്റൽ സേവന കേന്ദ്രം</small></div></Link>
-        <div className="nhLinks">
-          <a href="#services">സേവനങ്ങൾ</a><a href="/smart-scan">Smart Scan</a><a href="#status">അപേക്ഷാ സ്റ്റാറ്റസ്</a><a href="#contact">ബന്ധപ്പെടുക</a>
-          <label className="nhCam" title="Receipt photo to text" style={{ cursor: receiptBusy ? "wait" : "pointer", opacity: receiptBusy ? 0.55 : 1 }}><Camera size={17}/><input type="file" accept="image/*" capture="environment" disabled={receiptBusy} onChange={e => { const file = e.target.files?.[0]; void handleReceiptCamera(file); e.currentTarget.value = ""; }} style={{ display: "none" }} aria-label="Receipt camera"/></label>
-          <Link href="/login" className="nhBtn nhB1">Official Login</Link>
-        </div>
-      </nav></div>
+  return <main className={styles.page} style={{ "--home-primary": homepageSettings.theme.primary, "--home-accent": homepageSettings.theme.accent, "--home-background": homepageSettings.theme.background } as any}>
+    <BrandLoader />
+    <AnimationToggle state={festivalState} />
+    <div className={styles.scrollProgress} aria-hidden="true"><span ref={scrollProgressRef} /></div>
+    <header className={styles.header}>
+      <div className={styles.container + " " + styles.headerInner}>
+        <Link href="/" className={styles.brand}><img src="/akshaya-pookiparamb-logo-violet.svg" alt="അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ് ലോഗോ" className={styles.logo}/><div><strong>അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ്</strong><span>ഡിജിറ്റൽ സേവന കേന്ദ്രം</span></div></Link>
+        <nav className={styles.nav}><a href="#services">സേവനങ്ങൾ</a><a href="/smart-scan">Smart Scan</a><a href="#status">അപേക്ഷാ സ്റ്റാറ്റസ്</a><a href="#contact">ബന്ധപ്പെടുക</a><label className={styles.receiptCamera} title="Receipt photo to text" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:44,height:44,borderRadius:12,border:"1px solid #dbe7f5",color:"#0b4fd6",cursor:receiptBusy?"wait":"pointer",opacity:receiptBusy?0.55:1}}><Camera size={17}/><input type="file" accept="image/*" capture="environment" disabled={receiptBusy} onChange={e=>{const file=e.target.files?.[0];void handleReceiptCamera(file);e.currentTarget.value="";}} style={{display:"none"}} aria-label="Receipt camera"/></label><Link href="/login" className={styles.loginButton}>Official Login</Link></nav>
+      </div>
     </header>
 
-    <div className="nhWrap">
-      <section className="nhHero">
-        <div>
-          <span className="nhTag"><Sparkles size={14}/> ഡിജിറ്റൽ സേവന കേന്ദ്രം</span>
-          <h1>സർക്കാർ സേവനങ്ങൾ <em className="nhGrad">എളുപ്പത്തിൽ, വേഗത്തിൽ</em></h1>
-          <p>സേവനം തിരഞ്ഞെടുത്ത് അപേക്ഷിക്കാം, അപേക്ഷ നമ്പർ ഉപയോഗിച്ച് status അറിയാം, ആവശ്യമായ രേഖകൾ WhatsApp വഴി അയയ്ക്കാം.</p>
-          <div className="nhCta">
-            <a href="#services" className="nhBtn nhB1">സേവനം തിരഞ്ഞെടുക്കൂ</a>
-            <a href="#status" className="nhBtn nhB2">അപേക്ഷാ സ്റ്റാറ്റസ്</a>
-            {whatsappNumber && <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" className="nhBtn"><MessageCircle size={18}/> WhatsApp</a>}
-          </div>
+    <section className={styles.heroCompact} ref={heroRef}>
+      <HeroAurora />
+      <FestivalGarland active={activeFestival} />
+      <FestivalSparkles active={activeFestival} />
+      <InteractiveFestivalParticles state={festivalState} surface="home" />
+      <FestivalConfetti active={activeFestival} surface="home" delayMs={1100} />
+      <span className={styles.heroOrb + " " + styles.heroOrbOne} aria-hidden="true" />
+      <span className={styles.heroOrb + " " + styles.heroOrbTwo} aria-hidden="true" />
+      <span className={styles.heroOrb + " " + styles.heroOrbThree} aria-hidden="true" />
+      <span className={styles.heroRing} aria-hidden="true" />
+      <span className={styles.heroChip + " " + styles.heroChipOne} aria-hidden="true"><FileText size={20}/></span>
+      <span className={styles.heroChip + " " + styles.heroChipTwo} aria-hidden="true"><ShieldCheck size={20}/></span>
+      <span className={styles.heroChip + " " + styles.heroChipThree} aria-hidden="true"><CheckCircle2 size={20}/></span>
+      <span className={styles.heroChip + " " + styles.heroChipFour} aria-hidden="true"><Phone size={18}/></span>
+      <span className={styles.heroChip + " " + styles.heroChipFive} aria-hidden="true"><MessageCircle size={18}/></span>
+      <div className={styles.container}>
+        <FestivalBadge active={activeFestival} />
+        <span className={styles.eyebrow}><ShieldCheck size={15}/> ഡിജിറ്റൽ സേവന കേന്ദ്രം · പൂക്കിപ്പറമ്പ്</span>
+        <h1>
+          <span className={styles.heroWord} style={{ "--word-delay": "0.15s" } as React.CSSProperties}>സർക്കാർ</span>{" "}
+          <span className={styles.heroWord} style={{ "--word-delay": "0.32s" } as React.CSSProperties}>സേവനങ്ങൾ</span>{" "}
+          <span className={styles.heroWordAccent} style={{ "--word-delay": "0.52s" } as React.CSSProperties}>എളുപ്പത്തിൽ,</span>{" "}
+          <span className={styles.heroWordAccent} style={{ "--word-delay": "0.72s" } as React.CSSProperties}>വേഗത്തിൽ</span>
+        </h1>
+        <p>സേവനം തിരഞ്ഞെടുത്ത് അപേക്ഷിക്കാം, അപേക്ഷ നമ്പർ ഉപയോഗിച്ച് status അറിയാം, ആവശ്യമായ രേഖകൾ WhatsApp വഴി അയയ്ക്കാം.</p>
+        <div className={styles.heroActions}>
+          <a href="#services" className={styles.primaryButton + " " + styles.magneticCta} onMouseMove={handleMagneticMove} onMouseLeave={handleMagneticLeave}><FileText size={19}/> സേവനത്തിന് അപേക്ഷിക്കൂ</a>
+          <a href="#status" className={styles.secondaryButton}><ListChecks size={19}/> അപേക്ഷാ സ്റ്റാറ്റസ് അറിയൂ</a>
+          {whatsappNumber && <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" className={styles.whatsappButton}><MessageCircle size={19}/> WhatsApp ബന്ധപ്പെടുക</a>}
         </div>
-        <div className="nhScene" aria-hidden="true">
-          <div className="nhChip nhGlass nhChip1">✅ അപേക്ഷ ലഭിച്ചു</div>
-          <div className="nhChip nhGlass nhChip2">🎟️ അപേക്ഷ നമ്പർ ലഭിക്കും</div>
-          <div className="nhDeck">
-            <div className="nhCard nhC1"><b>ആധാർ</b><i/><i/><i/></div>
-            <div className="nhCard nhC2"><b>PAN</b><i/><i/><i/></div>
-            <div className="nhCard nhC3"><b>Passport</b><i/><i/><i/></div>
-          </div>
+        <div className={styles.trustRow}>
+          <span><ShieldCheck size={15}/> വിശ്വസ്തമായ സേവനം</span>
+          <span><CheckCircle2 size={15}/> രേഖകളുടെ ലിസ്റ്റ് ആദ്യം കാണാം</span>
+          <span><Phone size={15}/> സംശയങ്ങൾക്ക് വിളിക്കാം</span>
         </div>
-      </section>
+        <div className={styles.heroStats} aria-label="സേവന വിവരങ്ങൾ" data-reveal>
+          <div><strong>{serviceCount}+</strong><span>സേവനങ്ങൾ</span></div>
+          <div><strong>WhatsApp</strong><span>രേഖകൾ അയയ്ക്കാം</span></div>
+          <div><strong>Online</strong><span>സ്റ്റാറ്റസ് അറിയാം</span></div>
+        </div>
+      </div>
+    </section>
+
+    <div className={styles.marquee} ref={marqueeRef} aria-label="ജനപ്രിയ സേവനങ്ങൾ">
+      <div className={styles.marqueeTrack}>
+        {[0, 1].map(copy => (
+          <div className={styles.marqueeGroup} key={copy} aria-hidden={copy === 1 ? true : undefined}>
+            {MARQUEE_SERVICES.map(name => (
+              <span className={styles.marqueeChip} key={name}><i aria-hidden="true">{iconFor(name)}</i>{name}</span>
+            ))}
+          </div>
+        ))}
+      </div>
     </div>
 
-    <section className="nhWrap nhSec">
-      <h2>പുതിയ സേവനങ്ങളും അറിയിപ്പുകളും</h2>
-      <p className="nhSub">പുതിയതായി ലഭിക്കുന്ന സേവനങ്ങൾ ഇവിടെ കാണാം.</p>
-      {sliderItems.length > 0 ? (
-        <>
-          <div className="nhViewport" onMouseEnter={() => setFeaturedPaused(true)} onMouseLeave={() => setFeaturedPaused(false)}>
-            <div className="nhTrack" style={{ transform: `translateX(-${featuredIndex * 100}%)` }}>
-              {sliderItems.map((item) => (
-                <div className={item.id.startsWith("tv-") ? "nhPoster nhTvPoster" : "nhPoster"} key={item.id}>
-                  {item.id.startsWith("tv-") ? (
-                    <>
-                      <img className="nhTvPosterBg" src={item.image} alt="" aria-hidden="true" />
-                      <img className="nhTvPosterFg" src={item.image} alt="Advertisement" />
-                    </>
-                  ) : (
-                    <img src={item.image} alt={item.title} />
-                  )}
-                  {!item.id.startsWith("tv-") && (
-                    <div className="nhOverlay">
-                      <div><span>New Service</span><h3>{item.title}</h3><p>{item.subtitle}</p></div>
-                      {item.apply !== false && <button type="button" className="nhBtn nhB1" onClick={() => applyFeatured(item)}>Apply Now <ArrowRight size={16}/></button>}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
+    <section className={styles.updatesSection}>
+      <div className={styles.container}>
+        <div className={styles.updatesHeading} data-reveal>
+          <div>
+            <span><Sparkles size={13}/> സർക്കാർ സേവനങ്ങൾ <em className={styles.newChip}>NEW</em></span>
+            <h2>പുതിയ സേവനങ്ങളും അറിയിപ്പുകളും</h2>
+            <p>പുതിയതായി ലഭിക്കുന്ന സേവനങ്ങൾ ഇവിടെ കാണാം.</p>
           </div>
-          <div className="nhDots">
-            {sliderItems.map((item, i) => <button key={item.id} aria-label={item.title} className={i === featuredIndex ? "on" : ""} onClick={() => setFeaturedIndex(i)} />)}
-          </div>
-        </>
-      ) : (
-        <div className="nhNoPosters" aria-live="polite">പുതിയ പോസ്റ്ററുകൾ ലഭ്യമല്ല.</div>
-      )}
-    </section>
-
-    <section className="nhWrap nhSec">
-      <h2>എങ്ങനെ പ്രവർത്തിക്കുന്നു</h2>
-      <p className="nhSub">3 ലളിതമായ സ്റ്റെപ്പുകളിൽ നിങ്ങളുടെ അപേക്ഷ പൂർത്തിയാക്കാം.</p>
-      <div className="nhSteps">
-        <div className="nhStep nhGlass"><em>1</em><h3>സേവനം തിരഞ്ഞെടുക്കൂ</h3><p>വേണ്ട സേവനം Search ചെയ്തോ ലിസ്റ്റിൽ നിന്നോ തിരഞ്ഞെടുക്കുക.</p></div>
-        <div className="nhStep nhGlass"><em>2</em><h3>വിവരങ്ങൾ നൽകുക</h3><p>പേര്, മൊബൈൽ, വിലാസം പോലുള്ള വിവരങ്ങൾ പൂരിപ്പിച്ച് Submit ചെയ്യുക.</p></div>
-        <div className="nhStep nhGlass"><em>3</em><h3>രേഖകൾ അയക്കുക</h3><p>അപേക്ഷ നമ്പർ ലഭിക്കും, ആവശ്യമായ രേഖകൾ WhatsApp വഴി അയക്കുക.</p></div>
-      </div>
-    </section>
-
-    <section id="services" className="nhWrap nhSec">
-      <h2>ഒരു സേവനം തിരഞ്ഞെടുക്കൂ</h2>
-      <p className="nhSub">നിങ്ങളുടെ ആവശ്യമായ സേവനം Search ചെയ്ത് തിരഞ്ഞെടുക്കാം.</p>
-      <div className="nhTools">
-        <div className="nhPick">
-          <button
-            type="button"
-            onClick={() => setShowCategoryMenu(v => !v)}
-          >
-            <span>☰</span>
-            <span>
-              <small>Category</small>
-              <strong>{selectedCategory || "Select Category"}</strong>
-            </span>
-          </button>
-          {showCategoryMenu && (
-            <div className="nhMenu nhGlass">
-              <button type="button" onClick={() => { setSelectedCategory(""); setShowCategoryMenu(false); }}>All Categories</button>
-              {categories.map(category => (
-                <button key={category} type="button" onClick={() => { setSelectedCategory(category); setShowCategoryMenu(false); }}>
-                  {category}
-                </button>
-              ))}
-            </div>
+        </div>
+        <div
+          className={styles.posterViewport}
+          data-reveal
+          data-reveal-threshold="early"
+          ref={posterViewportRef}
+          onMouseEnter={pausePosters}
+          onMouseLeave={() => resumePosters()}
+          onFocus={pausePosters}
+          onBlur={() => resumePosters()}
+          onTouchStart={handlePosterTouchStart}
+          onTouchEnd={handlePosterTouchEnd}
+        >
+          {featuredServices.map((item, i) => {
+            const offset = posterOffset(i);
+            const position = offset === 0 ? "center" : offset === -1 ? "left" : offset === 1 ? "right" : "hidden";
+            const isCenter = offset === 0;
+            return (
+              <article
+                className={styles.servicePoster}
+                data-active={isCenter}
+                data-position={position}
+                data-variant={i % 3}
+                data-official={item.official ? "true" : undefined}
+                key={item.id}
+                aria-hidden={position === "hidden" ? true : undefined}
+                role={!isCenter && position !== "hidden" ? "button" : undefined}
+                tabIndex={!isCenter && position !== "hidden" ? 0 : undefined}
+                aria-label={!isCenter && position !== "hidden" ? item.title : undefined}
+                onClick={!isCenter && position !== "hidden" ? () => goToPoster(i) : undefined}
+                onKeyDown={!isCenter && position !== "hidden" ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); goToPoster(i); } } : undefined}
+                style={{ "--poster-image": `url("${item.image}")`, "--poster-offset": offset } as React.CSSProperties}
+              >
+                {item.official && <span className={styles.posterBackdrop} aria-hidden="true" />}
+                <img
+                  src={item.image}
+                  alt={isCenter ? item.title : ""}
+                  draggable={false}
+                  loading={isCenter ? "eager" : "lazy"}
+                  decoding="async"
+                  onError={item.official ? () => setOfficialPosters(current => current.filter(poster => poster.id !== item.id)) : undefined}
+                />
+                <span className={styles.posterOrb} aria-hidden="true" />
+                <span className={styles.posterOrbSmall} aria-hidden="true" />
+                {!item.id.startsWith("tv-") && (<div className={styles.posterOverlay}>
+                  <div className={styles.posterCopy}>
+                    <span className={styles.posterBadge}><Sparkles size={13}/> അക്ഷയ പൂക്കിപ്പറമ്പ്</span>
+                    <h3>{item.title}</h3>
+                    {!item.official && <p>{item.subtitle}</p>}
+                    {item.apply !== false && isCenter && <button type="button" onClick={() => applyFeatured(item)}>ഇപ്പോൾ അപേക്ഷിക്കൂ <ArrowRight size={16}/></button>}
+                  </div>
+                </div>)}
+              </article>
+            );
+          })}
+          {featuredServices.length > 1 && (
+            <>
+              <button type="button" className={styles.posterArrow} data-side="prev" aria-label="മുമ്പത്തെ പോസ്റ്റർ" onClick={() => goToPoster(activePosterIndex - 1)}><ChevronLeft size={20}/></button>
+              <button type="button" className={styles.posterArrow} data-side="next" aria-label="അടുത്ത പോസ്റ്റർ" onClick={() => goToPoster(activePosterIndex + 1)}><ChevronRight size={20}/></button>
+              <span className={styles.posterCounter} aria-hidden="true">{activePosterIndex + 1} / {featuredServices.length}</span>
+              <div className={styles.posterProgress} aria-hidden="true">
+                <span key={activePosterIndex} data-paused={featuredPaused} />
+              </div>
+            </>
           )}
         </div>
-
-        <button
-          type="button"
-          className="nhAll"
-          onClick={() => setShowAllServices(true)}
-        >
-          <span>☷</span>
-          <span>
-            <small>Service List</small>
-            <strong>All Services</strong>
-          </span>
-        </button>
-
-        <div className="nhSearch">
-          <Search size={19}/>
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="സേവനം തിരയുക... / Search service..."/>
-        </div>
-      </div>
-
-      {!loading && (selectedCategory || search) && (
-        <div className="nhGrid">
-          {filtered.map((s, i) => (
-            <button key={String(s.id || i)} onClick={() => openService(s)} className="nhSvc nhGlass">
-              <div className="nhIc">{iconFor(serviceName(s))}</div>
-              <div>
-                <h3>{serviceName(s)}</h3>
-                <p>സേവനത്തിന്റെ ആവശ്യകതകളും രേഖകളും കാണാൻ ക്ലിക്ക് ചെയ്യുക</p>
-                <em>വിശദാംശങ്ങൾ കാണുക <ArrowRight size={14}/></em>
-              </div>
-            </button>
-          ))}
-        </div>
-      )}
-      {!loading && filtered.length === 0 && <div className="nhEmpty">സേവനം കണ്ടെത്താനായില്ല. മറ്റൊരു പേര് Search ചെയ്യൂ.</div>}
-    </section>
-
-    <section className="nhWrap nhSec">
-      <Link href="/smart-contacts" className="nhGlass" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,padding:"18px 22px",borderRadius:22,textDecoration:"none",color:"inherit"}}>
-        <div style={{display:"flex",alignItems:"center",gap:14}}>
-          <span style={{display:"grid",placeItems:"center",width:48,height:48,borderRadius:16,background:"linear-gradient(135deg,#4f46e5,#0d9488)",color:"#fff",fontSize:22}}>☎</span>
-          <span><strong style={{display:"block",fontSize:18}}>Smart Contacts</strong><small style={{display:"block",opacity:.72,marginTop:3}}>സർക്കാർ ഓഫീസുകൾ, പോലീസ് സ്റ്റേഷൻ, വില്ലേജ് ഓഫീസ്, അക്ഷയ കേന്ദ്രങ്ങൾ</small></span>
-        </div>
-        <span style={{fontWeight:800,color:"#4f46e5"}}>തിരയുക →</span>
-      </Link>
-    </section>
-
-    <section id="status" className="nhWrap nhSec">
-      <div className="nhStatus nhGlass">
-        <span className="nhTag">അപേക്ഷാ സ്റ്റാറ്റസ്</span>
-        <h2>അപേക്ഷയുടെ നിലവിലെ സ്ഥിതി അറിയാം</h2>
-        <p className="nhSub">നിങ്ങൾക്ക് ലഭിച്ച 4 അക്ക അപേക്ഷ നമ്പർ നൽകൂ. സ്റ്റാഫ് update ചെയ്തിരിക്കുന്ന status ഇവിടെ കാണാം.</p>
-        <div className="nhRow">
-          <input
-            inputMode="numeric"
-            maxLength={4}
-            value={statusNumber}
-            onChange={e => setStatusNumber(e.target.value.replace(/\D/g, "").slice(0, 4))}
-            placeholder="4 അക്ക അപേക്ഷ നമ്പർ"
-            onKeyDown={e => { if (e.key === "Enter") trackApplication(); }}
-          />
-          <button type="button" className="nhBtn nhB1" onClick={trackApplication} disabled={statusLoading}>
-            {statusLoading ? "തിരയുന്നു..." : "Status നോക്കുക"}
-          </button>
-        </div>
-        {statusMessage && <p className="nhMsg">{statusMessage}</p>}
-        {statusResult && (
-          <div className="nhRes">
-            <div><span>അപേക്ഷ നമ്പർ</span><strong>{statusResult.applicationNumber}</strong></div>
-            <div><span>പേര്</span><strong>{maskName(statusResult.customer?.name || "")}</strong></div>
-            <div><span>മൊബൈൽ</span><strong>{maskMobile(statusResult.customer?.mobile || "")}</strong></div>
-            <div><span>സേവനം</span><strong>{statusResult.service}</strong></div>
-            <div><span>നിലവിലെ സ്ഥിതി</span><strong>{statusResult.status}</strong></div>
-            {statusResult.note && (
-              <div>
-                <span>കുറിപ്പ് / Note</span>
-                <strong>{statusResult.note}</strong>
-              </div>
-            )}
+        {featuredServices.length > 1 && (
+          <div className={styles.sliderDots}>
+            {featuredServices.map((item, i) => <button key={item.id} aria-label={item.title} className={i === activePosterIndex ? styles.sliderDotActive : styles.sliderDot} onClick={() => goToPoster(i)} />)}
           </div>
         )}
       </div>
     </section>
+
+    <HomeNotices />
+
+    <section className={styles.updatesSection}>
+      <div className={styles.container}>
+        <div className={styles.sectionHeading} data-reveal><span>How it works</span><h2>എങ്ങനെ പ്രവർത്തിക്കുന്നു</h2><p>3 ലളിതമായ സ്റ്റെപ്പുകളിൽ നിങ്ങളുടെ അപേക്ഷ പൂർത്തിയാക്കാം.</p></div>
+        <div className={styles.serviceGrid}>
+          <div className={styles.serviceCard} data-reveal><div className={styles.serviceEmoji}>1</div><div className={styles.serviceText}><h3>സേവനം തിരഞ്ഞെടുക്കൂ</h3><p>വേണ്ട സേവനം Search ചെയ്തോ ലിസ്റ്റിൽ നിന്നോ തിരഞ്ഞെടുക്കുക.</p></div></div>
+          <div className={styles.serviceCard} data-reveal><div className={styles.serviceEmoji}>2</div><div className={styles.serviceText}><h3>വിവരങ്ങൾ നൽകുക</h3><p>പേര്, മൊബൈൽ, വിലാസം പോലുള്ള വിവരങ്ങൾ പൂരിപ്പിച്ച് Submit ചെയ്യുക.</p></div></div>
+          <div className={styles.serviceCard} data-reveal><div className={styles.serviceEmoji}>3</div><div className={styles.serviceText}><h3>രേഖകൾ അയക്കുക</h3><p>അപേക്ഷ നമ്പർ ലഭിക്കും, ആവശ്യമായ രേഖകൾ WhatsApp വഴി അയക്കുക.</p></div></div>
+        </div>
+      </div>
+    </section>
+
+
+    <section id="services" className={styles.serviceSection}>
+      <div className={styles.container}>
+        <div className={styles.sectionHeading} data-reveal><span>Services · സേവനങ്ങൾ</span><h2>ഒരു സേവനം തിരഞ്ഞെടുക്കൂ</h2><p>നിങ്ങളുടെ ആവശ്യമായ സേവനം Search ചെയ്ത് തിരഞ്ഞെടുക്കാം.</p></div>
+        <div className={styles.serviceControls}>
+          <div className={styles.categoryPickerWrap}>
+            <button
+              type="button"
+              className={styles.categoryPicker}
+              onClick={() => setShowCategoryMenu(v => !v)}
+            >
+              <span className={styles.controlIcon}>☰</span>
+              <span>
+                <small>Category</small>
+                <strong>{selectedCategory || "Select Category"}</strong>
+              </span>
+              <span className={styles.controlChevron}>⌄</span>
+            </button>
+            {showCategoryMenu && (
+              <div className={styles.categoryMenu}>
+                <button type="button" onClick={() => { setSelectedCategory(""); setShowCategoryMenu(false); }}>All Categories</button>
+                {categories.map(category => (
+                  <button key={category} type="button" onClick={() => { setSelectedCategory(category); setShowCategoryMenu(false); }}>
+                    {category}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className={styles.allServicesCard}
+            onClick={() => setShowAllServices(true)}
+          >
+            <span className={styles.allServicesIcon}>☷</span>
+            <span>
+              <small>Service List</small>
+              <strong>All Services</strong>
+            </span>
+            <ArrowRight size={17} />
+          </button>
+
+          <div className={styles.searchBox}>
+            <Search size={19}/>
+            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="സേവനം തിരയുക... / Search service..."/>
+          </div>
+        </div>
+
+        {!loading && (selectedCategory || search) && (
+          <div className={styles.serviceGrid}>
+            {filtered.map((s, i) => (
+              <button key={String(s.id || i)} onClick={() => openService(s)} onMouseMove={handleCardSpotlight} className={styles.serviceCard} data-reveal style={{ "--reveal-delay": `${(i % 6) * 110}ms` } as React.CSSProperties}>
+                <div className={styles.serviceEmoji}>{iconFor(serviceName(s))}</div>
+                <div className={styles.serviceText}>
+                  <h3>{serviceName(s)}</h3>
+                  <p>സേവനത്തിന്റെ ആവശ്യകതകളും രേഖകളും കാണാൻ ക്ലിക്ക് ചെയ്യുക</p>
+                  <span>വിശദാംശങ്ങൾ കാണുക <ArrowRight size={15}/></span>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+        {!loading && filtered.length === 0 && <div className={styles.emptyState}>സേവനം കണ്ടെത്താനായില്ല. മറ്റൊരു പേര് Search ചെയ്യൂ.</div>}
+      </div>
+    </section>
+
+    <section className={styles.updatesSection}>
+      <div className={styles.container}>
+        <Link href="/smart-contacts" data-reveal style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,padding:"18px 22px",borderRadius:22,textDecoration:"none",color:"inherit",background:"#fff",border:"1px solid #dbe7f5",boxShadow:"0 10px 30px rgba(16,33,63,.08)"}}>
+          <span style={{display:"flex",alignItems:"center",gap:14}}>
+            <span style={{display:"grid",placeItems:"center",width:48,height:48,borderRadius:16,background:"linear-gradient(135deg,#0b4fd6,#06b6d4)",color:"#fff",fontSize:22}}>☎</span>
+            <span><strong style={{display:"block",fontSize:18}}>Smart Contacts</strong><small style={{display:"block",opacity:.72,marginTop:3}}>സർക്കാർ ഓഫീസുകൾ, പോലീസ് സ്റ്റേഷൻ, വില്ലേജ് ഓഫീസ്, അക്ഷയ കേന്ദ്രങ്ങൾ</small></span>
+          </span>
+          <span style={{fontWeight:800,color:"#0b4fd6"}}>തിരയുക →</span>
+        </Link>
+      </div>
+    </section>
+
+    <section id="status" className={styles.statusSection}>
+      <div className={styles.container}>
+        <div className={styles.statusCard} data-reveal>
+          <div className={styles.statusCopy}>
+            <span className={styles.statusBadge}>അപേക്ഷാ സ്റ്റാറ്റസ്</span>
+            <h2>അപേക്ഷയുടെ നിലവിലെ സ്ഥിതി അറിയാം</h2>
+            <p>നിങ്ങൾക്ക് ലഭിച്ച 4 അക്ക അപേക്ഷ നമ്പർ നൽകൂ. സ്റ്റാഫ് update ചെയ്തിരിക്കുന്ന status ഇവിടെ കാണാം.</p>
+            <div className={styles.statusSearch}>
+              <input
+                inputMode="numeric"
+                maxLength={4}
+                value={statusNumber}
+                onChange={e => setStatusNumber(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                placeholder="4 അക്ക അപേക്ഷ നമ്പർ"
+                onKeyDown={e => { if (e.key === "Enter") trackApplication(); }}
+              />
+              <button onClick={trackApplication} disabled={statusLoading}>
+                {statusLoading ? "തിരയുന്നു..." : "Status നോക്കുക"}
+              </button>
+            </div>
+            {statusMessage && <p className={styles.statusMessage}>{statusMessage}</p>}
+            {statusResult && (
+              <>
+              <ol className={styles.statusTimeline} aria-label="അപേക്ഷയുടെ ഘട്ടം">
+                {["അപേക്ഷ ലഭിച്ചു", "പ്രോസസ്സ് ചെയ്യുന്നു", "റെഡിയാണ്"].map((label, i) => (
+                  <li key={label} data-done={statusStep(statusResult.status) >= i + 1} data-current={statusStep(statusResult.status) === i + 1}>{label}</li>
+                ))}
+              </ol>
+              <div className={styles.statusResult}>
+                <div><span>അപേക്ഷ നമ്പർ</span><strong>{statusResult.applicationNumber}</strong></div>
+                <div><span>പേര്</span><strong>{maskName(statusResult.customer?.name || "")}</strong></div>
+                <div><span>മൊബൈൽ</span><strong>{maskMobile(statusResult.customer?.mobile || "")}</strong></div>
+                <div><span>സേവനം</span><strong>{statusResult.service}</strong></div>
+                <div><span>നിലവിലെ സ്ഥിതി</span><strong className={styles.liveStatus}>{statusResult.status}</strong></div>
+                {statusResult.note && (
+                  <div className={styles.statusNote}>
+                    <span>കുറിപ്പ് / Note</span>
+                    <strong>{statusResult.note}</strong>
+                  </div>
+                )}
+              </div>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    {documentListService && (
+      <div className={styles.modalOverlay} onMouseDown={e => { if (e.target === e.currentTarget) { setDocumentListService(null); setDocumentActionMessage(""); } }}>
+        <div className={styles.documentListModal}>
+          <div className={styles.documentListHeader}>
+            <div>
+              <span>Required Documents</span>
+              <button type="button" className={styles.documentServiceTitle} onClick={() => { const url = getPortalUrl(documentListService); if (url) window.open(url, "_blank", "noopener,noreferrer"); else setDocumentActionMessage("ഈ സേവനത്തിന് വെബ്സൈറ്റ് ലിങ്ക് നൽകിയിട്ടില്ല."); }}>
+                {serviceName(documentListService)} <ArrowRight size={17}/>
+              </button>
+              <p>ഈ സേവനത്തിന് ആവശ്യമായ രേഖകൾ</p>
+            </div>
+            <button type="button" className={styles.documentListClose} onClick={() => { setDocumentListService(null); setDocumentActionMessage(""); }} aria-label="Close"><X/></button>
+          </div>
+          <div className={styles.documentListBody}>
+            <div className={styles.documentSharePreview} ref={documentShareRef}>
+              <div className={styles.documentShareBrand}>AKSHAYA e CENTRE</div>
+              <h3>{serviceName(documentListService)}</h3>
+              <p>ആവശ്യമായ രേഖകൾ / REQUIRED DOCUMENTS</p>
+              <ol>{getDocumentList(serviceName(documentListService)).map((doc, index) => <li key={index}>{doc}</li>)}</ol>
+              <div className={styles.documentShareFooter}>POOKIPARAMB · MALAPPURAM</div>
+            </div>
+            <div className={styles.documentListActions}>
+              <button type="button" onClick={printDocumentList}><Printer size={19}/> Print</button>
+              <button type="button" onClick={copyDocumentListImage}><MessageCircle size={19}/> WhatsApp</button>
+            </div>
+            {documentActionMessage && <p className={styles.documentActionMessage} role="status">{documentActionMessage}</p>}
+          </div>
+        </div>
+      </div>
+    )}
 
     {showAllServices && (
       <div className={styles.modalOverlay} onMouseDown={e => { if (e.target === e.currentTarget) setShowAllServices(false); }}>
@@ -670,8 +1105,11 @@ export default function HomePage() {
                   <button
                     key={String(s.id || i)}
                     type="button"
-                    className={`${styles.allServiceItem} premium-card`}
-                    onClick={() => { setShowAllServices(false); openService(s); }}
+                    className={styles.allServiceItem}
+                    onMouseMove={handleCardSpotlight}
+                    data-reveal
+                    style={{ "--reveal-delay": `${(i % 6) * 110}ms` } as React.CSSProperties}
+                    onClick={() => { setShowAllServices(false); setDocumentActionMessage(""); setDocumentListService(s); }}
                   >
                     <div className={styles.allServiceIcon}>{iconFor(serviceName(s))}</div>
                     <div>
@@ -688,12 +1126,21 @@ export default function HomePage() {
       </div>
     )}
 
-    <section id="contact" className="nhWrap nhSec">
-      <div className="nhContact">
+    <section id="contact" className={styles.infoSection}>
+      <div className={styles.container + " " + styles.infoGrid}>
         <div>
-          <h2>അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ്</h2>
-          <p className="nhSub">സേവനം സംബന്ധിച്ച സംശയങ്ങൾക്കായി ഞങ്ങളെ ബന്ധപ്പെടാം.</p>
-          <div className="nhPts">
+          <div className={styles.sectionHeading} data-reveal>
+            <span>Contact · ബന്ധപ്പെടുക</span>
+            <h2>അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ്</h2>
+            <p>സേവനം സംബന്ധിച്ച സംശയങ്ങൾക്കായി ഞങ്ങളെ ബന്ധപ്പെടാം.</p>
+          </div>
+          <div className={styles.points} data-reveal>
+            {homepageSettings.contact.whatsapp && (
+              <div>
+                <MessageCircle/>
+                <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer">WhatsApp: {homepageSettings.contact.whatsapp}</a>
+              </div>
+            )}
             {homepageSettings.contact.mobile && (
               <div>
                 <Phone/>
@@ -722,23 +1169,26 @@ export default function HomePage() {
             </div>
           </div>
         </div>
-        <div className="nhBox nhGlass">
-          <h3>നേരിട്ട് സഹായം വേണോ?</h3>
+        <div className={styles.contactCard} data-reveal>
+          <h2>നേരിട്ട് സഹായം വേണോ?</h2>
           <p>നിങ്ങളുടെ സേവനം തിരഞ്ഞെടുക്കൂ, വിവരങ്ങൾ നൽകൂ, തുടർന്ന് WhatsApp വഴി ഞങ്ങളുമായി ബന്ധപ്പെടൂ.</p>
-          {whatsappNumber && <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" className="nhBtn nhWa"><MessageCircle size={20}/> WhatsApp ബന്ധപ്പെടുക</a>}
+          {whatsappNumber && <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" className={styles.whatsappButton}><MessageCircle size={20}/> WhatsApp ബന്ധപ്പെടുക</a>}
         </div>
       </div>
     </section>
 
-    <footer className="nhWrap">
-      <p className="nhFoot">© {new Date().getFullYear()} അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ് · എല്ലാ അവകാശങ്ങളും സംരക്ഷിതം</p>
+    <footer className={styles.footer}>
+      <div className={styles.container + " " + styles.footerInner}>
+        <p>© {new Date().getFullYear()} അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ് · എല്ലാ അവകാശങ്ങളും സംരക്ഷിതം</p>
+        <div className={styles.footerLinks}><a href="#services">സേവനങ്ങൾ</a><a href="/smart-scan">Smart Scan</a><a href="/smart-contacts">Smart Contacts</a><a href="#status">അപേക്ഷാ സ്റ്റാറ്റസ്</a></div>
+      </div>
     </footer>
 
-    {whatsappNumber && <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" className="nhFab" aria-label="WhatsApp ൽ ബന്ധപ്പെടുക">
+    {whatsappNumber && <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp ൽ ബന്ധപ്പെടുക" style={{position:"fixed",right:18,bottom:96,zIndex:90,width:56,height:56,borderRadius:"50%",display:"grid",placeItems:"center",background:"#22c55e",color:"#fff",boxShadow:"0 14px 34px rgba(34,197,94,.4)"}}>
       <MessageCircle size={26}/>
     </a>}
 
-    {receiptMessage && <div role="status" aria-live="polite" style={{position:"fixed",right:14,bottom:14,zIndex:100,background:"#10213f",color:"#fff",padding:"11px 14px",borderRadius:12,maxWidth:320,fontSize:13,boxShadow:"0 10px 30px #10213f33"}}>{receiptBusy ? "ഫോട്ടോ പ്രോസസ് ചെയ്യുന്നു..." : receiptMessage}<button type="button" onClick={()=>setReceiptMessage("")} aria-label="Close" style={{marginLeft:10,color:"#fff",fontWeight:800}}>×</button></div>}
+    {receiptMessage && <div role="status" aria-live="polite" style={{position:"fixed",right:14,bottom:96,zIndex:100,background:"#10213f",color:"#fff",padding:"11px 14px",borderRadius:12,maxWidth:320,fontSize:13,boxShadow:"0 10px 30px #10213f33"}}>{receiptBusy ? "ഫോട്ടോ പ്രോസസ് ചെയ്യുന്നു..." : receiptMessage}<button type="button" onClick={()=>setReceiptMessage("")} aria-label="Close" style={{marginLeft:10,color:"#fff",fontWeight:800}}>×</button></div>}
     {selected && flow && <div className={styles.modalOverlay} onMouseDown={e => { if (e.target === e.currentTarget) closeService(); }}>
       <div className={styles.serviceModal}>
         <div className={styles.modalHeader}><div><span>Service Request</span><h2>{serviceName(selected)}</h2></div><button onClick={closeService}><X/></button></div>
@@ -754,10 +1204,22 @@ export default function HomePage() {
 
     {showApplicationPopup && selected && flow && <div className={styles.modalOverlay} onMouseDown={e => { if (e.target === e.currentTarget) closeApplicationPopup(); }}>
       <div className={styles.applicationPopup}>
+        <div className={styles.confetti} aria-hidden="true">
+          {["#0b4fd6","#06b6d4","#0e9f6e","#7c3aed","#f59e0b","#ec4899"].flatMap((color, ci) =>
+            [0, 1, 2].map(i => {
+              const n = ci * 3 + i;
+              const angle = (n / 18) * Math.PI * 2;
+              return <span key={n} style={{ "--tx": `${Math.round(Math.cos(angle) * (90 + (n % 4) * 26))}px`, "--ty": `${Math.round(Math.sin(angle) * (70 + (n % 3) * 30) - 30)}px`, "--rot": `${n * 47}deg`, "--delay": `${(n % 6) * 35}ms`, background: color } as React.CSSProperties} />;
+            })
+          )}
+        </div>
         <div className={styles.successIcon}><CheckCircle2 size={32}/></div>
         <span className={styles.popupEyebrow}>Application Submitted</span>
         <h2>നിങ്ങളുടെ അപേക്ഷ നമ്പർ</h2>
         <div className={styles.applicationNumber}>{applicationNumber}</div>
+        <button type="button" className={styles.copyNumberButton} onClick={copyApplicationNumber}>
+          {copiedNumber ? <><CheckCircle2 size={17}/> നമ്പർ കോപ്പിയായി</> : <><Copy size={17}/> അപേക്ഷ നമ്പർ കോപ്പി ചെയ്യുക</>}
+        </button>
         <p>ഈ നമ്പർ സൂക്ഷിച്ച് വെക്കുക. അപേക്ഷയുടെ തുടർനടപടികൾക്കും status അറിയാനും ഇത് ആവശ്യമാണ്.</p>
         <div className={styles.applicationSummary}>
           <span>സേവനം</span><strong>{serviceName(selected)}</strong>
@@ -767,5 +1229,15 @@ export default function HomePage() {
         <small>WhatsApp തുറന്ന ശേഷം ആവശ്യമായ രേഖകൾ attach ചെയ്ത് അയയ്ക്കുക. അപേക്ഷ നമ്പറും സേവന വിവരവും മെസ്സേജിൽ സ്വയം വരും.</small>
         <button className={styles.popupCloseButton} onClick={closeApplicationPopup}>പിന്നീട് Upload ചെയ്യാം</button>
       </div>
-    </div>}  </main>;
+    </div>}
+
+    <BackToTop />
+    <nav className={styles.mobileActionBar} aria-label="വേഗത്തിലുള്ള സേവനങ്ങൾ">
+      <span className={styles.barIndicator} aria-hidden="true" style={{ transform: `translateX(calc(${activeBar} * (100% + 6px)))` }} />
+      <a href="#services" data-active={activeBar === 0} onClick={() => setActiveBar(0)}><FileText size={20}/> സേവനങ്ങൾ</a>
+      <a href="#status" data-active={activeBar === 1} onClick={() => setActiveBar(1)}><ListChecks size={20}/> സ്റ്റാറ്റസ്</a>
+      <a href={whatsappNumber ? "https://wa.me/" + whatsappNumber : "#contact"} target="_blank" rel="noopener noreferrer" data-whatsapp="true" data-active={activeBar === 2} onClick={() => setActiveBar(2)}><MessageCircle size={20}/> WhatsApp</a>
+      <a href={"tel:+" + (homepageSettings.contact.mobile.replace(/\D/g, "") || whatsappNumber)} data-active={activeBar === 3} onClick={() => setActiveBar(3)}><Phone size={20}/> വിളിക്കുക</a>
+    </nav>
+  </main>;
 }

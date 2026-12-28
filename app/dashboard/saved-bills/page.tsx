@@ -124,7 +124,7 @@ export default function SavedBillsPage() {
   });
 
   return (
-    <div className="p-8 space-y-6 max-w-7xl w-full mx-auto">
+    <div className="luxury-portal p-8 space-y-6 max-w-7xl w-full mx-auto min-h-screen">
       
       <div className="bg-gradient-to-r from-violet-600 via-indigo-600 to-purple-600 text-white rounded-2xl p-8 shadow-md flex justify-between items-center">
         <div>

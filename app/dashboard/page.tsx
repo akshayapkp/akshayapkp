@@ -1,20 +1,5 @@
 "use client";
 
-import SSLCCalculatorTool from "./tools/SSLCCalculatorTool";
-import PassportSize from "./tools/PassportSize";
-import PhotoStudioTool from "./tools/PhotoStudioTool";
-import PDFToolkitTool from "./tools/PDFTool";
-import LandAreaConverterTool from "./tools/ConverterTool";
-import ImageToTextTool from "./tools/ImageToText";
-import ResumeBuilder from "./tools/ResumeBuilder";
-import AadhaarStatusPage from "./tools/aadhaar-status/page";
-import AadhaarNameChangePage from "./tools/aadhaar-name-change/page";
-import PanStatusPage from "./tools/pan-status/page";
-import PassportStatusPage from "./tools/passport-status/page";
-import TranslatorTool from "./tools/TranslatorTool";
-import IncomeAffidavitTool from "./tools/IncomeAffidavitTool";
-import AadhaarGazetteTool from "./tools/AadhaarGazetteTool";
-import ServiceDocumentGeneratorTool from "./tools/ServiceDocumentGeneratorTool";
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { toPng } from "html-to-image";
@@ -38,25 +23,31 @@ import {
   GripHorizontal,
   Save,
   ClipboardCheck,
-  ScrollText,
-  ArrowLeft,
   Rocket,
   CheckCircle2,
   Sparkles,
-  Clock,
-  CalendarDays,
   Calculator,
   Camera,
   IdCard,
   Languages,
   Ruler,
   ScanText,
-  FileEdit,
-  FileSignature,
   PenLine,
   Files,
   UserCheck,
+  GraduationCap,
+  Banknote,
+  ContactRound,
+  FileType2,
+  FileUser,
+  BadgeCheck,
+  LayoutGrid,
 } from "lucide-react";
+import styles from "./dashboard-home.module.css";
+import HairlineLines from "./components/HairlineLines";
+import DraggableEmblem3D from "./components/DraggableEmblem3D";
+import { AnimationToggle, FestivalConfetti, FestivalGarland, FestivalDismissButton, FestivalThemeToggle, useFestivalState } from "../FestivalCelebration";
+import InteractiveFestivalParticles from "../InteractiveFestivalParticles";
 
 interface WalletItem {
   id: string;
@@ -95,36 +86,6 @@ const isRecentlyAdded = (addedOn?: string) => {
   const days = (Date.now() - added) / (1000 * 60 * 60 * 24);
   return days >= 0 && days <= 21;
 };
-
-/** Pick a distinctive icon per Quick Launch tool instead of a single generic one. */
-const getToolIcon = (tool: QuickLinkItem) => {
-  const key = `${tool.id} ${tool.name} ${tool.url}`.toLowerCase();
-  if (key.includes("percentage") || key.includes("sslc")) return Calculator;
-  if (key.includes("photo")) return Camera;
-  if (key.includes("passport")) return IdCard;
-  if (key.includes("translator")) return Languages;
-  if (key.includes("pdf")) return FileText;
-  if (key.includes("converter")) return Ruler;
-  if (key.includes("image to text") || key.includes("image-to-text")) return ScanText;
-  if (key.includes("resume")) return FileEdit;
-  if (key.includes("income")) return FileSignature;
-  if (key.includes("affidavit") || key.includes("application writer") || key.includes("application-writer")) return PenLine;
-  if (key.includes("gazette")) return ScrollText;
-  if (key.includes("service document")) return Files;
-  if (key.includes("name check") || key.includes("name-change")) return UserCheck;
-  if (key.includes("status")) return ClipboardCheck;
-  return FileText;
-};
-
-// Short, human-readable list of what changed in the current app version.
-// Update this list (and APP_VERSION below) whenever a new redesign/feature
-// ships, so the "Update Available" bubble tells staff something real
-// instead of a generic "new version" message.
-const WHATS_NEW: string[] = [
-  "Quick Launch tool icons now stay clearly visible in white without hovering",
-  "The update notice stays fixed on the screen while the dashboard scrolls",
-  "Update notice now lists the exact changes included in this release",
-];
 
 const CENTRAL_STORAGE_ROW_ID = 999999;
 const CENTRAL_STORAGE_KEY = "__smart_akshaya_shared_storage__";
@@ -186,1023 +147,89 @@ const loadCentralDashboardStore = async (): Promise<Record<string, any[]> | null
 };
 
 
-/* Status Center embedded tools: no iframe, no nested Dashboard/sidebar. */
-type CertificateOption = {
-  name: string;
-  code: string;
-};
 
-type Result = {
-  applicationNumber: string;
-  applicantName: string;
-  serviceName: string;
-  office: string;
-  status: string;
-};
+/* Distinct 3D icon per Quick Launch tool (previously every card showed the
+   same file icon). Falls back to FileText for staff-added external links. */
+function toolIconFor(tool: QuickLinkItem) {
+  const url = String(tool.url || "");
+  const name = tool.name.toLowerCase();
+  if (url === "/sslc-percentage" || name.includes("sslc")) return GraduationCap;
+  if (url === "/photo-studio" || name.includes("photo")) return Camera;
+  if (url === "/calculator" || name.includes("calculator")) return Calculator;
+  if (url === "/cash-counter" || name.includes("cash")) return Banknote;
+  if (url === "/passport-size" || name.includes("passport")) return IdCard;
+  if (url === "/translator" || name.includes("translator")) return Languages;
+  if (url === "/pdf-editor" || name.includes("pdf")) return FileType2;
+  if (url === "/converter" || name.includes("converter")) return Ruler;
+  if (url === "/image-to-text" || name.includes("image")) return ScanText;
+  if (url === "/resume-builder" || name.includes("resume")) return FileUser;
+  if (url === "/dashboard/customer-forms" || name.includes("customer forms")) return ContactRound;
+  if (url === "/affidavit-writer" || url === "/application-writer" || name.includes("affidavit") || name.includes("writer")) return PenLine;
+  if (url === "/aadhaar-enrollment") return BadgeCheck;
+  if (url === "/service-document-generator" || name.includes("document generator")) return Files;
+  if (url === "/aadhaar-name-check" || name.includes("name check")) return UserCheck;
+  if (name.includes("aadhaar")) return BadgeCheck;
+  if (url === "/status-center" || name === "status") return ClipboardCheck;
+  return Globe;
+}
 
-const CERTIFICATES: CertificateOption[] = [
-  { name: "Caste", code: "2" },
-  { name: "Community", code: "1" },
-  { name: "Domicile", code: "11" },
-  { name: "Family Membership", code: "22" },
-  { name: "Income", code: "4" },
-  { name: "Legal Heir", code: "10" },
-  { name: "Minority", code: "93" },
-  { name: "Nativity", code: "6" },
-  { name: "Non-Creamy Layer", code: "36" },
-  { name: "Non-ReMarriage", code: "25" },
-  { name: "One and the Same", code: "26" },
-  { name: "Possession", code: "13" },
-  { name: "Possession and Non-Attachment", code: "27" },
-  { name: "Relationship", code: "8" },
-];
+/* Mouse-follow 3D tilt for tool cards: writes rotation + light position
+   into CSS variables consumed by dashboard-home.module.css. */
+function handleToolTilt(event: React.MouseEvent<HTMLAnchorElement>) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const el = event.currentTarget;
+  const rect = el.getBoundingClientRect();
+  const px = (event.clientX - rect.left) / rect.width;
+  const py = (event.clientY - rect.top) / rect.height;
+  el.style.setProperty("--ry", `${((px - 0.5) * 13).toFixed(2)}deg`);
+  el.style.setProperty("--rx", `${((0.5 - py) * 11).toFixed(2)}deg`);
+  el.style.setProperty("--mx", `${(px * 100).toFixed(1)}%`);
+  el.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
+}
 
-function StatusEdistrictTool() {
-  const [certificateCode, setCertificateCode] = useState("4");
-  const [applicationNumber, setApplicationNumber] = useState("");
-  const [result, setResult] = useState<Result | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+function resetToolTilt(event: React.MouseEvent<HTMLAnchorElement>) {
+  const el = event.currentTarget;
+  el.style.setProperty("--rx", "0deg");
+  el.style.setProperty("--ry", "0deg");
+}
 
-  const selectedCertificate = React.useMemo(
-    () => CERTIFICATES.find((item) => item.code === certificateCode)?.name ?? "",
-    [certificateCode]
-  );
-
-  async function trackApplication(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    const applNo = applicationNumber.trim();
-    if (!applNo) {
-      setError("Please enter an application number.");
-      setResult(null);
+/* Animation round 2: stat count-up. Animates from the previously shown
+   value to the new one and always lands on the EXACT final value
+   (aria-label carries the exact figure; the moving digits are
+   aria-hidden). Reduced-motion / hidden tab: value shown instantly. */
+function CountUpValue({ value, decimals = 0, prefix = "" }: { value: number; decimals?: number; prefix?: string }) {
+  const [display, setDisplay] = useState(0);
+  const shownRef = useRef(0);
+  useEffect(() => {
+    const from = shownRef.current;
+    if (from === value) { setDisplay(value); return; }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden) {
+      shownRef.current = value;
+      setDisplay(value);
       return;
     }
-
-    setLoading(true);
-    setError("");
-    setResult(null);
-
-    try {
-      const response = await fetch("/api/edistrict-certificate/status", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          applicationNumber: applNo,
-          serviceCode: certificateCode,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok || !data.success) {
-        throw new Error(data.error || "Unable to fetch application status.");
-      }
-
-      if (!data.data) {
-        setError(`No application was found for ${applNo}.`);
-        return;
-      }
-
-      setResult(data.data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to fetch application status.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function clearSearch() {
-    setApplicationNumber("");
-    setResult(null);
-    setError("");
-  }
-
-  function printResult() {
-    if (!result || result.status.trim().toLowerCase() !== "approved") return;
-
-    // Submit the same POST form used by the official Kerala e-District
-    // Print button. This lets the browser use its existing e-District
-    // session/cookies instead of trying to recreate that session server-side.
-    const form = document.createElement("form");
-    form.method = "POST";
-    form.action = "https://edistrict.kerala.gov.in/openSearch.pdf";
-    form.target = "_blank";
-    form.style.display = "none";
-
-    const fields: Record<string, string> = {
-      searchService: "qrPrint",
-      applNo: result.applicationNumber,
-      serviceCode: "",
-      hiddenval: "",
-      hiddenServiceType: "",
-      srvceType: "RC",
-      scode: "",
-      applicationNo: "",
-      token: "",
-      ctypecheck: certificateCode,
+    let raf = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / 1100);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const current = t >= 1 ? value : from + (value - from) * eased;
+      shownRef.current = current;
+      setDisplay(current);
+      if (t < 1) raf = requestAnimationFrame(tick);
     };
-
-    Object.entries(fields).forEach(([name, value]) => {
-      const input = document.createElement("input");
-      input.type = "hidden";
-      input.name = name;
-      input.value = value;
-      form.appendChild(input);
-    });
-
-    document.body.appendChild(form);
-    form.submit();
-    form.remove();
-  }
-
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
   return (
-    <main className="edistrict-page">
-      <style jsx global>{`
-        .edistrict-page {
-          min-height: 0;
-          padding: 22px;
-          background: #f3f9ff;
-          color: #16324f;
-          font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        }
-        .edistrict-shell {
-          max-width: 1050px;
-          margin: 0 auto;
-        }
-        .edistrict-header {
-          margin-bottom: 14px;
-        }
-        .edistrict-title {
-          margin: 0;
-          font-size: 24px;
-          font-weight: 800;
-          letter-spacing: -0.02em;
-        }
-        .edistrict-subtitle {
-          margin: 6px 0 0;
-          color: #64748b;
-          font-size: 14px;
-        }
-        .edistrict-card {
-          background: #fff;
-          border: 1px solid #dbeafe;
-          border-radius: 16px;
-          box-shadow: 0 8px 28px rgba(30, 64, 175, 0.08);
-        }
-        .edistrict-form {
-          padding: 16px;
-        }
-        .edistrict-grid {
-          display: grid;
-          grid-template-columns: minmax(220px, 0.9fr) minmax(280px, 1.4fr) auto;
-          gap: 14px;
-          align-items: end;
-        }
-        .edistrict-label {
-          display: block;
-          margin-bottom: 7px;
-          font-size: 12px;
-          font-weight: 700;
-          color: #475569;
-          text-transform: uppercase;
-          letter-spacing: 0.04em;
-        }
-        .edistrict-input,
-        .edistrict-select {
-          width: 100%;
-          height: 44px;
-          box-sizing: border-box;
-          border: 1px solid #cbd5e1;
-          border-radius: 9px;
-          padding: 0 12px;
-          background: #fff;
-          color: #0f172a;
-          font-size: 14px;
-          outline: none;
-        }
-        .edistrict-input:focus,
-        .edistrict-select:focus {
-          border-color: #3b82f6;
-          box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
-        }
-        .edistrict-actions {
-          display: flex;
-          gap: 8px;
-        }
-        .edistrict-button {
-          height: 44px;
-          border: 0;
-          border-radius: 9px;
-          padding: 0 18px;
-          font-weight: 700;
-          cursor: pointer;
-          white-space: nowrap;
-        }
-        .edistrict-track {
-          background: #2563eb;
-          color: white;
-        }
-        .edistrict-track:disabled {
-          opacity: 0.65;
-          cursor: wait;
-        }
-        .edistrict-clear {
-          background: #e2e8f0;
-          color: #334155;
-        }
-        .edistrict-source {
-          margin-top: 10px;
-          font-size: 12px;
-          color: #64748b;
-        }
-        .edistrict-error {
-          margin-top: 16px;
-          padding: 12px 14px;
-          border-radius: 10px;
-          background: #fef2f2;
-          border: 1px solid #fecaca;
-          color: #b91c1c;
-          font-size: 14px;
-        }
-        .edistrict-result {
-          margin-top: 18px;
-          overflow: hidden;
-        }
-        .edistrict-result-top {
-          padding: 18px 20px;
-          border-bottom: 1px solid #e2e8f0;
-          display: flex;
-          justify-content: space-between;
-          gap: 14px;
-          align-items: center;
-        }
-        .edistrict-name {
-          margin: 0;
-          font-size: 22px;
-          font-weight: 800;
-          color: #0f172a;
-        }
-        .edistrict-badge {
-          display: inline-flex;
-          margin-top: 7px;
-          padding: 5px 9px;
-          border-radius: 999px;
-          background: #eff6ff;
-          color: #1d4ed8;
-          font-size: 12px;
-          font-weight: 800;
-        }
-        .edistrict-status {
-          padding: 10px 14px;
-          border-radius: 10px;
-          background: #ecfdf5;
-          color: #047857;
-          font-size: 14px;
-          font-weight: 800;
-          text-align: right;
-        }
-        .edistrict-meta {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 1px;
-          background: #e2e8f0;
-        }
-        .edistrict-meta-item {
-          background: #fff;
-          padding: 16px 20px;
-        }
-        .edistrict-meta-label {
-          font-size: 11px;
-          color: #64748b;
-          text-transform: uppercase;
-          font-weight: 700;
-          letter-spacing: 0.04em;
-        }
-        .edistrict-meta-value {
-          margin-top: 5px;
-          font-size: 14px;
-          font-weight: 700;
-          color: #0f172a;
-        }
-        .edistrict-print-button {
-          margin: 16px 20px 20px;
-          height: 40px;
-          border: 0;
-          border-radius: 8px;
-          padding: 0 16px;
-          background: #0f766e;
-          color: #fff;
-          font-size: 13px;
-          font-weight: 700;
-          cursor: pointer;
-        }
-        .edistrict-print-button:hover {
-          background: #115e59;
-        }
-        @media print {
-          body * {
-            visibility: hidden !important;
-          }
-          .edistrict-print-area,
-          .edistrict-print-area * {
-            visibility: visible !important;
-          }
-          .edistrict-print-area {
-            position: absolute !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: 100% !important;
-            margin: 0 !important;
-            box-shadow: none !important;
-            border: 1px solid #cbd5e1 !important;
-          }
-          .edistrict-print-button {
-            display: none !important;
-          }
-        }
-        @media (max-width: 800px) {
-          .edistrict-page { padding: 14px; }
-          .edistrict-grid { grid-template-columns: 1fr; }
-          .edistrict-actions { width: 100%; }
-          .edistrict-button { flex: 1; }
-          .edistrict-result-top { align-items: flex-start; flex-direction: column; }
-          .edistrict-status { text-align: left; }
-          .edistrict-meta { grid-template-columns: 1fr 1fr; }
-        }
-        @media (max-width: 520px) {
-          .edistrict-meta { grid-template-columns: 1fr; }
-        }
-      `}</style>
-
-      <div className="edistrict-shell">
-        <header className="edistrict-header">
-          <h1 className="edistrict-title">Kerala e-District</h1>
-          <p className="edistrict-subtitle">
-            Certificate application status tracker
-          </p>
-        </header>
-
-        <section className="edistrict-card edistrict-form">
-          <form onSubmit={trackApplication}>
-            <div className="edistrict-grid">
-              <div>
-                <label className="edistrict-label" htmlFor="certificateType">
-                  Certificate Type
-                </label>
-                <select
-                  id="certificateType"
-                  className="edistrict-select"
-                  value={certificateCode}
-                  onChange={(event) => setCertificateCode(event.target.value)}
-                >
-                  {CERTIFICATES.map((certificate) => (
-                    <option key={certificate.code} value={certificate.code}>                      {certificate.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="edistrict-label" htmlFor="applicationNumber">
-                  Application Number
-                </label>
-                <input
-                  id="applicationNumber"
-                  className="edistrict-input"
-                  value={applicationNumber}
-                  onChange={(event) => setApplicationNumber(event.target.value)}
-                  placeholder="Enter application number"
-                  inputMode="numeric"
-                  autoComplete="off"
-                />
-              </div>
-
-              <div className="edistrict-actions">
-                <button className="edistrict-button edistrict-track" type="submit" disabled={loading}>
-                  {loading ? "Checking..." : "Check Status"}
-                </button>
-                <button className="edistrict-button edistrict-clear" type="button" onClick={clearSearch}>
-                  Clear
-                </button>
-              </div>
-            </div>
-          </form>
-
-          <div className="edistrict-source">
-            Live status source: Kerala Government e-District • Selected service: {selectedCertificate}
-          </div>
-
-          {error && <div className="edistrict-error">{error}</div>}
-        </section>
-
-        {result && (
-          <section className="edistrict-card edistrict-result edistrict-print-area">
-            <div className="edistrict-result-top">
-              <div>
-                <h2 className="edistrict-name">{result.applicantName || "Applicant"}</h2>
-                <span className="edistrict-badge">
-                  APP #{result.applicationNumber}
-                </span>
-              </div>
-              <div className="edistrict-status">{result.status || "Status available"}</div>
-            </div>
-
-            <div className="edistrict-meta">
-              <div className="edistrict-meta-item">
-                <div className="edistrict-meta-label">Application Number</div>
-                <div className="edistrict-meta-value">{result.applicationNumber}</div>
-              </div>
-              <div className="edistrict-meta-item">
-                <div className="edistrict-meta-label">Service</div>
-                <div className="edistrict-meta-value">{result.serviceName || selectedCertificate}</div>
-              </div>
-              <div className="edistrict-meta-item">
-                <div className="edistrict-meta-label">Office</div>
-                <div className="edistrict-meta-value">{result.office || "—"}</div>
-              </div>
-            </div>
-
-            {result.status.trim().toLowerCase() === "approved" && (
-              <button
-                className="edistrict-print-button"
-                type="button"
-                onClick={printResult}
-              >
-                Print
-              </button>
-            )}
-          </section>
-        )}
-      </div>
-    </main>
+    <span className={styles.countUp} aria-label={`${prefix}${value.toFixed(decimals)}`}>
+      <span aria-hidden="true">{prefix}{display.toFixed(decimals)}</span>
+    </span>
   );
 }
 
-
-type SearchType = "applicationNumber" | "mobileNumber" | "name";
-
-type GazetteResult = {
-  applicationNumber: string;
-  applicantName: string;
-  applicationDate: string;
-  applicationType: string;
-  internalId: string;
-  status: string;
-  gazetteNumber: string;
-  gazetteYear: string;
-};
-
-const SEARCH_OPTIONS: {
-  value: SearchType;
-  label: string;
-}[] = [
-  { value: "applicationNumber", label: "Application Number" },
-  { value: "mobileNumber", label: "Mobile Number" },
-  { value: "name", label: "Name" },
-];
-
-function StatusGazetteTool() {
-  const [searchType, setSearchType] =
-    useState<SearchType>("applicationNumber");
-  const [searchValue, setSearchValue] = useState("");
-  const [results, setResults] = useState<GazetteResult[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-
-  const getPlaceholder = () => {
-    if (searchType === "applicationNumber") return "e.g. 17846";
-    if (searchType === "mobileNumber") return "e.g. 9633105245";
-    return "e.g. JAMSHEER";
-  };
-
-  const getHint = () => {
-    if (searchType === "applicationNumber") {
-      return "Enter your Kerala COMPOSE citizen service application number.";
-    }
-    if (searchType === "mobileNumber") {
-      return "Enter the mobile number used for the Kerala COMPOSE application.";
-    }
-    return "Enter the applicant name as used in the Kerala COMPOSE application.";
-  };
-
-  const handleSearchTypeChange = (value: SearchType) => {
-    setSearchType(value);
-    setSearchValue("");
-    setResults([]);
-    setError("");
-  };
-
-  const trackApplication = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
-    const value = searchValue.trim();
-    if (!value) {
-      setError(`Please enter a ${searchType === "applicationNumber"
-        ? "Application Number"
-        : searchType === "mobileNumber"
-          ? "Mobile Number"
-          : "Name"
-      }.`);
-      return;
-    }
-
-    setLoading(true);
-    setError("");
-    setResults([]);
-
-    try {
-      const response = await fetch("/api/kerala-gazette/status", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          searchType,
-          searchValue: value,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok || !data.success) {
-        throw new Error(
-          data.error || "Unable to fetch application status."
-        );
-      }
-
-      const apiResults = Array.isArray(data.results)
-        ? data.results
-        : data.data
-          ? [data.data]
-          : [];
-
-      if (apiResults.length === 0) {
-        setError(`No application was found for ${value}.`);
-        return;
-      }
-
-      setResults(
-        apiResults.map((result: any) => ({
-          applicationNumber: String(result.applicationNumber ?? ""),
-          applicantName: String(result.applicantName ?? ""),
-          applicationDate: String(result.applicationDate ?? ""),
-          applicationType: String(result.applicationType ?? ""),
-          internalId: String(result.internalId ?? ""),
-          status: String(
-            result.status ?? "Application status available"
-          ),
-          gazetteNumber: String(result.gazetteNumber ?? ""),
-          gazetteYear: String(result.gazetteYear ?? ""),
-        }))
-      );
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to fetch the application status."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <main className="gazette-page">
-      <div className="gazette-container">
-        <header className="gazette-header">
-          <span className="gazette-emblem">Government of Kerala</span>
-          <h1>Kerala Gazette</h1>
-          <p className="gazette-subtitle">
-            Citizen Services — Application Status Tracker
-          </p>
-        </header>
-
-        <section className="gazette-card">
-          <div className="gazette-card-label">Track Application</div>
-
-          <div className="gazette-search-options" role="radiogroup" aria-label="Search by">
-            {SEARCH_OPTIONS.map((option) => (
-              <label key={option.value} className="gazette-radio">
-                <input
-                  type="radio"
-                  name="gazette-search-type"
-                  value={option.value}
-                  checked={searchType === option.value}
-                  onChange={() => handleSearchTypeChange(option.value)}
-                />
-                <span>{option.label}</span>
-              </label>
-            ))}
-          </div>
-
-          <form className="gazette-input-group" onSubmit={trackApplication}>
-            <input
-              type="text"
-              inputMode={
-                searchType === "applicationNumber" || searchType === "mobileNumber"
-                  ? "numeric"
-                  : "text"
-              }
-              value={searchValue}
-              onChange={(event) => {                const nextValue = event.target.value;
-                setSearchValue(
-                  searchType === "applicationNumber" ||
-                    searchType === "mobileNumber"
-                    ? nextValue.replace(/\D/g, "")
-                    : nextValue
-                );
-              }}
-              placeholder={getPlaceholder()}
-              required
-              autoFocus
-              aria-label={SEARCH_OPTIONS.find(
-                (option) => option.value === searchType
-              )?.label}
-            />
-
-            <button type="submit" disabled={loading}>
-              {loading ? "Checking..." : "Track →"}
-            </button>
-          </form>
-
-          <p className="gazette-hint">{getHint()}</p>
-        </section>
-
-        {error && <div className="gazette-error">{error}</div>}
-
-        {results.map((result, index) => (
-          <section
-            className="gazette-result-card"
-            key={`${result.applicationNumber}-${result.internalId}-${index}`}
-          >
-            <h2 className="gazette-applicant-name">
-              {result.applicantName || "Applicant"}
-            </h2>
-
-            <span className="gazette-app-id">
-              APP #{result.applicationNumber || "—"}
-            </span>
-
-            <div className="gazette-status-banner">
-              {result.status || "Application status available"}
-            </div>
-
-            {result.gazetteNumber &&
-              result.gazetteYear &&
-              /published/i.test(result.status) && (
-              <a
-                className="gazette-print-button"
-                href={`https://compose.kerala.gov.in/kgCitizenServicefiledownloadpdf?gztnotemp=${encodeURIComponent(result.gazetteNumber)}&gztyeartemp=${encodeURIComponent(result.gazetteYear)}&dstid=&tlkid=&department=&partid=14`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Print Gazette Notification
-              </a>
-            )}
-
-            <dl className="gazette-meta-grid">
-              <div className="gazette-meta-item">
-                <dt>Application Date</dt>
-                <dd>{result.applicationDate || "—"}</dd>
-              </div>
-
-              <div className="gazette-meta-item">
-                <dt>Application Type</dt>
-                <dd>{result.applicationType || "—"}</dd>
-              </div>
-
-              <div className="gazette-meta-item">
-                <dt>Internal ID</dt>
-                <dd>{result.internalId || "—"}</dd>
-              </div>
-
-              <div className="gazette-meta-item">
-                <dt>Source</dt>
-                <dd>Kerala COMPOSE</dd>
-              </div>
-            </dl>
-
-            <hr className="gazette-divider" />
-
-            <div className="gazette-source">
-              Live status fetched from{" "}
-              <a
-                href="https://compose.kerala.gov.in"
-                target="_blank"
-                rel="noreferrer"
-              >
-                compose.kerala.gov.in
-              </a>
-            </div>
-          </section>
-        ))}
-
-        <footer className="gazette-footer">
-          Kerala Gazette Citizen Services Status Tracker
-        </footer>
-      </div>
-
-      <style jsx>{`
-        .gazette-page {
-          min-height: 100vh;
-          background: #f7f9fd;
-          color: #1e2d3d;
-          font-family:
-            Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-            "Segoe UI", sans-serif;
-          padding: 48px 20px 72px;
-        }
-
-        .gazette-container {
-          width: 100%;
-          max-width: none;
-          margin: 0 auto;
-        }
-
-        .gazette-header {
-          margin-bottom: 32px;
-        }
-
-        .gazette-emblem {
-          display: block;
-          margin-bottom: 10px;
-          color: #4a90d9;
-          font-size: 11px;
-          font-weight: 600;
-          letter-spacing: 2.5px;
-          text-transform: uppercase;
-        }
-
-        h1 {
-          margin: 0 0 5px;
-          color: #1e2d3d;
-          font-size: 28px;
-          font-weight: 650;
-          letter-spacing: -0.6px;
-        }
-
-        .gazette-subtitle {
-          margin: 0;
-          color: #7a95b0;
-          font-size: 13px;
-        }
-
-        .gazette-card,
-        .gazette-result-card {
-          margin-bottom: 18px;
-          overflow: hidden;
-          border: 1px solid #d6e6f5;
-          border-radius: 12px;
-          background: #ffffff;
-        }
-
-        .gazette-card {
-          padding: 25px 26px 21px;
-        }
-
-        .gazette-card-label {
-          margin-bottom: 13px;
-          color: #7a95b0;
-          font-size: 11px;
-          font-weight: 650;
-          letter-spacing: 1.8px;
-          text-transform: uppercase;
-        }
-
-        .gazette-search-options {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 10px 18px;
-          margin-bottom: 16px;
-        }
-
-        .gazette-radio {
-          display: inline-flex;
-          align-items: center;
-          gap: 7px;
-          color: #48637d;
-          font-size: 13px;
-          font-weight: 550;
-          cursor: pointer;
-          user-select: none;
-        }
-
-        .gazette-radio input {
-          width: 15px;
-          height: 15px;
-          margin: 0;
-          accent-color: #4a90d9;
-          cursor: pointer;
-        }
-
-        .gazette-input-group {
-          display: flex;
-          gap: 10px;
-        }
-
-        .gazette-input-group input {
-          min-width: 0;
-          flex: 1;
-          border: 1.5px solid #d6e6f5;
-          border-radius: 8px;
-          outline: none;
-          background: #f7f9fd;
-          color: #1e2d3d;
-          padding: 11px 15px;
-          font: inherit;
-          font-size: 15px;
-          font-weight: 500;
-        }
-
-        .gazette-input-group input::placeholder {
-          color: #7a95b0;
-          font-weight: 400;
-        }
-
-        .gazette-input-group input:focus {
-          border-color: #4a90d9;
-          background: #ffffff;
-          box-shadow: 0 0 0 3px rgba(74, 144, 217, 0.12);
-        }
-
-        .gazette-input-group button {
-          border: 0;
-          border-radius: 8px;
-          background: #4a90d9;
-          color: #ffffff;
-          padding: 11px 22px;
-          font: inherit;
-          font-size: 14px;
-          font-weight: 600;
-          cursor: pointer;
-          white-space: nowrap;
-        }
-
-        .gazette-input-group button:hover:not(:disabled) {
-          background: #2c6fad;
-        }
-
-        .gazette-input-group button:disabled {
-          cursor: wait;
-          opacity: 0.7;
-        }
-
-        .gazette-hint {
-          margin: 9px 0 0;
-          color: #7a95b0;
-          font-size: 12px;
-        }
-
-        .gazette-error {
-          margin-bottom: 18px;          border: 1px solid #f5c6c6;
-          border-radius: 8px;
-          background: #fff0f0;
-          color: #b84f4f;
-          padding: 13px 16px;
-          font-size: 14px;
-        }
-
-        .gazette-result-card {
-          padding: 27px;
-        }
-
-        .gazette-applicant-name {
-          margin: 0 0 6px;
-          color: #1e2d3d;
-          font-size: 23px;
-          font-weight: 650;
-          letter-spacing: -0.35px;
-        }
-
-        .gazette-app-id {
-          display: inline-block;
-          margin-bottom: 21px;
-          border-radius: 20px;
-          background: #daeaf8;
-          color: #2c6fad;
-          padding: 3px 12px;
-          font-size: 11px;
-          font-weight: 650;
-          letter-spacing: 1.3px;
-          text-transform: uppercase;
-        }
-
-        .gazette-status-banner {
-          margin-bottom: 23px;
-          border-left: 3px solid #4a90d9;
-          border-radius: 0 8px 8px 0;
-          background: #daeaf8;
-          color: #2c6fad;
-          padding: 13px 15px;
-          font-size: 14px;
-          font-weight: 550;
-          line-height: 1.5;
-        }
-
-        .gazette-print-button {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          margin: -7px 0 24px;
-          border-radius: 8px;
-          background: #4a90d9;
-          color: #ffffff;
-          padding: 10px 16px;
-          font-size: 13px;
-          font-weight: 600;
-          text-decoration: none;
-        }
-
-        .gazette-print-button:hover {
-          background: #2c6fad;
-        }
-
-        .gazette-meta-grid {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 18px 24px;
-          margin: 0;
-        }
-
-        .gazette-meta-item dt {
-          margin-bottom: 3px;
-          color: #7a95b0;
-          font-size: 10px;
-          font-weight: 650;
-          letter-spacing: 1.7px;
-          text-transform: uppercase;
-        }
-
-        .gazette-meta-item dd {
-          margin: 0;
-          color: #1e2d3d;
-          font-size: 14px;
-          font-weight: 550;
-          overflow-wrap: anywhere;
-        }
-
-        .gazette-divider {
-          margin: 22px 0 15px;
-          border: 0;
-          border-top: 1px solid #d6e6f5;
-        }
-
-        .gazette-source {
-          color: #7a95b0;
-          font-size: 12px;
-          line-height: 1.7;
-        }
-
-        .gazette-source a {
-          color: #4a90d9;
-          text-decoration: none;
-        }
-
-        .gazette-source a:hover {
-          text-decoration: underline;
-        }
-
-        .gazette-footer {
-          margin-top: 38px;
-          color: #7a95b0;
-          text-align: center;
-          font-size: 12px;
-        }
-
-        @media (max-width: 560px) {
-          .gazette-page {
-            padding: 30px 14px 50px;
-          }
-
-          .gazette-card,
-          .gazette-result-card {
-            padding: 20px;
-          }
-
-          .gazette-search-options {
-            flex-direction: column;
-            gap: 10px;
-          }
-
-          .gazette-input-group {
-            flex-direction: column;
-          }
-
-          .gazette-input-group button {
-            width: 100%;
-          }
-
-          .gazette-meta-grid {
-            grid-template-columns: 1fr;
-            gap: 15px;
-          }
-        }
-      `}</style>
-    </main>
-  );
-}
-
+/* Animation round 2: rotating Malayalam greeting in the welcome banner. */
+const GREETING_WORDS = ["സ്വാഗതം", "ശുഭദിനം", "നല്ലൊരു ദിവസം ആകട്ടെ", "സേവനം തുടങ്ങാം"];
 
 export default function DashboardPage() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -1219,6 +246,24 @@ export default function DashboardPage() {
 
   const [showCreditVerificationPopup, setShowCreditVerificationPopup] = useState(false);
   const [creditVerifyMessage, setCreditVerifyMessage] = useState("");
+  const [greetingIndex, setGreetingIndex] = useState(0);
+  // Automatic festival theme layer (app/lib/festivals.ts; ?festival=onam etc).
+  const festivalState = useFestivalState();
+  const activeFestival = festivalState.active;
+  const greetingWords = activeFestival
+    ? [`${activeFestival.festival.icon} ${activeFestival.festival.greetingEn} · ${activeFestival.festival.greetingMl}`, ...GREETING_WORDS]
+    : GREETING_WORDS;
+
+  // Rotate the Malayalam greeting; paused while tab hidden, and static
+  // (first word) for reduced-motion users.
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setGreetingIndex(i => (i + 1) % greetingWords.length);
+    }, 3000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [greetingWords.length]);
   const [todayDate, setTodayDate] = useState("");
   const [showUpdateBubble, setShowUpdateBubble] = useState(false);
   useEffect(() => {
@@ -1260,52 +305,13 @@ export default function DashboardPage() {
   const [updateCommit, setUpdateCommit] = useState("");
   const [updateItems, setUpdateItems] = useState<string[]>([]);
 
-  // Pending credit summary shown inside the attendance popup for the
+  // Pending credit summary shown in the credit-verification popup for the
   // currently logged-in staff/accountant.
   const [pendingCreditBills, setPendingCreditBills] = useState<any[]>([]);
   const [showAllCreditBills, setShowAllCreditBills] = useState(false);
 
-  // Popup States for Tools
-  const [showSslcModal, setShowSslcModal] = useState(false);
-  const [showPhotoStudioModal, setShowPhotoStudioModal] = useState(false);
-  const [showPassportToolModal, setShowPassportToolModal] = useState(false);
-  const [showPdfToolkitModal, setShowPdfToolkitModal] = useState(false);
-  const [showTranslatorModal, setShowTranslatorModal] = useState(false);
-  const [showConverterModal, setShowConverterModal] = useState(false);
-  const [showImageToTextModal, setShowImageToTextModal] = useState(false);
-  const [showResumeBuilderModal, setShowResumeBuilderModal] = useState(false);
-  const [showCustomerFormsModal, setShowCustomerFormsModal] = useState(false);
-
-  // The Resume Builder already has two intentional inner scroll areas
-  // (editor and live preview). Lock the dashboard page behind its fullscreen
-  // modal so it does not add a third, unrelated scrollbar.
-  useEffect(() => {
-    if (!showResumeBuilderModal) return;
-
-    const dashboardContent = document.querySelector<HTMLElement>(".dashboard-content");
-    const previousDashboardOverflow = dashboardContent?.style.overflow;
-    const previousDashboardOverflowY = dashboardContent?.style.overflowY;
-    const previousBodyOverflow = document.body.style.overflow;
-
-    if (dashboardContent) {
-      dashboardContent.style.overflow = "hidden";
-      dashboardContent.style.overflowY = "hidden";
-    }
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      if (dashboardContent) {
-        dashboardContent.style.overflow = previousDashboardOverflow || "";
-        dashboardContent.style.overflowY = previousDashboardOverflowY || "";
-      }
-      document.body.style.overflow = previousBodyOverflow;
-    };
-  }, [showResumeBuilderModal]);
-  const [showIncomeAffidavitModal, setShowIncomeAffidavitModal] = useState(false);
-  const [showAadhaarGazetteModal, setShowAadhaarGazetteModal] = useState(false);
-  const [showServiceDocumentGeneratorModal, setShowServiceDocumentGeneratorModal] = useState(false);
+  // Every tool opens as a standalone full page (no popup/modal).
   const [showServiceDirectory, setShowServiceDirectory] = useState(false);
-  const [statusCenterView, setStatusCenterView] = useState<"center" | "edistrict" | "gazette" | "aadhaar" | "aadhaar-name" | "pan" | "passport" | null>(null);
   const [isCustomizing, setIsCustomizing] = useState(false);
   const draggedItemIndex = useRef<number | null>(null);
   const draggedOverItemIndex = useRef<number | null>(null);
@@ -1343,7 +349,7 @@ export default function DashboardPage() {
   const STATUS_QUICK_LINK: QuickLinkItem = {
     id: 12,
     name: "Status",
-    url: "status-center",
+    url: "/status-center",
     bgColor: "from-blue-600 to-cyan-600",
     isInternal: true,
   };
@@ -1351,50 +357,43 @@ export default function DashboardPage() {
   const [quickLinks, setQuickLinks] = useState<QuickLinkItem[]>([
     {
       id: 1,
-      name: "Percentage Calculator",
-      url: "sslc-modal",
+      name: "SSLC Percentage",
+      url: "/sslc-percentage",
       bgColor: "from-purple-500 to-purple-600",
       isInternal: true,
     },
     {
       id: "photo-studio",
       name: "Photo Studio",
-      url: "/tools/photo-studio",
+      url: "/photo-studio",
       bgColor: "from-blue-600 to-teal-600",
       isInternal: true,
     },
     {
       id: 7,
       name: "Passport Size",
-      url: "/tools/passport-size",
+      url: "/passport-size",
       bgColor: "from-rose-500 to-pink-600",
       isInternal: true,
     },
     {
       id: 8,
       name: "Translator",
-      url: "/tools/translator",
+      url: "/translator",
       bgColor: "from-blue-600 to-cyan-600",
-      isInternal: true,
-    },
-    {
-      id: "pdf-tool",
-      name: "PDF Tool",
-      url: "/tools/pdf-toolkit",
-      bgColor: "from-indigo-600 to-violet-700",
       isInternal: true,
     },
     {
       id: 9,
       name: "Converter Tool",
-      url: "converter-modal",
+      url: "/converter",
       bgColor: "from-emerald-500 to-green-700",
       isInternal: true,
     },
     {
       id: 10,
       name: "Image To Text",
-      url: "/tools/image-to-text",
+      url: "/image-to-text",
       bgColor: "from-orange-500 to-red-600",
       isInternal: true,
     },
@@ -1406,9 +405,9 @@ export default function DashboardPage() {
   isInternal: true,
 },
     {
-      id: "income-affidavit",
-      name: "Income Update",
-      url: "/income-update",
+      id: "customer-forms",
+      name: "Customer Forms",
+      url: "/dashboard/customer-forms",
       bgColor: "from-violet-600 to-fuchsia-600",
       isInternal: true,
     },
@@ -1427,35 +426,34 @@ export default function DashboardPage() {
       isInternal: true,
     },
     {
-      id: "aadhaar-gazette",
-      name: "Aadhaar Gazette",
-      url: "/tools/aadhaar-gazette",
+      id: "aadhaar-enrollment",
+      name: "Aadhaar Enrollment",
+      url: "/aadhaar-enrollment",
       bgColor: "from-orange-500 to-red-600",
       isInternal: true,
     },
     {
       id: "service-document-generator",
       name: "Service Document Generator",
-      url: "/tools/service-document-generator",
+      url: "/service-document-generator",
       bgColor: "from-cyan-500 to-blue-700",
       isInternal: true,
       addedOn: "2026-11-25",
     },
     {
-      id: "customer-forms",
-      name: "Customer Forms",
-      url: "customer-forms-modal",
-      bgColor: "from-emerald-600 to-teal-700",
-      isInternal: true,
-      addedOn: "2026-12-17",
-    },
-    {
       id: "aadhaar-name-change-check",
       name: "Aadhaar Name Check",
-      url: "/tools/aadhaar-name-change",
+      url: "/aadhaar-name-check",
       bgColor: "from-blue-600 to-violet-700",
       isInternal: true,
       addedOn: "2026-11-25",
+    },
+    {
+      id: "pdf-editor",
+      name: "PDF Editor",
+      url: "/pdf-editor",
+      bgColor: "from-violet-600 to-fuchsia-600",
+      isInternal: true,
     },
   ]);
 
@@ -1512,6 +510,40 @@ const loadDashboardData = () => {
             // Migrate older saved layouts: Crop & Resize + PSC Creator now open one Photo Studio.
             const normalizedOrder: any[] = [];
             let photoStudioAdded = false;
+            // Every tool is now a standalone full-page route; rewrite
+            // old saved popup/modal ids so staff layouts keep working.
+            const FULL_PAGE_ROUTES: Record<string, string> = {
+              "sslc-modal": "/sslc-percentage",
+              "photo-studio-modal": "/photo-studio",
+              "calculator-modal": "/calculator",
+              "cash-counter-modal": "/cash-counter",
+              "passport-size-modal": "/passport-size",
+              "translator-modal": "/translator",
+              "pdf-toolkit-modal": "/pdf-editor",
+              "/pdf-tool": "/pdf-editor",
+              "/tools/pdf-toolkit": "/pdf-editor",
+              "converter-modal": "/converter",
+              "image-to-text-modal": "/image-to-text",
+              "resume-builder-modal": "/resume-builder",
+              "income-affidavit-modal": "/dashboard/customer-forms",
+              "/income-affidavit": "/dashboard/customer-forms",
+              "/income-update": "/dashboard/customer-forms",
+              "customer-forms-modal": "/dashboard/customer-forms",
+              "service-document-generator-modal": "/service-document-generator",
+              "aadhaar-name-check-modal": "/aadhaar-name-check",
+              "status-center": "/status-center",
+              "/tools/photo-studio": "/photo-studio",
+              "/tools/passport-size": "/passport-size",
+              "/tools/translator": "/translator",
+              "/tools/image-to-text": "/image-to-text",
+              "/tools/service-document-generator": "/service-document-generator",
+              "/tools/aadhaar-name-change": "/aadhaar-name-check",
+              "/tools/aadhaar-gazette": "/aadhaar-enrollment",
+              "aadhaar-gazette-modal": "/aadhaar-enrollment",
+              "/dashboard/pdf-editor": "/pdf-editor",
+              "/dashboard/resume-builder": "/resume-builder",
+            };
+            const seenUrls = new Set<string>();
             for (const item of parsedOrder) {
               const legacyUrl = String(item?.url || "");
               const legacyName = String(item?.name || "").toLowerCase();
@@ -1533,78 +565,75 @@ const loadDashboardData = () => {
                 legacyName === "crop & resize" ||
                 legacyName === "psc creator";
               if (isLegacyPhotoTool) {
-                if (!photoStudioAdded) {
+                if (!photoStudioAdded && !seenUrls.has("/photo-studio")) {
                   normalizedOrder.push({
                     id: "photo-studio",
                     name: "Photo Studio",
-                    url: "/tools/photo-studio",
+                    url: "/photo-studio",
                     bgColor: "from-blue-600 to-teal-600",
                     isInternal: true,
                   });
+                  seenUrls.add("/photo-studio");
                   photoStudioAdded = true;
                 }
                 continue;
               }
-              // Move legacy modal cards to their standalone routes so saved layouts do not keep launching old modals.
-              if (legacyUrl === "resume-builder-modal" || legacyName === "resume builder") {
-                normalizedOrder.push({ ...item, name: "Resume Builder", url: "/resume-builder", isInternal: true });
-                continue;
+              // Saved-layout migration: every tool is a full-page route now.
+              // Retired tiles repoint to their replacements (PDF Tool ->
+              // PDF Editor, Income Affidavit/Update + old Customer Forms
+              // modal -> Customer Forms, Aadhaar Gazette -> Enrollment),
+              // and duplicates created by repointing are dropped.
+              const pushMigrated = (name: string, url: string) => {
+                if (seenUrls.has(url)) return;
+                seenUrls.add(url);
+                normalizedOrder.push({ ...item, name, url, isInternal: true });
+              };
+              if (legacyUrl === "customer-forms-modal" || legacyUrl === "/dashboard/customer-forms" || legacyName === "customer forms") {
+                pushMigrated("Customer Forms", "/dashboard/customer-forms"); continue;
               }
-              if (legacyUrl === "income-affidavit-modal" || legacyName === "income affidavit" || legacyName === "income update") {
-                normalizedOrder.push({ ...item, name: "Income Update", url: "/income-update", isInternal: true });
-                continue;
+              if (legacyUrl === "income-affidavit-modal" || legacyUrl === "/income-affidavit" || legacyUrl === "/income-update" || legacyName === "income affidavit" || legacyName === "income update") {
+                pushMigrated("Customer Forms", "/dashboard/customer-forms"); continue;
+              }
+              if (legacyUrl === "pdf-toolkit-modal" || legacyUrl === "/pdf-tool" || legacyUrl === "/tools/pdf-toolkit" || legacyUrl === "/dashboard/pdf-editor" || legacyUrl === "/pdf-editor" || legacyName === "pdf tool" || legacyName === "pdf editor") {
+                pushMigrated("PDF Editor", "/pdf-editor"); continue;
+              }
+              if (legacyUrl === "aadhaar-gazette-modal" || legacyUrl === "/tools/aadhaar-gazette" || legacyUrl === "/aadhaar-enrollment" || legacyName === "aadhaar gazette" || legacyName === "aadhaar enrollment") {
+                pushMigrated("Aadhaar Enrollment", "/aadhaar-enrollment"); continue;
               }
               if (legacyUrl === "/dashboard/affidavit-writer" || legacyUrl === "/affidavit-writer" || legacyName === "affidavit & form writer") {
-                normalizedOrder.push({ ...item, name: "Affidavit & Form Writer", url: "/affidavit-writer", isInternal: true });
-                continue;
+                pushMigrated("Affidavit & Form Writer", "/affidavit-writer"); continue;
               }
-              const standaloneToolRoutes: Record<string, string> = {
-                "sslc-modal": "sslc-modal",
-                "/tools/sslc-calculator": "sslc-modal",
-                "photo-studio-modal": "/tools/photo-studio",
-                "/tools/photo-studio": "/tools/photo-studio",
-                "crop-resize-modal": "/tools/photo-studio",
-                "psc-modal": "/tools/photo-studio",
-                "passport-size-modal": "/tools/passport-size",
-                "/tools/passport-size": "/tools/passport-size",
-                "translator-modal": "/tools/translator",
-                "/tools/translator": "/tools/translator",
-                "pdf-toolkit-modal": "/tools/pdf-toolkit",
-                "/tools/pdf-toolkit": "/tools/pdf-toolkit",
-                "converter-modal": "converter-modal",
-                "/tools/land-area-converter": "converter-modal",
-                "image-to-text-modal": "/tools/image-to-text",
-                "/tools/image-to-text": "/tools/image-to-text",
-                "aadhaar-gazette-modal": "/tools/aadhaar-gazette",
-                "/tools/aadhaar-gazette": "/tools/aadhaar-gazette",
-                "service-document-generator-modal": "/tools/service-document-generator",
-                "/tools/service-document-generator": "/tools/service-document-generator",
-                "aadhaar-name-check-modal": "/tools/aadhaar-name-change",
-              };
+              if (legacyUrl === "/application-writer" || legacyName === "application writer") {
+                pushMigrated("Application Writer", "/application-writer"); continue;
+              }
+              if (legacyUrl === "resume-builder-modal" || legacyUrl === "/dashboard/resume-builder" || legacyName === "resume builder") {
+                pushMigrated("Resume Builder", "/resume-builder"); continue;
+              }
               const legacyNameRoutes: Record<string, string> = {
-                "sslc percentage": "sslc-modal",
-                "photo studio": "/tools/photo-studio",
-                "passport size": "/tools/passport-size",
-                "translator": "/tools/translator",
-                "pdf tool": "/tools/pdf-toolkit",
-                "converter tool": "converter-modal",
-                "image to text": "/tools/image-to-text",
-                "aadhaar gazette": "/tools/aadhaar-gazette",
-                "service document generator": "/tools/service-document-generator",
-                "aadhaar name check": "/tools/aadhaar-name-change",
+                "sslc percentage": "/sslc-percentage",
+                "percentage calculator": "/sslc-percentage",
+                "photo studio": "/photo-studio",
+                "passport size": "/passport-size",
+                "translator": "/translator",
+                "converter tool": "/converter",
+                "image to text": "/image-to-text",
+                "service document generator": "/service-document-generator",
+                "aadhaar name check": "/aadhaar-name-check",
+                "status": "/status-center",
               };
-              const legacyToolRoute = standaloneToolRoutes[legacyUrl] || legacyNameRoutes[legacyName];
-              if (legacyToolRoute && item?.isInternal !== false) {
-                normalizedOrder.push({ ...item, url: legacyToolRoute, isInternal: true });
-                continue;
-              }
-              normalizedOrder.push(item);
+              const migratedUrl = FULL_PAGE_ROUTES[legacyUrl] || (item?.isInternal !== false ? legacyNameRoutes[legacyName] : undefined);
+              const nextItem = migratedUrl ? { ...item, url: migratedUrl, isInternal: true } : item;
+              const nextUrl = String(nextItem?.url || "");
+              if (nextUrl.startsWith("/") && seenUrls.has(nextUrl)) continue;
+              if (nextUrl) seenUrls.add(nextUrl);
+              normalizedOrder.push(nextItem);
             }
             const savedKeys = new Set(
               normalizedOrder.map((item: any) => String(item?.url || item?.id || ""))
             );
+            const savedIds = new Set(normalizedOrder.map((item: any) => String(item?.id || "")));
             const newlyAddedTools = quickLinks.filter(
-              (item: any) => !savedKeys.has(String(item?.url || item?.id || ""))
+              (item: any) => !savedKeys.has(String(item?.url || "")) && !savedIds.has(String(item?.id || ""))
             );
             baseTools = [...normalizedOrder, ...newlyAddedTools];
           }
@@ -1613,7 +642,7 @@ const loadDashboardData = () => {
 
       // Keep the Status Center card available even when an older
       // saved dashboard layout does not contain it yet.
-      if (!baseTools.some((item: any) => String(item?.url || "") === "status-center")) {
+      if (!baseTools.some((item: any) => String(item?.url || "") === "/status-center")) {
         baseTools = [...baseTools, STATUS_QUICK_LINK];
       }
 
@@ -1691,7 +720,7 @@ setServiceDirectory(filteredWithUrls);
           role: parsed.role || "staff",
         });
 
-        // Restore the attendance-time credit overview. Only pending credit
+        // Restore the credit-verification overview. Only pending credit
         // bills belonging to the logged-in user are shown. Different versions
         // of the billing data used different staff identity field names, so
         // compare all known identity fields without changing the stored data.
@@ -2210,69 +1239,7 @@ setServiceDirectory(filteredWithUrls);
   };
   const areStaffCreditsVerified = pendingCreditBills.length > 0 && pendingCreditBills.every((bill: any) => bill?.creditVerified === true);
   return (
-    <div className="relative min-h-full overflow-x-hidden bg-transparent p-2 sm:p-3 lg:p-4 xl:p-5">
-      <div className="smart-akshaya-tool-layer contents">
-        {showSslcModal && <SSLCCalculatorTool onClose={() => setShowSslcModal(false)} />}
-        {showPhotoStudioModal && <PhotoStudioTool onClose={() => setShowPhotoStudioModal(false)} />}
-        {showPassportToolModal && <PassportSize onClose={() => setShowPassportToolModal(false)} />}
-        {showPdfToolkitModal && <PDFToolkitTool onClose={() => setShowPdfToolkitModal(false)} />}
-        {showTranslatorModal && <TranslatorTool onClose={() => setShowTranslatorModal(false)} />}
-        {showConverterModal && <LandAreaConverterTool onClose={() => setShowConverterModal(false)} />}
-        {showImageToTextModal && <ImageToTextTool onClose={() => setShowImageToTextModal(false)} />}
-        {showIncomeAffidavitModal && <IncomeAffidavitTool onClose={() => setShowIncomeAffidavitModal(false)} />}
-        {showAadhaarGazetteModal && <AadhaarGazetteTool onClose={() => setShowAadhaarGazetteModal(false)} />}
-        {showServiceDocumentGeneratorModal && <ServiceDocumentGeneratorTool onClose={() => setShowServiceDocumentGeneratorModal(false)} />}
-        {showCustomerFormsModal && (
-          <div className="fixed inset-0 z-[10050] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) setShowCustomerFormsModal(false); }}>
-            <section className="w-full max-w-3xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-              <header className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-4">
-                <div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-700">Utilities</p><h2 className="mt-1 text-xl font-extrabold text-slate-900">Customer Forms</h2><p className="mt-1 text-xs text-slate-500">Choose a form to open the Malayalam online application.</p></div>
-                <button type="button" onClick={() => setShowCustomerFormsModal(false)} aria-label="Close Customer Forms" className="rounded-lg px-3 py-1 text-2xl text-slate-400 hover:bg-slate-200">×</button>
-              </header>
-              <div className="grid gap-3 p-5 sm:grid-cols-3">
-                {[
-                  { title: "Income Affidavit", subtitle: "വരുമാന സാക്ഷ്യപത്രം", url: "https://akshayahub.in/Pages/IncomeAffidavit.aspx?lang=ml&t=10b09ec1fabb46eb995586d6f3b8cf2c" },
-                  { title: "Police Clearance", subtitle: "പോലീസ് ക്ലിയറൻസ്", url: "https://akshayahub.in/Pages/PoliceClearance.aspx?lang=ml&t=6e5e16bbe7bb4a20bc7644089d5d3703" },
-                  { title: "Ration Card Reduction", subtitle: "റേഷൻ കാർഡ് കുറയ്ക്കൽ", url: "https://akshayahub.in/Pages/RationCardReduction.aspx?lang=ml&t=d27d965f1a304a8080ee783385b2db34" },
-                ].map((form) => (
-                  <a key={form.title} href={form.url} target="_blank" rel="noopener noreferrer" className="group flex min-h-32 flex-col justify-center rounded-xl border border-slate-200 border-t-4 border-t-emerald-600 bg-white p-4 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-emerald-50/50 hover:shadow-md">
-                    <span className="text-sm font-extrabold text-slate-800 group-hover:text-emerald-800">{form.title}</span>
-                    <span className="mt-2 text-xs text-slate-500">{form.subtitle}</span>
-                    <span className="mt-4 inline-flex items-center justify-center gap-1 text-[11px] font-bold text-emerald-700">Open Form <ExternalLink size={13}/></span>
-                  </a>
-                ))}
-              </div>
-              <footer className="border-t border-slate-100 bg-slate-50 px-5 py-3 text-[11px] text-slate-500">Complete the form on AkshayaHub, download the PDF, and send it to the Akshaya centre. No customer submissions are stored in this tool.</footer>
-            </section>
-          </div>
-        )}
-        {showResumeBuilderModal && (
-  <div
-    className="fixed inset-0 z-[10000] flex items-stretch justify-stretch bg-slate-950/55 backdrop-blur-[6px]"
-    onMouseDown={(e) => {
-      if (e.target === e.currentTarget) {
-        setShowResumeBuilderModal(false);
-      }
-    }}
-  >
-    <div className="relative h-[100dvh] w-full max-w-none overflow-hidden rounded-none bg-slate-100 shadow-2xl dark:bg-slate-950">
-      <button
-        type="button"
-        aria-label="Close Resume Builder"
-        onClick={() => setShowResumeBuilderModal(false)}
-        className="absolute right-3 top-3 z-[100] flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-xl font-bold text-slate-600 shadow-lg"
-      >
-        ×
-      </button>
-
-      <div className="h-full min-h-0 overflow-hidden">
-        <ResumeBuilder />
-      </div>
-    </div>
-  </div>
-)}
-      </div>
-
+    <div className={`${styles.root} relative min-h-full overflow-x-hidden bg-transparent p-2 sm:p-3 lg:p-4 xl:p-5`}>
       {showCreditVerificationPopup && pendingCreditBills.length > 0 && (
         <div className='fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-md'>
           <section role='dialog' aria-modal='true' aria-labelledby='staff-credit-title' className='premium-enter relative w-full max-w-md overflow-hidden rounded-[26px] border border-white/80 bg-white/95 shadow-[0_30px_80px_rgba(15,23,42,0.32)]'>
@@ -2361,29 +1328,34 @@ setServiceDirectory(filteredWithUrls);
       ), document.body)}
 
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-        <div className="absolute -left-24 -top-24 h-80 w-80 rounded-full bg-indigo-500/10 blur-3xl" />
-        <div className="absolute right-0 top-1/4 h-96 w-96 rounded-full bg-teal-500/10 blur-3xl" />
-        <div className="absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-amber-400/10 blur-3xl" />
+        <div className={`${styles.orb} absolute -left-24 -top-24 h-80 w-80 rounded-full bg-fuchsia-500/15 blur-3xl`} />
+        <div className={`${styles.orb} ${styles.orbTwo} absolute right-0 top-1/4 h-96 w-96 rounded-full bg-violet-500/15 blur-3xl`} />
+        <div className={`${styles.orb} ${styles.orbThree} absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-amber-400/15 blur-3xl`} />
       </div>
 
       <div className="dashboard-page-frame relative z-[100] isolate mx-auto w-full max-w-[1600px] space-y-2.5 pb-5">
-        <div className="dashboard-topbar relative flex items-center justify-between rounded-2xl border border-white/70 bg-white/80 px-4 py-2 shadow-[0_12px_40px_rgba(15,23,42,0.08)] backdrop-blur-xl mb-0">
-          <div>
-            <h2 className="text-lg font-bold text-slate-800">Dashboard</h2>
+        <div className={`${styles.topbar} ${styles.rise} relative flex items-center justify-between px-4 py-2 mb-0`}>
+          <div className="flex items-center gap-3">
+            <span className={styles.brandChip} aria-hidden="true">
+              <img src="/akshaya-pookiparamb-logo-violet.svg" alt="" />
+            </span>
+            <div>
+              <h2 className={`${styles.gradientTitle} text-lg font-black leading-tight`}>Dashboard</h2>
+              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">AKSHAYA POOKIPARAMB</p>
+            </div>
           </div>
 
-          <div className="dashboard-topbar-actions flex items-center gap-2" style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, position: "relative", zIndex: 50, visibility: "visible", opacity: 1 }}>
+          <div className="flex items-center gap-2" style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, position: "relative", zIndex: 50, visibility: "visible", opacity: 1 }}>
             <div className="relative" ref={notificationRef}>
               <button
                 type="button"
                 ref={notificationButtonRef}
                 onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
-                className="notification-trigger relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-slate-50 hover:shadow-md"
-                style={{ display: "flex", width: 40, minWidth: 40, height: 40, alignItems: "center", justifyContent: "center", padding: 8, color: "#334155", backgroundColor: "#ffffff", borderColor: "#cbd5e1", opacity: 1, visibility: "visible" }}
+                className={`${styles.iconButton} relative shrink-0`}
                 aria-label="Notifications"
                 title="Notifications"
               >
-                <Bell size={19} aria-hidden="true" style={{ color: "#334155", stroke: "#334155", opacity: 1 }} />
+                <Bell size={19} aria-hidden="true" />
                 {announcements.length > 0 && (
                   <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-rose-500 rounded-full ring-2 ring-white"></span>
                 )}
@@ -2442,8 +1414,7 @@ setServiceDirectory(filteredWithUrls);
                 type="button"
                 ref={latestEntryButtonRef}
                 onClick={handleLatestEntryToggle}
-                className={`latest-billed-entry-trigger relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-indigo-600 bg-indigo-600 text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-indigo-700 hover:shadow-md ${isLatestEntryOpen ? "ring-2 ring-indigo-200" : ""}`}
-                style={{ display: "flex", width: 40, minWidth: 40, height: 40, alignItems: "center", justifyContent: "center", padding: 0, color: "#ffffff", backgroundColor: "#4f46e5", borderColor: "#4f46e5", opacity: 1, visibility: "visible" }}
+                className={`${styles.primaryIconButton} relative shrink-0 ${isLatestEntryOpen ? "ring-2 ring-amber-300" : ""}`}
                 aria-label="Latest billed entry"
                 title="Latest billed entry"
               >
@@ -2517,68 +1488,86 @@ setServiceDirectory(filteredWithUrls);
           </div>, document.body
         )}
 
-        <div className="dashboard-welcome relative overflow-hidden rounded-[24px] border border-white/20 bg-gradient-to-br from-slate-950 via-indigo-950 to-teal-900 px-5 py-4 text-white shadow-[0_20px_55px_rgba(79,70,229,0.20)] sm:px-6 sm:py-5">
+        <div className={`${styles.welcome} ${styles.rise} relative overflow-hidden px-5 py-4 text-white sm:px-6 sm:py-5`} style={{ "--delay": "70ms" } as React.CSSProperties}>
+          <span className={styles.heroRing} aria-hidden="true" />
+          <span className={`${styles.heroOrb} ${styles.heroOrbA}`} aria-hidden="true" />
+          <span className={`${styles.heroOrb} ${styles.heroOrbB}`} aria-hidden="true" />
+          <span className={`${styles.heroOrb} ${styles.heroOrbC}`} aria-hidden="true" />
+          <HairlineLines />
+          <FestivalGarland active={activeFestival} small />
+          <FestivalConfetti active={activeFestival} surface="dashboard" delayMs={700} />
+          <InteractiveFestivalParticles state={festivalState} surface="dashboard" />
+          <FestivalThemeToggle />
+          <AnimationToggle state={festivalState} surface="dashboard" />
+          <FestivalDismissButton active={activeFestival} style={{ position: "absolute", top: 10, right: 12, zIndex: 21 }} />
+          <DraggableEmblem3D />
           <div className="relative z-10 pr-2 sm:pr-52">
-            <p className="mb-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-indigo-200">{todayDate}</p>
-            <h3 className="text-xl font-black tracking-tight sm:text-2xl">Welcome back, {currentUser.username}!</h3>
+            <p className="mb-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-blue-200">{todayDate}</p>
+            <h3 className={`${styles.welcomeTitle} text-xl font-black tracking-tight sm:text-2xl`}>Welcome back, {currentUser.username}!</h3>
+            <p className={styles.greetingLine} aria-hidden="true">
+              <span key={greetingIndex} className={styles.greetingWord}>{greetingWords[greetingIndex % greetingWords.length]}</span>
+            </p>
           </div>
-          <div className="absolute bottom-3 right-4 hidden min-w-[150px] rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-right backdrop-blur-xl sm:block">
+          <div className="absolute bottom-3 right-4 z-10 hidden min-w-[150px] rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-right backdrop-blur-xl sm:block">
             <p className="text-[10px] opacity-80 uppercase font-semibold">Logged in as</p>
             <p className="text-xs font-bold">{displayRoleTitle}</p>
           </div>
         </div>
 
-        <div className="dashboard-stat-grid grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="premium-tilt group flex h-[78px] items-center justify-between gap-2 rounded-2xl border border-white/80 bg-white/85 p-3 shadow-[0_10px_35px_rgba(15,23,42,0.07)] backdrop-blur-xl transition-shadow duration-200 hover:shadow-[0_18px_45px_rgba(15,23,42,0.11)]">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className={`${styles.statCard} ${styles.rise} group flex h-[78px] items-center justify-between gap-2 p-3`} style={{ "--delay": "140ms" } as React.CSSProperties}>
             <div>
-              <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">Today's Entries</p>
-              <p className="mt-0.5 text-lg font-bold leading-none">{todayEntriesCount}</p>
+              <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">Today's Entries</p>
+              <p className="mt-0.5 text-lg font-bold leading-none"><CountUpValue value={todayEntriesCount} /></p>
             </div>
-            <div className="rounded-xl bg-emerald-50 p-2 text-emerald-600 shadow-sm transition-transform duration-200 group-hover:scale-105">
+            <div className={`${styles.statIcon} bg-emerald-50 p-2 text-emerald-600`}>
               <FileText size={19} />
             </div>
           </div>
 
-          <div className="premium-tilt group flex h-[78px] items-center justify-between gap-2 rounded-2xl border border-white/80 bg-white/85 p-3 shadow-[0_10px_35px_rgba(15,23,42,0.07)] backdrop-blur-xl transition-shadow duration-200 hover:shadow-[0_18px_45px_rgba(15,23,42,0.11)]">
+          <div className={`${styles.statCard} ${styles.rise} group flex h-[78px] items-center justify-between gap-2 p-3`} style={{ "--delay": "210ms" } as React.CSSProperties}>
             <div>
-              <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">Completed Today</p>
-              <p className="mt-0.5 text-lg font-bold leading-none">{completedTodayCount}</p>
+              <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">Completed Today</p>
+              <p className="mt-0.5 text-lg font-bold leading-none"><CountUpValue value={completedTodayCount} /></p>
             </div>
-            <div className="rounded-xl bg-blue-50 p-2 text-blue-600 shadow-sm transition-transform duration-200 group-hover:scale-105">
+            <div className={`${styles.statIcon} bg-blue-50 p-2 text-blue-600`}>
               <Wallet size={22} />
             </div>
           </div>
 
-          <div className="premium-tilt group flex h-[78px] items-center justify-between gap-2 rounded-2xl border border-white/80 bg-white/85 p-3 shadow-[0_10px_35px_rgba(15,23,42,0.07)] backdrop-blur-xl transition-shadow duration-200 hover:shadow-[0_18px_45px_rgba(15,23,42,0.11)]">
+          <div className={`${styles.statCard} ${styles.rise} group flex h-[78px] items-center justify-between gap-2 p-3`} style={{ "--delay": "280ms" } as React.CSSProperties}>
             <div>
-              <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">Total Cash Collection</p>
-              <p className="mt-0.5 text-lg font-bold leading-none">₹{totalCashCollection.toFixed(2)}</p>
+              <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">Total Cash Collection</p>
+              <p className="mt-0.5 text-lg font-bold leading-none"><CountUpValue value={totalCashCollection} decimals={2} prefix="₹" /></p>
             </div>
-            <div className="rounded-xl bg-rose-50 p-2 text-rose-600 shadow-sm transition-transform duration-200 group-hover:scale-105">
+            <div className={`${styles.statIcon} bg-rose-50 p-2 text-rose-600`}>
               <DollarSign size={22} />
             </div>
           </div>
 
-          <div
+          <button
+            type="button"
+            aria-expanded={showWalletDetails}
             onClick={() => setShowWalletDetails(!showWalletDetails)}
-            className="premium-tilt group flex h-[78px] cursor-pointer items-center justify-between gap-2 rounded-2xl border border-white/80 bg-white/85 p-3 shadow-[0_10px_35px_rgba(15,23,42,0.07)] backdrop-blur-xl transition-shadow duration-200 hover:border-fuchsia-300/60 hover:shadow-[0_18px_45px_rgba(15,23,42,0.11)]"
+            className={`${styles.statCard} ${styles.rise} group flex h-[78px] w-full cursor-pointer items-center justify-between gap-2 p-3 text-left`}
+            style={{ "--delay": "350ms" } as React.CSSProperties}
           >
             <div>
-              <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400 flex items-center gap-1">
+              <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500 flex items-center gap-1">
                 Net Wallet Balance {showWalletDetails ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
               </p>
               <p className={`mt-0.5 text-lg font-bold leading-none ${netWalletBalance < 0 ? "text-rose-600" : "text-emerald-600"}`}>
-                ₹{netWalletBalance.toFixed(2)}
+                <CountUpValue value={netWalletBalance} decimals={2} prefix="₹" />
               </p>
             </div>
-            <div className="rounded-xl bg-fuchsia-50 p-2 text-fuchsia-600 shadow-sm transition-transform duration-200 group-hover:scale-105">
+            <div className={`${styles.statIcon} bg-fuchsia-50 p-2 text-fuchsia-600`}>
               <Wallet size={22} />
             </div>
-          </div>
+          </button>
         </div>
 
         {showWalletDetails && (
-          <div className="rounded-3xl border border-white/80 bg-white/65 p-5 shadow-sm backdrop-blur-xl animate-in fade-in slide-in-from-top-2">
+          <div className={`${styles.panel} ${styles.rise} p-5`}>
             <h4 className="font-bold text-slate-800 text-sm mb-4 flex items-center gap-2">
               <Wallet size={16} className="text-fuchsia-600" /> Individual Wallet Balances
             </h4>
@@ -2595,29 +1584,22 @@ setServiceDirectory(filteredWithUrls);
           </div>
         )}
 
-        <div className="dashboard-quick-launch relative overflow-hidden rounded-3xl border border-white/80 bg-white/85 p-4 shadow-[0_12px_40px_rgba(15,23,42,0.07)] backdrop-blur-xl">
-          <div
-            className="pointer-events-none absolute inset-0 opacity-70"
-            aria-hidden="true"
-            style={{
-              backgroundImage:
-                "radial-gradient(circle at 1px 1px, rgba(79,70,229,0.09) 1px, transparent 0)",
-              backgroundSize: "20px 20px",
-            }}
-          />
-          <div className="relative">
+        <div className={`${styles.panel} p-4 sm:p-5`} data-reveal>
           <div className="flex items-center justify-between mb-2.5">
-            <div>
-              <h4 className="font-bold text-slate-800">Quick Launch Tools</h4>
+            <div className="flex items-center gap-3">
+              <span className={styles.panelIcon} aria-hidden="true"><LayoutGrid size={20} /></span>
+              <div>
+              <h4 className="font-bold text-slate-800 dark:text-white">Quick Launch Tools</h4>
               <p className="text-xs text-slate-400">
                 {isCustomizing ? "Drag and drop cards using your mouse to rearrange" : "Frequently used utilities"}
               </p>
+              </div>
             </div>
             <div className="flex items-center gap-2">
               {!isCustomizing ? (
                 <button
                   onClick={() => setIsCustomizing(true)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
+                  className={`${styles.actionButton} flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/20`}
                 >
                   <Settings size={14} />
                   Customize Layout
@@ -2625,7 +1607,7 @@ setServiceDirectory(filteredWithUrls);
               ) : (
                 <button
                   onClick={handleSaveLayout}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-md transition"
+                  className={`${styles.actionButton} flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-md`}
                 >
                   <Save size={14} />
                   Save Layout
@@ -2634,29 +1616,11 @@ setServiceDirectory(filteredWithUrls);
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          <div className={`${styles.toolGrid} grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5`}>
             {quickLinks.map((tool, index) => {
-              // Only built-in dashboard tools may be routed to local modals.
-              // User-added Quick Hub links should always follow their URL.
-              const isInternalTool = tool.isInternal;
-              const isSslc = isInternalTool && (tool.name.toLowerCase().includes("sslc") || (tool.url && tool.url.toLowerCase().includes("sslc")));
-              const isPhotoStudio = isInternalTool && (tool.url === "photo-studio-modal" || tool.name.toLowerCase().includes("photo studio"));
-              const isCropResize = isInternalTool && (tool.name.toLowerCase().includes("crop") || (tool.url && tool.url.toLowerCase().includes("crop")));
-              const isPsc = isInternalTool && (tool.name.toLowerCase().includes("psc") || (tool.url && tool.url.toLowerCase().includes("psc")));
-              const isPassport = isInternalTool && (tool.name.toLowerCase().includes("passport") || (tool.url && tool.url.toLowerCase().includes("passport")));
-              const isPdfTool = isInternalTool && (tool.name.toLowerCase().includes("pdf") || tool.url === "pdf-toolkit-modal");
-              const isTranslatorTool = isInternalTool && (tool.name.toLowerCase().includes("translator") || tool.url === "translator-modal");
-              const isConverterTool = isInternalTool && (tool.name.toLowerCase().includes("converter") || tool.url === "converter-modal");
-              const isImageToTextTool = isInternalTool && (tool.name.toLowerCase().includes("image") || tool.url === "image-to-text-modal");
-              const isResumeBuilderTool = isInternalTool && (tool.url === "resume-builder-modal");
-              const isIncomeAffidavitTool = isInternalTool && (tool.url === "income-affidavit-modal");
-              const isAadhaarGazetteTool = isInternalTool && (tool.url === "aadhaar-gazette-modal");
-              const isServiceDocumentGeneratorTool = isInternalTool && (tool.url === "service-document-generator-modal");
-              const isAadhaarNameCheckTool = isInternalTool && (tool.url === "aadhaar-name-check-modal");
-              const isStatusCenter = isInternalTool && (tool.url === "status-center");
-              const isCustomerForms = isInternalTool && tool.url === "customer-forms-modal";
+              // Every internal tool is a standalone full-page route;
+              // tiles simply follow their href.
               const showNewBadge = isRecentlyAdded(tool.addedOn);
-              const ToolIcon = getToolIcon(tool);
               return (
                 <div
                   key={`${tool.id}-${index}`}
@@ -2665,7 +1629,8 @@ setServiceDirectory(filteredWithUrls);
                   onDragEnter={() => (draggedOverItemIndex.current = index)}
                   onDragEnd={handleDragSort}
                   onDragOver={(e) => e.preventDefault()}
-                  className={`relative flex flex-col transition-transform ${isCustomizing ? "cursor-grab active:cursor-grabbing" : ""}`}
+                  className={`${styles.toolWrap} relative flex flex-col ${isCustomizing ? "cursor-grab active:cursor-grabbing" : ""}`}
+                  style={{ "--delay": `${480 + index * 55}ms` } as React.CSSProperties}
                 >
                   {showNewBadge && (
                     <span className="pointer-events-none absolute -right-1.5 -top-1.5 z-10 rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-slate-900 shadow-[0_4px_12px_rgba(245,158,11,0.4)]">
@@ -2673,56 +1638,24 @@ setServiceDirectory(filteredWithUrls);
                     </span>
                   )}
                   <a
-                    href={isCustomizing || isStatusCenter || isSslc || isConverterTool || isCustomerForms ? undefined : tool.url}
+                    href={isCustomizing ? undefined : tool.url}
                     onClick={(e) => {
-                      if (isCustomizing) {
-                        e.preventDefault();
-                        return;
-                      }
-                      if (isSslc) {
-                        e.preventDefault();
-                        setShowSslcModal(true);
-                        return;
-                      }
-                      if (isConverterTool) {
-                        e.preventDefault();
-                        setShowConverterModal(true);
-                        return;
-                      }
-                      if (isStatusCenter) {
-                        e.preventDefault();
-                        setStatusCenterView("center");
-                        return;
-                      }
-                      if (isCustomerForms) {
-                        e.preventDefault();
-                        setShowCustomerFormsModal(true);
-                        return;
-                      }
+                      if (isCustomizing) e.preventDefault();
                     }}
                     target={tool.isInternal ? "_self" : "_blank"}
                     rel="noopener noreferrer"
-                    className={`dashboard-tool-card premium-tilt premium-enter group relative flex h-28 flex-col justify-between overflow-hidden p-3 bg-gradient-to-br ${
+                    onMouseMove={isCustomizing ? undefined : handleToolTilt}
+                    onMouseLeave={resetToolTilt}
+                    className={`${styles.toolCard} flex h-[7.6rem] flex-col justify-between p-3.5 bg-gradient-to-br ${
                       tool.bgColor || "from-indigo-500 to-violet-600"
-                    } text-white rounded-2xl shadow-[0_12px_30px_rgba(15,23,42,0.14)] transition-shadow duration-200 hover:shadow-[0_18px_40px_rgba(15,23,42,0.22)] ${
-                      isCustomizing ? "ring-2 ring-indigo-400 ring-offset-2 opacity-95" : ""
+                    } text-white ${
+                      isCustomizing ? "ring-2 ring-blue-400 ring-offset-2 opacity-95" : ""
                     }`}
                     style={{ animationDelay: `${(index % 10) * 45}ms` }}
                   >
-                    <span
-                      className="pointer-events-none absolute -right-5 -top-5 h-16 w-16 rounded-full bg-white/10 blur-xl transition-transform duration-300 group-hover:scale-125"
-                      aria-hidden="true"
-                    />
-                    <div className="relative flex items-start justify-between">
-                      <span className="relative z-20 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/30">
-                        <ToolIcon
-                          size={19}
-                          aria-hidden="true"
-                          className="relative z-30 block shrink-0 text-white"
-                          color="#FFFFFF"
-                          strokeWidth={2.4}
-                          style={{ opacity: 1, visibility: "visible", filter: "drop-shadow(0 1px 2px rgba(15,23,42,.45))" }}
-                        />
+                    <div className="relative z-10 flex justify-between items-start">
+                      <span className={styles.iconChip} aria-hidden="true" style={{ "--icon-delay": `${index * 0.37}s` } as React.CSSProperties}>
+                        {React.createElement(toolIconFor(tool), { size: 22, strokeWidth: 2.2 })}
                       </span>
                       {isCustomizing ? (
                         <GripHorizontal size={20} className="text-white/80" />
@@ -2730,220 +1663,22 @@ setServiceDirectory(filteredWithUrls);
                         !tool.isInternal && <ExternalLink size={16} className="opacity-75" />
                       )}
                     </div>
-                    <div className="relative">
-                      <span className="text-sm font-bold block truncate">{tool.name}</span>
-      <span className="text-xs opacity-80">
-  {(
-    tool.isInternal ||
-    isSslc ||
-    isCropResize ||
-    isPsc ||
-    isPassport ||
-    isPdfTool ||
-    isConverterTool ||
-    isImageToTextTool ||
-    isResumeBuilderTool ||
-    isIncomeAffidavitTool ||
-    isAadhaarGazetteTool ||
-    isServiceDocumentGeneratorTool ||
-    isAadhaarNameCheckTool
-  )
-    ? "Internal Tool"
-    : "External Link"}
-</span>
+                    <div className={`${styles.toolText} relative z-10`}>
+                      <span className="text-sm font-bold block leading-tight line-clamp-2">{tool.name}</span>
+      <span className="text-xs opacity-80">{tool.isInternal ? "Internal Tool" : "External Link"}</span>
                     </div>
+                    {!isCustomizing && (
+                      <ArrowUpRight size={18} className={`${styles.toolArrow} absolute bottom-3 right-3 z-10`} aria-hidden="true" />
+                    )}
                   </a>
                 </div>
               );
             })}
           </div>
-          </div>
         </div>
 
-        {statusCenterView && (
+        <div className={`${styles.panel} p-4 sm:p-5`} data-reveal>
           <div
-            className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-[5px] sm:p-5"
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget) setStatusCenterView(null);
-            }}
-          >
-            <div className="relative flex h-auto max-h-[80vh] w-[min(92vw,950px)] flex-col overflow-hidden rounded-3xl border border-white/70 bg-white shadow-2xl">
-              <div className="shrink-0 overflow-hidden bg-gradient-to-br from-slate-950 via-indigo-950 to-teal-900 px-4 py-3 text-white sm:px-5">
-                <div className="relative z-10 flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15">
-                      {statusCenterView === "center" ? (
-                        <ClipboardCheck size={19} />
-                      ) : statusCenterView === "edistrict" ? (
-                        <ClipboardCheck size={19} />
-                      ) : statusCenterView === "gazette" ? (
-                        <ScrollText size={19} />
-                      ) : (
-                        <FileText size={19} />
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="truncate text-base font-black tracking-tight sm:text-lg">
-                        {statusCenterView === "center"
-                          ? "Status Center"
-                          : statusCenterView === "edistrict"
-                          ? "e-District Status"
-                          : statusCenterView === "gazette"
-                          ? "Gazette Notification"
-                          : statusCenterView === "aadhaar"
-                          ? "Aadhaar Status"
-                          : statusCenterView === "aadhaar-name"
-                          ? "Aadhaar Name Check"
-                          : statusCenterView === "pan"
-                          ? "PAN Card Status"
-                          : "Status Service"}
-                      </h3>
-                      <p className="truncate text-[10px] text-indigo-200 sm:text-xs">
-                        {statusCenterView === "center"
-                          ? "Government application status & certificate services"
-                          : "Live government status service"}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-2">
-                    {statusCenterView !== "center" && (
-                      <button
-                        type="button"
-                        onClick={() => setStatusCenterView(statusCenterView === "aadhaar-name" ? null : "center")}
-                        className="flex h-8 items-center gap-1.5 rounded-lg bg-white/10 px-2.5 text-[11px] font-bold text-white ring-1 ring-white/10 transition hover:bg-white/20"
-                      >
-                        <ArrowLeft size={13} />
-                        Back
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setStatusCenterView(null)}
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-lg font-bold text-white transition hover:bg-white/20"
-                      aria-label="Close"
-                      title="Close"
-                    >
-                      ×
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                {statusCenterView === "center" ? (
-                  <div className="px-4 py-3.5 sm:px-5 sm:py-4">
-                    <div className="mb-3">
-                      <p className="text-[9px] font-extrabold uppercase tracking-[0.18em] text-indigo-600">
-                        Available Services
-                      </p>
-                      <h4 className="mt-0.5 text-sm font-black text-slate-800">
-                        Check application status
-                      </h4>
-                    </div>
-
-                    {/* Small dashboard-style tiles: ready for many more status services. */}
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                      <button
-                        type="button"
-                        onClick={() => setStatusCenterView("edistrict")}
-                        className="group min-h-[104px] rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-white p-3.5 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
-                            <ClipboardCheck size={16} />
-                          </div>
-                          <ArrowUpRight size={15} className="text-slate-300 transition group-hover:text-blue-600" />
-                        </div>
-                        <h5 className="mt-2.5 text-[11px] font-black text-slate-800">e-District</h5>
-                        <p className="mt-0.5 text-[9px] leading-3.5 text-slate-500">
-                          Certificate application status
-                        </p>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setStatusCenterView("gazette")}
-                        className="group min-h-[104px] rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50 to-white p-3.5 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-600 text-white shadow-sm">
-                            <ScrollText size={16} />
-                          </div>
-                          <ArrowUpRight size={15} className="text-slate-300 transition group-hover:text-violet-600" />
-                        </div>
-                        <h5 className="mt-2.5 text-[11px] font-black text-slate-800">Kerala Gazette</h5>
-                        <p className="mt-0.5 text-[9px] leading-3.5 text-slate-500">
-                          Gazette application status
-                        </p>
-                      </button>
-
-                      {/* Future status-service tiles can be added here using the same compact style. */}
-                    </div>
-                  </div>
-                ) : (
-<div className="status-tool-host">
-  {statusCenterView === "edistrict" ? (
-    <StatusEdistrictTool />
-  ) : statusCenterView === "gazette" ? (
-    <StatusGazetteTool />
-) : statusCenterView === "aadhaar" ? (
-  <AadhaarStatusPage />
-) : statusCenterView === "aadhaar-name" ? (
-  <AadhaarNameChangePage />
-) : statusCenterView === "pan" ? (
-     <PanStatusPage />
-   ) : statusCenterView === "passport" ? (
-     <PassportStatusPage />
-   ) : null}
-</div>
-                )}
-              </div>
-            </div>
-
-            <style jsx global>{`
-              /* Keep embedded status tools compact inside the Dashboard popup. */
-              .status-tool-host {
-                min-height: 0;
-                width: 100%;
-                background: #ffffff;
-              }
-
-              /* Embedded status pages must size to their CONTENT, not to 100vh.
-                 The standalone Gazette page intentionally uses min-height: 100vh;
-                 this override applies only inside the Dashboard popup. */
-              .status-tool-host .gazette-page {
-                min-height: 0 !important;
-                height: auto !important;
-                padding: 24px 20px 28px !important;
-                background: #f7f9fd !important;
-              }
-
-              .status-tool-host .edistrict-page {
-                min-height: 0 !important;
-                height: auto !important;
-                padding: 22px !important;
-              }
-
-              .status-tool-host .gazette-container,
-              .status-tool-host .edistrict-shell {
-                max-width: none !important;
-                width: 100% !important;
-              }
-
-              .status-tool-host .gazette-header {
-                margin-bottom: 14px !important;
-              }
-
-              .status-tool-host .gazette-footer {
-                margin-top: 16px !important;
-              }
-            `}</style>
-          </div>
-        )}
-
-        <div className="rounded-3xl border border-white/80 bg-white/85 p-4 shadow-[0_12px_40px_rgba(15,23,42,0.07)] backdrop-blur-xl">
-          <div 
             onClick={() => setShowServiceDirectory(!showServiceDirectory)}
             className="flex items-center justify-between cursor-pointer select-none"
           >
@@ -2981,10 +1716,11 @@ setServiceDirectory(filteredWithUrls);
                       href={service.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="group flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white/70 p-4 text-left shadow-sm backdrop-blur transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-300 hover:bg-indigo-50/50 hover:shadow-md"
+                      className={`${styles.serviceCard} group flex items-center gap-3 p-4 text-left`}
                     >
-                      <div className="min-w-0 pr-2">
-                        <p className="text-sm font-semibold text-slate-700 truncate group-hover:text-indigo-600 transition">{service.title}</p>
+                      <span className={styles.serviceIcon} aria-hidden="true"><Globe size={18} /></span>
+                      <div className="min-w-0 flex-1 pr-2">
+                        <p className="text-sm font-semibold text-slate-700 truncate group-hover:text-blue-600 transition">{service.title}</p>
                         <p className="text-[10px] text-slate-400 mt-0.5 truncate">{service.note}</p>
                       </div>
                       <ArrowUpRight size={16} className="text-slate-400 shrink-0 group-hover:text-indigo-600 transition" />

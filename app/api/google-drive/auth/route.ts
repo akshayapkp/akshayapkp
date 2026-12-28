@@ -10,6 +10,8 @@ export async function GET(request: Request) {
   }
 
   const state = randomBytes(24).toString("hex");
+  const returnToParam = new URL(request.url).searchParams.get("returnTo") || "";
+  const returnTo = /^\/dashboard\/[a-z0-9\/-]*$/i.test(returnToParam) ? returnToParam : "";
   const url = new URL("/api/google-drive/callback", request.url);
   const redirectUri = `${url.origin}${url.pathname}`;
   const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
@@ -23,6 +25,12 @@ export async function GET(request: Request) {
   authUrl.searchParams.set("state", state);
 
   const response = NextResponse.redirect(authUrl);
+  if (returnTo) {
+    response.cookies.set("gdrive_return_to", returnTo, {
+      httpOnly: true, secure: url.protocol === "https:", sameSite: "lax",
+      path: "/api/google-drive/callback", maxAge: 600,
+    });
+  }
   response.cookies.set("gdrive_oauth_state", state, {
     httpOnly: true, secure: url.protocol === "https:", sameSite: "lax",
     path: "/api/google-drive/callback", maxAge: 600,

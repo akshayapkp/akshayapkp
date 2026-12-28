@@ -4,16 +4,15 @@ import React,{useEffect,useMemo,useRef,useState} from "react";
 import { createPortal } from "react-dom";
 import {Download,Eye,FileSignature,FileText,History,Keyboard,Printer,RotateCcw,Save,Search,Trash2,X,QrCode,Copy,CheckCircle2} from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
+import {
+  STATEMENT_MEMBERS, incomeStatementPages, statementFromToolForm,
+} from "@/app/customer-forms/incomeStatement";
 
 type Data=Record<string,string>;
 type RecordItem={id:string;name:string;house_name:string;mobile:string;ration_card:string;updated_at:string;data:Data};
 type Props={onClose?:()=>void;publicMode?:boolean;standalone?:boolean};
 
-const MEMBERS=[
- ["Applicant","അപേക്ഷകൻ/അപേക്ഷക"],["Spouse","ഭാര്യ/ഭർത്താവ്"],["Father","പിതാവ്"],["Mother","മാതാവ്"],
- ["Child 1","മകൻ/മകൾ - 1"],["Child 2","മകൻ/മകൾ - 2"],["Sibling 1","സഹോദരൻ/സഹോദരി - 1"],
- ["Sibling 2","സഹോദരൻ/സഹോദരി - 2"],["Dependants / others","ആശ്രയിച്ചു കഴിയുന്നവർ/മറ്റുള്ളവർ"]
-];
+const MEMBERS=STATEMENT_MEMBERS;
 const now=new Date();const today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
 const initial:Data={
  village:"",place:"",house:"",parent:"",rel:"",applicant:"",mobile:"",years:"",houseno:"",ration:"",
@@ -33,9 +32,7 @@ const DEFAULT_VILLAGES=["Thennala","Tiruranagdi","Perumanna","Moonniyur","Edarik
 const DEFAULT_PLACES=["Pookiparamba","Thennala","Kozhichena","Valakkulam","Perumanna","Edarikode","Venniyur","Tirurangadi","Kachadi","Karumbil","Kundukulam"];
 const DEFAULT_PURPOSES=["Pension","Scholarship","Education","Bank Loan","Medical","Insurance"];
 const LIST_STORE="income_affidavit_lists_v1";
-const money=(v:string)=>{const n=v.replace(/[^0-9]/g,"");return n?`₹ ${Number(n).toLocaleString("en-IN")}/-`:v};
 const dateFmt=(v:string)=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);return m?`${m[3]}/${m[2]}/${m[1]}`:v};
-const F=(v:string)=>v||"____________________________";
 
 export default function IncomeAffidavitTool({onClose,publicMode=false,standalone=false}:Props){
  const [form,setForm]=useState<Data>(initial),[auto,setAuto]=useState(true),[records,setRecords]=useState<RecordItem[]>([]);
@@ -140,29 +137,9 @@ export default function IncomeAffidavitTool({onClose,publicMode=false,standalone
  const remove=(id:string)=>{if(!confirm("Are you sure you want to permanently delete this saved affidavit?"))return;setRecords(o=>{const n=o.filter(x=>x.id!==id);try{localStorage.setItem("income_affidavit_history_v2",JSON.stringify(n))}catch{}return n});if(!id.startsWith("aff-"))fetch(`/api/income-affidavit?id=${encodeURIComponent(id)}`,{method:"DELETE"}).catch(()=>{});if(currentId===id)setCurrentId(null);setToast("Affidavit deleted")};
  const clear=()=>{if(!confirm("Clear all Income Affidavit fields?"))return;setForm({...initial,sign_date:new Date().toISOString().slice(0,10)});setCurrentId(null);setDirty(false);setToast("Form cleared")};
 
- const docPage=(page:1|2)=>{const land=(form.land_agri||form.land_res)?`കൃഷിഭൂമി: ${form.land_agri||"—"} / വാസഗൃഹം: ${form.land_res||"—"}`:"";
-  const ids=[["വീട്ടു നം",form.houseno],["റേഷൻ കാർഡ് നം",form.ration],["ആധാർ കാർഡ് നം",form.aadhaar],["വോട്ടർ ഐഡി നം.",form.voter]].filter(x=>x[1]).map(x=>x.join(" ")).join(" • ")||"—";
-  const q=(rows:Array<[number,string,string]>)=><table className="ia-doc-table"><tbody>{rows.map(r=><tr key={r[0]}><td className="n">{r[0]}</td><td>{r[1]}</td><td className="a">{r[2]||"—"}</td></tr>)}</tbody></table>;
-  if(page===1)return <><div className="ia-doc-title">വരുമാന സർട്ടിഫിക്കറ്റിനുള്ള അപേക്ഷയിൽ അന്വേഷണ ഉദ്യോഗസ്ഥൻ<br/>മുൻപാകെ അപേക്ഷകൻ നൽകുന്ന സ്റ്റേറ്റ്മെന്റ്</div>
-   <div className="ia-doc-sub">(അപേക്ഷകൻ മൈനറാണെങ്കിൽ രക്ഷാകർത്താവ് നൽകണം)</div>
-   <p className="ia-doc-p">{F(form.village)} വില്ലേജിൽ {F(form.place)} എന്ന സ്ഥലത്ത് {F(form.house)} എന്ന വീട്ടിൽ {F(form.parent)} <b>{form.rel||"മകൻ/മകൾ"}</b> {F(form.applicant)} (മൊബൈൽ നമ്പർ {F(form.mobile)}) നൽകുന്ന സ്റ്റേറ്റ്മെന്റ്.</p>
-   <p className="ia-doc-p"><b>1.</b> ഞാനുൾപ്പെടുന്ന കുടുംബം ഈ വില്ലേജിൽ {F(form.years)} വർഷമായി സ്ഥിരമായി താമസിച്ചു വരുന്നു.<br/>[{ids}]</p>
-   <p className="ia-doc-p"><b>2.</b> എനിക്ക് {F(form.purpose)} ആവശ്യത്തിനായി വരുമാന സർട്ടിഫിക്കറ്റ് ആവശ്യമുണ്ട്. അപേക്ഷാ നമ്പർ {F(form.appno)} ആണ്.</p>
-   <p className="ia-doc-p"><b>3.</b> എന്റെ കുടുംബാംഗങ്ങളുടെ വിവരം ചുവടെ ചേർക്കുന്നു.</p>
-   <table className="ia-doc-table"><thead><tr><th></th><th>അംഗങ്ങളുടെ വിവരം</th><th>പേര്</th><th>വയസ്സ്</th><th>തൊഴിൽ/പ്രവൃത്തി</th></tr></thead><tbody>
-   {MEMBERS.map((m,i)=><tr key={m[0]}><td className="n">{i+1}</td><td>{m[0]}<small>{m[1]}</small></td><td className="a">{form[`fm_${i}_name`]||"—"}</td><td className="a">{form[`fm_${i}_age`]||"—"}</td><td className="a">{form[`fm_${i}_job`]||"—"}</td></tr>)}
-   <tr><td colSpan={2}><b>ആകെ എണ്ണം</b></td><td className="a" colSpan={3}>{form.fam_total||String(MEMBERS.filter((_,i)=>form[`fm_${i}_name`]).length)||"—"}</td></tr></tbody></table>
-   <div className="ia-doc-head">4. താമസ സ്ഥലം സംബന്ധിച്ച വിവരങ്ങൾ</div>{q([[1,"കുടുംബത്തിന് സ്വന്തമായി വീടുണ്ടോ",form.own_house],[2,"വീടിന്റെ തരം (ഓല, ഓട്, ഷീറ്റ്, ടെറസ് - ഒരു നില, ഇരുനില)",form.house_type],[3,"വീടിന്റെ തറ വിസ്തീർണ്ണം",form.floor_area],[4,"വാടക വീടാണെങ്കിൽ വാടക എത്ര",form.rent]])}
-   <div className="ia-doc-head">5. കുടുംബാംഗങ്ങളുടെ കൈവശത്തിലുള്ള ഭൂമിയുടെ വിവരണം</div>{q([[1,"കുടുംബാംഗങ്ങളുടെ കൈവശത്തിലുള്ള ഭൂമിയുടെ ആകെ വിസ്തീർണ്ണം",form.land_total],[2,"കൃഷിഭൂമിയെത്ര, വാസഗൃഹം സ്ഥിതിചെയ്യുന്ന ഭൂമിയെത്ര",land],[3,"കൃഷി ഭൂമിയാണെങ്കിൽ ഏതു തരം കൃഷിയാണ് ചെയ്തു വരുന്നത്",form.crop]])}
-   <div className="ia-doc-head">6. കുടുംബാംഗങ്ങളുടെ ഉടമസ്ഥതയിലുള്ള വാഹനങ്ങളുടെ വിവരം</div>{q([[1,"കുടുംബാംഗങ്ങളുടെ ഉടമസ്ഥതയിൽ വാഹനങ്ങൾ ഉണ്ടോ",form.has_vehicle],[2,"വാഹനത്തിന്റെ തരം (കാർ, ബൈക്ക്, ഓട്ടോ റിക്ഷ, വാൻ, ഹെവി വാഹനം)",form.veh_type],[3,"സ്വകാര്യ വാഹനമോ, പാസഞ്ചർ വാഹനമോ, ഗുഡ്സ് വാഹനമോ, കാരിയറോ",form.veh_use]])}
-  </>;
-  return <><div className="ia-doc-head" style={{marginTop:0}}>7. വരുമാനം സംബന്ധിച്ച വിവരങ്ങൾ</div><table className="ia-doc-table"><tbody>
-   {[["കുടുംബാംഗങ്ങളിൽ പ്രായപൂർത്തിയായവർ എത്ര",form.inc_adult],["തൊഴിൽ ചെയ്യുന്നവർ / വരുമാനം ആർജ്ജിക്കുന്നവർ എത്ര",form.inc_earning],["സാങ്കേതിക പരിജ്ഞാനം ആവശ്യമുള്ള തൊഴിൽ ചെയ്യുന്നവർ എത്ര",form.inc_tech],["കൂലിപ്പണി, കൈത്തൊഴിൽ, ദിവസക്കൂലി, താത്കാലിക തൊഴിലുകൾ ചെയ്യുന്നവർ എത്ര",form.inc_wage],["തൊഴിൽ ചെയ്യാൻ കഴിവില്ലാത്തവർ, തൊഴിൽ പഠിക്കുന്നവർ ഉണ്ടെങ്കിൽ എത്ര",form.inc_dis],["ശമ്പളം, പെൻഷൻ മുതലായ സ്ഥിര വരുമാനം ഉള്ളവർ എത്ര",form.inc_fixed?money(form.inc_fixed):""],["കച്ചവടം, വ്യാപാരം, പ്രൊഫഷൻ, വിദേശ വരുമാനം ലഭിക്കുന്നവർ എത്ര",form.inc_biz?money(form.inc_biz):""],["ആകെ വാർഷിക കുടുംബ വരുമാനം എത്ര",form.inc_total?money(form.inc_total):""]].map((r,i)=><tr key={i}><td className="n">{i+1}</td><td style={{width:"60%"}}>{r[0]}</td><td className="a">{r[1]||"—"}</td></tr>)}<tr><td colSpan={3} className="ia-note">(എല്ലാ കുടുംബാംഗങ്ങളും കഴിഞ്ഞ ഒരു വർഷം എല്ലാ സ്രോതസ്സുകളിൽ നിന്നും ആർജ്ജിച്ച വരുമാനം കൂട്ടിയെടുത്ത് ആകെ തുക എഴുതണം.)</td></tr></tbody></table>
-   <div className="ia-doc-head">9. തെളിവിനായി നൽകിയിട്ടുള്ള രേഖകളുടെ വിവരം</div><div className="ia-doc-small">(ശമ്പള സർട്ടിഫിക്കറ്റ്, ബാങ്ക് സ്റ്റേറ്റ്മെന്റ്, ആദായനികുതി റിട്ടേൺ, ബാങ്ക് പാസ് ബുക്ക്, കരം അടച്ച രസീത് തുടങ്ങിയവ)</div><div className="ia-doc-box">{form.docs}</div>
-   <div className="ia-doc-decl">സത്യപ്രസ്താവന</div><p className="ia-doc-p">മുകളിൽ നൽകിയിട്ടുള്ള വിവരങ്ങൾ പൂർണ്ണവും, ശരിയും, സത്യവുമാകുന്നു. ആയതിന് വിരുദ്ധമായി തെളിയുന്നതു വഴി സർക്കാരിനോ മറ്റാർക്കെങ്കിലുമോ എന്തെങ്കിലും കഷ്ടനഷ്ടങ്ങൾക്ക് ഇടവരികയാണെങ്കിൽ ആയത് എന്നിൽ നിന്നും ഈടാക്കുന്നതിനും, തെറ്റായ വിവരങ്ങളുടെ അടിസ്ഥാനത്തിൽ നൽകാനിടയായ സർട്ടിഫിക്കറ്റ് റദ്ദു ചെയ്യുന്നതിനും ആയതു വഴി ലഭിച്ച എല്ലാ ആനുകൂല്യങ്ങളും റദ്ദു ചെയ്യുന്നതിനും എനിക്ക് പൂർണ്ണ സമ്മതമാണ്.</p>
-   <div className="ia-sign"><div>സ്ഥലം - {form.sign_place||form.place||"____________"}<br/>തീയതി - {dateFmt(form.sign_date)||"____________"}</div><div className="ia-sign-right"><div className="ia-sigline"/><b>{form.signer||form.applicant||"________________"}</b><div>അപേക്ഷകന്റെ / രക്ഷിതാവിന്റെ പേരും ഒപ്പും.</div></div></div>
-   <div className="ia-foot"><div className="ia-dash"/><div>റിമാർക്ക്: ______________________________</div><div>[അന്വേഷണ ഉദ്യോഗസ്ഥൻ / വില്ലേജ് ഓഫീസർ]</div></div></>;
- };
+ // Exact shared template: the Customer Forms Income PDF renders this same
+ // markup/CSS, so preview/print/PDF are identical in both tools.
+ const docPage=(page:1|2)=><div dangerouslySetInnerHTML={{__html:incomeStatementPages(statementFromToolForm(form))[page-1]}}/>;
 
  const print=()=>{const html=pages.current.filter(Boolean).map(x=>x!.outerHTML).join("");const w=window.open("","_blank");if(!w)return;w.document.write(`<html><head><title>Income Affidavit</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"><style>@page{size:A4;margin:0}html,body{margin:0;padding:0;width:210mm;background:#fff}.ia-page{width:210mm;height:297mm;min-height:0;max-height:297mm;overflow:hidden;padding:10mm 12mm;box-sizing:border-box;page-break-after:always;break-after:page;font-family:'Noto Sans Malayalam','Nirmala UI',Arial,sans-serif}.ia-page:last-child{page-break-after:auto;break-after:auto}.ia-doc-title{text-align:center;font-weight:800;font-size:18px;line-height:1.5}.ia-doc-sub{text-align:center;font-size:11px;margin:4px 0 11px}.ia-doc-p{font-size:12.5px;line-height:1.65;text-align:justify;margin:9px 0}.ia-doc-head{font-size:12.5px;font-weight:800;margin:10px 0 6px;border-bottom:1px solid #334155;padding:6px}.ia-doc-table{width:100%;border-collapse:collapse;font-size:10.5px;break-inside:avoid}.ia-doc-table td,.ia-doc-table th{border:1px solid #334155;padding:5.5px 5px;vertical-align:top}.ia-doc-table .n{width:30px;text-align:center}.ia-doc-table .a{text-align:left}.ia-doc-table small{display:block;color:#64748b;font-size:8px}.ia-note{font-size:8px!important;text-align:center}.ia-doc-small{font-size:8.5px;margin-bottom:3px}.ia-doc-box{border:1px solid #334155;min-height:46px;padding:7px;font-size:10.5px}.ia-doc-decl{text-align:center;font-weight:900;margin:13px 0 6px}.ia-sign{display:flex;justify-content:space-between;gap:25px;margin-top:30px;font-size:10.5px}.ia-sign-right{text-align:center;min-width:210px}.ia-sigline{height:20px;border-bottom:1px solid #111}.ia-foot{margin-top:26px;font-size:9.5px}.ia-dash{border-top:1px dashed #64748b}</style></head><body>${html}</body></html>`);w.document.close();setTimeout(async()=>{try{if(w.document.fonts)await w.document.fonts.ready}catch{} w.print()},700)};
  const pdf=async()=>{setBusy(true);try{if(typeof document!=="undefined"&&"fonts"in document){await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))}const html2canvas=(await import("html2canvas")).default;const {jsPDF}=await import("jspdf");const p=new jsPDF({unit:"mm",format:"a4"});for(let i=0;i<pages.current.length;i++){const el=pages.current[i];if(!el)continue;const c=await html2canvas(el,{scale:2,backgroundColor:"#fff",useCORS:true});if(i)p.addPage();p.addImage(c.toDataURL("image/jpeg",.97),"JPEG",0,0,210,297)}p.save(`Income_Affidavit_${dateFmt(form.sign_date).replaceAll("/","-")||"form"}.pdf`);setToast("PDF downloaded")}catch{setToast("PDF generation failed")}finally{setBusy(false)}};

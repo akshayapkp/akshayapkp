@@ -7,6 +7,8 @@ import {
   User, Phone, ChevronDown, CheckCircle2, AlertCircle, ShieldCheck
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { deleteBillEverywhere } from '@/app/dashboard/lib/billingLedger';
+import { normalizeLocalDateKey } from '@/app/dashboard/staff-performance/utils';
 
 const CREDIT_ACCESS_ROW_ID = 999997;
 const CREDIT_ACCESS_KEY = 'credit_details_access_settings';
@@ -208,9 +210,10 @@ export default function CreditDetailsPage() {
       bill.mobileNumber.includes(searchQuery) ||
       bill.staffName.toLowerCase().includes(searchQuery.toLowerCase());
 
-    const matchesDate = 
-      (!startDate || bill.date >= startDate) &&
-      (!endDate || bill.date <= endDate);
+    const billDateKey = normalizeLocalDateKey(bill.date);
+    const matchesDate =
+      (!startDate || (billDateKey !== '' && billDateKey >= startDate)) &&
+      (!endDate || (billDateKey !== '' && billDateKey <= endDate));
 
     const matchesStaff =
       selectedStaff === 'ALL' || bill.staffName === selectedStaff;
@@ -228,7 +231,7 @@ export default function CreditDetailsPage() {
 
   const handleDeleteBill = (bill: CreditBill) => {
     const confirmed = window.confirm(
-      `Delete this credit bill for ${bill.customerName} (₹${bill.owedAmount.toFixed(2)} owed)?\n\nThis action will remove only this credit bill.`
+      `Delete this credit bill for ${bill.customerName} (₹${bill.owedAmount.toFixed(2)} owed)?\n\nWallet, customer and staff-performance amounts for this bill will be reversed and the bill removed everywhere.`
     );
     if (!confirmed) return;
 
@@ -239,8 +242,9 @@ export default function CreditDetailsPage() {
       const parsed = JSON.parse(savedBills);
       if (!Array.isArray(parsed)) return;
 
-      const updatedBills = parsed.filter((item: any) => String(item?.id ?? '') !== String(bill.id));
-      localStorage.setItem('smart_akshaya_bills', JSON.stringify(updatedBills));
+      let staff = 'Admin';
+      try { staff = JSON.parse(localStorage.getItem('loggedInUser') || '{}').username || staff; } catch {}
+      deleteBillEverywhere(String(bill.id), staff);
       setBills((current) => current.filter((item) => String(item.id) !== String(bill.id)));
     } catch (error) {
       console.error('Failed to delete credit bill:', error);
@@ -249,7 +253,7 @@ export default function CreditDetailsPage() {
   };
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-[1500px] space-y-5 bg-gradient-to-br from-slate-50 via-white to-rose-50/30 p-4 font-sans sm:p-5 lg:p-6">
+    <div className="luxury-portal mx-auto min-h-screen w-full max-w-[1500px] space-y-5 p-4 font-sans sm:p-5 lg:p-6">
       
       {/* Header Banner */}
       <div className="relative mb-5 overflow-hidden rounded-[30px] border border-rose-400/20 bg-gradient-to-br from-slate-950 via-rose-950 to-indigo-950 p-6 text-white shadow-[0_22px_55px_rgba(15,23,42,0.2)] sm:p-7">

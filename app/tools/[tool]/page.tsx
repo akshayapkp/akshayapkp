@@ -5,7 +5,6 @@ import { useParams, useRouter } from "next/navigation";
 import SSLCCalculatorTool from "@/app/dashboard/tools/SSLCCalculatorTool";
 import PassportSize from "@/app/dashboard/tools/PassportSize";
 import PhotoStudioTool from "@/app/dashboard/tools/PhotoStudioTool";
-import PDFToolkitTool from "@/app/dashboard/tools/PDFTool";
 import LandAreaConverterTool from "@/app/dashboard/tools/ConverterTool";
 import ImageToTextTool from "@/app/dashboard/tools/ImageToText";
 import TranslatorTool from "@/app/dashboard/tools/TranslatorTool";
@@ -33,6 +32,7 @@ export default function StandaloneDashboardToolPage() {
   const tool = String(params.tool || "");
 
   useEffect(() => {
+    if (tool === "pdf-toolkit") { router.replace("/pdf-editor"); return; }
     try {
       const user = JSON.parse(localStorage.getItem("loggedInUser") || "{}");
       if (!user?.username) window.location.replace("/login");
@@ -49,7 +49,7 @@ export default function StandaloneDashboardToolPage() {
     case "photo-studio": content = <PhotoStudioTool onClose={close} />; break;
     case "passport-size": content = <PassportSize onClose={close} />; break;
     case "translator": content = <TranslatorTool onClose={close} />; break;
-    case "pdf-toolkit": content = <PDFToolkitTool onClose={close} />; break;
+    case "pdf-toolkit": content = null; break; // PDF Tool removed -> /pdf-editor (redirect below)
     case "land-area-converter": content = <LandAreaConverterTool onClose={close} />; break;
     case "image-to-text": content = <ImageToTextTool onClose={close} />; break;
     case "aadhaar-gazette": content = <AadhaarGazetteTool onClose={close} />; break;

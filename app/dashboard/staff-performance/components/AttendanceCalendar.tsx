@@ -4,6 +4,7 @@ import React, { useMemo } from "react";
 import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { PerformanceRecord, Holiday } from "../types";
 import { getDailyBilledTotals } from "../utils";
+import { attendanceSummaries, lateMinutesForLog } from "../reporting";
 
 interface AttendanceCalendarProps {
   records: PerformanceRecord[];
@@ -12,6 +13,7 @@ interface AttendanceCalendarProps {
   onMonthChange: (date: Date) => void;
   onDateClick: (date: Date) => void;
   selectedStaff: string;
+  staffList?: string[];
 }
 
 export default function AttendanceCalendar({
@@ -21,6 +23,7 @@ export default function AttendanceCalendar({
   onMonthChange,
   onDateClick,
   selectedStaff,
+  staffList = [],
 }: AttendanceCalendarProps) {
   const month = currentMonth.getMonth();
   const year = currentMonth.getFullYear();
@@ -79,27 +82,34 @@ export default function AttendanceCalendar({
     calendarDays.push(new Date(year, month, day));
   }
 
+  const monthFrom = `${year}-${String(month + 1).padStart(2, "0")}-01`;
+  const monthTo = `${year}-${String(month + 1).padStart(2, "0")}-${String(daysInMonth).padStart(2, "0")}`;
+  const summaries = useMemo(
+    () =>
+      attendanceSummaries(
+        records as any[],
+        monthFrom,
+        monthTo,
+        holidays,
+        selectedStaff === "All"
+          ? staffList.filter((n) => n !== "All")
+          : [selectedStaff]
+      ),
+    [records, holidays, selectedStaff, staffList, monthFrom, monthTo]
+  );
   const attendanceSummary = useMemo(() => {
-    let present = 0;
-    let absent = 0;
-    let holiday = 0;
-
-    for (let day = 1; day <= daysInMonth; day++) {
-      const date = new Date(year, month, day);
-      date.setHours(0, 0, 0, 0);
-      if (date > today) continue;
-
-      if (date.getDay() === 0 || isHoliday(date)) {
-        holiday++;
-      } else if (hasAttendance(date)) {
-        present++;
-      } else {
-        absent++;
-      }
-    }
-
-    return { present, absent, holiday };
-  }, [records, holidays, selectedStaff, month, year]);
+    const present = summaries.reduce((sum, x) => sum + x.presentWorkingDays, 0);
+    const working = summaries.reduce((sum, x) => sum + x.workingDays, 0);
+    return {
+      present,
+      absent: Math.max(working - present, 0),
+      workingDays: summaries[0]?.workingDays || 0,
+      percent: working ? Math.round((present / working) * 100) : 0,
+      lateDays: summaries.reduce((sum, x) => sum + x.lateDays, 0),
+      lateMinutes: summaries.reduce((sum, x) => sum + x.totalLateMinutes, 0),
+      staffCount: summaries.length,
+    };
+  }, [summaries]);
 
   const previousMonth = () => onMonthChange(new Date(year, month - 1, 1));
   const nextMonth = () => onMonthChange(new Date(year, month + 1, 1));
@@ -169,10 +179,30 @@ export default function AttendanceCalendar({
           <div className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm border border-rose-300 bg-rose-100" />Absent</div>
           <div className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm border border-slate-300 bg-slate-50" />Future</div>
           <span className="ml-auto hidden text-[11px] text-slate-400 sm:inline">
-            Present {attendanceSummary.present} · Absent {attendanceSummary.absent} · Holiday {attendanceSummary.holiday}
+            Present {attendanceSummary.present} · Absent {attendanceSummary.absent} · {attendanceSummary.percent}% · Late {attendanceSummary.lateMinutes} min
           </span>
         </div>
       </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        {[
+          { label: selectedStaff === "All" ? `Present (staff-days)` : "Total Present", value: attendanceSummary.present, cls: "text-emerald-600 border-emerald-200 bg-emerald-50" },
+          { label: "Working Days", value: attendanceSummary.workingDays, cls: "text-indigo-600 border-indigo-200 bg-indigo-50" },
+          { label: selectedStaff === "All" ? "Absent (staff-days)" : "Total Absent", value: attendanceSummary.absent, cls: "text-rose-600 border-rose-200 bg-rose-50" },
+          { label: "Attendance %", value: `${attendanceSummary.percent}%`, cls: "text-violet-700 border-violet-200 bg-violet-50" },
+          { label: "Late Days", value: attendanceSummary.lateDays, cls: "text-amber-700 border-amber-200 bg-amber-50" },
+          { label: "Total Late", value: `${attendanceSummary.lateMinutes} min`, cls: "text-orange-700 border-orange-200 bg-orange-50" },
+        ].map((card) => (
+          <div key={card.label} className={`rounded-2xl border p-4 text-center ${card.cls}`}>
+            <b className="block text-2xl font-black">{card.value}</b>
+            <span className="text-[11px] font-black uppercase tracking-wide text-slate-500">{card.label}</span>
+          </div>
+        ))}
+      </div>
+      <p className="text-[11px] font-medium text-slate-400">
+        Working days exclude Sundays &amp; holidays and future dates. Late = minutes after 10:00 AM
+        {selectedStaff === "All" ? ` · ${attendanceSummary.staffCount} staff` : ""}.
+      </p>
 
       {/* Calendar — compact enough to fit while keeping all daily data readable */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -232,6 +262,14 @@ export default function AttendanceCalendar({
                   <div className="space-y-1">
                     <div className="inline-flex rounded bg-orange-100 px-1.5 py-0.5 text-[9px] font-bold text-orange-700">
                       Present{attendance.logoutTime && attendance.logoutTime !== "--" ? " & Closed" : " & Open"}
+                    </div>
+                    <div className="text-[10px] font-semibold text-slate-500">
+                      In: {attendance.loginTime || "--"}
+                      {lateMinutesForLog(attendance) > 0 ? (
+                        <span className="ml-1 rounded bg-amber-100 px-1 py-0.5 font-black text-amber-700">
+                          Late {lateMinutesForLog(attendance)}m
+                        </span>
+                      ) : null}
                     </div>
                     {(() => {
                       const totals = billedTotals[dateKey(date)];

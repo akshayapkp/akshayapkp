@@ -3,14 +3,19 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #f4f8ff;
-  --foreground: #10233f;
+  /* Trust Blue pilot tokens (2026-12-26) */
+  --background: #f7faff;
+  --foreground: #10213f;
+  --text: #10213f;
+  --muted: #52637d;
   --surface: #ffffff;
   --surface-muted: #eaf2ff;
-  --brand: #1d4ed8;
-  --brand-strong: #1e3a8a;
+  --brand: #0b4fd6;
+  --brand-strong: #0d2c66;
   --accent: #06b6d4;
-  --border: #d9e5f5;
+  --success: #0e9f6e;
+  --warning: #b45309;
+  --border: #dbe7f5;
 }
 
 /* ഡാർക്ക് മോഡ് ക്ലാസ് സജീവമാകുമ്പോൾ മാറുന്ന കളറുകൾ */
@@ -22,12 +27,11 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: Arial, Helvetica, sans-serif;
+  --font-sans: var(--font-malayalam), var(--font-inter), system-ui, sans-serif;
   --font-mono: monospace;
 }
 
-/* ==========================
-   GLOBAL RESET
+/* ===================   GLOBAL RESET
 ========================== */
 
 *,
@@ -47,7 +51,7 @@ body {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-malayalam), var(--font-inter), system-ui, sans-serif;
   overflow-x: hidden;
   overflow-y: auto;
   transition: background-color 0.3s ease, color 0.3s ease;
@@ -58,8 +62,7 @@ body > div:first-child,
   min-height: 100vh;
 }
 
-/* ==========================
-   Scrollbar
+/* ===================   Scrollbar
 ========================== */
 
 ::-webkit-scrollbar {
@@ -95,8 +98,7 @@ body::-webkit-scrollbar {
 }
 
 
-/* =========================================================
-   SMART AKSHAYA — GLOBAL LIGHT / DARK THEME
+/* ==================================================   SMART AKSHAYA — GLOBAL LIGHT / DARK THEME
    Theme is controlled by .dark on <html>.
    ========================================================= */
 
@@ -327,8 +329,7 @@ body *::after {
 }
 
 
-/* =========================================================
-   DARK MODE — PREMIUM DASHBOARD FINISH
+/* ==================================================   DARK MODE — PREMIUM DASHBOARD FINISH
    ========================================================= */
 
 html.dark body {
@@ -446,20 +447,24 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 
 /* Premium product finish */
 :root {
-  --background: #eef4ff;
+  --background: #f7faff;
   --foreground: #10213f;
+  --text: #10213f;
+  --muted: #52637d;
   --surface: #ffffff;
-  --surface-muted: #e7efff;
-  --brand: #155eef;
-  --brand-strong: #0b2f7a;
-  --accent: #20b8d8;
-  --border: #d5e2f4;
+  --surface-muted: #eaf2ff;
+  --brand: #0b4fd6;
+  --brand-strong: #0d2c66;
+  --accent: #06b6d4;
+  --success: #0e9f6e;
+  --warning: #b45309;
+  --border: #dbe7f5;
 }
 
 body {
   background:
     radial-gradient(circle at 8% -10%, rgba(32, 184, 216, 0.16), transparent 28rem),
-    radial-gradient(circle at 92% 0%, rgba(21, 94, 239, 0.13), transparent 30rem),
+    radial-gradient(circle at 92% 0%, rgba(11, 79, 214, 0.13), transparent 30rem),
     var(--background);
 }
 
@@ -870,8 +875,10 @@ body {
 }
 .dashboard-depth::before { width: 280px; height: 280px; right: 9%; top: -90px; background: rgba(34,211,238,.12); }
 .dashboard-depth::after { width: 240px; height: 240px; left: 34%; bottom: -100px; background: rgba(99,102,241,.1); animation-delay: -4s; }
+/* No position here: the sidebar is fixed off-canvas on narrow screens and
+   relative on desktop (layout classes). Forcing relative broke narrow
+   windows by pushing the page content off-screen. */
 .dashboard-sidebar-shell {
-  position: relative;
   isolation: isolate;
 }
 .dashboard-sidebar-shell::before {
@@ -939,8 +946,7 @@ body {
 .dashboard-tool-card { border-radius: 15px !important; min-height: 96px; box-shadow: 0 10px 22px rgba(24,58,113,.16) !important; }
 .dashboard-tool-card:hover { box-shadow: 0 18px 32px rgba(24,58,113,.24) !important; }
 
-/* =========================================================
-   DARK MODE — HIGH-CONTRAST PRODUCT SURFACES
+/* ==================================================   DARK MODE — HIGH-CONTRAST PRODUCT SURFACES
    Keep every page readable, including legacy tool screens.
    ========================================================= */
 
@@ -1140,8 +1146,7 @@ html.dark .bg-white [class*="text-gray-400"] {
 }
 
 
-/* =========================================================
-   DASHBOARD — COMPLETE DARK MODE FINISH
+/* ==================================================   DASHBOARD — COMPLETE DARK MODE FINISH
    ========================================================= */
 html.dark .dashboard-page-frame {
   color: #e5eefc;
@@ -1342,8 +1347,8 @@ html.dark .dashboard-page-frame .fixed.bg-white .text-slate-800 {
   z-index: 20 !important;
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
-  background: #155eef !important;
-  border: 1px solid #155eef !important;
+  background: #0b4fd6 !important;
+  border: 1px solid #0b4fd6 !important;
   width: 40px !important;
   min-width: 40px !important;
   height: 40px !important;
@@ -1362,8 +1367,8 @@ html.dark .dashboard-page-frame .fixed.bg-white .text-slate-800 {
 html.dark .dashboard-topbar .latest-billed-entry-trigger {
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
-  background: #155eef !important;
-  border-color: #155eef !important;
+  background: #0b4fd6 !important;
+  border-color: #0b4fd6 !important;
 }
 html.dark .dashboard-topbar .latest-billed-entry-trigger svg {
   color: #ffffff !important;
@@ -1392,8 +1397,7 @@ html.dark .dashboard-topbar .latest-billed-entry-trigger svg {
   }
 }
 
-/* =========================================================
-   MOBILE RESPONSIVE SAFETY LAYER
+/* ==================================================   MOBILE RESPONSIVE SAFETY LAYER
    Keep dashboard pages inside the actual phone viewport.
    Does not change the desktop layout or login page styling.
    ========================================================= */
@@ -1468,4 +1472,151 @@ html.dark .dashboard-topbar .latest-billed-entry-trigger svg {
   .dashboard-content [class*="min-w-"] {
     min-width: 0;
   }
+}
+/* Trust Blue pilot: visible keyboard focus everywhere */
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Round 2 luxury shell: gold focus ring to match ink/violet/gold theme */
+:focus-visible {
+  outline-color: rgba(217, 164, 65, 0.95);
+}
+
+/* ==================================================   LUXURY PORTAL — Service Entry + linked pages
+   Royal ink / violet / gold, matching dashboard round 2.
+   Shell (dashboard-shell.module.css) provides ivory/ink
+   backdrop + rising bubbles; these rules turn the existing
+   cards/tables/inputs into glass luxury surfaces in both modes.
+   ========================================================= */
+.luxury-portal { position: relative; z-index: 1; color: #1c1830; }
+html.dark .luxury-portal { color: #f3efff; }
+.luxury-portal-bg { background: transparent !important; }
+
+.luxury-portal .bg-white, .luxury-portal .bg-white\/95, .luxury-portal .bg-white\/90,
+.luxury-portal .bg-white\/85, .luxury-portal .bg-white\/80, .luxury-portal .bg-white\/70 {
+  background: linear-gradient(160deg, rgba(255,255,255,.92), rgba(246,240,226,.78) 55%, rgba(243,236,251,.85)) !important;
+  border-color: rgba(217,164,65,.38) !important;
+  box-shadow: 0 18px 42px rgba(76,29,149,.13), inset 0 1px 0 rgba(255,255,255,.9), inset 0 0 0 1px rgba(255,255,255,.35) !important;
+  backdrop-filter: blur(14px);
+}
+html.dark .luxury-portal .bg-white, html.dark .luxury-portal .bg-white\/95,
+html.dark .luxury-portal .bg-white\/90, html.dark .luxury-portal .bg-white\/85,
+html.dark .luxury-portal .bg-white\/80, html.dark .luxury-portal .bg-white\/70 {
+  background: linear-gradient(160deg, rgba(38,28,78,.88), rgba(16,10,36,.92) 60%, rgba(28,16,58,.9)) !important;
+  border-color: rgba(217,164,65,.34) !important;
+  box-shadow: 0 20px 46px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.09) !important;
+  color: #f3efff;
+}
+.luxury-portal .bg-slate-50, .luxury-portal .bg-slate-50\/80, .luxury-portal .bg-slate-50\/50,
+.luxury-portal .bg-slate-100, .luxury-portal .bg-slate-100\/30 {
+  background: linear-gradient(160deg, rgba(250,245,255,.85), rgba(246,240,226,.7)) !important;
+}
+html.dark .luxury-portal .bg-slate-50, html.dark .luxury-portal .bg-slate-50\/80,
+html.dark .luxury-portal .bg-slate-50\/50, html.dark .luxury-portal .bg-slate-100 {
+  background: rgba(255,255,255,.06) !important;
+}
+.luxury-portal .border-slate-100, .luxury-portal .border-slate-200,
+.luxury-portal .border-slate-200\/80, .luxury-portal .border-slate-300 {
+  border-color: rgba(167,139,250,.32) !important;
+}
+html.dark .luxury-portal .text-slate-900, html.dark .luxury-portal .text-slate-800,
+html.dark .luxury-portal .text-slate-700 { color: #f3efff !important; }
+html.dark .luxury-portal .text-slate-600, html.dark .luxury-portal .text-slate-500,
+html.dark .luxury-portal .text-slate-400 { color: #c9bdf5 !important; }
+.luxury-portal h1, .luxury-portal h2 {
+  background: linear-gradient(92deg, #2a1454, #7c3aed 45%, #c026d3 75%, #b8860b);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+html.dark .luxury-portal h1, html.dark .luxury-portal h2 {
+  background: linear-gradient(92deg, #fff7e0, #e9d5ff 40%, #f0abfc 72%, #fcd34d);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+/* Headers that sit on dark gradient banners keep white text */
+.luxury-portal .text-white h1, .luxury-portal .text-white h2,
+.luxury-portal h1.text-white, .luxury-portal h2.text-white {
+  background: none; color: #fff !important; -webkit-text-fill-color: #fff;
+}
+.luxury-portal input, .luxury-portal select, .luxury-portal textarea {
+  border-color: rgba(167,139,250,.4) !important;
+  box-shadow: inset 0 2px 6px rgba(76,29,149,.07);
+}
+html.dark .luxury-portal input, html.dark .luxury-portal select, html.dark .luxury-portal textarea {
+  background: rgba(255,255,255,.07) !important; color: #f3efff !important;
+}
+.luxury-portal input:focus, .luxury-portal select:focus, .luxury-portal textarea:focus {
+  outline: 2px solid rgba(192,38,211,.45); outline-offset: 1px;
+  box-shadow: 0 0 0 4px rgba(217,164,65,.18);
+}
+.luxury-portal table thead th {
+  background: linear-gradient(92deg, #1b1140, #4c1d95 55%, #86198f) !important;
+  color: #fde68a !important; letter-spacing: .02em;
+}
+.luxury-portal tbody tr { transition: transform .18s ease, background-color .18s ease; }
+.luxury-portal tbody tr:hover { background: rgba(192,38,211,.07) !important; }
+html.dark .luxury-portal tbody tr:hover { background: rgba(192,38,211,.16) !important; }
+.luxury-portal button { transition: transform .18s ease, box-shadow .18s ease, filter .18s ease; }
+.luxury-portal button:not(:disabled):hover { transform: translateY(-1px); filter: brightness(1.05); }
+.luxury-portal button:not(:disabled):active { transform: translateY(0) scale(.98); }
+@keyframes luxuryFloat { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-5px) rotate(1.5deg); } }
+.luxury-portal .luxury-float { animation: luxuryFloat 4.5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .luxury-portal .luxury-float { animation: none; }
+  .luxury-portal button:not(:disabled):hover { transform: none; }
+}
+/* Service Entry "royal" theme variables (picker default) */
+.service-entry-shell[data-theme="royal"] {
+  --service-surface: rgba(255,253,248,.9);
+  --service-surface-muted: rgba(246,240,226,.85);
+  --service-border: rgba(217,164,65,.42);
+  --service-copy: #1c1830;
+  --service-muted-copy: #6d5aa8;
+}
+html.dark .service-entry-shell[data-theme="royal"] {
+  --service-surface: rgba(30,20,64,.92);
+  --service-surface-muted: rgba(255,255,255,.07);
+  --service-border: rgba(217,164,65,.36);
+  --service-copy: #f3efff;
+  --service-muted-copy: #c9bdf5;
+}
+
+/* --- Site-wide scroll reveal (faceakshaya-style fade-up) ---
+   Elements are hidden ONLY when html.reveal-armed (set pre-paint by the
+   root layout when JS is on, motion is allowed and the visitor's
+   Animation toggle is ON). No JS / reduced motion / Animation OFF /
+   manager failure => content is simply visible. Once-only per view;
+   replays on refresh because the DOM starts unrevealed. */
+html.reveal-armed [data-reveal]:not(.reveal-in) {
+  opacity: 0;
+  transform: translateY(28px);
+}
+[data-reveal] {
+  transition: opacity 0.7s ease-out var(--reveal-delay, 0ms),
+    transform 0.7s cubic-bezier(0.22, 0.9, 0.28, 1) var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+[data-reveal].reveal-in {
+  opacity: 1;
+  transform: translateY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+/* Restrained full-page tool entrance: heading/content fade-up once on
+   open/refresh, never delays interactivity (transform/opacity only). */
+@keyframes toolPageRise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.tool-page-rise {
+  animation: toolPageRise 0.55s cubic-bezier(0.22, 0.9, 0.28, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tool-page-rise { animation: none; }
 }

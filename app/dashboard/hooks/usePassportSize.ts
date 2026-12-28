@@ -37,8 +37,151 @@ export function usePassportSize() {
 
   const previewContainerRef = useRef<HTMLDivElement | null>(null);
 
-  const [image, setImage] = useState<string | null>(null);
+  const [image, setImageState] = useState<string | null>(null);
   const [cropImage, setCropImage] = useState<string | null>(null);
+
+  // Background removal (same in-browser @imgly model as the Crop/Resize
+  // tool; the photo never leaves this browser).
+  const [removeBackground, setRemoveBackgroundState] = useState(false);
+  const [processedImage, setProcessedImage] = useState<string | null>(null);
+  const [processedSource, setProcessedSource] = useState<string | null>(null);
+  const [isProcessingBackground, setIsProcessingBackground] =
+    useState(false);
+  const [backgroundProgress, setBackgroundProgress] = useState<{
+    percent: number;
+    label: string;
+  } | null>(null);
+  const [backgroundError, setBackgroundError] = useState<string | null>(null);
+  const [backgroundRetryNonce, setBackgroundRetryNonce] = useState(0);
+  const processedUrlRef = useRef<string | null>(null);
+  const backgroundRequestRef = useRef(0);
+
+  const clearProcessedBackground = () => {
+    backgroundRequestRef.current += 1;
+    if (processedUrlRef.current) {
+      URL.revokeObjectURL(processedUrlRef.current);
+      processedUrlRef.current = null;
+    }
+    setProcessedImage(null);
+    setProcessedSource(null);
+    setIsProcessingBackground(false);
+    setBackgroundProgress(null);
+    setBackgroundError(null);
+  };
+
+  // A new cropped photo invalidates any earlier background removal.
+  const setImage = (next: string | null) => {
+    clearProcessedBackground();
+    setImageState(next);
+  };
+
+  const setRemoveBackground = (next: boolean) => {
+    if (next) {
+      setBackgroundError(null);
+    } else {
+      // Stop waiting on any in-flight removal; original shows instantly.
+      backgroundRequestRef.current += 1;
+      setIsProcessingBackground(false);
+      setBackgroundProgress(null);
+    }
+    setRemoveBackgroundState(next);
+  };
+
+  const retryBackgroundRemoval = () => {
+    setBackgroundError(null);
+    setBackgroundRetryNonce((n) => n + 1);
+  };
+
+  // Revoke the transparent PNG object URL when the tool unmounts.
+  useEffect(
+    () => () => {
+      if (processedUrlRef.current) {
+        URL.revokeObjectURL(processedUrlRef.current);
+        processedUrlRef.current = null;
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!image || !removeBackground) return;
+    // Reuse the cached result for this exact cropped photo.
+    if (processedImage && processedSource === image) return;
+
+    const requestId = ++backgroundRequestRef.current;
+    let cancelled = false;
+
+    const process = async () => {
+      setIsProcessingBackground(true);
+      setBackgroundError(null);
+      setBackgroundProgress(null);
+
+      try {
+        const { removeBackground: removeBg } = await import(
+          "@imgly/background-removal"
+        );
+
+        const sourceResponse = await fetch(image);
+        if (!sourceResponse.ok) throw new Error("Could not read photo.");
+        const sourceBlob = await sourceResponse.blob();
+
+        const resultBlob = await removeBg(sourceBlob, {
+          output: { format: "image/png" },
+          progress: (key, current, total) => {
+            if (cancelled || backgroundRequestRef.current !== requestId) {
+              return;
+            }
+            if (total > 0) {
+              setBackgroundProgress({
+                percent: Math.min(100, Math.round((current / total) * 100)),
+                label: key,
+              });
+            }
+          },
+        });
+
+        if (cancelled || backgroundRequestRef.current !== requestId) return;
+
+        const url = URL.createObjectURL(resultBlob);
+        if (processedUrlRef.current) {
+          URL.revokeObjectURL(processedUrlRef.current);
+        }
+        processedUrlRef.current = url;
+        setProcessedImage(url);
+        setProcessedSource(image);
+      } catch (error) {
+        if (cancelled || backgroundRequestRef.current !== requestId) return;
+        console.error("Passport background removal failed:", error);
+        setBackgroundError(
+          "Background remove ചെയ്യാൻ പറ്റിയില്ല. Internet check ചെയ്ത് വീണ്ടും try ചെയ്യൂ. Original photo തന്നെ preview-ൽ ഉണ്ട്."
+        );
+      } finally {
+        if (!cancelled && backgroundRequestRef.current === requestId) {
+          setIsProcessingBackground(false);
+          setBackgroundProgress(null);
+        }
+      }
+    };
+
+    process();
+
+    return () => {
+      cancelled = true;
+    };
+    // processedImage/processedSource are cache reads, not triggers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [image, removeBackground, backgroundRetryNonce]);
+
+  // What preview + download draw: transparent person when removal is ON
+  // and ready, otherwise the original photo (never blank while working).
+  const effectiveImage =
+    removeBackground && processedImage && processedSource === image
+      ? processedImage
+      : image;
+
+  const backgroundReady = Boolean(
+    removeBackground && processedImage && processedSource === image
+  );
   const [imageName, setImageName] = useState("");
   const [paperType, setPaperType] = useState<PaperType>("A4");
   const [copies, setCopies] = useState(8);
@@ -59,6 +202,7 @@ export function usePassportSize() {
   const [croppedImage, setCroppedImage] = useState<string | null>(null);
 
   const resetAll = () => {
+    setRemoveBackgroundState(false);
     setImage(null);
     setImageName("");
     setPaperType("A4");
@@ -146,7 +290,7 @@ export function usePassportSize() {
   };
 
   useEffect(() => {
-    if (!image) {
+    if (!effectiveImage) {
       if (previewCanvasRef.current) {
         const canvas = previewCanvasRef.current;
         const ctx = canvas.getContext("2d");
@@ -163,7 +307,7 @@ export function usePassportSize() {
     if (!previewCanvas) return;
 
     const img = new Image();
-    img.src = image;
+    img.src = effectiveImage;
 
     img.onload = () => {
       const sheet = drawPassportSheet({
@@ -197,7 +341,7 @@ export function usePassportSize() {
       ctx.drawImage(sheet, 0, 0, previewCanvas.width, previewCanvas.height);
     };
   }, [
-    image,
+    effectiveImage,
     paperType,
     copies,
     borderSize,
@@ -256,5 +400,13 @@ export function usePassportSize() {
     setCropImage,
     setImage,
     resetAll,
+    removeBackground,
+    setRemoveBackground,
+    effectiveImage,
+    backgroundReady,
+    isProcessingBackground,
+    backgroundProgress,
+    backgroundError,
+    retryBackgroundRemoval,
   };
 }
