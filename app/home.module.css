@@ -1559,41 +1559,6 @@
   .servicePoster[data-official="true"] .posterOverlay button { padding: 9px 14px; font-size: 13px; }
 }
 
-/* --- Official notifications strip under the poster carousel --- */
-.officialNotifications {
-  margin-top: 20px;
-  padding: 16px 18px;
-  border-radius: 22px;
-  background: linear-gradient(120deg, rgba(11,79,214,0.08), rgba(124,58,237,0.08));
-  border: 1px solid rgba(11,79,214,0.16);
-}
-.officialNotificationsLabel {
-  display: inline-block; margin-bottom: 12px;
-  font-weight: 800; font-size: 15px; color: #0d2c66;
-}
-.officialNotificationsList {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px;
-}
-.officialNotificationItem {
-  display: flex; flex-direction: column; gap: 6px;
-  padding: 12px 14px; border-radius: 16px;
-  background: rgba(255,255,255,0.85);
-  border: 1px solid rgba(11,79,214,0.12);
-  color: #12315e; text-decoration: none;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-a.officialNotificationItem:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px rgba(13,44,102,0.14);
-}
-.officialNotificationItem strong {
-  font-size: 14px; line-height: 1.45; font-weight: 700;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-}
-.officialNotificationItem small { font-size: 12px; font-weight: 700; color: #b45309; }
-@media (max-width: 620px) {
-  .officialNotificationsList { grid-template-columns: 1fr; }
-}
 @media (max-width: 620px) {
   /* Artwork title is already on the poster; keep mobile overlay minimal. */
   .servicePoster[data-official="true"] .posterOverlay h3 { display: none; }

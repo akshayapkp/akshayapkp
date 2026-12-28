@@ -11,6 +11,7 @@ import BrandLoader from "./BrandLoader";
 import HeroAurora from "./HeroAurora";
 import { AnimationToggle, FestivalBadge, FestivalConfetti, FestivalGarland, FestivalSparkles, useFestivalState } from "./FestivalCelebration";
 import InteractiveFestivalParticles from "./InteractiveFestivalParticles";
+import HomeNotices from "./components/HomeNotices";
 import { toPng } from "html-to-image";
 import { Printer } from "lucide-react";
 
@@ -142,7 +143,6 @@ export default function HomePage() {
   const [statusMessage, setStatusMessage] = useState("");
   const [featuredIndex, setFeaturedIndex] = useState(0);
   const [officialPosters, setOfficialPosters] = useState<HomepagePoster[]>([]);
-  const [officialNotifications, setOfficialNotifications] = useState<{ id: string; title: string; date: string | null; link: string | null }[]>([]);
   const [featuredPaused, setFeaturedPaused] = useState(false);
   const posterViewportRef = useRef<HTMLDivElement>(null);
   const posterInViewRef = useRef(true);
@@ -304,28 +304,6 @@ export default function HomePage() {
     return () => { cancelled = true; };
   }, []);
 
-  // Latest official notifications strip (server-cached, see
-  // app/api/official-notifications). Hidden entirely on any failure.
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/official-notifications")
-      .then(response => (response.ok ? response.json() : null))
-      .then(data => {
-        if (cancelled || !Array.isArray(data?.notifications)) return;
-        const items = data.notifications
-          .filter((item: any) => item && typeof item.title === "string")
-          .slice(0, 4)
-          .map((item: any) => ({
-            id: String(item.id || item.title),
-            title: String(item.title),
-            date: typeof item.date === "string" ? item.date : null,
-            link: typeof item.link === "string" ? item.link : null,
-          }));
-        if (items.length) setOfficialNotifications(items);
-      })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, []);
 
   // Reveal-on-scroll: add the visible class as sections/cards enter view.
   useEffect(() => {
@@ -925,31 +903,10 @@ export default function HomePage() {
             {featuredServices.map((item, i) => <button key={item.id} aria-label={item.title} className={i === activePosterIndex ? styles.sliderDotActive : styles.sliderDot} onClick={() => goToPoster(i)} />)}
           </div>
         )}
-        {officialNotifications.length > 0 && (
-          <div className={styles.officialNotifications} aria-label="ഔദ്യോഗിക അറിയിപ്പുകൾ">
-            <span className={styles.officialNotificationsLabel}>📢 ഔദ്യോഗിക അറിയിപ്പുകൾ</span>
-            <div className={styles.officialNotificationsList}>
-              {officialNotifications.map(item => {
-                const dateLabel = item.date
-                  ? new Date(item.date).toLocaleDateString("ml-IN", { day: "numeric", month: "short", year: "numeric" })
-                  : "";
-                const content = (
-                  <>
-                    <strong>{item.title}</strong>
-                    {dateLabel && <small>{dateLabel}</small>}
-                  </>
-                );
-                return item.link ? (
-                  <a key={item.id} href={item.link} target="_blank" rel="noopener noreferrer" className={styles.officialNotificationItem}>{content}</a>
-                ) : (
-                  <span key={item.id} className={styles.officialNotificationItem}>{content}</span>
-                );
-              })}
-            </div>
-          </div>
-        )}
       </div>
     </section>
+
+    <HomeNotices />
 
     <section id="services" className={styles.serviceSection}>
       <div className={styles.container}>
