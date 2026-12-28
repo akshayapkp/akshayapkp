@@ -8,8 +8,7 @@ export type Pt = { x: number; y: number };
 
 export type Preset = {
   id: string;
-  labelMl: string;
-  labelEn: string;
+  label: string;
   wMm: number;
   hMm: number;
   fullPage?: boolean;
@@ -19,18 +18,18 @@ export type Preset = {
 };
 
 export const PRESETS: Preset[] = [
-  { id: "id", labelMl: "ID കാർഡ് (Aadhaar/PAN/Voter/DL)", labelEn: "ID Card", wMm: 85.6, hMm: 54 },
-  { id: "ration", labelMl: "റേഷൻ കാർഡ് (ഏകദേശം)", labelEn: "Ration Card", wMm: 178, hMm: 76 },
+  { id: "id", label: "ID Card (Aadhaar/PAN/Voter/DL)", wMm: 85.6, hMm: 54 },
+  { id: "ration", label: "Ration Card (approx.)", wMm: 178, hMm: 76 },
   // Indian passport single page is 88x125mm PORTRAIT; an open spread
   // (photo page + facing page) is ~176x125mm LANDSCAPE, ratio ~1.41.
-  { id: "passport-page", labelMl: "പാസ്‌പോർട്ട് ഒറ്റ പേജ്", labelEn: "Passport Single Page", wMm: 88, hMm: 125 },
-  { id: "passport-spread", labelMl: "പാസ്‌പോർട്ട് Front/Back Spread (രണ്ടു പേജ് ഒരുമിച്ച്, Landscape)", labelEn: "Passport Spread", wMm: 176, hMm: 125, spread: true },
-  { id: "ration-booklet-spread", labelMl: "റേഷൻ കാർഡ് Booklet Spread (ആദ്യ+രണ്ടാം പേജ്, ഏകദേശം, Landscape)", labelEn: "Ration Booklet Spread", wMm: 210, hMm: 148, spread: true },
-  { id: "cheque", labelMl: "ചെക്ക്", labelEn: "Cheque", wMm: 203, hMm: 92 },
-  { id: "a4", labelMl: "A4 മുഴുവൻ പേജ്", labelEn: "A4 Full Page", wMm: 210, hMm: 297, fullPage: true },
-  { id: "a5", labelMl: "A5 പേജ്", labelEn: "A5", wMm: 148, hMm: 210 },
-  { id: "legal", labelMl: "Legal പേജ്", labelEn: "Legal", wMm: 216, hMm: 356 },
-  { id: "custom", labelMl: "Custom size (mm)", labelEn: "Custom", wMm: 100, hMm: 70 },
+  { id: "passport-page", label: "Passport Single Page", wMm: 88, hMm: 125 },
+  { id: "passport-spread", label: "Passport Front/Back Spread (two pages together, Landscape)", wMm: 176, hMm: 125, spread: true },
+  { id: "ration-booklet-spread", label: "Ration Card Booklet Spread (first + second page, approx., Landscape)", wMm: 210, hMm: 148, spread: true },
+  { id: "cheque", label: "Cheque", wMm: 203, hMm: 92 },
+  { id: "a4", label: "A4 Full Page", wMm: 210, hMm: 297, fullPage: true },
+  { id: "a5", label: "A5 Page", wMm: 148, hMm: 210 },
+  { id: "legal", label: "Legal Page", wMm: 216, hMm: 356 },
+  { id: "custom", label: "Custom size (mm)", wMm: 100, hMm: 70 },
 ];
 
 export const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -231,19 +230,19 @@ export function detectDocumentCorners(
  *  single landscape page = suggestion chip only, staff can override). */
 export const isSpreadAspect = (aspect: number) => aspect >= 1.34 && aspect <= 1.47;
 
-export function suggestPreset(aspect: number): { presetId: string; labelMl: string } {
+export function suggestPreset(aspect: number): { presetId: string; label: string } {
   const near = (target: number, tol: number) => Math.abs(aspect - target) / target <= tol;
   if (isSpreadAspect(aspect))
-    return { presetId: "passport-spread", labelMl: "ഇത് Passport/Ration booklet spread (രണ്ടു പേജ് ഒരുമിച്ച്) പോലെ തോന്നുന്നു" };
+    return { presetId: "passport-spread", label: "This looks like a Passport/Ration booklet spread (two pages together)" };
   if (near(85.6 / 54, 0.06))
-    return { presetId: "id", labelMl: "ഇത് ID കാർഡ് (Aadhaar/PAN/Voter/DL) പോലെ തോന്നുന്നു" };
+    return { presetId: "id", label: "This looks like an ID Card (Aadhaar/PAN/Voter/DL)" };
   if (aspect >= 2.05 && aspect <= 2.65)
-    return { presetId: "ration", labelMl: "ഇത് റേഷൻ കാർഡ് / വീതിയുള്ള document പോലെ തോന്നുന്നു" };
+    return { presetId: "ration", label: "This looks like a Ration Card / wide document" };
   if (near(210 / 297, 0.09) || near(297 / 210, 0.09))
-    return { presetId: "a4", labelMl: "ഇത് A4 മുഴുവൻ പേജ് പോലെ തോന്നുന്നു" };
+    return { presetId: "a4", label: "This looks like an A4 full page" };
   if (aspect < 0.9)
-    return { presetId: "a4", labelMl: "ഇത് ഒരു മുഴുവൻ പേജ് document പോലെ തോന്നുന്നു" };
-  return { presetId: "custom", labelMl: "Document size ഉറപ്പില്ല — Custom size നോക്കൂ" };
+    return { presetId: "a4", label: "This looks like a full-page document" };
+  return { presetId: "custom", label: "Document size is not clear — check Custom size" };
 }
 
 /** Fit `aspect` inside a box WITHOUT distortion (letterbox). This is the

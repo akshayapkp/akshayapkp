@@ -59,7 +59,7 @@ export default function DocumentAutoCropPage() {
   if (!ready) {
     return (
       <main className="flex h-[100dvh] items-center justify-center bg-slate-100 text-sm font-semibold text-slate-600">
-        Document Auto Crop തുറക്കുന്നു…
+        Opening Document Auto Crop…
       </main>
     );
   }

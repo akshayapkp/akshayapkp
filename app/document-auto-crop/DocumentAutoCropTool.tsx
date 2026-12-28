@@ -1,10 +1,10 @@
 "use client";
 
-/* Document Auto Crop — WhatsApp-ൽ വന്ന document photo auto detect ചെയ്ത്
-   നേരെയാക്കി A4 sheet-ൽ print-ready ആക്കുന്ന staff tool.
-   Sharda Tools-നേക്കാൾ മെച്ചം: document ഒരിക്കലും squash/stretch ചെയ്യില്ല,
-   aspect ratio നോക്കി type suggest ചെയ്യും. എല്ലാം browser-ൽ തന്നെ —
-   document server-ലേക്ക് upload ആകില്ല. */
+/* Document Auto Crop — staff tool that auto-detects a document photo
+   (e.g. from WhatsApp), straightens it and makes it print-ready on an
+   A4 sheet. Better than Sharda Tools: a document is never squashed or
+   stretched, and its type is suggested from the aspect ratio.
+   Everything runs in the browser — documents are never uploaded. */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -28,6 +28,7 @@ type EnhanceMode = "none" | "auto" | "xerox";
 type DocItem = {
   id: string;
   label: string;
+  slot?: number; // 0 = First Page, 1 = Second Page, 2+ = extra pages
   src: string; // data URL of original photo
   w: number;
   h: number;
@@ -231,6 +232,10 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
   const fileRef = useRef<HTMLInputElement>(null);
   const replaceRef = useRef<HTMLInputElement>(null);
   const replaceTarget = useRef<string | null>(null);
+  const slotRef = useRef<HTMLInputElement>(null);
+  const slotIndex = useRef(0);
+  const [adjustOpen, setAdjustOpen] = useState(false);
+  const [whiteSignal, setWhiteSignal] = useState(0);
 
   const selected = docs.find((d) => d.id === selectedId) || docs[0] || null;
   // Landscape auto-switches for booklet-spread presets; staff can force
@@ -273,12 +278,28 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
   }, [docs.map((d) => [d.id, d.corners, d.enhance, d.colourStrength, JSON.stringify(d.levels || {}), d.straighten].join("|")).join(";")]);
 
   const labelFor = (index: number) =>
-    index === 0 ? "Front side (മുൻവശം)" : index === 1 ? "Back side (പിൻവശം)" : `Page ${index + 1}`;
+    index === 0 ? "First Page / Front" : index === 1 ? "Second Page / Back" : `Page ${index + 1}`;
+
+  // Two landscape spread-ratio docs (front+back) = passport/ration
+  // booklet -> auto-apply spread preset + landscape sheet. One alone
+  // only gets a suggestion in Adjust (it might be an A4 landscape page).
+  const applySpreadAuto = (combined: DocItem[]): DocItem[] => {
+    const candidates = combined.filter(
+      (d) => d.detected && isSpreadAspect(d.aspect) && !d.presetTouched
+    );
+    if (candidates.length < 2) return combined;
+    const candIds = new Set(candidates.map((d) => d.id));
+    return combined.map((d) =>
+      candIds.has(d.id) ? { ...d, presetId: "passport-spread", spreadAuto: true } : d
+    );
+  };
+
+  const slotDoc = (index: number) => docs.find((d) => d.slot === index);
 
   const addFiles = useCallback(async (files: FileList | File[]) => {
     const list = Array.from(files);
     if (!list.length) return;
-    setBusy("Document detect ചെയ്യുന്നു…");
+    setBusy("Detecting document…");
     setMessage("");
     try {
       const newDocs: DocItem[] = [];
@@ -289,50 +310,30 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
         } else if (file.type.startsWith("image/")) {
           src = await fileToDataUrl(file);
         } else {
-          setMessage("JPG / PNG / WEBP photo അല്ലെങ്കിൽ PDF മാത്രം ഇടൂ.");
+          setMessage("Please add a JPG / PNG / WEBP photo or a PDF only.");
           continue;
         }
-        const doc = await buildDoc(labelFor(docs.length + newDocs.length), src);
+        const usedSlots = new Set([...docs, ...newDocs].map((d) => d.slot ?? -1));
+        let slot = 0;
+        while (usedSlots.has(slot)) slot++;
+        const doc = await buildDoc(labelFor(slot), src);
+        doc.slot = slot;
         newDocs.push(doc);
         if (!doc.detected) {
           setMessage(
-            "Document auto detect ചെയ്യാൻ കഴിഞ്ഞില്ല — photo-യിൽ document മുഴുവൻ ഉണ്ടോ, background plain ആണോ എന്ന് നോക്കൂ. Corner-കൾ manual ആയി വലിച്ച് ശരിയാക്കാം."
+            "Could not find the document. Open Adjust → Fix corners."
           );
         }
       }
       if (newDocs.length) {
-        // Booklet-spread auto logic: TWO landscape spread-ratio docs
-        // (front+back) = passport/ration booklet -> auto-apply spread
-        // preset + landscape sheet. One alone only gets a suggestion
-        // chip (it might be a plain A4 landscape page).
-        const combined = [...docs, ...newDocs];
-        const candidates = combined.filter(
-          (d) => d.detected && isSpreadAspect(d.aspect) && !d.presetTouched
+        const combined = [...docs, ...newDocs].sort(
+          (a, b) => (a.slot ?? 99) - (b.slot ?? 99)
         );
-        if (candidates.length >= 2) {
-          const candIds = new Set(candidates.map((d) => d.id));
-          const onlySpreads = combined.length === candidates.length;
-          let candIdx = 0;
-          const applied = combined.map((d) => {
-            if (!candIds.has(d.id)) return d;
-            const label = onlySpreads
-              ? candIdx === 0
-                ? "Front spread (മുൻവശം — രണ്ടു പേജ്)"
-                : candIdx === 1
-                  ? "Back spread (പിൻവശം — രണ്ടു പേജ്)"
-                  : `Spread page ${candIdx + 1}`
-              : d.label;
-            candIdx++;
-            return { ...d, presetId: "passport-spread", spreadAuto: true, label };
-          });
-          setDocs(applied);
-        } else {
-          setDocs(combined);
-        }
+        setDocs(applySpreadAuto(combined));
         setSelectedId(newDocs[0].id);
       }
     } catch {
-      setMessage("ഈ file തുറക്കാൻ കഴിഞ്ഞില്ല. വേറെ photo try ചെയ്യൂ.");
+      setMessage("Could not open this file. Please try another photo.");
     } finally {
       setBusy("");
     }
@@ -350,18 +351,51 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
   }, [addFiles]);
 
   const replaceDoc = async (id: string, file: File) => {
-    setBusy("Document detect ചെയ്യുന്നു…");
+    setBusy("Detecting document…");
     try {
       const src = file.type === "application/pdf"
         ? await pdfFirstPageToDataUrl(file)
         : await fileToDataUrl(file);
       const old = docs.find((d) => d.id === id);
       const fresh = await buildDoc(old?.label || "Document", src);
-      setDocs((prev) => prev.map((d) => (d.id === id ? { ...fresh, id, enhance: old?.enhance ?? fresh.enhance, colourStrength: old?.colourStrength ?? fresh.colourStrength, levels: old?.levels ?? {} } : d)));
+      setDocs((prev) => prev.map((d) => (d.id === id ? { ...fresh, id, slot: old?.slot, enhance: old?.enhance ?? fresh.enhance, colourStrength: old?.colourStrength ?? fresh.colourStrength, levels: old?.levels ?? {} } : d)));
       setSelectedId(id);
     } catch {
-      setMessage("ഈ file തുറക്കാൻ കഴിഞ്ഞില്ല.");
+      setMessage("Could not open this file.");
     } finally { setBusy(""); }
+  };
+
+  const openSlot = (index: number) => {
+    slotIndex.current = index;
+    slotRef.current?.click();
+  };
+
+  const handleSlotFile = async (index: number, file: File) => {
+    const existing = slotDoc(index);
+    if (existing) return replaceDoc(existing.id, file);
+    // Second Page added before First Page (or vice versa): insert in
+    // slot order so First always prints first.
+    if (docs.length && !docs.some((d) => d.slot === index)) {
+      setBusy("Detecting document…");
+      try {
+        const src = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")
+          ? await pdfFirstPageToDataUrl(file)
+          : file.type.startsWith("image/")
+            ? await fileToDataUrl(file)
+            : "";
+        if (!src) { setMessage("Please add a JPG / PNG / WEBP photo or a PDF only."); return; }
+        const doc = await buildDoc(labelFor(index), src);
+        doc.slot = index;
+        const combined = [...docs, doc].sort((a, b) => (a.slot ?? 99) - (b.slot ?? 99));
+        setDocs(applySpreadAuto(combined));
+        setSelectedId(doc.id);
+        if (!doc.detected) setMessage("Could not find the document. Open Adjust → Fix corners.");
+      } catch {
+        setMessage("Could not open this file. Please try another photo.");
+      } finally { setBusy(""); }
+      return;
+    }
+    return addFiles([file]);
   };
 
   const rotateDoc = async (doc: DocItem, dir: 1 | -1) => {
@@ -374,19 +408,19 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     ctx.rotate((dir * Math.PI) / 2);
     ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
     const fresh = await buildDoc(doc.label, canvas.toDataURL("image/jpeg", 0.92));
-    setDocs((prev) => prev.map((d) => (d.id === doc.id ? { ...fresh, id: doc.id, presetId: doc.presetId, enhance: doc.enhance, colourStrength: doc.colourStrength, levels: doc.levels } : d)));
+    setDocs((prev) => prev.map((d) => (d.id === doc.id ? { ...fresh, id: doc.id, slot: doc.slot, presetId: doc.presetId, enhance: doc.enhance, colourStrength: doc.colourStrength, levels: doc.levels } : d)));
   };
 
   const redetect = async (doc: DocItem) => {
     const fresh = await buildDoc(doc.label, doc.src);
-    setDocs((prev) => prev.map((d) => (d.id === doc.id ? { ...fresh, id: doc.id, enhance: doc.enhance, colourStrength: doc.colourStrength, levels: doc.levels } : d)));
+    setDocs((prev) => prev.map((d) => (d.id === doc.id ? { ...fresh, id: doc.id, slot: doc.slot, enhance: doc.enhance, colourStrength: doc.colourStrength, levels: doc.levels } : d)));
     if (!fresh.detected)
-      setMessage("Document auto detect ചെയ്യാൻ കഴിഞ്ഞില്ല — corner-കൾ manual ആയി ശരിയാക്കൂ.");
+      setMessage("Could not find the document. Open Adjust → Fix corners.");
   };
 
   const exportPdf = async () => {
     if (!docs.length) return;
-    setBusy("A4 PDF ഉണ്ടാക്കുന്നു…");
+    setBusy("Creating A4 PDF…");
     try {
       const { jsPDF } = await import("jspdf");
       const pdf = new jsPDF({ unit: "mm", format: "a4", orientation });
@@ -396,13 +430,13 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
         pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, sheetDims.w, sheetDims.h);
       }
       pdf.save("AKSHAYA-Document-Auto-Crop-A4.pdf");
-      setMessage("A4 PDF download ആയി ✅");
+      setMessage("A4 PDF downloaded ✅");
     } finally { setBusy(""); }
   };
 
   const exportJpg = async () => {
     if (!docs.length) return;
-    setBusy("JPG ഉണ്ടാക്കുന്നു…");
+    setBusy("Creating JPG…");
     try {
       for (let i = 0; i < sheets.length; i++) {
         const canvas = await renderSheetCanvas(sheets[i], orientation);
@@ -410,14 +444,14 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
           `AKSHAYA-Document-Sheet${i + 1}.jpg`);
       }
       setMessage(orientation === "landscape"
-        ? "JPG download ആയി ✅ (3508 × 2480, Landscape, 300 DPI)"
-        : "JPG download ആയി ✅ (2480 × 3508, 300 DPI)");
+        ? "JPG downloaded ✅ (3508 × 2480, Landscape, 300 DPI)"
+        : "JPG downloaded ✅ (2480 × 3508, 300 DPI)");
     } finally { setBusy(""); }
   };
 
   const printSheets = async () => {
     if (!docs.length) return;
-    setBusy("Print ready ആക്കുന്നു…");
+    setBusy("Preparing print…");
     try {
       const imgs: string[] = [];
       for (const sheet of sheets) {
@@ -462,11 +496,11 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
             <Crop size={20} /> Document Auto Crop
           </h1>
           <p className="text-xs text-white/85">
-            Fully automatic — photo ഇടൂ, detect/crop/Auto Colour/size/sheet എല്ലാം tool ചെയ്യും, Print ready
+            Fully automatic · Print ready
           </p>
         </div>
         <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-emerald-500/90 px-3 py-1.5 text-xs font-bold">
-          <ShieldCheck size={14} /> Document upload ആകില്ല — browser-ൽ തന്നെ
+          <ShieldCheck size={14} /> Not uploaded · Browser only
         </span>
       </header>
 
@@ -479,24 +513,86 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
       )}
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 lg:grid-cols-[380px_1fr] lg:overflow-hidden">
-        {/* Left: upload + documents + settings */}
+        {/* Left: two big upload boxes + one Adjust section. Nothing else. */}
         <section className="flex min-h-0 flex-col gap-3 lg:overflow-y-auto lg:pr-1">
-          <button
-            onClick={() => fileRef.current?.click()}
-            className={`rounded-2xl border-2 border-dashed p-5 text-center transition ${dragOver ? "border-violet-600 bg-violet-100" : "border-violet-300 bg-white/80 hover:border-violet-500 hover:bg-violet-50"}`}
-          >
-            <ImagePlus className="mx-auto text-violet-600" size={34} />
-            <p className="mt-2 font-bold">Document photo ഇവിടെ ഇടൂ / click ചെയ്യൂ</p>
-            <p className="mt-1 text-xs text-slate-500">
-              Aadhaar, PAN, Voter ID, DL, റേഷൻ കാർഡ്, certificate — JPG/PNG/WEBP/PDF.
-              Copy ചെയ്ത photo Ctrl+V paste-ഉം ചെയ്യാം.
-            </p>
-            <p className="mt-1 text-xs font-semibold text-violet-700">
-              ഒന്നും manual ആയി ചെയ്യേണ്ട — ആദ്യ photo Front, രണ്ടാമത്തേത് Back, Auto Colour-ഉം automatic, രണ്ടും ഒരേ A4 sheet-ൽ വരും
-            </p>
-          </button>
+          <div className="grid grid-cols-2 gap-3">
+            {[0, 1].map((index) => {
+              const doc = slotDoc(index);
+              return (
+                <div key={index}
+                  onClick={() => (doc ? setSelectedId(doc.id) : openSlot(index))}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault(); e.stopPropagation(); setDragOver(false);
+                    const f = e.dataTransfer.files?.[0];
+                    if (f) void handleSlotFile(index, f);
+                  }}
+                  className={`relative flex min-h-[190px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-3 text-center transition ${
+                    doc
+                      ? selected?.id === doc.id
+                        ? "border-violet-500 bg-white ring-2 ring-violet-200"
+                        : "border-violet-300 bg-white hover:border-violet-500"
+                      : dragOver
+                        ? "border-violet-600 bg-violet-100"
+                        : "border-violet-300 bg-white/80 hover:border-violet-500 hover:bg-violet-50"
+                  }`}>
+                  <p className="text-base font-extrabold leading-tight text-slate-800">
+                    {index === 0 ? "First Page" : "Second Page"}
+                    <span className="block text-xs font-bold text-slate-500">
+                      {index === 0 ? "Front" : "Back"}
+                    </span>
+                  </p>
+                  {doc ? (
+                    <>
+                      {doc.warped
+                        ? <img src={compareId === doc.id && doc.warpedOriginal ? doc.warpedOriginal : doc.warped}
+                            alt={doc.label} title="Hold to see the original colour"
+                            className="mt-2 max-h-[104px] w-full rounded-lg border object-contain bg-slate-50"
+                            onPointerDown={(e) => { e.stopPropagation(); setCompareId(doc.id); }}
+                            onPointerUp={() => setCompareId(null)}
+                            onPointerLeave={() => setCompareId(null)} />
+                        : <Loader2 className="mt-3 animate-spin text-violet-600" size={26} />}
+                      <div className="mt-2 flex flex-wrap justify-center gap-1">
+                        {doc.detected
+                          ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-extrabold text-emerald-700 ring-1 ring-emerald-200">Auto Crop ✓</span>
+                          : <button className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-extrabold text-amber-800 ring-1 ring-amber-300"
+                              onClick={(e) => { e.stopPropagation(); setSelectedId(doc.id); setAdjustId(doc.id); }}>
+                              ⚠ Fix corners
+                            </button>}
+                        {doc.enhance === "auto" && (
+                          <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-extrabold text-sky-800 ring-1 ring-sky-200">Auto Colour ✓</span>
+                        )}
+                        {doc.spreadAuto && (
+                          <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-extrabold text-teal-800 ring-1 ring-teal-200">Landscape ✓</span>
+                        )}
+                      </div>
+                      <button title="Remove" aria-label={`Remove ${doc.label}`}
+                        className="absolute right-2 top-2 rounded-lg bg-white/90 p-1.5 text-red-600 shadow-sm ring-1 ring-slate-200 hover:bg-red-50"
+                        onClick={(e) => { e.stopPropagation(); setDocs((p) => p.filter((d) => d.id !== doc.id)); }}>
+                        <Trash2 size={16} />
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <ImagePlus className="mt-3 text-violet-600" size={40} />
+                      <p className="mt-2 text-sm font-bold text-slate-600">Click or drop photo</p>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <p className="text-center text-xs font-semibold text-slate-500">
+            Or drop both photos together anywhere · Paste with Ctrl+V
+          </p>
           <input ref={fileRef} type="file" accept="image/*,.pdf" multiple className="hidden"
             onChange={(e) => { if (e.target.files) void addFiles(e.target.files); e.target.value = ""; }} />
+          <input ref={slotRef} type="file" accept="image/*,.pdf" className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void handleSlotFile(slotIndex.current, f);
+              e.target.value = "";
+            }} />
           <input ref={replaceRef} type="file" accept="image/*,.pdf" className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -510,261 +606,202 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
             </p>
           )}
 
-          {docs.map((doc) => {
-            const preset = presetOf(doc);
-            const mismatch = ratioMismatch(preset, doc.aspect);
-            const suggestion = suggestPreset(doc.aspect);
-            const isSel = selected?.id === doc.id;
-            return (
-              <article key={doc.id}
-                className={`rounded-2xl border bg-white p-3 shadow-sm transition ${isSel ? "border-violet-500 ring-2 ring-violet-200" : "border-slate-200"}`}
-                onClick={() => setSelectedId(doc.id)}>
-                <div className="flex items-center gap-3">
-                  {doc.warped
-                    ? <img src={compareId === doc.id && doc.warpedOriginal ? doc.warpedOriginal : doc.warped}
-                        alt={doc.label} title="Hold ചെയ്താൽ original colour കാണാം"
-                        className="h-14 w-20 shrink-0 cursor-pointer rounded-lg border object-contain bg-slate-50"
-                        onPointerDown={(e) => { e.stopPropagation(); setCompareId(doc.id); }}
-                        onPointerUp={() => setCompareId(null)}
-                        onPointerLeave={() => setCompareId(null)} />
-                    : <div className="flex h-14 w-20 shrink-0 items-center justify-center rounded-lg bg-slate-100"><Loader2 className="animate-spin" size={18} /></div>}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-extrabold">{doc.label}</p>
-                    <p className="text-xs text-slate-500">
-                      {doc.detected
-                        ? `✅ Auto detect ആയി (${Math.round(doc.confidence * 100)}%)`
-                        : "⚠️ Auto detect ആയില്ല — corner ശരിയാക്കൂ"}
-                      {" · "}ratio {doc.aspect.toFixed(2)}
+          {docs.filter((d) => (d.slot ?? 0) >= 2).length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {docs.filter((d) => (d.slot ?? 0) >= 2).map((doc) => (
+                <button key={doc.id} onClick={() => setSelectedId(doc.id)}
+                  className={`relative rounded-xl border bg-white p-1.5 text-center ${selected?.id === doc.id ? "border-violet-500 ring-2 ring-violet-200" : "border-slate-200"}`}>
+                  {doc.warped && <img src={doc.warped} alt={doc.label} className="h-12 w-20 rounded object-contain bg-slate-50" />}
+                  <span className="block text-[11px] font-bold text-slate-600">{doc.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {docs.length > 0 && selected && (
+            <>
+              <div className="flex gap-2">
+                <button onClick={() => setAdjustOpen((o) => !o)}
+                  className="flex-1 rounded-xl bg-white px-4 py-2.5 text-sm font-extrabold text-slate-700 ring-1 ring-slate-300 transition hover:bg-slate-50">
+                  Adjust / More Options {adjustOpen ? "▾" : "▸"}
+                </button>
+                <button
+                  onClick={() => { setAdjustOpen(true); setWhiteSignal((s) => s + 1); }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-indigo-500">
+                  <span className="inline-block h-3.5 w-3.5 rounded-full border-2 border-white/70 bg-white" />
+                  White Point
+                </button>
+              </div>
+
+              {adjustOpen && (
+                <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+                  <p className="text-xs font-extrabold uppercase tracking-wide text-slate-400">
+                    Adjusting: {selected.label}
+                  </p>
+
+                  {(() => {
+                    const suggestion = suggestPreset(selected.aspect);
+                    return suggestion.presetId !== selected.presetId ? (
+                      <button
+                        className="flex w-full items-center gap-2 rounded-xl bg-fuchsia-50 px-3 py-2 text-left text-xs font-bold text-fuchsia-800 ring-1 ring-fuchsia-200 transition hover:bg-fuchsia-100"
+                        onClick={() => patch(selected.id, { presetId: suggestion.presetId, presetTouched: true })}>
+                        <Sparkles size={15} /> Use suggested size — tap to apply
+                      </button>
+                    ) : null;
+                  })()}
+
+                  <label className="block text-xs font-bold text-slate-600">
+                    Document size / type
+                    <select value={selected.presetId}
+                      onChange={(e) => patch(selected.id, { presetId: e.target.value, presetTouched: true, spreadAuto: false })}
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm font-semibold">
+                      {PRESETS.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.label} — {p.wMm}×{p.hMm} mm
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {selected.presetId === "custom" && (
+                    <div className="flex gap-2">
+                      <label className="flex-1 text-xs font-bold text-slate-600">Width mm
+                        <input type="number" min={20} max={210} value={selected.customW}
+                          onChange={(e) => patch(selected.id, { customW: Number(e.target.value) })}
+                          className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm" />
+                      </label>
+                      <label className="flex-1 text-xs font-bold text-slate-600">Height mm
+                        <input type="number" min={20} max={297} value={selected.customH}
+                          onChange={(e) => patch(selected.id, { customH: Number(e.target.value) })}
+                          className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm" />
+                      </label>
+                    </div>
+                  )}
+                  {ratioMismatch(presetOf(selected), selected.aspect) > 0.03 && !presetOf(selected).fullPage && (
+                    <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
+                      ⚠ This size shape does not match the document. It will not be
+                      stretched or squashed — it fits at its correct shape with white space around it.
                     </p>
+                  )}
+
+                  <div className="flex flex-wrap gap-1.5">
+                    <ToolBtn onClick={() => setAdjustId(selected.id)} icon={<Crop size={15} />}>Fix corners</ToolBtn>
+                    <ToolBtn onClick={() => void redetect(selected)} icon={<Wand2 size={15} />}>Auto-detect again</ToolBtn>
+                    <ToolBtn onClick={() => void rotateDoc(selected, -1)} icon={<RotateCcw size={15} />}>Rotate</ToolBtn>
+                    <ToolBtn onClick={() => void rotateDoc(selected, 1)} icon={<RotateCw size={15} />}>Rotate</ToolBtn>
+                    <ToolBtn onClick={() => { replaceTarget.current = selected.id; replaceRef.current?.click(); }} icon={<RefreshCw size={15} />}>Replace photo</ToolBtn>
                   </div>
-                  <button title="Remove" className="rounded-lg p-2 text-red-600 hover:bg-red-50"
-                    onClick={(e) => { e.stopPropagation(); setDocs((p) => p.filter((d) => d.id !== doc.id)); }}>
-                    <Trash2 size={17} />
-                  </button>
-                </div>
 
-                {doc.detected && suggestion.presetId !== doc.presetId && (
-                  <button
-                    className="mt-2 flex w-full items-center gap-2 rounded-xl bg-fuchsia-50 px-3 py-2 text-left text-xs font-bold text-fuchsia-800 ring-1 ring-fuchsia-200 transition hover:bg-fuchsia-100"
-                    onClick={(e) => { e.stopPropagation(); patch(doc.id, { presetId: suggestion.presetId, presetTouched: true }); }}>
-                    <Sparkles size={15} /> {suggestion.labelMl} — tap ചെയ്ത് apply ചെയ്യൂ
-                  </button>
-                )}
-                {doc.detected && suggestion.presetId === doc.presetId && !doc.spreadAuto && (
-                  <p className="mt-2 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200">
-                    <Sparkles size={15} /> {suggestion.labelMl} — auto apply ചെയ്തു ✓
-                  </p>
-                )}
-
-                {doc.enhance === "auto" ? (
-                  <p className="mt-2 flex items-center gap-2 rounded-xl bg-sky-50 px-3 py-2 text-xs font-bold text-sky-900 ring-1 ring-sky-200">
-                    🎨 Auto Colour ✓ automatic ആയി ചെയ്തു
-                    ({doc.colourStrength === "light" ? "Light" : doc.colourStrength === "strong" ? "Strong" : "Normal"})
-                    <span className="font-medium text-sky-700">— thumbnail hold ചെയ്താൽ original കാണാം</span>
-                  </p>
-                ) : (
-                  <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600 ring-1 ring-slate-200">
-                    {doc.enhance === "xerox" ? "Xerox B/W ആണ്" : "Original colour ആണ്"} — Auto Colour off
-                  </p>
-                )}
-
-                {doc.spreadAuto && (
-                  <p className="mt-2 flex items-center gap-2 rounded-xl bg-teal-50 px-3 py-2 text-xs font-bold text-teal-900 ring-1 ring-teal-200">
-                    📖 Passport/Ration booklet spread പോലെ തോന്നുന്നു — Landscape sheet
-                    auto set ചെയ്തു ✓ (Front മുകളിൽ, Back താഴെ)
-                  </p>
-                )}
-                {hasLevelsPoints(doc.levels) && (
-                  <p className="mt-2 flex items-center gap-2 rounded-xl bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-900 ring-1 ring-indigo-200">
-                    💧 Levels eyedropper apply ചെയ്തു
-                    ({[
-                      doc.levels.black && "കറുപ്പ് point",
-                      doc.levels.gray && "ചാര point",
-                      doc.levels.white && "വെള്ള point",
-                    ].filter(Boolean).join(" + ")})
-                    — Adjust-ൽ മാറ്റാം/reset ചെയ്യാം
-                  </p>
-                )}
-
-                {doc.detected && doc.confidence < 0.75 && (
-                  <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
-                    Result automatic ആയി ready ആണ്. Shadow/കൈ കാരണം crop ശരിയായില്ലെങ്കിൽ താഴെ Adjust-ൽ corner ശരിയാക്കാം.
-                  </p>
-                )}
-
-                {isSel && (
-                  <div className="mt-3 space-y-3" onClick={(e) => e.stopPropagation()}>
-                    <label className="block text-xs font-bold text-slate-600">
-                      Document size / type
-                      <select value={doc.presetId}
-                        onChange={(e) => patch(doc.id, { presetId: e.target.value, presetTouched: true, spreadAuto: false })}
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="text-xs font-bold text-slate-600">Colour
+                      <select value={selected.enhance}
+                        onChange={(e) => patch(selected.id, { enhance: e.target.value as EnhanceMode })}
                         className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm font-semibold">
-                        {PRESETS.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.labelMl} — {p.wMm}×{p.hMm} mm
-                          </option>
-                        ))}
+                        <option value="auto">Auto Colour ✓</option>
+                        <option value="none">Original</option>
+                        <option value="xerox">Xerox B/W</option>
                       </select>
                     </label>
-                    {doc.presetId === "custom" && (
-                      <div className="flex gap-2">
-                        <label className="flex-1 text-xs font-bold text-slate-600">Width mm
-                          <input type="number" min={20} max={210} value={doc.customW}
-                            onChange={(e) => patch(doc.id, { customW: Number(e.target.value) })}
-                            className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm" />
-                        </label>
-                        <label className="flex-1 text-xs font-bold text-slate-600">Height mm
-                          <input type="number" min={20} max={297} value={doc.customH}
-                            onChange={(e) => patch(doc.id, { customH: Number(e.target.value) })}
-                            className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm" />
-                        </label>
-                      </div>
-                    )}
-                    {mismatch > 0.03 && !preset.fullPage && (
-                      <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
-                        ⚠️ തിരഞ്ഞെടുത്ത size-ന്റെ shape document-മായി match അല്ല.
-                        Document വലിച്ചു ചുരുക്കില്ല (squash ഇല്ല) — size-നുള്ളിൽ
-                        correct shape-ൽ fit ചെയ്യും, ചുറ്റും white space വരും.
-                      </p>
-                    )}
-                    <details className="rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-slate-200">
-                      <summary className="cursor-pointer text-xs font-extrabold text-slate-600">
-                        ശരിയായില്ലേ? Adjust ചെയ്യൂ <span className="font-medium text-slate-400">(fallback മാത്രം — സാധാരണ വേണ്ട)</span>
-                      </summary>
-                      <div className="mt-2 space-y-3">
-                    <div className="flex flex-wrap gap-1.5">
-                      <ToolBtn onClick={() => setAdjustId(doc.id)} icon={<Crop size={15} />}>Corner ശരിയാക്കൂ</ToolBtn>
-                      <ToolBtn onClick={() => void redetect(doc)} icon={<Wand2 size={15} />}>Auto detect വീണ്ടും</ToolBtn>
-                      <ToolBtn onClick={() => void rotateDoc(doc, -1)} icon={<RotateCcw size={15} />}>Rotate</ToolBtn>
-                      <ToolBtn onClick={() => void rotateDoc(doc, 1)} icon={<RotateCw size={15} />}>Rotate</ToolBtn>
-                      <ToolBtn onClick={() => { replaceTarget.current = doc.id; replaceRef.current?.click(); }} icon={<RefreshCw size={15} />}>Replace</ToolBtn>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <label className="text-xs font-bold text-slate-600">Colour
-                        <select value={doc.enhance}
-                          onChange={(e) => patch(doc.id, { enhance: e.target.value as EnhanceMode })}
+                    {selected.enhance === "auto" && (
+                      <label className="text-xs font-bold text-slate-600">Auto Colour strength
+                        <select value={selected.colourStrength}
+                          onChange={(e) => patch(selected.id, { colourStrength: e.target.value as ColourStrength })}
                           className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm font-semibold">
-                          <option value="auto">🎨 Auto Colour (automatic ✓)</option>
-                          <option value="none">Original (adjust ഇല്ല)</option>
-                          <option value="xerox">Xerox B/W</option>
+                          <option value="light">Light</option>
+                          <option value="normal">Normal</option>
+                          <option value="strong">Strong</option>
                         </select>
                       </label>
-                      {doc.enhance === "auto" && (
-                        <label className="text-xs font-bold text-slate-600">Auto Colour strength
-                          <select value={doc.colourStrength}
-                            onChange={(e) => patch(doc.id, { colourStrength: e.target.value as ColourStrength })}
-                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm font-semibold">
-                            <option value="light">Light (കുറച്ച് മാത്രം)</option>
-                            <option value="normal">Normal (recommended)</option>
-                            <option value="strong">Strong (വളരെ ഇരുണ്ട photo)</option>
-                          </select>
-                        </label>
-                      )}
-                      <label className="flex items-end gap-2 pb-1 text-xs font-bold text-slate-600">
-                        <input type="checkbox" checked={doc.straighten}
-                          onChange={(e) => patch(doc.id, { straighten: e.target.checked })}
-                          className="h-4 w-4 accent-violet-600" />
-                        Straighten (നേരെയാക്കൂ)
-                      </label>
-                    </div>
-                    <LevelsEyedropper doc={doc} patch={patch} />
-                    <label className="block text-xs font-bold text-slate-600">
-                      Size scale: {Math.round(doc.scale * 100)}%
-                      <input type="range" min={50} max={150} value={Math.round(doc.scale * 100)}
-                        onChange={(e) => patch(doc.id, { scale: Number(e.target.value) / 100 })}
-                        className="w-full accent-violet-600" />
+                    )}
+                    <label className="flex items-end gap-2 pb-1 text-xs font-bold text-slate-600">
+                      <input type="checkbox" checked={selected.straighten}
+                        onChange={(e) => patch(selected.id, { straighten: e.target.checked })}
+                        className="h-4 w-4 accent-violet-600" />
+                      Straighten
                     </label>
-                      </div>
-                    </details>
                   </div>
-                )}
-              </article>
-            );
-          })}
 
-          {docs.length > 0 && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-              <p className="text-sm font-extrabold">Sheet layout</p>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <button onClick={() => setStacked(false)}
-                  className={`rounded-lg px-3 py-2 text-sm font-bold ring-1 transition ${!stacked ? "bg-violet-600 text-white ring-violet-600" : "bg-white ring-slate-300 hover:bg-violet-50"}`}>
-                  Side by side
-                </button>
-                <button onClick={() => setStacked(true)}
-                  className={`rounded-lg px-3 py-2 text-sm font-bold ring-1 transition ${stacked ? "bg-violet-600 text-white ring-violet-600" : "bg-white ring-slate-300 hover:bg-violet-50"}`}>
-                  Stacked (ഒന്നിനു താഴെ)
-                </button>
-              </div>
-              <p className="mt-3 text-xs font-bold text-slate-600">
-                Sheet orientation
-                {orientationMode === "auto" && (
-                  <span className="font-semibold text-teal-700">
-                    {" "}— Auto ({orientation === "landscape" ? "Landscape" : "Portrait"})
-                  </span>
-                )}
-              </p>
-              <div className="mt-1 grid grid-cols-3 gap-2">
-                {([
-                  ["auto", "Auto"],
-                  ["portrait", "Portrait ↕"],
-                  ["landscape", "Landscape ↔"],
-                ] as const).map(([mode, label]) => (
-                  <button key={mode} onClick={() => setOrientationMode(mode)}
-                    className={`rounded-lg px-2 py-2 text-xs font-bold ring-1 transition ${orientationMode === mode ? "bg-teal-600 text-white ring-teal-600" : "bg-white ring-slate-300 hover:bg-teal-50"}`}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <label className="mt-3 block text-xs font-bold text-slate-600">
-                Sheet margin: {margin} mm
-                <input type="range" min={0} max={25} value={margin}
-                  onChange={(e) => setMargin(Number(e.target.value))} className="w-full accent-violet-600" />
-              </label>
-              <label className="block text-xs font-bold text-slate-600">
-                Gap: {gap} mm
-                <input type="range" min={0} max={20} value={gap}
-                  onChange={(e) => setGap(Number(e.target.value))} className="w-full accent-violet-600" />
-              </label>
-              <button onClick={() => fileRef.current?.click()}
-                className="mt-2 w-full rounded-lg bg-violet-50 px-3 py-2 text-sm font-bold text-violet-800 ring-1 ring-violet-200 transition hover:bg-violet-100">
-                + വേറെ document / page ചേർക്കൂ
-              </button>
-            </div>
+                  <LevelsEyedropper key={whiteSignal} doc={selected} patch={patch} armWhiteSignal={whiteSignal} />
+
+                  <label className="block text-xs font-bold text-slate-600">
+                    Size scale: {Math.round(selected.scale * 100)}%
+                    <input type="range" min={50} max={150} value={Math.round(selected.scale * 100)}
+                      onChange={(e) => patch(selected.id, { scale: Number(e.target.value) / 100 })}
+                      className="w-full accent-violet-600" />
+                  </label>
+
+                  <div className="border-t border-slate-100 pt-3">
+                    <p className="text-sm font-extrabold">Sheet layout</p>
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      <button onClick={() => setStacked(false)}
+                        className={`rounded-lg px-3 py-2 text-sm font-bold ring-1 transition ${!stacked ? "bg-violet-600 text-white ring-violet-600" : "bg-white ring-slate-300 hover:bg-violet-50"}`}>
+                        Side by side
+                      </button>
+                      <button onClick={() => setStacked(true)}
+                        className={`rounded-lg px-3 py-2 text-sm font-bold ring-1 transition ${stacked ? "bg-violet-600 text-white ring-violet-600" : "bg-white ring-slate-300 hover:bg-violet-50"}`}>
+                        Stacked
+                      </button>
+                    </div>
+                    <div className="mt-2 grid grid-cols-3 gap-2">
+                      {([
+                        ["auto", "Auto"],
+                        ["portrait", "Portrait"],
+                        ["landscape", "Landscape"],
+                      ] as const).map(([mode, label]) => (
+                        <button key={mode} onClick={() => setOrientationMode(mode)}
+                          className={`rounded-lg px-2 py-2 text-xs font-bold ring-1 transition ${orientationMode === mode ? "bg-teal-600 text-white ring-teal-600" : "bg-white ring-slate-300 hover:bg-teal-50"}`}>
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <label className="mt-3 block text-xs font-bold text-slate-600">
+                      Sheet margin: {margin} mm
+                      <input type="range" min={0} max={25} value={margin}
+                        onChange={(e) => setMargin(Number(e.target.value))} className="w-full accent-violet-600" />
+                    </label>
+                    <label className="block text-xs font-bold text-slate-600">
+                      Gap: {gap} mm
+                      <input type="range" min={0} max={20} value={gap}
+                        onChange={(e) => setGap(Number(e.target.value))} className="w-full accent-violet-600" />
+                    </label>
+                    <button onClick={() => fileRef.current?.click()}
+                      className="mt-2 w-full rounded-lg bg-violet-50 px-3 py-2 text-sm font-bold text-violet-800 ring-1 ring-violet-200 transition hover:bg-violet-100">
+                      + Add another page
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </section>
 
         {/* Right: A4 sheet preview + output */}
         <section className="flex min-h-0 flex-col lg:overflow-y-auto">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <p className="mr-auto text-sm font-extrabold text-slate-700">
-              A4 Sheet preview {docs.length ? `· ${sheets.length} sheet · ${orientation === "landscape" ? "Landscape ↔" : "Portrait ↕"}` : ""}
+            <p className="mr-auto flex items-center gap-2 text-base font-extrabold text-slate-700">
+              A4 Sheet
+              {docs.length > 0 && orientation === "landscape" && (
+                <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-extrabold text-teal-800 ring-1 ring-teal-200">Landscape ✓</span>
+              )}
             </p>
+            <button disabled={!docs.length || !!busy} onClick={() => void printSheets()}
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-base font-extrabold text-white shadow transition hover:bg-emerald-500 disabled:opacity-40">
+              <Printer size={19} /> Print
+            </button>
             <button disabled={!docs.length || !!busy} onClick={() => void exportPdf()}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-2.5 text-sm font-extrabold text-white shadow transition hover:opacity-90 disabled:opacity-40">
-              <Download size={16} /> Download A4 PDF
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-5 py-3 text-base font-extrabold text-white shadow transition hover:opacity-90 disabled:opacity-40">
+              <Download size={18} /> Download PDF
             </button>
             <button disabled={!docs.length || !!busy} onClick={() => void exportJpg()}
-              className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-extrabold text-violet-800 ring-1 ring-violet-300 transition hover:bg-violet-50 disabled:opacity-40">
-              <FileImage size={16} /> Save JPG
-            </button>
-            <button disabled={!docs.length || !!busy} onClick={() => void printSheets()}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-extrabold text-white shadow transition hover:bg-emerald-500 disabled:opacity-40">
-              <Printer size={16} /> Print
+              className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-base font-extrabold text-violet-800 ring-1 ring-violet-300 transition hover:bg-violet-50 disabled:opacity-40">
+              <FileImage size={18} /> Save JPG
             </button>
           </div>
 
           {docs.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-violet-300 bg-white/70 p-8 text-center">
-              <Camera size={44} className="text-violet-400" />
-              <p className="mt-3 max-w-md font-bold text-slate-700">
-                WhatsApp-ൽ വന്ന ചരിഞ്ഞ document photo ഇടൂ
-              </p>
-              <p className="mt-1 max-w-md text-sm text-slate-500">
-                Tool തന്നെ 4 corner-ഉം കണ്ടെത്തി, background കളഞ്ഞ്, നേരെയാക്കി,
-                Auto Colour ചെയ്ത് (മഞ്ഞ/ഇരുട്ട്/shadow കളഞ്ഞ് paper വെളുപ്പിച്ച്),
-                correct size-ൽ A4 sheet-ൽ വെക്കും. Document ഒരിക്കലും
-                വലിച്ചു ചുരുക്കില്ല (no squash).
-              </p>
+              <Camera size={48} className="text-violet-400" />
+              <p className="mt-3 text-lg font-extrabold text-slate-700">Add First Page photo</p>
+              <p className="mt-1 text-sm font-semibold text-slate-500">Auto Crop ✓ &nbsp;·&nbsp; Auto Colour ✓ &nbsp;·&nbsp; Print ready</p>
             </div>
           ) : (
             <div className="flex flex-wrap items-start justify-center gap-4 pb-4">
@@ -783,7 +820,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                     ))}
                   </div>
                   <figcaption className="mt-1.5 text-center text-xs font-semibold text-slate-500">
-                    Sheet {si + 1} of {sheets.length} · A4 {orientation === "landscape" ? "Landscape" : "Portrait"}
+                    {sheets.length > 1 ? `Sheet ${si + 1} of ${sheets.length} · ` : ""}A4 {orientation === "landscape" ? "Landscape" : "Portrait"}
                   </figcaption>
                 </figure>
               ))}
@@ -810,32 +847,32 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
 type DropperKind = "black" | "gray" | "white";
 
 const DROPPERS: {
-  kind: DropperKind; labelMl: string; hintMl: string; dot: string;
+  kind: DropperKind; label: string; hint: string; dot: string;
 }[] = [
-  { kind: "black", labelMl: "കറുപ്പ് point", hintMl: "ഏറ്റവും ഇരുണ്ട സ്ഥലം (text) click ചെയ്യൂ → ശുദ്ധ കറുപ്പ് ആകും", dot: "#111827" },
-  { kind: "gray", labelMl: "ചാര point", hintMl: "ചാര നിറം ആകേണ്ട സ്ഥലം click ചെയ്യൂ → colour cast മാറും", dot: "#9ca3af" },
-  { kind: "white", labelMl: "വെള്ള point", hintMl: "വെള്ള ആകേണ്ട സ്ഥലം (paper) click ചെയ്യൂ → വെള്ള ആയി colour clear ആകും", dot: "#ffffff" },
+  { kind: "black", label: "Black Point", hint: "Click the darkest area (text)", dot: "#111827" },
+  { kind: "gray", label: "Gray Point", hint: "Click an area that should be gray", dot: "#9ca3af" },
+  { kind: "white", label: "White Point", hint: "Click the paper (white area)", dot: "#ffffff" },
 ];
 
 const rgbCss = (c: Rgb) =>
   `rgb(${Math.round(c.r)},${Math.round(c.g)},${Math.round(c.b)})`;
-const rgbText = (c: Rgb) =>
-  `${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)}`;
 
 /** Photoshop Levels eyedroppers (Ctrl+L droppers) as manual refinement.
  *  Fully-automatic flow is untouched: Auto Colour already ran; staff
  *  only come here when they want the Photoshop white-point trick.
  *  Points are sampled from the displayed preview, converted back to
  *  pre-eyedropper space, and stored per document. */
-function LevelsEyedropper({ doc, patch }: {
+function LevelsEyedropper({ doc, patch, armWhiteSignal = 0 }: {
   doc: DocItem;
   patch: (id: string, p: Partial<DocItem>) => void;
+  armWhiteSignal?: number;
 }) {
-  const [armed, setArmed] = useState<DropperKind | null>(null);
+  const [armed, setArmed] = useState<DropperKind | null>(armWhiteSignal > 0 ? "white" : null);
   const [hover, setHover] = useState<Rgb | null>(null);
   const pixelsRef = useRef<{ src: string; data: Uint8ClampedArray; w: number; h: number } | null>(null);
   const loadingRef = useRef<Promise<void> | null>(null);
   const levels = doc.levels || {};
+
 
   const ensurePixels = useCallback(async () => {
     if (pixelsRef.current?.src === doc.warped) return;
@@ -848,6 +885,13 @@ function LevelsEyedropper({ doc, patch }: {
     })();
     try { await loadingRef.current; } finally { loadingRef.current = null; }
   }, [doc.warped]);
+
+  // "White Point" shortcut button outside Adjust remounts this panel
+  // with the white dropper already armed (see initial state above).
+  useEffect(() => {
+    if (armWhiteSignal > 0) void ensurePixels();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const sampleAt = async (e: React.PointerEvent<HTMLImageElement>): Promise<Rgb | null> => {
     // Capture geometry synchronously: currentTarget is null after await.
@@ -889,11 +933,7 @@ function LevelsEyedropper({ doc, patch }: {
     <div className="rounded-xl bg-indigo-50/70 p-2.5 ring-1 ring-indigo-200">
       <p className="flex items-center gap-1.5 text-xs font-extrabold text-indigo-900">
         <Pipette size={15} /> Levels Eyedropper
-        <span className="font-semibold text-indigo-600">(Photoshop Ctrl+L droppers പോലെ)</span>
-      </p>
-      <p className="mt-1 text-[11px] font-medium leading-snug text-slate-600">
-        Auto Colour-ന് പുറമെ ഒരു manual refinement ആണ് ഇത് — സാധാരണ വേണ്ട.
-        Colour-ൽ ‘Original’ തിരഞ്ഞെടുത്താൽ Photoshop-ലെ പോലെ തന്നെ work ചെയ്യും.
+        <span className="font-semibold text-indigo-600">(Photoshop Ctrl+L)</span>
       </p>
 
       {/* Irfan's Photoshop habit: the third (white) dropper. */}
@@ -905,8 +945,8 @@ function LevelsEyedropper({ doc, patch }: {
             : "bg-white text-indigo-900 ring-indigo-300 hover:bg-indigo-100"
         }`}>
         <span className="inline-block h-4 w-4 rounded-full border-2 border-slate-400 bg-white" />
-        വെള്ള point — paper-ൽ click ചെയ്യൂ
-        <span className="text-[11px] font-bold opacity-75">(Photoshop 3-ാമത്തെ dropper)</span>
+        White Point — click on the paper
+        <span className="text-[11px] font-bold opacity-75">(Photoshop)</span>
       </button>
 
       <div className="mt-1.5 grid grid-cols-3 gap-1.5">
@@ -920,7 +960,7 @@ function LevelsEyedropper({ doc, patch }: {
             }`}>
             <span className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-slate-400"
               style={{ background: d.dot }} />
-            {d.labelMl}
+            {d.label}
             {levels[d.kind] ? " ✓" : ""}
           </button>
         ))}
@@ -928,9 +968,9 @@ function LevelsEyedropper({ doc, patch }: {
 
       {armedInfo && (
         <p className="mt-2 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white">
-          💧 {armedInfo.labelMl}: {armedInfo.hintMl}
+          💧 {armedInfo.label}: {armedInfo.hint}
           <span className="block font-medium text-indigo-100">
-            താഴത്തെ document preview-യിൽ click ചെയ്യൂ. Cancel ചെയ്യാൻ button വീണ്ടും അമർത്തൂ.
+            Click on the preview below. Press again to cancel.
           </span>
         </p>
       )}
@@ -950,11 +990,11 @@ function LevelsEyedropper({ doc, patch }: {
         <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700">
           <span className="inline-block h-5 w-8 rounded border border-slate-300"
             style={{ background: rgbCss(hover) }} />
-          ഇപ്പോൾ: RGB {rgbText(hover)}
+          Now
           <span aria-hidden>→</span>
           <span className="inline-block h-5 w-8 rounded border border-slate-300"
             style={{ background: rgbCss(hoverResult) }} />
-          click ചെയ്താൽ: RGB {rgbText(hoverResult)}
+          After click
         </p>
       )}
 
@@ -962,13 +1002,12 @@ function LevelsEyedropper({ doc, patch }: {
         <div className="mt-2 space-y-1">
           {DROPPERS.filter((d) => levels[d.kind]).map((d) => {
             const c = levels[d.kind] as Rgb;
-            const mapped = levelsMapRgb(levels, c);
             return (
               <p key={d.kind} className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700">
                 <span className="inline-block h-4 w-6 rounded border border-slate-300"
                   style={{ background: rgbCss(c) }} />
-                {d.labelMl}: RGB {rgbText(c)} → {rgbText(mapped)}
-                <button aria-label={`${d.labelMl} remove`}
+                {d.label} ✓
+                <button aria-label={`${d.label} remove`}
                   className="rounded px-1 text-red-600 hover:bg-red-50"
                   onClick={() => patch(doc.id, { levels: { ...levels, [d.kind]: null } })}>
                   <X size={14} />
@@ -979,7 +1018,7 @@ function LevelsEyedropper({ doc, patch }: {
           <button
             onClick={() => { patch(doc.id, { levels: {} }); setArmed(null); }}
             className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-extrabold text-red-700 ring-1 ring-red-200 transition hover:bg-red-50">
-            <RotateCcw size={14} /> Eyedropper reset (Auto Colour മാത്രം)
+            <RotateCcw size={14} /> Reset eyedropper
           </button>
         </div>
       )}
@@ -1047,7 +1086,7 @@ function AdjustCorners({ doc, onClose, onChange, onRedetect }: {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-sm">
       <div className="w-full max-w-3xl rounded-2xl bg-white p-4 shadow-2xl">
         <div className="mb-3 flex items-center gap-2">
-          <h2 className="mr-auto font-extrabold">Corner ശരിയാക്കൂ — {doc.label}</h2>
+          <h2 className="mr-auto font-extrabold">Fix corners — {doc.label}</h2>
           <button onClick={onRedetect}
             className="inline-flex items-center gap-1.5 rounded-lg bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 ring-1 ring-violet-200 hover:bg-violet-100">
             <Wand2 size={15} /> Auto detect
@@ -1058,7 +1097,7 @@ function AdjustCorners({ doc, onClose, onChange, onRedetect }: {
           </button>
         </div>
         <p className="mb-2 text-xs font-medium text-slate-500">
-          നീല corner-കൾ document-ന്റെ 4 മൂലയിലേക്ക് വലിച്ചു വെക്കൂ.
+          Drag the blue corners to the 4 corners of the document.
         </p>
         <div ref={boxRef} className="relative mx-auto w-fit max-w-full touch-none select-none overflow-hidden rounded-xl bg-slate-100"
           onPointerMove={(e) => move(e.clientX, e.clientY)}
