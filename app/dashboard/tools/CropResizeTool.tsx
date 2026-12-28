@@ -13,6 +13,7 @@ import {
 import { useEffect, useState } from "react";
 import { useCropResize } from "../hooks/useCropResize";
 import RectCropDialog from "../components/RectCropDialog";
+import AiPhotoPanel from "./AiPhotoPanel";
 
 interface CropResizeToolProps {
   onClose: () => void;
@@ -106,7 +107,7 @@ export default function CropResizeTool({
       )}
       <div className={standalone ? "flex h-full min-h-0 w-full flex-col overflow-y-auto bg-white" : "premium-enter my-4 flex max-h-[95vh] w-full max-w-6xl flex-col overflow-y-auto rounded-[30px] border border-white/80 bg-white/95 shadow-[0_30px_100px_rgba(15,23,42,0.28)] backdrop-blur-2xl"}>
 
-        <div className="flex items-center justify-between border-b border-white/10 bg-gradient-to-br from-indigo-600 via-teal-600 to-amber-500 px-5 py-5 text-white shadow-lg sm:px-7 sm:py-6">
+        <div className="flex items-center justify-between border-b border-white/10 bg-gradient-to-r from-violet-700 via-fuchsia-600 to-indigo-600 px-5 py-5 text-white shadow-lg sm:px-7 sm:py-6">
           <div className="flex items-center gap-3">
             <div className="premium-tilt hidden rounded-2xl bg-white/15 p-2.5 ring-1 ring-white/20 sm:flex">
               <Crop size={20} />
@@ -116,8 +117,13 @@ export default function CropResizeTool({
                 Crop & Resize Image <Sparkles size={16} className="text-amber-200" />
               </h3>
               <p className="text-xs font-medium text-indigo-50/90">
-                Photo / signature crop & resize — കൃത്യമായ size-ൽ
+                Photo & signature — exact size for PSC, UPSC, SSC and exam uploads
               </p>
+              <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-black">
+                {["1 · Upload", "2 · AI Face Centre / Remove Background", "3 · Download"].map((t) => (
+                  <span key={t} className="rounded-full bg-white/15 px-2.5 py-1 ring-1 ring-white/25">{t}</span>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -225,22 +231,14 @@ export default function CropResizeTool({
                       onChange={crop.uploadImage}
                     />
                   </label>
-                ) : crop.removeBackground ? (
+                ) : crop.removeBackground && crop.bg.ready ? (
                   <div className="absolute inset-0 flex items-center justify-center">
-                    {crop.processedImage && crop.displayImage ? (
-                      <img
-                        src={crop.displayImage}
-                        alt="Background removed preview"
-                        draggable={false}
-                        className="h-full w-full select-none object-fill"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-center text-xs font-bold text-slate-500">
-                        {crop.isProcessingBackground
-                          ? "Removing background…"
-                          : "Preparing preview…"}
-                      </div>
-                    )}
+                    <img
+                      src={crop.displayImage ?? crop.selectedImage}
+                      alt="Background removed preview"
+                      draggable={false}
+                      className="h-full w-full select-none object-fill"
+                    />
                   </div>
                 ) : (
                   <div
@@ -265,6 +263,22 @@ export default function CropResizeTool({
                     />
                   </div>
                 )}
+                {crop.selectedImage && (
+                  <div className="pointer-events-none absolute inset-0 z-10">
+                    <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-violet-400/50" />
+                    <div className="absolute left-1/2 top-[14%] h-[52%] w-[52%] -translate-x-1/2 rounded-[50%] border-2 border-dashed border-violet-400/70" />
+                  </div>
+                )}
+                {crop.isProcessingBackground && (
+                  <div className="absolute bottom-2 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-slate-900/85 px-3 py-1.5 text-[11px] font-black text-white">
+                    Removing background{crop.bg.progress !== null ? ` ${crop.bg.progress}%` : "…"}
+                  </div>
+                )}
+                {crop.bg.ready && (
+                  <div className="absolute bottom-2 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-emerald-600 px-3 py-1.5 text-[11px] font-black text-white">
+                    ✓ Background removed
+                  </div>
+                )}
               </div>
 
               <div className="mt-5 rounded-xl bg-white/70 px-3 py-2 text-center text-xs font-medium text-slate-500 shadow-sm">
@@ -274,6 +288,20 @@ export default function CropResizeTool({
           </section>
 
           <section className="space-y-4 lg:col-span-5">
+            <AiPhotoPanel
+              hasPhoto={Boolean(crop.selectedImage)}
+              faceStatus={crop.faceStatus}
+              onFaceCentre={() => void crop.autoCentreFace()}
+              bgEnabled={crop.bg.enabled}
+              onToggleBg={crop.bg.setEnabled}
+              bgColor={crop.bg.backgroundColor}
+              onBgColor={crop.bg.setBackgroundColor}
+              bgProcessing={crop.bg.isProcessing}
+              bgProgress={crop.bg.progress}
+              bgError={crop.bg.error}
+              onBgRetry={crop.bg.retry}
+              bgReady={crop.bg.ready}
+            />
             <div className="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-[0_12px_40px_rgba(15,23,42,0.07)] backdrop-blur-xl sm:p-6">
 
               <div className="mb-5">
@@ -393,58 +421,6 @@ export default function CropResizeTool({
                 instead of making the photo excessively blurry.
               </p>
 
-              <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-                <div className="flex items-center gap-2 text-sm font-black text-slate-700">
-                  <Sparkles size={16} />
-                  Background Removal
-                </div>
-
-                <label className="mt-3 flex cursor-pointer items-center justify-between rounded-xl bg-white px-3 py-2.5 shadow-sm">
-                  <span className="text-xs font-bold text-slate-600">
-                    Remove Background
-                  </span>
-
-                  <input
-                    type="checkbox"
-                    checked={crop.removeBackground}
-                    onChange={(e) =>
-                      crop.setRemoveBackground(e.target.checked)
-                    }
-                    className="h-4 w-4 accent-indigo-600"
-                  />
-                </label>
-
-                <div className="mt-3 grid grid-cols-3 gap-2">
-                  {[
-                    ["#ffffff", "White"],
-                    ["#e5e7eb", "Grey"],
-                    ["#2563eb", "Blue"],
-                  ].map(([color, label]) => (
-                    <button
-                      key={color}
-                      type="button"
-                      onClick={() => crop.setBackgroundColor(color)}
-                      className={`rounded-xl border px-2 py-2 text-[10px] font-black transition ${
-                        crop.backgroundColor === color
-                          ? "border-indigo-500 bg-indigo-50 ring-2 ring-indigo-500/20"
-                          : "border-slate-200 bg-white"
-                      }`}
-                    >
-                      <span
-                        className="mx-auto mb-1 block h-5 w-5 rounded-full border border-slate-200"
-                        style={{ backgroundColor: color }}
-                      />
-                      {label}
-                    </button>
-                  ))}
-                </div>
-
-                <p className="mt-2 text-[10px] leading-4 text-slate-400">
-                  Background removal is rendered again at the exact requested
-                  output dimensions before download.
-                </p>
-              </div>
-
               <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <button
                   type="button"
@@ -467,7 +443,7 @@ export default function CropResizeTool({
                 type="button"
                 disabled={!crop.selectedImage || crop.isProcessingBackground}
                 onClick={crop.handleProcessAndDownloadImage}
-                className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 via-teal-600 to-amber-500 py-3.5 font-black text-white shadow-[0_14px_32px_rgba(79,70,229,0.22)] transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_40px_rgba(79,70,229,0.3)] disabled:cursor-not-allowed disabled:opacity-40"
+                className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-indigo-600 py-3.5 font-black text-white shadow-[0_14px_32px_rgba(79,70,229,0.22)] transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_40px_rgba(79,70,229,0.3)] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Download size={17} />
                 {crop.isProcessingBackground

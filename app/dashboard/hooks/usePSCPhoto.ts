@@ -1,6 +1,8 @@
 "use client";
 
 import { ChangeEvent, useRef, useState } from "react";
+import { detectFaceBox, type FaceBox } from "../lib/faceCentre";
+import { useBackgroundRemoval } from "./useBackgroundRemoval";
 
 type Position = { x: number; y: number };
 
@@ -23,7 +25,6 @@ export function fitFontSize(text: string, maxWidth: number, baseSize: number, bo
   return minSize;
 }
 
-type FaceBox = { x: number; y: number; width: number; height: number };
 /** Zoom/position so the face is centred (PSC framing: face centre x = card centre,
  *  face centre y = 40% of photo area, face height = 52% of photo area). */
 export function computeFaceFit(face: FaceBox, imgW: number, imgH: number) {
@@ -38,25 +39,6 @@ export function computeFaceFit(face: FaceBox, imgW: number, imgH: number) {
   return { zoom: Math.round(zoom), position: { x: Math.round(cx - cx - s * (px - cx)), y: Math.round(PH * 0.4 - cy - s * (py - cy)) } };
 }
 
-type FaceDetectorLike = { detect: (source: CanvasImageSource) => Promise<Array<{ boundingBox: FaceBox }>> };
-
-/* MediaPipe fallback (in-browser; only the library/model download, photo stays local). */
-let mediaPipeDetector: Promise<{ detect: (img: HTMLImageElement) => { detections: Array<{ boundingBox?: { originX: number; originY: number; width: number; height: number } }> } }> | null = null;
-function loadMediaPipe() {
-  if (!mediaPipeDetector) {
-    mediaPipeDetector = (async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const vision: any = await import(/* webpackIgnore: true */ "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs" as string);
-      const fileset = await vision.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
-      return vision.FaceDetector.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite" },
-        runningMode: "IMAGE",
-      });
-    })();
-  }
-  return mediaPipeDetector;
-}
-
 export function usePSCPhoto() {
   const [photo, setPhoto] = useState<string | null>(null);
   const [fileName, setFileName] = useState("");
@@ -67,38 +49,24 @@ export function usePSCPhoto() {
   const [zoom, setZoom] = useState(120);
   const [position, setPosition] = useState<Position>({ x: 0, y: 0 });
   const [faceStatus, setFaceStatus] = useState("");
+  const bg = useBackgroundRemoval(photo);
 
   // Auto-fit: slider is the maximum; long names shrink to stay inside the box.
   const fittedNameFontSize = fitFontSize((applicantName || "NAME").toUpperCase(), PSC_PREVIEW.width - 12, nameFontSize, true);
   const fittedDateFontSize = fitFontSize(photoDate || "DD-MM-YYYY", PSC_PREVIEW.width - 12, dateFontSize, false);
 
-  /** In-browser AI face centring (native FaceDetector). Photo never leaves the computer. */
+  /** In-browser AI face centring. Photo never leaves the computer. */
   const autoCentreFace = async (src?: string) => {
     const source = src ?? photo;
     if (!source) return;
     try {
-      setFaceStatus("മുഖം കണ്ടെത്തുന്നു…");
-      const img = new Image(); img.src = source;
-      await img.decode();
-      let box: FaceBox | null = null;
-      const Detector = (globalThis as unknown as { FaceDetector?: new (o?: object) => FaceDetectorLike }).FaceDetector;
-      if (Detector) {
-        const faces = await new Detector({ fastMode: false, maxDetectedFaces: 1 }).detect(img);
-        if (faces.length) box = faces[0].boundingBox;
-      }
-      if (!box) {
-        const detector = await Promise.race([
-          loadMediaPipe(),
-          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 12000)),
-        ]);
-        const found = detector.detect(img).detections[0]?.boundingBox;
-        if (found) box = { x: found.originX, y: found.originY, width: found.width, height: found.height };
-      }
-      if (!box) { setFaceStatus("മുഖം കണ്ടെത്താനായില്ല — guide നോക്കി drag/zoom ചെയ്ത് set ചെയ്യൂ."); return; }
-      const fit = computeFaceFit(box, img.naturalWidth, img.naturalHeight);
+      setFaceStatus("Detecting face…");
+      const found = await detectFaceBox(source);
+      if (!found) { setFaceStatus("Face not found — use the guide oval and drag/zoom to set it manually."); return; }
+      const fit = computeFaceFit(found.box, found.imgW, found.imgH);
       setZoom(fit.zoom); setPosition(fit.position);
-      setFaceStatus("✓ മുഖം നടുക്ക് set ചെയ്തു (AI). വേണമെങ്കിൽ drag/zoom ചെയ്ത് മാറ്റാം.");
-    } catch { setFaceStatus("AI face-centre നടന്നില്ല — guide നോക്കി manual ആയി set ചെയ്യൂ."); }
+      setFaceStatus("✓ Face centred with AI. Drag or zoom to adjust if needed.");
+    } catch { setFaceStatus("AI face centre could not run — check internet for the first model download, or set it manually with the guide."); }
   };
 
   const dragging = useRef(false);
@@ -114,6 +82,7 @@ export function usePSCPhoto() {
     setZoom(120);
     setPosition({ x: 0, y: 0 });
     setFaceStatus("");
+    bg.reset();
   };
 
   const setPhotoFromPerspective = (image: string, name = fileName) => {
@@ -168,7 +137,7 @@ export function usePSCPhoto() {
     if (!photo) return;
 
     const image = new Image();
-    image.src = photo;
+    image.src = bg.effectiveImage ?? photo;
 
     image.onload = () => {
       const canvas = document.createElement("canvas");
@@ -186,6 +155,7 @@ export function usePSCPhoto() {
 
       context.fillStyle = "#ffffff";
       context.fillRect(0, 0, width, height);
+      if (bg.ready) { context.fillStyle = bg.backgroundColor; context.fillRect(0, 0, width, photoHeight); }
 
       /*
        * Preview photo area is 225px wide.
@@ -313,5 +283,6 @@ export function usePSCPhoto() {
 
     reset,
     download,
+    bg,
   };
 }

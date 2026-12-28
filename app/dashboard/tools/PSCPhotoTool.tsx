@@ -5,6 +5,7 @@ import { AlertCircle, Save, Upload, ZoomIn, ZoomOut, Calendar, Sparkles } from "
 import SignatureTool from "./SignatureTool";
 import { usePSCPhoto } from "../hooks/usePSCPhoto";
 import RectCropDialog from "../components/RectCropDialog";
+import AiPhotoPanel from "./AiPhotoPanel";
 
 interface PSCPhotoToolProps {
   onClose: () => void;
@@ -86,15 +87,20 @@ export default function PSCPhotoTool({
       <div className={standalone ? "flex h-full min-h-0 w-full flex-col overflow-y-auto bg-white" : "premium-enter my-4 flex max-h-[95vh] w-full max-w-6xl flex-col overflow-y-auto rounded-[30px] border border-white/80 bg-white/95 shadow-[0_30px_100px_rgba(15,23,42,0.28)] backdrop-blur-2xl"}>
 
         {/* HEADER */}
-        <div className="flex items-center justify-between border-b border-white/10 bg-gradient-to-br from-indigo-600 via-teal-600 to-amber-500 px-5 py-5 text-white shadow-lg sm:px-7 sm:py-6">
+        <div className="flex items-center justify-between border-b border-white/10 bg-gradient-to-r from-violet-700 via-fuchsia-600 to-indigo-600 px-5 py-5 text-white shadow-lg sm:px-7 sm:py-6">
           <div>
             <h3 className="flex items-center gap-1.5 text-2xl font-black tracking-tight">
               PSC Photo Creator <Sparkles size={16} className="text-amber-200" />
             </h3>
 
             <p className="text-xs font-medium text-indigo-50/90">
-              Kerala PSC photo & signature — പേര്/date auto-fit, AI മുഖം നടുക്ക്
+              Kerala PSC photo & signature — name/date auto-fit, AI face centre
             </p>
+            <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-black">
+              {["1 · Upload", "2 · AI Face Centre / Remove Background", "3 · Name & Date", "4 · Download"].map((t) => (
+                <span key={t} className="rounded-full bg-white/15 px-2.5 py-1 ring-1 ring-white/25">{t}</span>
+              ))}
+            </div>
           </div>
 
           <div className="flex items-center gap-2">
@@ -230,6 +236,7 @@ export default function PSCPhotoTool({
                       style={{
                         width: 225,
                         height: 247,
+                        backgroundColor: psc.bg.ready ? psc.bg.backgroundColor : undefined,
                       }}
                     >
 
@@ -262,7 +269,7 @@ export default function PSCPhotoTool({
                         >
 
                           <img
-                            src={psc.photo}
+                            src={psc.bg.effectiveImage ?? psc.photo}
                             alt="PSC Preview"
                             draggable={false}
                             className="pointer-events-none max-w-none select-none object-contain"
@@ -465,9 +472,7 @@ export default function PSCPhotoTool({
                   </p>
 
                   <p className="mt-1">
-                    Photo upload ചെയ്താൽ AI മുഖം നടുക്ക് set ചെയ്യും (photo computer വിട്ട് പോകില്ല).
-                    Dashed oval-ൽ മുഖം വരുന്നതാണ് PSC രീതി. Mouse wheel zoom, drag ചെയ്ത് മാറ്റാം.
-                    നീളമുള്ള പേര് box-ന് അകത്ത് fit ആകാൻ font തനിയെ ചെറുതാകും.
+                    Upload a photo and AI centres the face inside the dashed oval (PSC framing). Use Remove Background for a clean white/blue/grey background. Mouse wheel zooms, drag to move. Long names shrink automatically to fit inside the box.
                   </p>
 
                 </div>
@@ -569,7 +574,7 @@ export default function PSCPhotoTool({
                 {/* NAME FONT */}
                 <label className="block text-xs font-semibold text-slate-600">
 
-                  Name Font Size (maximum — നീളമുള്ള പേര് auto ചെറുതാകും): {psc.nameFontSize}px
+                  Name Font Size (maximum — long names auto-fit): {psc.nameFontSize}px
 
                   <input
                     type="range"
@@ -606,10 +611,20 @@ export default function PSCPhotoTool({
 
                 </label>
 
-                <button type="button" disabled={!psc.photo} onClick={() => void psc.autoCentreFace()} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-teal-600 py-3 text-sm font-black text-white shadow-lg shadow-indigo-500/20 transition-all hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40">
-                  <Sparkles size={16} /> AI Face Centre — മുഖം നടുക്ക് വയ്ക്കൂ
-                </button>
-                {psc.faceStatus && <p className="rounded-xl bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-800">{psc.faceStatus}</p>}
+                <AiPhotoPanel
+                  hasPhoto={Boolean(psc.photo)}
+                  faceStatus={psc.faceStatus}
+                  onFaceCentre={() => void psc.autoCentreFace()}
+                  bgEnabled={psc.bg.enabled}
+                  onToggleBg={psc.bg.setEnabled}
+                  bgColor={psc.bg.backgroundColor}
+                  onBgColor={psc.bg.setBackgroundColor}
+                  bgProcessing={psc.bg.isProcessing}
+                  bgProgress={psc.bg.progress}
+                  bgError={psc.bg.error}
+                  onBgRetry={psc.bg.retry}
+                  bgReady={psc.bg.ready}
+                />
 
                 {/* BUTTONS */}
                 <div className="grid grid-cols-1 gap-2 pt-2 sm:grid-cols-2">

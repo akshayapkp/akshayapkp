@@ -1,6 +1,8 @@
 "use client";
 
 import { ChangeEvent, useEffect, useRef, useState } from "react";
+import { detectFaceBox } from "../lib/faceCentre";
+import { useBackgroundRemoval } from "./useBackgroundRemoval";
 
 type Position = {
   x: number;
@@ -29,10 +31,12 @@ export function useCropResize() {
   const [zoomLevel, setZoomLevel] = useState(100);
   const [fineRotation, setFineRotation] = useState(0);
 
-  const [removeBackground, setRemoveBackground] = useState(false);
-  const [backgroundColor, setBackgroundColor] = useState("#ffffff");
-  const [processedImage, setProcessedImage] = useState<string | null>(null);
-  const [isProcessingBackground, setIsProcessingBackground] = useState(false);
+  const bg = useBackgroundRemoval(selectedImage);
+  const removeBackground = bg.enabled;
+  const backgroundColor = bg.backgroundColor;
+  const processedImage = bg.processedImage;
+  const isProcessingBackground = bg.isProcessing;
+  const [faceStatus, setFaceStatus] = useState("");
 
   const [imagePosition, setImagePosition] = useState<Position>({
     x: 0,
@@ -90,7 +94,6 @@ export function useCropResize() {
     setSelectedImage(dataUrl);
     setImageName(name || pendingUpload?.name || "photo.jpg");
     setPendingUpload(null);
-    setProcessedImage(null);
     setZoomLevel(100);
     setFineRotation(0);
     setImagePosition({ x: 0, y: 0 });
@@ -214,49 +217,6 @@ export function useCropResize() {
 
   const [displayImage, setDisplayImage] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    if (!selectedImage || !removeBackground) {
-      setProcessedImage(null);
-      setDisplayImage(selectedImage);
-      setIsProcessingBackground(false);
-      return;
-    }
-
-    const process = async () => {
-      setIsProcessingBackground(true);
-      setProcessedImage(null);
-      setDisplayImage(null);
-
-      try {
-        const { removeBackground: removeBg } = await import(
-          "@imgly/background-removal"
-        );
-
-        const sourceBlob = await imageUrlToBlob(selectedImage);
-
-        const resultBlob = await removeBg(sourceBlob, {
-          output: { format: "image/png" },
-        });
-
-        if (cancelled) return;
-
-        const url = URL.createObjectURL(resultBlob);
-        setProcessedImage(url);
-      } catch (error) {
-        console.error("Background removal failed:", error);
-      } finally {
-        if (!cancelled) setIsProcessingBackground(false);
-      }
-    };
-
-    process();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedImage, removeBackground]);
 
   useEffect(() => {
     let cancelled = false;
@@ -266,12 +226,11 @@ export function useCropResize() {
       return;
     }
 
-    if (!removeBackground) {
+    if (!removeBackground || !processedImage) {
+      // Original stays visible while AI works / on error — never blank.
       setDisplayImage(selectedImage);
       return;
     }
-
-    if (!processedImage) return;
 
     renderProcessedCanvas(processedImage).then((canvas) => {
       if (!cancelled && canvas) {
@@ -295,6 +254,28 @@ export function useCropResize() {
     targetHeight,
     selectedUnit,
   ]);
+
+  /** AI face centre for exam/scholarship uploads (PSC/UPSC/SSC framing). */
+  const autoCentreFace = async () => {
+    if (!selectedImage) return;
+    try {
+      setFaceStatus("Detecting face…");
+      const found = await detectFaceBox(selectedImage);
+      if (!found) { setFaceStatus("Face not found — use the guide oval and drag/zoom to set it manually."); return; }
+      const { box, imgW, imgH } = found;
+      const { width, height } = getComputedDimensions();
+      const cover = Math.max(width / imgW, height / imgH);
+      const zoom = Math.min(400, Math.max(20, Math.round((100 * 0.52 * height) / (box.height * cover))));
+      const scale = cover * (zoom / 100);
+      setFineRotation(0);
+      setZoomLevel(zoom);
+      setImagePosition({
+        x: imgW / 2 - (box.x + box.width / 2),
+        y: (0.4 * height - height / 2) / scale + imgH / 2 - (box.y + box.height / 2),
+      });
+      setFaceStatus("✓ Face centred with AI. Drag or zoom to adjust if needed.");
+    } catch { setFaceStatus("AI face centre could not run — check internet for the first model download, or set it manually with the guide."); }
+  };
 
   const canvasToBlob = (
     canvas: HTMLCanvasElement,
@@ -505,10 +486,8 @@ export function useCropResize() {
     setZoomLevel(100);
     setFineRotation(0);
 
-    setRemoveBackground(false);
-    setBackgroundColor("#ffffff");
-    setProcessedImage(null);
-    setIsProcessingBackground(false);
+    bg.reset();
+    setFaceStatus("");
 
     setImagePosition({ x: 0, y: 0 });
   };
@@ -542,14 +521,17 @@ export function useCropResize() {
     setFineRotation,
 
     removeBackground,
-    setRemoveBackground,
+    setRemoveBackground: bg.setEnabled,
 
     backgroundColor,
-    setBackgroundColor,
+    setBackgroundColor: bg.setBackgroundColor,
 
     processedImage,
     displayImage,
     isProcessingBackground,
+    bg,
+    faceStatus,
+    autoCentreFace,
 
     imagePosition,
 
