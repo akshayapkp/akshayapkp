@@ -96,18 +96,17 @@ place:nclPlace};
    Coordinates measured in points on the 595.3 x 841.9 (A4) page directly
    off the scan: each dotted segment's x-range and dot-line y. The printed
    body text is larger than PCC's, so values are 15pt (17.5pt on the big
-   declarant-name line) to sit level with it. The declarant name fills all
-   three slots (heading, പേര്:, attestation) from the one
-   field; signature slots stay blank for hand-signing. */
+   declarant-name line) to sit level with it. The declarant name fills the
+   heading and the first പേര്: from the one field; signature slots stay
+   blank for hand-signing. Filling stops at the first സ്ഥലം/തീയതി/ഒപ്പ്/പേര്
+   block (Irfan, 2026-12-28): the gazetted-officer attestation below it is
+   completed in front of the officer, so the tool must not fill any of it —
+   no attestation fields, and the declarant name does not auto-fill there. */
 var osFields=[
 F("os_applicant","സത്യപ്രസ്താവന സമർപ്പിക്കുന്ന വ്യക്തിയുടെ പേര്"),F("os_district","ജില്ല"),F("os_taluk","താലൂക്ക്"),F("os_village","വില്ലേജ്"),F("os_panchayat","പഞ്ചായത്ത്"),
 F("os_doc1_no","ആദ്യ രേഖയുടെ നമ്പർ","text",{ml:false}),F("os_doc1_type","ആദ്യ രേഖയുടെ പേര് / തരം"),F("os_doc1_name","ആദ്യ രേഖയിലെ പേര് / അഡ്രസ്","textarea",{rows:2}),
 F("os_doc2_no","രണ്ടാമത്തെ രേഖയുടെ നമ്പർ","text",{ml:false}),F("os_doc2_type","രണ്ടാമത്തെ രേഖയുടെ പേര് / തരം"),F("os_doc2_name","രണ്ടാമത്തെ രേഖയിലെ പേര് / അഡ്രസ്","textarea",{rows:2}),
-F("os_place","സ്ഥലം"),F("os_date","തീയതി","date",{ml:false,today:true}),
-F("os_witness","ഒപ്പ് വെച്ച തീയതി (സാക്ഷ്യപ്പെടുത്തൽ)","date",{ml:false,today:true}),
-F("os_officer_place","ഗസറ്റഡ് ഉദ്യോഗസ്ഥൻ സ്ഥലം","text",{link:"os_place"}),
-F("os_officer_date","ഗസറ്റഡ് ഉദ്യോഗസ്ഥൻ തീയതി","date",{ml:false,today:true}),
-F("os_officer_name","ഗസറ്റഡ് ഉദ്യോഗസ്ഥന്റെ പേര്")
+F("os_place","സ്ഥലം"),F("os_date","തീയതി","date",{ml:false,today:true})
 ];
 var osPlace=[];
 /* OPL(f, x0, x1, dotY, size, align): value centred on the dotted segment
@@ -134,13 +133,8 @@ OPM("os_doc2_name",129,555,345.1);
 OPL("os_place",92,360,496.3,15,"left");
 OPL("os_date",92,360,525.5,15,"left");
 OPL("os_applicant",418,578,526.6,15,"left");
-/* attestation: [declarant] എന്ന വ്യക്തി [date] തീയതിയിൽ */
-OPL("os_applicant",36,233,611.5);
-OPL("os_witness",326,475,611.3);
-/* സ്ഥലം: / തീയതി: left, officer ഒപ്പ്: blank, പേര്: = officer name only */
-OPL("os_officer_place",92,360,732.8,15,"left");
-OPL("os_officer_date",92,360,762,15,"left");
-OPL("os_officer_name",455,578,762,15,"left");
+/* Nothing below this block is placed: the attestation and the officer
+   സ്ഥലം/തീയതി/ഒപ്പ്/പേര് stay blank exactly as printed. */
 
 var os={id:"one_same",title:"One and Same Certificate",sub:"വൺ ആന്റ് സെയിം സത്യപ്രസ്താവന · G.O.(P) No.1/2021/PIE&MD · 07/10/2021",
 pages:[{img:"/affidavit-writer/images/one-same-page1.png",w:595.3,h:841.9}],
@@ -148,8 +142,7 @@ sections:[
 {title:"സത്യപ്രസ്താവകൻ",fields:osFields.slice(0,5)},
 {title:"ആദ്യ രേഖ",fields:osFields.slice(5,8)},
 {title:"രണ്ടാമത്തെ രേഖ",fields:osFields.slice(8,11)},
-{title:"സ്ഥലം, തീയതി",fields:osFields.slice(11,13)},
-{title:"ഗസറ്റഡ് ഉദ്യോഗസ്ഥൻ (സാക്ഷ്യപ്പെടുത്തൽ)",fields:osFields.slice(13)}
+{title:"സ്ഥലം, തീയതി",fields:osFields.slice(11,13)}
 ],
 place:osPlace};
 
