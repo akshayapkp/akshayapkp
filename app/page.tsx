@@ -142,6 +142,10 @@ export default function HomePage() {
   const [statusMessage, setStatusMessage] = useState("");
   const [featuredIndex, setFeaturedIndex] = useState(0);
   const [featuredPaused, setFeaturedPaused] = useState(false);
+  const posterViewportRef = useRef<HTMLDivElement>(null);
+  const posterInViewRef = useRef(true);
+  const posterTouchXRef = useRef<number | null>(null);
+  const posterResumeTimerRef = useRef<number | null>(null);
   const [copiedNumber, setCopiedNumber] = useState(false);
   const [activeBar, setActiveBar] = useState(0);
   const [serviceCount, setServiceCount] = useState(0);
@@ -192,6 +196,23 @@ export default function HomePage() {
 
   const whatsappNumber = homepageSettings.contact.whatsapp.replace(/\D/g, "") || homepageSettings.contact.mobile.replace(/\D/g, "") || process.env.NEXT_PUBLIC_AKSHAYA_WHATSAPP || "917XXXXXXXXX";
   const featuredServices = homepageSettings.posters.length ? homepageSettings.posters : defaultFeaturedServices;
+  const posterCount = featuredServices.length;
+  const activePosterIndex = posterCount ? ((featuredIndex % posterCount) + posterCount) % posterCount : 0;
+  // Circular offset from the centre poster: 0 = centre, -1 = left peek,
+  // +1 = right peek, anything further is hidden behind/outside. Wrapping
+  // the offset (instead of a linear track) keeps prev/next visible on
+  // both sides even with only 3 posters, and the poster that wraps
+  // crosses behind the centre one, so the loop has no visible jump.
+  const posterOffset = (index: number) => {
+    if (posterCount < 2) return 0;
+    let offset = index - activePosterIndex;
+    if (offset > posterCount / 2) offset -= posterCount;
+    if (offset < -posterCount / 2) offset += posterCount;
+    return offset;
+  };
+  const goToPoster = (index: number) => {
+    if (posterCount) setFeaturedIndex(((index % posterCount) + posterCount) % posterCount);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -391,15 +412,57 @@ export default function HomePage() {
     el.style.setProperty("--spot-y", `${(((e.clientY - r.top) / r.height) * 100).toFixed(1)}%`);
   }
 
+  // KSEB-style poster carousel: autoplay every 4s, infinite loop.
+  // Paused on hover/focus/touch (featuredPaused), while the section is
+  // off-screen, and while the tab is hidden. No autoplay at all for
+  // reduced-motion users. Depending on featuredIndex resets the 4s
+  // timer after any manual navigation (arrow/dot/side-click/swipe).
+  useEffect(() => {
+    const el = posterViewportRef.current;
+    if (!el || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(entries => {
+      posterInViewRef.current = entries[0]?.isIntersecting ?? true;
+    }, { threshold: 0.15 });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => {
     if (featuredPaused || featuredServices.length < 2) return;
-    // Trust Blue pilot: no autoplay for reduced-motion users; slower rotation.
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = window.setInterval(() => {
+      if (document.hidden || !posterInViewRef.current) return;
       setFeaturedIndex(current => (current + 1) % featuredServices.length);
-    }, 6500);
+    }, 4000);
     return () => window.clearInterval(timer);
-  }, [featuredPaused, featuredServices.length]);
+  }, [featuredPaused, featuredServices.length, featuredIndex]);
+
+  function pausePosters() {
+    if (posterResumeTimerRef.current) window.clearTimeout(posterResumeTimerRef.current);
+    setFeaturedPaused(true);
+  }
+  function resumePosters(delay = 0) {
+    if (posterResumeTimerRef.current) window.clearTimeout(posterResumeTimerRef.current);
+    if (delay > 0) {
+      posterResumeTimerRef.current = window.setTimeout(() => setFeaturedPaused(false), delay);
+    } else {
+      setFeaturedPaused(false);
+    }
+  }
+  function handlePosterTouchStart(e: React.TouchEvent) {
+    pausePosters();
+    posterTouchXRef.current = e.touches[0]?.clientX ?? null;
+  }
+  function handlePosterTouchEnd(e: React.TouchEvent) {
+    const startX = posterTouchXRef.current;
+    posterTouchXRef.current = null;
+    const endX = e.changedTouches[0]?.clientX;
+    if (startX !== null && endX !== undefined && Math.abs(endX - startX) > 42) {
+      goToPoster(activePosterIndex + (endX < startX ? 1 : -1));
+    }
+    // Give the customer a few seconds to read after touching/swiping.
+    resumePosters(3500);
+  }
 
   function normalizeServiceKey(value: string) {
     return value.toLowerCase().replace(/[^a-z0-9\u0D00-\u0D7F]+/g, "");
@@ -730,15 +793,38 @@ export default function HomePage() {
             <h2>പുതിയ സേവനങ്ങളും അറിയിപ്പുകളും</h2>
             <p>പുതിയതായി ലഭിക്കുന്ന സേവനങ്ങൾ ഇവിടെ കാണാം.</p>
           </div>
-          <div className={styles.sliderDots}>
-            {featuredServices.map((item, i) => <button key={item.id} aria-label={item.title} className={i === featuredIndex ? styles.sliderDotActive : styles.sliderDot} onClick={() => setFeaturedIndex(i)} />)}
-          </div>
         </div>
-        <div className={styles.posterViewport} data-reveal onMouseEnter={() => setFeaturedPaused(true)} onMouseLeave={() => setFeaturedPaused(false)} onTouchStart={() => setFeaturedPaused(true)}>
-          <div className={styles.posterTrack} style={{ transform: `translateX(calc(${-featuredIndex} * (var(--poster-slide) + var(--poster-gap))))` }}>
-            {featuredServices.map((item, i) => (
-              <article className={styles.servicePoster} data-active={i === featuredIndex} data-variant={i % 3} key={item.id} style={{ "--poster-image": `url("${item.image}")` } as React.CSSProperties}>
-                <img src={item.image} alt={item.title} />
+        <div
+          className={styles.posterViewport}
+          data-reveal
+          ref={posterViewportRef}
+          onMouseEnter={pausePosters}
+          onMouseLeave={() => resumePosters()}
+          onFocus={pausePosters}
+          onBlur={() => resumePosters()}
+          onTouchStart={handlePosterTouchStart}
+          onTouchEnd={handlePosterTouchEnd}
+        >
+          {featuredServices.map((item, i) => {
+            const offset = posterOffset(i);
+            const position = offset === 0 ? "center" : offset === -1 ? "left" : offset === 1 ? "right" : "hidden";
+            const isCenter = offset === 0;
+            return (
+              <article
+                className={styles.servicePoster}
+                data-active={isCenter}
+                data-position={position}
+                data-variant={i % 3}
+                key={item.id}
+                aria-hidden={position === "hidden" ? true : undefined}
+                role={!isCenter && position !== "hidden" ? "button" : undefined}
+                tabIndex={!isCenter && position !== "hidden" ? 0 : undefined}
+                aria-label={!isCenter && position !== "hidden" ? item.title : undefined}
+                onClick={!isCenter && position !== "hidden" ? () => goToPoster(i) : undefined}
+                onKeyDown={!isCenter && position !== "hidden" ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); goToPoster(i); } } : undefined}
+                style={{ "--poster-image": `url("${item.image}")`, "--poster-offset": offset } as React.CSSProperties}
+              >
+                <img src={item.image} alt={isCenter ? item.title : ""} draggable={false} />
                 <span className={styles.posterOrb} aria-hidden="true" />
                 <span className={styles.posterOrbSmall} aria-hidden="true" />
                 <div className={styles.posterOverlay}>
@@ -746,23 +832,28 @@ export default function HomePage() {
                     <span className={styles.posterBadge}><Sparkles size={13}/> അക്ഷയ പൂക്കിപ്പറമ്പ്</span>
                     <h3>{item.title}</h3>
                     <p>{item.subtitle}</p>
-                    {item.apply !== false && <button type="button" onClick={() => applyFeatured(item)}>ഇപ്പോൾ അപേക്ഷിക്കൂ <ArrowRight size={16}/></button>}
+                    {item.apply !== false && isCenter && <button type="button" onClick={() => applyFeatured(item)}>ഇപ്പോൾ അപേക്ഷിക്കൂ <ArrowRight size={16}/></button>}
                   </div>
                 </div>
               </article>
-            ))}
-          </div>
+            );
+          })}
           {featuredServices.length > 1 && (
             <>
-              <button type="button" className={styles.posterArrow} data-side="prev" aria-label="മുമ്പത്തെ പോസ്റ്റർ" onClick={() => setFeaturedIndex((featuredIndex - 1 + featuredServices.length) % featuredServices.length)}><ChevronLeft size={20}/></button>
-              <button type="button" className={styles.posterArrow} data-side="next" aria-label="അടുത്ത പോസ്റ്റർ" onClick={() => setFeaturedIndex((featuredIndex + 1) % featuredServices.length)}><ChevronRight size={20}/></button>
-              <span className={styles.posterCounter} aria-hidden="true">{featuredIndex + 1} / {featuredServices.length}</span>
+              <button type="button" className={styles.posterArrow} data-side="prev" aria-label="മുമ്പത്തെ പോസ്റ്റർ" onClick={() => goToPoster(activePosterIndex - 1)}><ChevronLeft size={20}/></button>
+              <button type="button" className={styles.posterArrow} data-side="next" aria-label="അടുത്ത പോസ്റ്റർ" onClick={() => goToPoster(activePosterIndex + 1)}><ChevronRight size={20}/></button>
+              <span className={styles.posterCounter} aria-hidden="true">{activePosterIndex + 1} / {featuredServices.length}</span>
               <div className={styles.posterProgress} aria-hidden="true">
-                <span key={featuredIndex} data-paused={featuredPaused} />
+                <span key={activePosterIndex} data-paused={featuredPaused} />
               </div>
             </>
           )}
         </div>
+        {featuredServices.length > 1 && (
+          <div className={styles.sliderDots}>
+            {featuredServices.map((item, i) => <button key={item.id} aria-label={item.title} className={i === activePosterIndex ? styles.sliderDotActive : styles.sliderDot} onClick={() => goToPoster(i)} />)}
+          </div>
+        )}
       </div>
     </section>
 
