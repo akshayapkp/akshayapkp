@@ -223,3 +223,79 @@
   .card { animation: none; transition: none; }
   .card:hover { transform: none; }
 }
+
+/* Rolling 3-card view + view-all controls */
+.rollViewport { overflow: hidden; padding: 4px 2px 2px; }
+.rollRow { align-items: stretch; }
+.rollRow .card { min-height: 196px; }
+.rollNext { animation: rollInNext 0.65s cubic-bezier(0.22, 0.9, 0.28, 1) both; }
+.rollPrev { animation: rollInPrev 0.65s cubic-bezier(0.22, 0.9, 0.28, 1) both; }
+@keyframes rollInNext {
+  from { opacity: 0; transform: translateX(56px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes rollInPrev {
+  from { opacity: 0; transform: translateX(-56px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.progressTrack {
+  height: 4px; margin: 14px auto 0; max-width: 340px;
+  border-radius: 99px; background: #e2ecfa; overflow: hidden;
+}
+.progressBar {
+  display: block; height: 100%; width: 100%; border-radius: 99px;
+  background: linear-gradient(90deg, #0b4fd6, #06b6d4, #7c3aed);
+  transform-origin: left; animation: noticeProgress linear both;
+}
+@keyframes noticeProgress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.controls {
+  display: flex; flex-wrap: wrap; align-items: center;
+  justify-content: space-between; gap: 12px; margin-top: 16px;
+}
+.navGroup { display: flex; align-items: center; gap: 10px; }
+.arrow {
+  width: 40px; height: 40px; border-radius: 50%;
+  border: 1px solid #c9dcf5; background: #ffffff; color: #0b4fd6;
+  font-size: 24px; font-weight: 900; line-height: 1; cursor: pointer;
+  box-shadow: 0 6px 18px rgba(13, 44, 102, 0.10);
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+.arrow:hover { transform: translateY(-2px); background: #eaf2ff; }
+.dots { display: flex; align-items: center; gap: 6px; }
+.dot, .dotActive {
+  height: 9px; border: 0; border-radius: 99px; cursor: pointer; padding: 0;
+  transition: width 0.25s ease, background 0.25s ease;
+}
+.dot { width: 9px; background: #c9dcf5; }
+.dotActive { width: 26px; background: linear-gradient(90deg, #0b4fd6, #7c3aed); }
+.setCounter { color: #71819b; font-size: 12.5px; font-weight: 800; }
+.viewAll {
+  padding: 11px 20px; border: 0; border-radius: 99px; cursor: pointer;
+  background: linear-gradient(100deg, #0b4fd6, #7c3aed); color: #ffffff;
+  font-size: 14.5px; font-weight: 900;
+  box-shadow: 0 10px 24px rgba(11, 79, 214, 0.28);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.viewAll:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(11, 79, 214, 0.34); }
+@media (max-width: 620px) {
+  .rollRow .card { min-height: 210px; }
+  .controls { justify-content: center; }
+  .viewAll { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rollNext, .rollPrev, .progressBar { animation: none; }
+  .arrow, .viewAll, .dot, .dotActive { transition: none; }
+}
+.documents {
+  margin: 0; padding: 9px 11px; border-radius: 12px;
+  background: #f1f7ff; border: 1px dashed #c9dcf5;
+  color: #3d5578; font-size: 12.5px; line-height: 1.6;
+}
+.documents strong { color: #0b4fd6; }
+.setCounter { white-space: nowrap; }
+@media (max-width: 620px) {
+  .dots { gap: 4px; }
+  .dot { width: 7px; height: 7px; }
+  .dotActive { width: 18px; height: 7px; }
+  .navGroup { gap: 7px; }
+}

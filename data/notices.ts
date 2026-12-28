@@ -11,7 +11,8 @@ export type Notice = {
   lastDate?: string;
   description: string;
   tag?: string;
-  link?: string;
+  link?: string; // staff/reference only — homepage-ൽ കാണിക്കില്ല
+  documents?: string[];
 };
 
 export const notices: Notice[] = [
@@ -55,6 +56,8 @@ export const notices: Notice[] = [
     description: "ക്ലാസ് 12-ൽ 80-ാം പെർസെന്റൈലിന് മുകളിൽ, കുടുംബ വരുമാനം ₹4.5 ലക്ഷം വരെ. റിന്യൂവലും ഡിസംബർ 31.",
     tag: "സ്കോളർഷിപ്പ്",
     link: "https://scholarships.gov.in",
+    // ഉറവിടം: NSP PM-USP CSSS FAQ 2025-26 (scholarships.gov.in/public/schemeGuidelines/FAQ_DOHE_CSSS.pdf), ചോദ്യം 19 & 12
+    documents: ["12-ാം ക്ലാസ് മാർക്ക്ഷീറ്റ്", "കുടുംബ വരുമാന സർട്ടിഫിക്കറ്റ്", "ജാതി സർട്ടിഫിക്കറ്റ് (ബാധകമെങ്കിൽ)", "ഡിസെബിലിറ്റി സർട്ടിഫിക്കറ്റ് (ബാധകമെങ്കിൽ)", "ആധാർ (ബാങ്ക് അക്കൗണ്ടുമായി ലിങ്ക് ചെയ്തത്)"],
   },
   {
     title: "APJ Abdul Kalam സ്കോളർഷിപ്പ്",
