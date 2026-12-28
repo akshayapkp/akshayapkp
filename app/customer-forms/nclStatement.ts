@@ -5,9 +5,10 @@
  * parents table rows 6–17 (പിതാവ് / മാതാവ് columns), declaration,
  * തീയതി / പേര് / ഒപ്പ് line, ആവശ്യമായ രേഖകൾ list 1–8 and the
  * "VOMPM OCT 2022" footer. Reference is a large-format scan; fitted to
- * one A4 page like the other exact formats. Typed values sit just above
- * the intro lines (raised, like Police/Ration) and in the correct table
- * cells; blank details print "ഇല്ല" per the form's own instruction.
+ * one A4 page like the other exact formats. Typed values sit clearly
+ * above the intro lines and cell borders (raised further 2026-12-28 at
+ * Irfan's request — letter bottoms touched the lines and looked cut);
+ * blank details print "ഇല്ല" per the form's own instruction.
  * Font: Noto Sans Malayalam (loaded locally by the app) — the reference's
  * traditional serif face clipped letter bottoms in html2canvas at this
  * dense A4 size; Sans keeps every letter clear like Irfan asked for Police.
@@ -31,13 +32,13 @@ export const NCL_STATEMENT_CSS = `
 .ncl-head .ncl-title span{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:7px}
 .ncl-instr{margin-top:2px;font-size:10.12px;font-style:italic;font-weight:600;line-height:1.6}
 .ncl-intro{margin-top:8px;font-size:12.42px}
-.ncl-line{display:flex;align-items:center;gap:5px;height:23px;white-space:nowrap}
+.ncl-line{display:flex;align-items:center;gap:5px;height:26px;white-space:nowrap}
 .ncl-line>span:not(.ncl-fill){flex-shrink:0}
 .ncl-fill{flex:1 1 auto;min-width:30px;border-bottom:2px solid #111;text-align:center;font-weight:700;
-  line-height:1.35;padding-bottom:6px;margin-bottom:5px;white-space:nowrap;overflow:hidden}
+  line-height:1.35;padding-bottom:9px;margin-bottom:5px;white-space:nowrap;overflow:hidden}
 .ncl-fill.ncl-age{flex:0 0 74px}
-.ncl-table{width:100%;border-collapse:collapse;font-size:10.58px;line-height:1.6;margin-top:7px}
-.ncl-table th,.ncl-table td{border:1.4px solid #111;padding:1.5px 7px;vertical-align:middle;text-align:left}
+.ncl-table{width:100%;border-collapse:collapse;font-size:10.58px;line-height:1.55;margin-top:7px}
+.ncl-table th,.ncl-table td{border:1.4px solid #111;padding:0.5px 7px 6.5px;vertical-align:middle;text-align:left}
 .ncl-table .ncl-num{width:32px;text-align:center}
 .ncl-table .ncl-label{width:298px}
 .ncl-table td.ncl-value{font-weight:700}
@@ -50,7 +51,7 @@ export const NCL_STATEMENT_CSS = `
 .ncl-sign .ncl-date{flex:0 0 150px}
 .ncl-sign .ncl-signer{flex:1 1 auto}
 .ncl-sign .ncl-sig{flex:0 0 190px;position:relative;border-bottom:2px solid #111;height:26px}
-.ncl-sign .ncl-sig img{position:absolute;left:50%;transform:translateX(-50%);bottom:5px;height:42px;max-width:180px;object-fit:contain}
+.ncl-sign .ncl-sig img{position:absolute;left:50%;transform:translateX(-50%);bottom:8px;height:42px;max-width:180px;object-fit:contain}
 .ncl-docs-head{margin-top:8px;font-size:12.88px;line-height:1.65;font-weight:800}
 .ncl-docs-head span{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
 .ncl-docs{margin-top:2px;font-size:10.12px;font-weight:600;line-height:1.48;text-align:justify}
