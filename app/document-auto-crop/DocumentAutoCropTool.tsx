@@ -14,11 +14,12 @@ import {
 } from "lucide-react";
 import {
   canvasToRgba, imageToCanvas, loadImageEl, perspectiveOutputSize,
-  rgbaToCanvas, warpPerspective,
+  rgbaToCanvas, warpPerspective, type Rgba,
 } from "@/app/dashboard/lib/photoEnhance";
 import {
-  PRESETS, detectDocumentCorners, enhanceRgba, fitInsideBox, orderCorners,
-  quadAspect, ratioMismatch, suggestPreset, type Preset, type Pt,
+  PRESETS, autoColourRgba, detectDocumentCorners, enhanceRgba, fitInsideBox,
+  orderCorners, quadAspect, ratioMismatch, suggestPreset,
+  type ColourStrength, type Preset, type Pt,
 } from "./documentCropCore";
 
 type EnhanceMode = "none" | "auto" | "xerox";
@@ -35,10 +36,12 @@ type DocItem = {
   presetId: string;
   customW: number;
   customH: number;
-  enhance: EnhanceMode;
+  enhance: EnhanceMode; // "auto" = Auto Colour, ON by default
+  colourStrength: ColourStrength;
   straighten: boolean;
   scale: number; // 0.5..1.5
-  warped: string; // data URL of straightened document
+  warped: string; // data URL of straightened (+ auto colour) document
+  warpedOriginal: string; // same crop without colour adjustment (compare)
   aspect: number;
 };
 
@@ -79,38 +82,50 @@ async function buildDoc(label: string, src: string): Promise<DocItem> {
     corners, detected: !!det, confidence: det ? det.confidence : 0,
     presetId: det ? suggestion.presetId : "id",
     customW: 178, customH: 76,
-    enhance: "none", straighten: true, scale: 1,
-    warped: "", aspect,
+    enhance: "auto", colourStrength: "normal", straighten: true, scale: 1,
+    warped: "", warpedOriginal: "", aspect,
   };
 }
 
-/** Warp/straighten one document to a data URL (max 1600px). */
-async function warpDoc(doc: DocItem): Promise<string> {
+/** Apply the document's colour mode to warped RGBA in place.
+ *  Auto Colour is the default automatic step (white balance, shadow
+ *  lift, clean paper, crisp text); Xerox B/W is a fallback option. */
+function applyColourMode(
+  rgba: Rgba,
+  doc: DocItem
+) {
+  if (doc.enhance === "auto")
+    autoColourRgba(rgba.data, rgba.width, rgba.height, doc.colourStrength);
+  else enhanceRgba(rgba.data, doc.enhance);
+}
+
+/** Warp/straighten one document; returns auto-colour result + the same
+ *  crop without colour adjustment (hold-to-compare original). */
+async function warpDoc(doc: DocItem): Promise<{ warped: string; original: string }> {
   const img = await loadImageEl(doc.src);
   const canvas = imageToCanvas(img, 1600);
   const sx = canvas.width, sy = canvas.height;
   const cornersPx = doc.corners.map((p) => ({ x: p.x * sx, y: p.y * sy }));
-  let out: HTMLCanvasElement;
+  let rgba: Rgba;
   if (doc.straighten) {
     const { w, h } = perspectiveOutputSize(cornersPx, 1600);
     const warped = warpPerspective(canvasToRgba(canvas), cornersPx, w, h);
-    if (!warped) return doc.src;
-    enhanceRgba(warped.data, doc.enhance);
-    out = rgbaToCanvas(warped);
+    if (!warped) return { warped: doc.src, original: doc.src };
+    rgba = warped;
   } else {
     const xs = cornersPx.map((p) => p.x), ys = cornersPx.map((p) => p.y);
     const x0 = Math.max(0, Math.min(...xs)), y0 = Math.max(0, Math.min(...ys));
     const x1 = Math.min(sx, Math.max(...xs)), y1 = Math.min(sy, Math.max(...ys));
-    out = document.createElement("canvas");
+    const out = document.createElement("canvas");
     out.width = Math.max(10, Math.round(x1 - x0));
     out.height = Math.max(10, Math.round(y1 - y0));
     const ctx = out.getContext("2d");
     if (ctx) ctx.drawImage(canvas, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
-    const rgba = canvasToRgba(out);
-    enhanceRgba(rgba.data, doc.enhance);
-    out = rgbaToCanvas(rgba);
+    rgba = canvasToRgba(out);
   }
-  return out.toDataURL("image/jpeg", 0.92);
+  const original = rgbaToCanvas(rgba).toDataURL("image/jpeg", 0.92);
+  applyColourMode(rgba, doc);
+  return { warped: rgbaToCanvas(rgba).toDataURL("image/jpeg", 0.92), original };
 }
 
 type Placement = { doc: DocItem; x: number; y: number; w: number; h: number };
@@ -181,6 +196,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
   const [dragOver, setDragOver] = useState(false);
+  const [compareId, setCompareId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const replaceRef = useRef<HTMLInputElement>(null);
   const replaceTarget = useRef<string | null>(null);
@@ -200,14 +216,14 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     let cancelled = false;
     (async () => {
       for (const doc of docs) {
-        const key = JSON.stringify([doc.corners, doc.enhance, doc.straighten, doc.src.length]);
+        const key = JSON.stringify([doc.corners, doc.enhance, doc.colourStrength, doc.straighten, doc.src.length]);
         if ((doc as DocItem & { _key?: string })._key === key && doc.warped) continue;
-        const warped = await warpDoc(doc);
+        const { warped, original } = await warpDoc(doc);
         if (cancelled) return;
         setDocs((prev) =>
           prev.map((d) =>
             d.id === doc.id
-              ? { ...d, warped, ...({ _key: key } as object) }
+              ? { ...d, warped, warpedOriginal: original, ...({ _key: key } as object) }
               : d
           )
         );
@@ -215,7 +231,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [docs.map((d) => [d.id, d.corners, d.enhance, d.straighten].join("|")).join(";")]);
+  }, [docs.map((d) => [d.id, d.corners, d.enhance, d.colourStrength, d.straighten].join("|")).join(";")]);
 
   const labelFor = (index: number) =>
     index === 0 ? "Front side (മുൻവശം)" : index === 1 ? "Back side (പിൻവശം)" : `Page ${index + 1}`;
@@ -275,7 +291,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
         : await fileToDataUrl(file);
       const old = docs.find((d) => d.id === id);
       const fresh = await buildDoc(old?.label || "Document", src);
-      setDocs((prev) => prev.map((d) => (d.id === id ? { ...fresh, id } : d)));
+      setDocs((prev) => prev.map((d) => (d.id === id ? { ...fresh, id, enhance: old?.enhance ?? fresh.enhance, colourStrength: old?.colourStrength ?? fresh.colourStrength } : d)));
       setSelectedId(id);
     } catch {
       setMessage("ഈ file തുറക്കാൻ കഴിഞ്ഞില്ല.");
@@ -292,12 +308,12 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     ctx.rotate((dir * Math.PI) / 2);
     ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
     const fresh = await buildDoc(doc.label, canvas.toDataURL("image/jpeg", 0.92));
-    setDocs((prev) => prev.map((d) => (d.id === doc.id ? { ...fresh, id: doc.id, presetId: doc.presetId } : d)));
+    setDocs((prev) => prev.map((d) => (d.id === doc.id ? { ...fresh, id: doc.id, presetId: doc.presetId, enhance: doc.enhance, colourStrength: doc.colourStrength } : d)));
   };
 
   const redetect = async (doc: DocItem) => {
     const fresh = await buildDoc(doc.label, doc.src);
-    setDocs((prev) => prev.map((d) => (d.id === doc.id ? { ...fresh, id: doc.id } : d)));
+    setDocs((prev) => prev.map((d) => (d.id === doc.id ? { ...fresh, id: doc.id, enhance: doc.enhance, colourStrength: doc.colourStrength } : d)));
     if (!fresh.detected)
       setMessage("Document auto detect ചെയ്യാൻ കഴിഞ്ഞില്ല — corner-കൾ manual ആയി ശരിയാക്കൂ.");
   };
@@ -378,7 +394,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
             <Crop size={20} /> Document Auto Crop
           </h1>
           <p className="text-xs text-white/85">
-            Fully automatic — photo ഇടൂ, detect/crop/size/sheet എല്ലാം tool ചെയ്യും, Print ready
+            Fully automatic — photo ഇടൂ, detect/crop/Auto Colour/size/sheet എല്ലാം tool ചെയ്യും, Print ready
           </p>
         </div>
         <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-emerald-500/90 px-3 py-1.5 text-xs font-bold">
@@ -408,7 +424,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
               Copy ചെയ്ത photo Ctrl+V paste-ഉം ചെയ്യാം.
             </p>
             <p className="mt-1 text-xs font-semibold text-violet-700">
-              ഒന്നും manual ആയി ചെയ്യേണ്ട — ആദ്യ photo Front, രണ്ടാമത്തേത് Back, രണ്ടും ഒരേ A4 sheet-ൽ automatic ആയി വരും
+              ഒന്നും manual ആയി ചെയ്യേണ്ട — ആദ്യ photo Front, രണ്ടാമത്തേത് Back, Auto Colour-ഉം automatic, രണ്ടും ഒരേ A4 sheet-ൽ വരും
             </p>
           </button>
           <input ref={fileRef} type="file" accept="image/*,.pdf" multiple className="hidden"
@@ -437,7 +453,12 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                 onClick={() => setSelectedId(doc.id)}>
                 <div className="flex items-center gap-3">
                   {doc.warped
-                    ? <img src={doc.warped} alt={doc.label} className="h-14 w-20 shrink-0 rounded-lg border object-contain bg-slate-50" />
+                    ? <img src={compareId === doc.id && doc.warpedOriginal ? doc.warpedOriginal : doc.warped}
+                        alt={doc.label} title="Hold ചെയ്താൽ original colour കാണാം"
+                        className="h-14 w-20 shrink-0 cursor-pointer rounded-lg border object-contain bg-slate-50"
+                        onPointerDown={(e) => { e.stopPropagation(); setCompareId(doc.id); }}
+                        onPointerUp={() => setCompareId(null)}
+                        onPointerLeave={() => setCompareId(null)} />
                     : <div className="flex h-14 w-20 shrink-0 items-center justify-center rounded-lg bg-slate-100"><Loader2 className="animate-spin" size={18} /></div>}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-extrabold">{doc.label}</p>
@@ -464,6 +485,18 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                 {doc.detected && suggestion.presetId === doc.presetId && (
                   <p className="mt-2 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200">
                     <Sparkles size={15} /> {suggestion.labelMl} — auto apply ചെയ്തു ✓
+                  </p>
+                )}
+
+                {doc.enhance === "auto" ? (
+                  <p className="mt-2 flex items-center gap-2 rounded-xl bg-sky-50 px-3 py-2 text-xs font-bold text-sky-900 ring-1 ring-sky-200">
+                    🎨 Auto Colour ✓ automatic ആയി ചെയ്തു
+                    ({doc.colourStrength === "light" ? "Light" : doc.colourStrength === "strong" ? "Strong" : "Normal"})
+                    <span className="font-medium text-sky-700">— thumbnail hold ചെയ്താൽ original കാണാം</span>
+                  </p>
+                ) : (
+                  <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600 ring-1 ring-slate-200">
+                    {doc.enhance === "xerox" ? "Xerox B/W ആണ്" : "Original colour ആണ്"} — Auto Colour off
                   </p>
                 )}
 
@@ -521,15 +554,26 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                       <ToolBtn onClick={() => { replaceTarget.current = doc.id; replaceRef.current?.click(); }} icon={<RefreshCw size={15} />}>Replace</ToolBtn>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
-                      <label className="text-xs font-bold text-slate-600">Enhance
+                      <label className="text-xs font-bold text-slate-600">Colour
                         <select value={doc.enhance}
                           onChange={(e) => patch(doc.id, { enhance: e.target.value as EnhanceMode })}
                           className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm font-semibold">
-                          <option value="none">Original</option>
-                          <option value="auto">Auto (shadow കുറയ്ക്കും)</option>
+                          <option value="auto">🎨 Auto Colour (automatic ✓)</option>
+                          <option value="none">Original (adjust ഇല്ല)</option>
                           <option value="xerox">Xerox B/W</option>
                         </select>
                       </label>
+                      {doc.enhance === "auto" && (
+                        <label className="text-xs font-bold text-slate-600">Auto Colour strength
+                          <select value={doc.colourStrength}
+                            onChange={(e) => patch(doc.id, { colourStrength: e.target.value as ColourStrength })}
+                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm font-semibold">
+                            <option value="light">Light (കുറച്ച് മാത്രം)</option>
+                            <option value="normal">Normal (recommended)</option>
+                            <option value="strong">Strong (വളരെ ഇരുണ്ട photo)</option>
+                          </select>
+                        </label>
+                      )}
                       <label className="flex items-end gap-2 pb-1 text-xs font-bold text-slate-600">
                         <input type="checkbox" checked={doc.straighten}
                           onChange={(e) => patch(doc.id, { straighten: e.target.checked })}
@@ -610,6 +654,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
               </p>
               <p className="mt-1 max-w-md text-sm text-slate-500">
                 Tool തന്നെ 4 corner-ഉം കണ്ടെത്തി, background കളഞ്ഞ്, നേരെയാക്കി,
+                Auto Colour ചെയ്ത് (മഞ്ഞ/ഇരുട്ട്/shadow കളഞ്ഞ് paper വെളുപ്പിച്ച്),
                 correct size-ൽ A4 sheet-ൽ വെക്കും. Document ഒരിക്കലും
                 വലിച്ചു ചുരുക്കില്ല (no squash).
               </p>

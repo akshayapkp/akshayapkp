@@ -250,7 +250,258 @@ export function ratioMismatch(preset: Preset, aspect: number): number {
   return Math.min(direct, flipped);
 }
 
-/** Enhance modes applied to the warped document RGBA in place. */
+/* ------------------------------------------------------------------ */
+/* Automatic colour adjustment (default ON in the fully-automatic     */
+/* flow). Classical, in-browser, tuned for WhatsApp document photos   */
+/* printed at a centre:                                               */
+/*  1. White balance from the paper itself (bright, low-saturation    */
+/*     pixels) — removes yellow/blue colour cast.                     */
+/*  2. Uneven-light / shadow lift from a large-scale illumination     */
+/*     map (bright-percentile grid + max filter, so coloured headers  */
+/*     and photo boxes borrow the nearby paper level instead of       */
+/*     being washed out; saturated pixels get a reduced lift).        */
+/*  3. Levels (black/white point from percentiles) with a soft        */
+/*     highlight knee — paper goes clean white-ish, text crisp        */
+/*     black, highlights not blown.                                   */
+/*  4. Gentle saturation (card colours natural, skin protected).      */
+/*  5. Mild thresholded unsharp mask for print clarity, no halos.     */
+/* ------------------------------------------------------------------ */
+
+export type ColourStrength = "light" | "normal" | "strong";
+
+export type AutoColourStats = {
+  meanLumBefore: number;
+  meanLumAfter: number;
+  paperBefore: { r: number; g: number; b: number };
+  paperAfter: { r: number; g: number; b: number };
+  wbGains: { r: number; g: number; b: number };
+};
+
+const COLOUR_PARAMS: Record<ColourStrength, {
+  wbBlend: number; illumPow: number; maxGain: number;
+  levelsBlend: number; saturation: number; sharpen: number;
+}> = {
+  light:  { wbBlend: 0.55, illumPow: 0.5,  maxGain: 1.35, levelsBlend: 0.6,  saturation: 1.04, sharpen: 0.15 },
+  normal: { wbBlend: 0.92, illumPow: 0.88, maxGain: 1.8, levelsBlend: 0.9, saturation: 1.09, sharpen: 0.3 },
+  strong: { wbBlend: 1.0,  illumPow: 0.95, maxGain: 1.95, levelsBlend: 1.0,  saturation: 1.15, sharpen: 0.45 },
+};
+
+const lumOf = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+const clampN = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+function percentileFromHist(hist: Uint32Array, total: number, q: number): number {
+  const target = total * q;
+  let acc = 0;
+  for (let i = 0; i < 256; i++) {
+    acc += hist[i];
+    if (acc >= target) return i;
+  }
+  return 255;
+}
+
+/** Mean RGB of bright, low-saturation ("paper") pixels + overall stats. */
+function paperStats(data: Uint8ClampedArray) {
+  const hist = new Uint32Array(256);
+  let total = 0, lumSum = 0;
+  for (let i = 0; i < data.length; i += 16) { // sample every 4th pixel
+    if (data[i + 3] < 200) continue;
+    const lum = lumOf(data[i], data[i + 1], data[i + 2]);
+    hist[Math.min(255, Math.round(lum))]++;
+    total++; lumSum += lum;
+  }
+  if (!total) return { meanLum: 0, paper: { r: 255, g: 255, b: 255 }, hist, total };
+  const p85 = percentileFromHist(hist, total, 0.85);
+  const thresh = Math.max(110, p85 - 18);
+  let n = 0, sr = 0, sg = 0, sb = 0;
+  for (let i = 0; i < data.length; i += 16) {
+    if (data[i + 3] < 200) continue;
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    const lum = lumOf(r, g, b);
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    const sat = mx > 0 ? (mx - mn) / mx : 0;
+    if (lum >= thresh && sat < 0.45) { n++; sr += r; sg += g; sb += b; }
+  }
+  const paper = n >= 20
+    ? { r: sr / n, g: sg / n, b: sb / n }
+    : { r: p85, g: p85, b: p85 };
+  return { meanLum: lumSum / total, paper, hist, total };
+}
+
+/** Large-scale illumination (paper level) map, bilinearly sampled. */
+function illuminationMap(data: Uint8ClampedArray, W: number, H: number) {
+  const cell = Math.max(24, Math.round(Math.min(W, H) / 14));
+  const gw = Math.max(2, Math.ceil(W / cell));
+  const gh = Math.max(2, Math.ceil(H / cell));
+  // Per-cell luminance histogram (32 bins) -> 88th percentile = paper level.
+  const hists = new Uint32Array(gw * gh * 32);
+  const counts = new Uint32Array(gw * gh);
+  for (let y = 0; y < H; y += 2) {
+    const gy = Math.min(gh - 1, Math.floor(y / cell));
+    for (let x = 0; x < W; x += 2) {
+      const i = (y * W + x) * 4;
+      if (data[i + 3] < 200) continue;
+      const gx = Math.min(gw - 1, Math.floor(x / cell));
+      const c = gy * gw + gx;
+      const bin = Math.min(31, Math.floor(lumOf(data[i], data[i + 1], data[i + 2]) / 8));
+      hists[c * 32 + bin]++;
+      counts[c]++;
+    }
+  }
+  let grid = new Float32Array(gw * gh);
+  for (let c = 0; c < gw * gh; c++) {
+    if (!counts[c]) { grid[c] = 242; continue; }
+    const target = counts[c] * 0.88;
+    let acc = 0, bin = 31;
+    for (let b = 0; b < 32; b++) {
+      acc += hists[c * 32 + b];
+      if (acc >= target) { bin = b; break; }
+    }
+    grid[c] = bin * 8 + 4;
+  }
+  // Max filter (radius 3): headers/photo borrow nearby paper level.
+  const maxed = new Float32Array(gw * gh);
+  for (let y = 0; y < gh; y++)
+    for (let x = 0; x < gw; x++) {
+      let m = 0;
+      for (let dy = -3; dy <= 3; dy++)
+        for (let dx = -3; dx <= 3; dx++) {
+          const xx = x + dx, yy = y + dy;
+          if (xx >= 0 && yy >= 0 && xx < gw && yy < gh)
+            m = Math.max(m, grid[yy * gw + xx]);
+        }
+      maxed[y * gw + x] = m;
+    }
+  grid = maxed;
+  // Two box-blur passes for a smooth gradient (no block edges).
+  for (let pass = 0; pass < 2; pass++) {
+    const blurred = new Float32Array(gw * gh);
+    for (let y = 0; y < gh; y++)
+      for (let x = 0; x < gw; x++) {
+        let s = 0, n = 0;
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = x + dx, yy = y + dy;
+            if (xx >= 0 && yy >= 0 && xx < gw && yy < gh) {
+              s += grid[yy * gw + xx]; n++;
+            }
+          }
+        blurred[y * gw + x] = s / n;
+      }
+    grid = blurred;
+  }
+  return (x: number, y: number): number => {
+    const fx = clampN(x / cell - 0.5, 0, gw - 1.001);
+    const fy = clampN(y / cell - 0.5, 0, gh - 1.001);
+    const x0 = Math.floor(fx), y0 = Math.floor(fy);
+    const x1 = Math.min(gw - 1, x0 + 1), y1 = Math.min(gh - 1, y0 + 1);
+    const tx = fx - x0, ty = fy - y0;
+    const top = grid[y0 * gw + x0] * (1 - tx) + grid[y0 * gw + x1] * tx;
+    const bot = grid[y1 * gw + x0] * (1 - tx) + grid[y1 * gw + x1] * tx;
+    return top * (1 - ty) + bot * ty;
+  };
+}
+
+/**
+ * Automatic colour adjustment on a warped document, in place.
+ * Returns before/after stats (also used by tests / demo report).
+ */
+export function autoColourRgba(
+  data: Uint8ClampedArray, W: number, H: number,
+  strength: ColourStrength = "normal"
+): AutoColourStats {
+  const p = COLOUR_PARAMS[strength];
+  const before = paperStats(data);
+
+  // 1) White balance from paper colour.
+  const paperAvg = (before.paper.r + before.paper.g + before.paper.b) / 3 || 255;
+  const gain = (ch: number) =>
+    1 + (clampN(paperAvg / Math.max(20, ch), 0.78, 1.42) - 1) * p.wbBlend;
+  const wb = { r: gain(before.paper.r), g: gain(before.paper.g), b: gain(before.paper.b) };
+
+  // 2) Illumination / shadow lift + white balance in one pass.
+  const illumAt = illuminationMap(data, W, H);
+  const TARGET_PAPER = 244;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      if (data[i + 3] < 200) continue;
+      const bg = Math.max(40, illumAt(x, y));
+      let g = clampN(Math.pow(TARGET_PAPER / bg, p.illumPow), 0.95, p.maxGain);
+      // Saturated areas (card headers, stamps) get a gentler lift.
+      const r0 = data[i], g0 = data[i + 1], b0 = data[i + 2];
+      const sat = (Math.max(r0, g0, b0) - Math.min(r0, g0, b0)) / 255;
+      g = 1 + (g - 1) * (1 - 0.45 * Math.min(1, sat * 1.6));
+      data[i] = clampN(r0 * wb.r * g, 0, 255);
+      data[i + 1] = clampN(g0 * wb.g * g, 0, 255);
+      data[i + 2] = clampN(b0 * wb.b * g, 0, 255);
+    }
+  }
+
+  // 3) Levels via LUT: black point -> crisp text, soft-knee white point.
+  const mid = paperStats(data);
+  const black = Math.min(percentileFromHist(mid.hist, mid.total, 0.02), 42);
+  const white = clampN(percentileFromHist(mid.hist, mid.total, 0.985), 205, 252);
+  const gamma = mid.meanLum < 150 ? 0.93 : mid.meanLum < 185 ? 0.97 : 1.0;
+  const lut = new Uint8ClampedArray(256);
+  for (let v = 0; v < 256; v++) {
+    let t = clampN((v - black) / Math.max(40, white - black), 0, 1);
+    t = Math.pow(t, gamma);
+    if (t > 0.94) t = 0.94 + (t - 0.94) * 0.7; // soft knee, no blown paper
+    lut[v] = clampN(v + (t * 255 - v) * p.levelsBlend, 0, 255);
+  }
+
+  // 4) Levels + gentle saturation, skin protected.
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 200) continue;
+    let r = lut[data[i]], g = lut[data[i + 1]], b = lut[data[i + 2]];
+    const grey = lumOf(r, g, b);
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    const satPix = mx > 0 ? (mx - mn) / mx : 0;
+    const skinLike = r > 90 && r > g && g > b && r - b > 15 && r - b < 95;
+    let satFactor = 1 + (p.saturation - 1)
+      * (skinLike ? 0.3 : 1)
+      * (1 - Math.max(0, satPix - 0.55) * 1.2);
+    satFactor = Math.max(1, satFactor);
+    r = grey + (r - grey) * satFactor;
+    g = grey + (g - grey) * satFactor;
+    b = grey + (b - grey) * satFactor;
+    data[i] = clampN(r, 0, 255);
+    data[i + 1] = clampN(g, 0, 255);
+    data[i + 2] = clampN(b, 0, 255);
+  }
+
+  // 5) Mild thresholded unsharp mask (print clarity, no halos/noise).
+  if (p.sharpen > 0 && W > 2 && H > 2) {
+    const src = new Uint8ClampedArray(data);
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        const i = (y * W + x) * 4;
+        if (src[i + 3] < 200) continue;
+        for (let ch = 0; ch < 3; ch++) {
+          const centre = src[i + ch];
+          const blur = (src[i - 4 + ch] + src[i + 4 + ch]
+            + src[i - W * 4 + ch] + src[i + W * 4 + ch]) / 4;
+          const diff = centre - blur;
+          if (Math.abs(diff) > 6)
+            data[i + ch] = clampN(centre + diff * p.sharpen, 0, 255);
+        }
+      }
+    }
+  }
+
+  const after = paperStats(data);
+  return {
+    meanLumBefore: before.meanLum,
+    meanLumAfter: after.meanLum,
+    paperBefore: before.paper,
+    paperAfter: after.paper,
+    wbGains: wb,
+  };
+}
+
+/** Enhance modes applied to the warped document RGBA in place.
+ *  "auto" here is the legacy simple lift; the tool's Auto Colour uses
+ *  autoColourRgba above. Xerox B/W remains a fallback option. */
 export function enhanceRgba(
   data: Uint8ClampedArray, mode: "none" | "auto" | "xerox"
 ): void {
