@@ -286,12 +286,77 @@
   .rollNext, .rollPrev, .progressBar { animation: none; }
   .arrow, .viewAll, .dot, .dotActive { transition: none; }
 }
-.documents {
-  margin: 0; padding: 9px 11px; border-radius: 12px;
-  background: #f1f7ff; border: 1px dashed #c9dcf5;
-  color: #3d5578; font-size: 12.5px; line-height: 1.6;
+/* Documents customers should bring — prominent checklist box.
+   Shown only when documents are verified/present; never invented.
+   Notice links are staff-only and never rendered here. */
+.documentsBox {
+  padding: 12px 13px 11px;
+  border-radius: 14px;
+  border: 1.5px solid #f3d9a4;
+  background: linear-gradient(150deg, #fffaf0, #fff4dd);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.65);
 }
-.documents strong { color: #0b4fd6; }
+.documentsHeading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #92400e;
+  font-size: 14.5px;
+  font-weight: 900;
+  line-height: 1.35;
+}
+.documentsIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 900;
+  line-height: 1;
+}
+.documentsHint {
+  margin: 3px 0 9px 29px;
+  color: #a16207;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.documentsList {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.documentsItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: #5b3a12;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.documentsCheck {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  margin-top: 3px;
+  border: 2px solid #d97706;
+  border-radius: 4px;
+  background: #ffffff;
+}
+@media (max-width: 620px) {
+  .documentsBox { padding: 11px 12px 10px; }
+  .documentsHeading { font-size: 14px; }
+  .documentsItem { font-size: 13.5px; }
+}
 .setCounter { white-space: nowrap; }
 @media (max-width: 620px) {
   .dots { gap: 4px; }

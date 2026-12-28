@@ -100,9 +100,21 @@ function NoticeCard({ notice, today, index }: { notice: Notice; today: string; i
       <strong className={styles.title}>{notice.title}</strong>
       <p className={styles.description}>{notice.description}</p>
       {notice.documents?.length ? (
-        <p className={styles.documents}>
-          <strong>വേണ്ട രേഖകൾ:</strong> {notice.documents.join(", ")}
-        </p>
+        <div className={styles.documentsBox}>
+          <p className={styles.documentsHeading}>
+            <span className={styles.documentsIcon} aria-hidden="true">✓</span>
+            കൊണ്ടുവരേണ്ട രേഖകൾ
+          </p>
+          <p className={styles.documentsHint}>സെന്ററിൽ വരുമ്പോൾ ഇവ കൂടി കൊണ്ടുവരിക</p>
+          <ul className={styles.documentsList}>
+            {notice.documents.map((doc) => (
+              <li key={doc} className={styles.documentsItem}>
+                <span className={styles.documentsCheck} aria-hidden="true" />
+                <span>{doc}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
       <div className={styles.cardFooter}>
         <span className={styles.daysLeft}>
