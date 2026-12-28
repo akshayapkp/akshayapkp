@@ -67,6 +67,7 @@ const PROTECTED_STAFF_PREFIXES = [
   "/passport-size",
   "/pdf-editor",
   "/pdf-tool",
+  "/portal-websites",
   "/photo-studio",
   "/resume-builder",
   "/service-document-generator",

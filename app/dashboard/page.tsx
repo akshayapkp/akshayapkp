@@ -2,8 +2,6 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { toPng } from "html-to-image";
-import { SERVICE_CATALOG } from "./tools/serviceDocumentCatalog";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import {
@@ -319,12 +317,6 @@ export default function DashboardPage() {
   const draggedOverItemIndex = useRef<number | null>(null);
 
   // Release details are discovered automatically from GitHub commits.
-  const [isDocumentListOpen, setIsDocumentListOpen] = useState(false);
-  const [documentSearch, setDocumentSearch] = useState("");
-  const [selectedDocumentService, setSelectedDocumentService] = useState<(typeof SERVICE_CATALOG)[number] | null>(null);
-  const [documentLanguage, setDocumentLanguage] = useState<"en" | "ml">("en");
-  const [expandedDocumentService, setExpandedDocumentService] = useState<string | null>(null);
-  const documentPrintRef = useRef<HTMLDivElement>(null);
 
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const notificationRef = useRef<HTMLDivElement>(null);
@@ -433,6 +425,14 @@ export default function DashboardPage() {
       url: "/aadhaar-enrollment",
       bgColor: "from-orange-500 to-red-600",
       isInternal: true,
+    },
+    {
+      id: "portal-websites",
+      name: "Portal Websites",
+      url: "/portal-websites",
+      bgColor: "from-violet-600 to-fuchsia-600",
+      isInternal: true,
+      addedOn: "2026-12-28",
     },
     {
       id: "service-document-generator",
@@ -1431,72 +1431,9 @@ setServiceDirectory(filteredWithUrls);
               </button>
             </div>
             )}
-            <button type="button" onClick={() => { setIsDocumentListOpen(true); setSelectedDocumentService(null); setDocumentSearch(""); }} className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-sky-200 bg-white text-sky-700 shadow-sm hover:bg-sky-50" aria-label="Website document list" title="Website Document List"><Globe size={19} /></button>
+            <button type="button" onClick={() => router.push("/portal-websites")} className="relative flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-violet-200 bg-gradient-to-br from-violet-600 to-fuchsia-600 px-2.5 text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md" aria-label="Portal Websites" title="Portal Websites — all essential websites & documents"><Globe size={19} /><span className="hidden text-[11px] font-extrabold xl:inline">Portals</span></button>
           </div>
         </div>
-        {isDocumentListOpen && typeof document !== "undefined" && createPortal(
-          <div className="fixed inset-0 z-[2147483000] flex items-center justify-center bg-slate-950/45 p-3" onMouseDown={(event) => { if (event.target === event.currentTarget) { setIsDocumentListOpen(false); setExpandedDocumentService(null); } }}>
-            <section className="w-full max-w-lg max-h-[82vh] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl" onMouseDown={(event) => event.stopPropagation()}>
-              <header className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-                <div><h3 className="text-sm font-extrabold text-slate-800">Website Services</h3><p className="mt-0.5 text-[11px] text-slate-500">Select a service to view required documents.</p></div>
-                <div className="flex items-center gap-2">
-                  <div className="flex rounded-full border border-slate-200 bg-slate-50 p-0.5">
-                    <button type="button" onClick={() => setDocumentLanguage("en")} className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${documentLanguage==="en"?"bg-emerald-600 text-white":"text-slate-500"}`}>EN</button>
-                    <button type="button" onClick={() => setDocumentLanguage("ml")} className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${documentLanguage==="ml"?"bg-emerald-600 text-white":"text-slate-500"}`}>ML</button>
-                  </div>
-                  <button type="button" onClick={() => {setIsDocumentListOpen(false);setExpandedDocumentService(null);}} className="rounded-lg px-2 py-1 text-lg text-slate-400 hover:bg-slate-100" aria-label="Close">×</button>
-                </div>
-              </header>
-              <div className="p-3">
-                <input value={documentSearch} onChange={(event) => setDocumentSearch(event.target.value)} placeholder="Search services..." className="mb-2 h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-800 outline-none focus:border-emerald-400" autoFocus />
-                <div className="max-h-[64vh] overflow-y-auto rounded-xl border border-slate-100">
-                  {SERVICE_CATALOG.filter((service) => (service.name + " " + service.ml).toLowerCase().includes(documentSearch.toLowerCase())).map((service) => {
-                    const expanded=expandedDocumentService===service.name;
-                    const normalizeServiceName=(value:string)=>value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu,"").trim();
-                    const serviceKey=normalizeServiceName(service.name);
-                    const matched=serviceDirectory.find((item)=>normalizeServiceName(item.title||item.name||item.serviceName||"")===serviceKey);
-                    const rawServiceUrl=matched?.url||matched?.webUrl||matched?.link;
-                    const serviceUrl=rawServiceUrl && (rawServiceUrl.trim().toLowerCase().startsWith("https://") || rawServiceUrl.trim().toLowerCase().startsWith("http://")) ? rawServiceUrl.trim() : undefined;
-                    const title=documentLanguage==="ml"?service.ml:service.name;
-                    const docs=service.docs.map((item,index)=>({label:documentLanguage==="ml"?item.ml:item.en,index:index+1}));
-                    return <article key={service.name} className="border-b border-slate-100 last:border-b-0">
-                      <div role="button" tabIndex={0} onClick={() => setExpandedDocumentService(expanded?null:service.name)} onKeyDown={(event) => { if(event.key==="Enter"||event.key===" "){event.preventDefault();setExpandedDocumentService(expanded?null:service.name);} }} aria-expanded={expanded} className="flex min-h-12 cursor-pointer items-center gap-2 px-3 py-2 hover:bg-emerald-50/60">
-                        <div className="min-w-0 flex-1 py-1 text-left">
-                          {serviceUrl ? <a href={serviceUrl} target="_self" rel="noopener noreferrer" onClick={(event)=>event.stopPropagation()} className="block truncate text-xs font-extrabold text-slate-800 hover:text-emerald-700 hover:underline">{title}</a> : <span className="block truncate text-xs font-extrabold text-slate-800">{title}</span>}
-                          <span className="mt-0.5 block truncate text-[10px] text-slate-400">{documentLanguage==="ml"?service.name:service.ml}</span>
-                        </div>
-                        {serviceUrl ? <a href={serviceUrl} target="_self" rel="noopener noreferrer" onClick={(event)=>event.stopPropagation()} title="Open service website" className="shrink-0 rounded-md p-2 text-emerald-700 hover:bg-emerald-50"><ExternalLink size={15}/></a> : null}
-                      </div>
-                      {expanded && <div className="border-t border-emerald-100 bg-white px-3 pb-3 pt-2">
-                        <div className="cursor-pointer rounded-lg px-1 py-1" onClick={() => setExpandedDocumentService(null)} title="Click to hide documents">
-                          <h4 className="text-sm font-extrabold uppercase text-emerald-700">{title}</h4>
-                        </div>
-                        <ol className="mt-2 space-y-1.5">
-                          {docs.map((doc)=><li key={doc.index} className="flex gap-2 rounded-md px-1 py-1 text-xs text-slate-700"><span className="font-bold text-emerald-700">{doc.index}.</span><span className="font-medium">{doc.label}</span></li>)}
-                        </ol>
-                        {!docs.length && <p className="mt-2 text-xs text-slate-500">{documentLanguage==="ml"?"രേഖകളുടെ വിവരങ്ങൾക്ക് സെന്ററുമായി ബന്ധപ്പെടുക.":"Please contact the service centre for document requirements."}</p>}
-                        <div className="mt-3 flex justify-end gap-2 border-t border-slate-100 pt-3">
-                          <button type="button" onClick={() => { const titleText=service.name; const docRows=service.docs.map((d,i)=>`<tr><td>${i+1}</td><td>${documentLanguage==="ml"?d.ml:d.en}</td></tr>`).join(""); const pageTitle=documentLanguage==="ml"?service.ml:service.name; const w=window.open("","_blank"); if(!w){alert("Please allow pop-ups to print.");return;} w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Document List</title><style>@page{size:A4;margin:15mm}body{font-family:Arial,'Noto Sans Malayalam',sans-serif;color:#18345b}.head{text-align:center;border-bottom:2px solid #168f75;padding-bottom:12px}.head img{height:60px;object-fit:contain}.head h1{color:#087c67;margin:4px 0}.head p{margin:4px;font-size:12px}h2{text-align:center;color:#087c67;font-size:18px;margin-top:22px}table{width:100%;border-collapse:collapse;margin-top:15px}td,th{border:1px solid #777;padding:9px;text-align:left}th{background:#e8f5f1}</style></head><body><div class="head"><img src="/akshaya-logo.png"><h1>Akshaya e Centre</h1><b>POOKIPARAMB</b><p>POOKIPARAMB, MALAPPURAM<br>9037296582 | 9447906582</p></div><h2>${pageTitle}</h2><table><thead><tr><th style="width:45px">#</th><th>Documents Required</th></tr></thead><tbody>${docRows}</tbody></table></body></html>`);w.document.close();w.focus();window.setTimeout(()=>w.print(),500); }} className="rounded-lg bg-indigo-600 px-3 py-2 text-[11px] font-bold text-white">Print A4</button>
-                          <button type="button" onClick={async () => { try { const titleText=documentLanguage==="ml"?service.ml:service.name; const node=document.getElementById("akshaya-document-share-card"); if(!node) return; const titleNode=node.querySelector("[data-share-title]"); if(titleNode) titleNode.textContent=titleText; const listNode=node.querySelector("[data-share-documents]"); if(listNode) listNode.innerHTML=service.docs.map((d,i)=>`<div style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #dbeafe"><b style="color:#087c67">${i+1}.</b><span>${(documentLanguage==="ml"?d.ml:d.en).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]||c))}</span></div>`).join(""); const dataUrl=await toPng(node,{pixelRatio:2,backgroundColor:"#fff",cacheBust:true}); const blob=await fetch(dataUrl).then(r=>r.blob()); if(!navigator.clipboard?.write||typeof ClipboardItem==="undefined") throw new Error("Image clipboard unavailable"); await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]); alert("Akshaya document list image copied. Open WhatsApp and paste it."); } catch(error) { console.error(error); alert("Image copy failed. Please allow clipboard permission and try again."); } }} className="rounded-lg bg-emerald-600 px-3 py-2 text-[11px] font-bold text-white">WhatsApp</button>
-                        </div>
-                      </div>}
-                    </article>;
-                  })}
-                </div>
-              </div>
-              <div id="akshaya-document-share-card" style={{position:"fixed",left:"-12000px",top:0,width:"720px",padding:"36px",background:"#ffffff",color:"#18345b",fontFamily:"Arial,'Noto Sans Malayalam',sans-serif",zIndex:-1}}>
-                <div style={{display:"flex",alignItems:"center",gap:"20px",borderBottom:"3px solid #168f75",paddingBottom:"18px"}}>
-                  <img src="/akshaya-logo.png" alt="" style={{width:"88px",height:"88px",objectFit:"contain"}}/>
-                  <div style={{flex:1,textAlign:"center"}}><div style={{fontSize:"30px",fontWeight:900,color:"#087c67"}}>Akshaya e Centre</div><div style={{fontSize:"20px",fontWeight:800}}>POOKIPARAMB</div><div style={{fontSize:"15px"}}>POOKIPARAMB, MALAPPURAM</div><div style={{fontSize:"15px",fontWeight:700}}>9037296582 | 9447906582</div></div>
-                </div>
-                <h2 data-share-title style={{fontSize:"24px",fontWeight:900,color:"#087c67",textAlign:"center",margin:"26px 0"}}></h2>
-                <div style={{fontSize:"18px",fontWeight:800,marginBottom:"10px"}}>DOCUMENTS REQUIRED</div>
-                <div data-share-documents style={{fontSize:"19px"}}></div>
-              </div>
-            </section>
-          </div>, document.body
-        )}
-
         <div className={`${styles.welcome} ${styles.rise} relative overflow-hidden px-5 py-4 text-white sm:px-6 sm:py-5`} style={{ "--delay": "70ms" } as React.CSSProperties}>
           <span className={styles.heroRing} aria-hidden="true" />
           <span className={`${styles.heroOrb} ${styles.heroOrbA}`} aria-hidden="true" />
