@@ -15,7 +15,7 @@ import PanStatusPage from "./tools/pan-status/page";
 import PassportStatusPage from "./tools/passport-status/page";
 import TranslatorTool from "./tools/TranslatorTool";
 import IncomeAffidavitTool from "./tools/IncomeAffidavitTool";
-import AadhaarGazetteTool from "./tools/AadhaarGazetteTool";
+import AadhaarEnrollmentTool from "./tools/AadhaarEnrollmentTool";
 import ServiceDocumentGeneratorTool from "./tools/ServiceDocumentGeneratorTool";
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -1180,7 +1180,7 @@ function toolIconFor(tool: QuickLinkItem) {
   if (url === "image-to-text-modal" || name.includes("image")) return ScanText;
   if (url === "resume-builder-modal" || name.includes("resume")) return FileUser;
   if (url === "income-affidavit-modal" || name.includes("affidavit")) return ScrollText;
-  if (url === "aadhaar-gazette-modal" || name.includes("gazette")) return Megaphone;
+  if (url === "aadhaar-gazette-modal") return BadgeCheck;
   if (url === "service-document-generator-modal" || name.includes("document generator")) return FileText;
   if (url === "aadhaar-name-check-modal" || name.includes("aadhaar")) return BadgeCheck;
   if (url === "status-center" || name === "status") return ClipboardCheck;
@@ -1444,7 +1444,7 @@ export default function DashboardPage() {
     },
     {
       id: "aadhaar-gazette",
-      name: "Aadhaar Gazette",
+      name: "Aadhaar Enrollment",
       url: "aadhaar-gazette-modal",
       bgColor: "from-orange-500 to-red-600",
       isInternal: true,
@@ -1544,6 +1544,11 @@ const loadDashboardData = () => {
                   });
                   photoStudioAdded = true;
                 }
+                continue;
+              }
+              // Aadhaar Gazette tool was rebuilt/renamed to Aadhaar Enrollment.
+              if (legacyUrl === "aadhaar-gazette-modal") {
+                normalizedOrder.push({ ...item, name: "Aadhaar Enrollment" });
                 continue;
               }
               // PDF Editor moved to the standalone full-page /pdf-editor route.
@@ -2182,7 +2187,7 @@ setServiceDirectory(filteredWithUrls);
           </div>
         )}
         {showIncomeAffidavitModal && <IncomeAffidavitTool onClose={() => setShowIncomeAffidavitModal(false)} />}
-        {showAadhaarGazetteModal && <AadhaarGazetteTool onClose={() => setShowAadhaarGazetteModal(false)} />}
+        {showAadhaarGazetteModal && <AadhaarEnrollmentTool onClose={() => setShowAadhaarGazetteModal(false)} />}
         {showServiceDocumentGeneratorModal && <ServiceDocumentGeneratorTool onClose={() => setShowServiceDocumentGeneratorModal(false)} />}
         {showResumeBuilderModal && (
   <div
