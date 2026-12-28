@@ -1,9 +1,13 @@
 "use client";
 
 import {
+  AlertCircle,
   Camera,
+  CheckCircle2,
   Download,
+  Loader2,
   RefreshCcw,
+  Sparkles,
   Upload,
   X,
 } from "lucide-react";
@@ -59,13 +63,21 @@ export default function PassportSize({
     setCropImage,
     setImage,
     resetAll,
+    removeBackground,
+    setRemoveBackground,
+    effectiveImage,
+    backgroundReady,
+    isProcessingBackground,
+    backgroundProgress,
+    backgroundError,
+    retryBackgroundRemoval,
   } = usePassportSize();
 
   const handleDownload = async () => {
-    if (!image) return;
+    if (!effectiveImage || isProcessingBackground) return;
 
     const img = new Image();
-    img.src = image;
+    img.src = effectiveImage;
 
     img.onload = () => {
       const canvas = drawPassportSheet({
@@ -187,12 +199,18 @@ export default function PassportSize({
                   <div className="flex justify-center pt-5 sm:pt-7">
                     <button
                       type="button"
-                      disabled={!image}
+                      disabled={!image || isProcessingBackground}
                       onClick={handleDownload}
-                      className="flex h-12 w-full max-w-[320px] items-center justify-center gap-2 rounded-2xl bg-slate-200 font-black text-white shadow-sm transition-all enabled:bg-gradient-to-r enabled:from-rose-600 enabled:to-pink-600 enabled:hover:-translate-y-0.5 enabled:hover:shadow-lg"
+                      className="flex h-12 w-full max-w-[320px] items-center justify-center gap-2 rounded-2xl bg-slate-200 font-black text-white shadow-sm transition-all enabled:bg-gradient-to-r enabled:from-rose-600 enabled:to-pink-600 enabled:hover:-translate-y-0.5 enabled:hover:shadow-lg disabled:cursor-not-allowed"
                     >
-                      <Download size={18} />
-                      Download Sheet
+                      {isProcessingBackground ? (
+                        <Loader2 size={18} className="animate-spin" />
+                      ) : (
+                        <Download size={18} />
+                      )}
+                      {isProcessingBackground
+                        ? "Background removing…"
+                        : "Download Sheet"}
                     </button>
                   </div>
                 </div>
@@ -217,6 +235,115 @@ export default function PassportSize({
                     <p className="text-xs font-semibold text-slate-600">
                       Choose Photo or Drag & Drop
                     </p>
+                  </div>
+
+                  {/* Background removal */}
+                  <div className="mt-4 rounded-2xl border border-rose-100 bg-gradient-to-br from-rose-50/80 to-fuchsia-50/60 p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-fuchsia-600 text-white shadow-md shadow-rose-500/25">
+                          <Sparkles size={16} />
+                        </span>
+                        <div>
+                          <p className="text-sm font-black leading-tight text-slate-800">
+                            Remove Background
+                          </p>
+                          <p className="text-[11px] font-semibold leading-tight text-slate-500">
+                            പിന്നിലെ background മാറ്റി white/blue ആക്കാം
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={removeBackground}
+                        aria-label="Remove Background"
+                        onClick={() => setRemoveBackground(!removeBackground)}
+                        className={`relative h-7 w-12 shrink-0 rounded-full shadow-inner transition-colors duration-200 ${
+                          removeBackground
+                            ? "bg-gradient-to-r from-rose-600 to-fuchsia-600"
+                            : "bg-slate-300"
+                        }`}
+                      >
+                        <span
+                          className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all duration-200 ${
+                            removeBackground ? "left-6" : "left-1"
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-3 gap-2">
+                      {[
+                        ["#ffffff", "White"],
+                        ["#e5e7eb", "Grey"],
+                        ["#2563eb", "Blue"],
+                      ].map(([color, label]) => (
+                        <button
+                          key={color}
+                          type="button"
+                          onClick={() => setBackgroundColor(color)}
+                          className={`rounded-xl border bg-white px-2 py-2 text-[11px] font-black text-slate-700 transition hover:-translate-y-0.5 ${
+                            backgroundColor === color
+                              ? "border-rose-500 ring-2 ring-rose-500/25"
+                              : "border-slate-200"
+                          }`}
+                        >
+                          <span
+                            className="mx-auto mb-1 block h-5 w-5 rounded-full border border-slate-300"
+                            style={{ backgroundColor: color }}
+                          />
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="mt-3 text-[11px] font-semibold leading-5 text-slate-500">
+                      {isProcessingBackground ? (
+                        <p className="flex items-center gap-2 text-rose-700">
+                          <Loader2 size={14} className="animate-spin" />
+                          Background remove ചെയ്യുന്നു…
+                          {backgroundProgress
+                            ? ` (${backgroundProgress.percent}%)`
+                            : ""}
+                        </p>
+                      ) : backgroundError ? (
+                        <div className="rounded-xl bg-red-50 p-3 text-red-700">
+                          <p className="flex items-start gap-2">
+                            <AlertCircle size={14} className="mt-0.5 shrink-0" />
+                            {backgroundError}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={retryBackgroundRemoval}
+                            className="mt-2 rounded-lg bg-red-600 px-3 py-1.5 text-[11px] font-black text-white transition hover:bg-red-700"
+                          >
+                            വീണ്ടും try ചെയ്യൂ
+                          </button>
+                        </div>
+                      ) : backgroundReady ? (
+                        <p className="flex items-center gap-2 text-emerald-700">
+                          <CheckCircle2 size={14} />
+                          Background removed — colour മാറ്റി നോക്കൂ, download ready.
+                        </p>
+                      ) : removeBackground && !image ? (
+                        <p>
+                          Photo choose ചെയ്ത് crop ചെയ്താൽ background
+                          automatically remove ആകും.
+                        </p>
+                      ) : (
+                        <p>
+                          ON ചെയ്താൽ photo-യുടെ പിന്നിലെ background മാറി
+                          തിരഞ്ഞെടുത്ത colour വരും. Photo ഈ computer-ൽ തന്നെ
+                          process ചെയ്യും, പുറത്തേക്ക് പോകില്ല.
+                        </p>
+                      )}
+                      <p className="mt-1 text-slate-400">
+                        ആദ്യ തവണ മാത്രം AI model download ആകാൻ കുറച്ച് സമയം
+                        എടുക്കും; പിന്നെ browser cache-ൽ നിന്ന് വേഗത്തിലാകും.
+                      </p>
+                    </div>
                   </div>
                 </div>
 
@@ -368,11 +495,15 @@ export default function PassportSize({
                     <button
                       type="button"
                       onClick={handleDownload}
-                      disabled={!image}
+                      disabled={!image || isProcessingBackground}
                       className="flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 font-black text-white shadow-lg shadow-rose-500/20 transition-all hover:-translate-y-0.5 hover:shadow-xl disabled:cursor-not-allowed disabled:bg-slate-300 disabled:from-slate-300 disabled:to-slate-300"
                     >
-                      <Download size={16} />
-                      Download
+                      {isProcessingBackground ? (
+                        <Loader2 size={16} className="animate-spin" />
+                      ) : (
+                        <Download size={16} />
+                      )}
+                      {isProcessingBackground ? "Removing…" : "Download"}
                     </button>
                   </div>
                 </div>
