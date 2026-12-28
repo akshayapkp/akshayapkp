@@ -15,7 +15,9 @@
 (function() {
 
 	var dot = function(f, p, x0, x1, y, o) {
-		return Object.assign({ f: f, p: p, x: x0, y: y - 0.8, w: x1 - x0, h: 11.5, size: 10 }, o || {});
+		/* y-2.3 (was y-0.8): typed Malayalam sat on the dotted line and the dots
+		   cut through the lower strokes; this lifts the baseline ~1.5pt clear. */
+		return Object.assign({ f: f, p: p, x: x0, y: y - 2.3, w: x1 - x0, h: 11.5, size: 10 }, o || {});
 	};
 	var cell = function(f, p, x0, x1, y0, y1, o) {
 		return Object.assign({ f: f, p: p, x: x0 + 3, y: y0, w: x1 - x0 - 6, h: y1 - y0, size: 10, vc: true }, o || {});
@@ -445,9 +447,13 @@
 		id: 'income',
 		title: 'Income Certificate Statement',
 		sub: 'Statement before the Village Officer (വരുമാന സർട്ടിഫിക്കറ്റ്)',
+		/* Background scans are bundled with the app (same files that were loaded
+		   from akshayaapp.com). The external host sends no CORS header, so
+		   html2canvas dropped the background and Download PDF produced the
+		   typed values floating on a blank page. */
 		pages: [
-			{ img: 'income-1.png', w: 595.3, h: 841.9 },
-			{ img: 'income-2.png', w: 595.3, h: 841.9 }
+			{ img: '/affidavit-writer/images/income-1.png', w: 595.3, h: 841.9 },
+			{ img: '/affidavit-writer/images/income-2.png', w: 595.3, h: 841.9 }
 		],
 		sections: [{
 				title: 'Applicant details',

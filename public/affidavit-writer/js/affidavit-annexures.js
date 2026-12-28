@@ -376,7 +376,7 @@
 			};
 			return '<p class="r" style="margin:0 0 30px"><b>Annexure ‘J’</b></p>' +
 				'<p class="c" style="margin-bottom:34px"><b>JOINT DECLARATION IN LIEU OF MARRIAGE CERTIFICATE</b></p>' +
-				'<p style="line-height:1.75;text-align:left">I ' + h.slot('app_name', 230, me) + ' (Name of the passport applicant) resident of <span class="hf" style="min-width:300px">' + (addr ? esc(addr) : '&#8203;') + '</span> declare and affirm as under:</p>' +
+				'<p style="line-height:1.75;text-align:left">I ' + h.slot('app_name', 230, me) + ' (Name of the passport applicant) resident of <span class="hf" style="min-width:300px;white-space:pre-wrap">' + (addr ? esc(addr) : '&#8203;') + '</span> declare and affirm as under:</p>' +
 				'<p style="line-height:1.75">1.&nbsp; That I am married with ' + h.slot('sp1', 250, sp) + ' (Name of spouse) and has been living together as married couple.</p>' +
 				'<p style="line-height:1.75">2.&nbsp;&nbsp; That my passport be issued / reissued with my spouse name as ' + h.slot('sp2', 240, sp) + ' (Name of the spouse).</p>' +
 				'<p style="line-height:1.6">3.&nbsp; That I solemnly affirm that the information given above is correct to the best of my knowledge and in case of litigation arising due to issue/reissue of my passport, I would be solely responsible for defending the case and not the passport issuing authority.</p>' +

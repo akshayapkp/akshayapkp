@@ -17,8 +17,8 @@
   var customForms = readForms();
   if (params.get("synced") === "1") { params.delete("synced"); history.replaceState(null, "", window.location.pathname + (params.toString() ? "?" + params.toString() : "")); }
   window.AFF_DEFS = window.AFF_DEFS || [];
-  window.AFF_HTML_CSS = (window.AFF_HTML_CSS || "") +
-    ".custom-aff{font-family:'Noto Sans Malayalam','Noto Sans',Arial,sans-serif;font-size:14px;line-height:1.65;color:#111;text-align:left}" +
+  var CUSTOM_CSS =
+    ".custom-aff{font-family:'Noto Sans Malayalam','Noto Sans',Arial,sans-serif;font-size:0.92em;line-height:1.65;color:#111;text-align:left}" +
     ".custom-aff h2{text-align:center;font-size:17px;margin:0 0 8px;text-transform:uppercase}" +
     ".custom-aff .sub{text-align:center;font-size:12px;margin:0 0 18px}" +
     ".custom-aff .decl{white-space:pre-wrap;margin:12px 0 18px;text-align:justify}" +
@@ -28,6 +28,13 @@
     ".custom-aff .field.block{display:block}.custom-aff .field.block .value{display:block;min-height:42px;margin-top:4px}" +
     ".custom-aff .section{font-weight:700;border-bottom:1px solid #777;margin:15px 0 8px;padding-bottom:3px}" +
     ".custom-aff .sign{display:flex;justify-content:space-between;gap:30px;margin-top:48px}.custom-aff .sign div{width:46%;border-top:1px solid #222;padding-top:6px;text-align:center;font-size:12px}";
+  window.AFF_HTML_CSS = (window.AFF_HTML_CSS || "") + CUSTOM_CSS;
+  /* Preview and PDF stage render in this document; AFF_HTML_CSS alone only
+     reaches the print iframe, so custom forms previewed unstyled. */
+  var cfStyle = document.createElement("style");
+  cfStyle.id = "affCustomCss";
+  cfStyle.textContent = CUSTOM_CSS;
+  document.head.appendChild(cfStyle);
 
   // Keep rich text safe before it is stored or inserted into the printable document.
   function sanitizeRichHtml(html) {

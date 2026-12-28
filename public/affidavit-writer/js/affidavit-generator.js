@@ -481,8 +481,14 @@
 
 	function valBox(text, x, y, w, h, size, o, k) {
 		var st = 'left:' + (x * k).toFixed(2) + 'px;top:' + (y * k).toFixed(2) + 'px;width:' + (w * k).toFixed(2) + 'px;height:' + (h * k).toFixed(2) + 'px;font-size:' + (size * k).toFixed(2) + 'px;';
+		if (o.align) st += 'text-align:' + o.align + ';';
 		if (o.pad) st += 'padding-top:' + (o.pad * k).toFixed(2) + 'px;';
-		if (!o.multi) st += 'line-height:' + (h * k).toFixed(2) + 'px;';
+		/* vc cells (table answers) centre vertically, single- or multi-line;
+		   cellTop boxes stay top-aligned. Previously multi-line answers hugged
+		   the top of tall rows while single-line ones centred. */
+		if (o.vc) st += 'display:flex;align-items:center;line-height:1.3;';
+		else if (!o.multi && !o.pad) st += 'line-height:' + (h * k).toFixed(2) + 'px;';
+		else st += 'line-height:1.3;';
 		var cls = 'afv' + (o.multi ? ' multi' : '');
 		return '<div class="' + cls + '" data-size="' + (size * k).toFixed(3) + '" style="' + st + '"><span>' + esc(text) + '</span></div>';
 	}
@@ -538,6 +544,28 @@
 
 	/* shrink text that does not fit its box */
 	function fitAll(root) {
+		/* HTML pages (annexures, one-and-same, custom): long names/addresses can
+		   push the closing lines past the fixed page box, where overflow:hidden
+		   silently clipped them (Annexure D lost its last lines). Shrink the
+		   page font a little until everything fits; normal fills are untouched. */
+		root.querySelectorAll('.hpg').forEach(function(pg) {
+			var size = 15.3,
+				guard = 0;
+			pg.style.fontSize = '';
+			while (pg.scrollHeight > pg.clientHeight + 2 && size > 11.5 && guard++ < 24) {
+				size *= 0.97;
+				pg.style.fontSize = size.toFixed(2) + 'px';
+			}
+			pg.querySelectorAll('.official').forEach(function(off) {
+				var os = 15,
+					g2 = 0;
+				off.style.fontSize = '';
+				while (off.scrollHeight > off.clientHeight + 2 && os > 10 && g2++ < 24) {
+					os *= 0.97;
+					off.style.fontSize = os.toFixed(2) + 'px';
+				}
+			});
+		});
 		root.querySelectorAll('.afv').forEach(function(box) {
 			var span = box.firstElementChild,
 				base = parseFloat(box.dataset.size) || 12,
@@ -593,7 +621,9 @@
 
 	function sheetsHtml() {
 		var def = state.def;
-		return def.pages.map(function(pg, i) { return pageHtml(def, i, A4W / pg.w); }).join('');
+		/* Fit inside A4 in both directions: scaling by width alone made the
+		   595pt-wide PCC page 1123px tall, spilling a blank second print page. */
+		return def.pages.map(function(pg, i) { return pageHtml(def, i, Math.min(A4W / pg.w, A4H / pg.h)); }).join('');
 	}
 
 	var FONT_LINK = 'https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@400;500;600&family=Noto+Sans:wght@400;500;600&family=Tinos:ital,wght@0,400;0,700;1,400;1,700&display=swap';
@@ -613,7 +643,7 @@
 
 	function printCss() {
 		return '@page{size:A4;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff}' +
-			'.afp{position:relative;width:' + A4W + 'px;height:' + A4H + 'px;overflow:hidden;page-break-after:always;break-after:page;background:#fff}' +
+			'.afp{position:relative;margin:0 auto;width:' + A4W + 'px;height:' + A4H + 'px;overflow:hidden;page-break-after:always;break-after:page;background:#fff}' +
 			'.afp:last-child{page-break-after:auto;break-after:auto}' + stageCss();
 	}
 
@@ -672,7 +702,13 @@
 				chain = chain.then(function() {
 					return html2canvas(pg, { scale: 2.5, backgroundColor: '#ffffff', useCORS: true, logging: false }).then(function(cv) {
 						if (i > 0) doc.addPage();
-						doc.addImage(cv.toDataURL('image/jpeg', 0.93), 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+						/* Keep the page's own aspect ratio: forcing every sheet to
+						   210x297 stretched the shorter NCL page ~9% vertically. */
+						var defPg = state.def.pages[i];
+						var wMm = 210,
+							hMm = 210 * defPg.h / defPg.w;
+						if (hMm > 297) { hMm = 297; wMm = 297 * defPg.w / defPg.h; }
+						doc.addImage(cv.toDataURL('image/jpeg', 0.93), 'JPEG', (210 - wMm) / 2, 0, wMm, hMm, undefined, 'FAST');
 					});
 				});
 			});
