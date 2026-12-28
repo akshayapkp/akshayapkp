@@ -43,6 +43,7 @@ type DocItem = {
   levels: LevelsPoints; // Photoshop Levels eyedropper points (manual refinement)
   presetTouched?: boolean; // staff picked size manually — auto logic backs off
   spreadAuto?: boolean; // booklet-spread + landscape auto-applied
+  fromPdf?: boolean; // imported from a PDF file (all pages)
   straighten: boolean;
   scale: number; // 0.5..1.5
   warped: string; // data URL of straightened (+ auto colour) document
@@ -71,14 +72,43 @@ async function detectOnSrc(src: string) {
   return { img, det, smallW: rgba.width, smallH: rgba.height };
 }
 
-async function buildDoc(label: string, src: string): Promise<DocItem> {
-  const { img, det, smallW, smallH } = await detectOnSrc(src);
+async function buildDoc(
+  label: string, src: string, opts?: { fromPdf?: boolean }
+): Promise<DocItem> {
+  const fromPdf = !!opts?.fromPdf;
+  const img = await loadImageEl(src);
+  const imgAspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+  // A clean A4 PDF page is already the full page: never let corner
+  // detection crop into the text. Whole page = the document.
+  const isA4Ratio =
+    Math.abs(imgAspect - 210 / 297) / (210 / 297) <= 0.05 ||
+    Math.abs(imgAspect - 297 / 210) / (297 / 210) <= 0.05;
+  if (fromPdf && isA4Ratio) {
+    return {
+      id: nextId(), label, src,
+      w: img.naturalWidth, h: img.naturalHeight,
+      corners: [
+        { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 },
+      ],
+      detected: true, confidence: 1,
+      presetId: "a4",
+      customW: 178, customH: 76,
+      enhance: "auto", colourStrength: "normal", levels: {},
+      straighten: true, scale: 1, fromPdf,
+      warped: "", warpedOriginal: "", aspect: imgAspect,
+    };
+  }
+  const { det, smallW, smallH } = await detectOnSrc(src);
   const corners: Pt[] = det
     ? det.corners.map((p) => ({ x: p.x / smallW, y: p.y / smallH }))
-    : [
-        { x: 0.08, y: 0.08 }, { x: 0.92, y: 0.08 },
-        { x: 0.92, y: 0.92 }, { x: 0.08, y: 0.92 },
-      ];
+    : fromPdf
+      ? [
+          { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 },
+        ]
+      : [
+          { x: 0.08, y: 0.08 }, { x: 0.92, y: 0.08 },
+          { x: 0.92, y: 0.92 }, { x: 0.08, y: 0.92 },
+        ];
   const aspect = det ? det.aspect : quadAspect(
     corners.map((p) => ({ x: p.x * img.naturalWidth, y: p.y * img.naturalHeight }))
   );
@@ -90,9 +120,13 @@ async function buildDoc(label: string, src: string): Promise<DocItem> {
     // Single landscape spread-ratio doc: default A4 + suggestion chip
     // (could be A4 landscape). Two spreads together auto-apply in
     // addFiles — front/back booklet context resolves the ambiguity.
-    presetId: det ? (isSpreadAspect(aspect) ? "a4" : suggestion.presetId) : "id",
+    // A4 portrait (ratio ~0.707) auto-recognises as A4 Full Page.
+    presetId: det || fromPdf
+      ? (isSpreadAspect(aspect) && !fromPdf ? "a4" : suggestion.presetId)
+      : "id",
     customW: 178, customH: 76,
     enhance: "auto", colourStrength: "normal", levels: {}, straighten: true, scale: 1,
+    fromPdf,
     warped: "", warpedOriginal: "", aspect,
   };
 }
@@ -144,52 +178,102 @@ async function warpDoc(doc: DocItem): Promise<{ warped: string; original: string
 }
 
 type Placement = { doc: DocItem; x: number; y: number; w: number; h: number };
+export type Sheet = { orientation: SheetOrientation; placements: Placement[] };
+const dimsOf = (o: SheetOrientation) => (o === "landscape" ? A4_LANDSCAPE : A4_PORTRAIT);
 
-/** Flow-layout documents on A4 sheets (mm). Never distorts: each document
- *  keeps its detected aspect inside its preset box. */
+/** Layout documents on A4 sheets (mm), one orientation per sheet.
+ *  Never distorts: each document keeps its detected aspect.
+ *  - A4 / full-page doc: its OWN sheet, fitted edge-to-edge with only a
+ *    small print margin; landscape A4 photo -> landscape sheet.
+ *  - Booklet spreads: rows on a landscape sheet (Front top, Back below).
+ *  - ID cards etc.: flow-packed on portrait sheets (front/back together).
+ *  Mixed types therefore flow sensibly sheet by sheet, in order. */
 function layoutSheets(
   docs: DocItem[], margin: number, gap: number, stacked: boolean,
-  sheetDims: { w: number; h: number } = A4_PORTRAIT
-): Placement[][] {
-  const sheets: Placement[][] = [];
-  let sheet: Placement[] = [];
+  orientationMode: "auto" | SheetOrientation = "auto"
+): Sheet[] {
+  const forced = orientationMode !== "auto" ? orientationMode : null;
+  const sheets: Sheet[] = [];
+  let cur: Sheet | null = null;
   let cx = margin, cy = margin, rowH = 0;
-  const innerW = sheetDims.w - margin * 2, innerH = sheetDims.h - margin * 2;
-  const newSheet = () => { if (sheet.length) sheets.push(sheet); sheet = []; cx = margin; cy = margin; rowH = 0; };
+  const close = () => {
+    if (cur && cur.placements.length) sheets.push(cur);
+    cur = null; cx = margin; cy = margin; rowH = 0;
+  };
+  const ensure = (o: SheetOrientation): Sheet => {
+    if (cur && cur.orientation !== o) close();
+    if (!cur) { cur = { orientation: o, placements: [] }; cx = margin; cy = margin; rowH = 0; }
+    return cur;
+  };
 
   for (const doc of docs) {
     const preset = presetOf(doc);
+
+    if (preset.fullPage) {
+      // Full A4 page: own sheet, full fit, small print margin only.
+      close();
+      const o: SheetOrientation = forced ?? (doc.aspect >= 1 ? "landscape" : "portrait");
+      const dims = dimsOf(o);
+      const m = Math.min(margin, 5);
+      const innerW = dims.w - m * 2, innerH = dims.h - m * 2;
+      const fit = fitInsideBox(innerW, innerH, doc.aspect);
+      let w = Math.min(innerW, fit.w * doc.scale);
+      let h = w / doc.aspect;
+      if (h > innerH) { h = innerH; w = h * doc.aspect; }
+      sheets.push({
+        orientation: o,
+        placements: [{ doc, x: (dims.w - w) / 2, y: (dims.h - h) / 2, w, h }],
+      });
+      continue;
+    }
+
     if (preset.spread) {
-      // Booklet spread: own row on the landscape sheet — Front spread
-      // top row, Back spread bottom row, centred, aspect preserved
-      // (never squash; row height limits width at correct ratio).
+      const sheet = ensure(forced ?? "landscape");
+      const dims = dimsOf(sheet.orientation);
+      const innerW = dims.w - margin * 2, innerH = dims.h - margin * 2;
       if (cx > margin) { cx = margin; cy += rowH + gap; rowH = 0; }
       const boxH = Math.min((innerH - gap) / 2, preset.hMm * doc.scale * 1.6);
       const fit = fitInsideBox(innerW, Math.max(boxH, 40), doc.aspect);
-      if (cy + fit.h > sheetDims.h - margin + 0.01 && sheet.length) newSheet();
-      sheet.push({ doc, x: margin + (innerW - fit.w) / 2, y: cy, w: fit.w, h: fit.h });
+      if (cy + fit.h > dims.h - margin + 0.01 && sheet.placements.length) {
+        close();
+        const next = ensure(forced ?? "landscape");
+        next.placements.push({
+          doc, x: margin + (innerW - fit.w) / 2, y: margin, w: fit.w, h: fit.h,
+        });
+        cy = margin + fit.h + gap; cx = margin; rowH = 0;
+        continue;
+      }
+      sheet.placements.push({
+        doc, x: margin + (innerW - fit.w) / 2, y: cy, w: fit.w, h: fit.h,
+      });
       cy += fit.h + gap; cx = margin; rowH = 0;
       continue;
     }
-    let boxW: number, boxH: number;
-    if (preset.fullPage) {
-      boxW = innerW; boxH = innerH;
-    } else {
-      boxW = Math.min(preset.wMm * doc.scale, innerW);
-      boxH = Math.min(preset.hMm * doc.scale, innerH);
-    }
+
+    // Normal document (ID card, ration, cheque, custom...): pack flow.
+    let sheet = ensure(forced ?? "portrait");
+    let dims = dimsOf(sheet.orientation);
+    let innerW = dims.w - margin * 2, innerH = dims.h - margin * 2;
+    const boxW = Math.min(preset.wMm * doc.scale, innerW);
+    const boxH = Math.min(preset.hMm * doc.scale, innerH);
     const fit = fitInsideBox(boxW, boxH, doc.aspect);
     const w = fit.w, h = fit.h;
-    if (stacked && sheet.length && cx > margin) { cx = margin; cy += rowH + gap; rowH = 0; }
-    if (cx + w > sheetDims.w - margin + 0.01 && cx > margin) { cx = margin; cy += rowH + gap; rowH = 0; }
-    if (cy + h > sheetDims.h - margin + 0.01 && sheet.length) newSheet();
-    sheet.push({ doc, x: cx, y: cy, w, h });
+    if (stacked && sheet.placements.length && cx > margin) { cx = margin; cy += rowH + gap; rowH = 0; }
+    if (cx + w > dims.w - margin + 0.01 && cx > margin) { cx = margin; cy += rowH + gap; rowH = 0; }
+    if (cy + h > dims.h - margin + 0.01 && sheet.placements.length) {
+      close();
+      sheet = ensure(forced ?? "portrait");
+      dims = dimsOf(sheet.orientation);
+      innerW = dims.w - margin * 2; innerH = dims.h - margin * 2;
+    }
+    sheet.placements.push({ doc, x: cx, y: cy, w, h });
     cx += w + gap;
     rowH = Math.max(rowH, h);
-    if (preset.fullPage) newSheet();
   }
-  if (sheet.length) sheets.push(sheet);
-  return sheets.length ? sheets : [[]];
+  close();
+  return sheets.length
+    ? sheets
+    : [{ orientation: forced ?? "portrait", placements: [] }];
 }
 
 async function renderSheetCanvas(
@@ -217,6 +301,31 @@ function download(href: string, name: string) {
   document.body.appendChild(a); a.click(); a.remove();
 }
 
+/** Small status chips under a document box. */
+function DocChips({ doc, onFix }: { doc: DocItem; onFix: () => void }) {
+  const isA4 = presetOf(doc).fullPage;
+  const landscape = doc.spreadAuto || presetOf(doc).spread || (isA4 && doc.aspect > 1);
+  return (
+    <div className="mt-2 flex flex-wrap justify-center gap-1">
+      {doc.detected
+        ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-extrabold text-emerald-700 ring-1 ring-emerald-200">Auto Crop ✓</span>
+        : <button className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-extrabold text-amber-800 ring-1 ring-amber-300"
+            onClick={(e) => { e.stopPropagation(); onFix(); }}>
+            ⚠ Fix corners
+          </button>}
+      {isA4 && (
+        <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-extrabold text-violet-800 ring-1 ring-violet-200">A4 Page ✓</span>
+      )}
+      {doc.enhance === "auto" && (
+        <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-extrabold text-sky-800 ring-1 ring-sky-200">Auto Colour ✓</span>
+      )}
+      {landscape && (
+        <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-extrabold text-teal-800 ring-1 ring-teal-200">Landscape ✓</span>
+      )}
+    </div>
+  );
+}
+
 export default function DocumentAutoCropTool({ onBack }: { onBack: () => void }) {
   const [docs, setDocs] = useState<DocItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -238,18 +347,21 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
   const [whiteSignal, setWhiteSignal] = useState(0);
 
   const selected = docs.find((d) => d.id === selectedId) || docs[0] || null;
-  // Landscape auto-switches for booklet-spread presets; staff can force
-  // Portrait/Landscape in Sheet layout (Auto = follow the documents).
-  const orientation: SheetOrientation =
-    orientationMode !== "auto"
-      ? orientationMode
-      : docs.some((d) => presetOf(d).spread) ? "landscape" : "portrait";
-  const sheetDims = orientation === "landscape" ? A4_LANDSCAPE : A4_PORTRAIT;
+  // One orientation per sheet (Auto): A4 page = own full sheet (landscape
+  // A4 photo -> landscape sheet), booklet spreads = landscape rows,
+  // ID cards pack on portrait. Staff can force Portrait/Landscape in
+  // Sheet layout.
   const sheets = useMemo(
-    () => layoutSheets(docs, margin, gap, stacked, sheetDims),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [docs, margin, gap, stacked, orientation]
+    () => layoutSheets(docs, margin, gap, stacked, orientationMode),
+    [docs, margin, gap, stacked, orientationMode]
   );
+  const sheetRefs = useRef<(HTMLElement | null)[]>([]);
+  const [sheetIdx, setSheetIdx] = useState(0);
+  const goSheet = (i: number) => {
+    const next = Math.min(sheets.length - 1, Math.max(0, i));
+    setSheetIdx(next);
+    sheetRefs.current[next]?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const patch = useCallback((id: string, p: Partial<DocItem>) => {
     setDocs((prev) => prev.map((d) => (d.id === id ? { ...d, ...p } : d)));
@@ -280,14 +392,22 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
   const labelFor = (index: number) =>
     index === 0 ? "First Page / Front" : index === 1 ? "Second Page / Back" : `Page ${index + 1}`;
 
-  // Two landscape spread-ratio docs (front+back) = passport/ration
+  // Two landscape spread-ratio PHOTOS (front+back) = passport/ration
   // booklet -> auto-apply spread preset + landscape sheet. One alone
-  // only gets a suggestion in Adjust (it might be an A4 landscape page).
+  // stays A4 (full landscape sheet; suggestion in Adjust). PDF pages
+  // are never booklet spreads — a landscape A4 PDF stays A4.
   const applySpreadAuto = (combined: DocItem[]): DocItem[] => {
     const candidates = combined.filter(
-      (d) => d.detected && isSpreadAspect(d.aspect) && !d.presetTouched
+      (d) => d.detected && !d.fromPdf && isSpreadAspect(d.aspect) && !d.presetTouched
     );
-    if (candidates.length < 2) return combined;
+    if (candidates.length < 2) {
+      // e.g. one spread removed: the other goes back to full A4.
+      return combined.map((d) =>
+        d.spreadAuto && !d.presetTouched
+          ? { ...d, presetId: "a4", spreadAuto: false }
+          : d
+      );
+    }
     const candIds = new Set(candidates.map((d) => d.id));
     return combined.map((d) =>
       candIds.has(d.id) ? { ...d, presetId: "passport-spread", spreadAuto: true } : d
@@ -296,49 +416,82 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
 
   const slotDoc = (index: number) => docs.find((d) => d.slot === index);
 
-  const addFiles = useCallback(async (files: FileList | File[]) => {
+  const MAX_PDF_PAGES = 20;
+
+  /** Import photos and/or PDFs. A PDF brings ALL its pages (max 20),
+   *  each page its own document/sheet, in order. preferredSlot is the
+   *  First/Second box the file was dropped on (replaces that box, extra
+   *  PDF pages flow into the next free slots). */
+  const importFiles = useCallback(async (
+    files: FileList | File[], preferredSlot?: number
+  ) => {
     const list = Array.from(files);
     if (!list.length) return;
     setBusy("Detecting document…");
     setMessage("");
     try {
-      const newDocs: DocItem[] = [];
-      for (const file of list) {
-        let src: string;
-        if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
-          src = await pdfFirstPageToDataUrl(file);
-        } else if (file.type.startsWith("image/")) {
-          src = await fileToDataUrl(file);
-        } else {
-          setMessage("Please add a JPG / PNG / WEBP photo or a PDF only.");
-          continue;
-        }
-        const usedSlots = new Set([...docs, ...newDocs].map((d) => d.slot ?? -1));
+      const base = preferredSlot === undefined
+        ? docs
+        : docs.filter((d) => d.slot !== preferredSlot);
+      const usedSlots = new Set(base.map((d) => d.slot ?? -1));
+      const nextSlot = () => {
         let slot = 0;
         while (usedSlots.has(slot)) slot++;
-        const doc = await buildDoc(labelFor(slot), src);
-        doc.slot = slot;
-        newDocs.push(doc);
-        if (!doc.detected) {
-          setMessage(
-            "Could not find the document. Open Adjust → Fix corners."
-          );
+        usedSlots.add(slot);
+        return slot;
+      };
+      const newDocs: DocItem[] = [];
+      const notes: string[] = [];
+      let first = true;
+      for (const file of list) {
+        const isPdf = file.type === "application/pdf" ||
+          file.name.toLowerCase().endsWith(".pdf");
+        let pages: { src: string; fromPdf: boolean }[] = [];
+        if (isPdf) {
+          const { srcs, total } = await pdfPagesToDataUrls(file, MAX_PDF_PAGES);
+          pages = srcs.map((src) => ({ src, fromPdf: true }));
+          if (total > MAX_PDF_PAGES)
+            notes.push(`Only first ${MAX_PDF_PAGES} pages added.`);
+          else if (total > 1)
+            notes.push(`${total} Pages added ✅`);
+        } else if (file.type.startsWith("image/")) {
+          pages = [{ src: await fileToDataUrl(file), fromPdf: false }];
+        } else {
+          notes.push("Please add a JPG / PNG / WEBP photo or a PDF only.");
+          continue;
+        }
+        for (const page of pages) {
+          const slot = first && preferredSlot !== undefined
+            ? (usedSlots.add(preferredSlot), preferredSlot)
+            : nextSlot();
+          first = false;
+          const doc = await buildDoc(labelFor(slot), page.src, { fromPdf: page.fromPdf });
+          doc.slot = slot;
+          newDocs.push(doc);
+          if (!doc.detected)
+            notes.push("Could not find the document. Open Adjust → Fix corners.");
         }
       }
       if (newDocs.length) {
-        const combined = [...docs, ...newDocs].sort(
+        const combined = [...base, ...newDocs].sort(
           (a, b) => (a.slot ?? 99) - (b.slot ?? 99)
         );
         setDocs(applySpreadAuto(combined));
         setSelectedId(newDocs[0].id);
+        setSheetIdx(0);
       }
+      if (notes.length) setMessage([...new Set(notes)].join(" "));
     } catch {
       setMessage("Could not open this file. Please try another photo.");
     } finally {
       setBusy("");
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [docs.length]);
+  }, [docs]);
+
+  const addFiles = useCallback(
+    (files: FileList | File[]) => importFiles(files),
+    [importFiles]
+  );
 
   // Paste from clipboard (WhatsApp photo copy-paste).
   useEffect(() => {
@@ -351,14 +504,19 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
   }, [addFiles]);
 
   const replaceDoc = async (id: string, file: File) => {
+    const old = docs.find((d) => d.id === id);
+    const isPdf = file.type === "application/pdf" ||
+      file.name.toLowerCase().endsWith(".pdf");
+    if (isPdf) {
+      // Multi-page PDF replaces this box and adds the rest as pages.
+      await importFiles([file], old?.slot ?? 0);
+      return;
+    }
     setBusy("Detecting document…");
     try {
-      const src = file.type === "application/pdf"
-        ? await pdfFirstPageToDataUrl(file)
-        : await fileToDataUrl(file);
-      const old = docs.find((d) => d.id === id);
+      const src = await fileToDataUrl(file);
       const fresh = await buildDoc(old?.label || "Document", src);
-      setDocs((prev) => prev.map((d) => (d.id === id ? { ...fresh, id, slot: old?.slot, enhance: old?.enhance ?? fresh.enhance, colourStrength: old?.colourStrength ?? fresh.colourStrength, levels: old?.levels ?? {} } : d)));
+      setDocs((prev) => applySpreadAuto(prev.map((d) => (d.id === id ? { ...fresh, id, slot: old?.slot, enhance: old?.enhance ?? fresh.enhance, colourStrength: old?.colourStrength ?? fresh.colourStrength, levels: old?.levels ?? {} } : d))));
       setSelectedId(id);
     } catch {
       setMessage("Could not open this file.");
@@ -371,31 +529,9 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
   };
 
   const handleSlotFile = async (index: number, file: File) => {
-    const existing = slotDoc(index);
-    if (existing) return replaceDoc(existing.id, file);
-    // Second Page added before First Page (or vice versa): insert in
-    // slot order so First always prints first.
-    if (docs.length && !docs.some((d) => d.slot === index)) {
-      setBusy("Detecting document…");
-      try {
-        const src = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")
-          ? await pdfFirstPageToDataUrl(file)
-          : file.type.startsWith("image/")
-            ? await fileToDataUrl(file)
-            : "";
-        if (!src) { setMessage("Please add a JPG / PNG / WEBP photo or a PDF only."); return; }
-        const doc = await buildDoc(labelFor(index), src);
-        doc.slot = index;
-        const combined = [...docs, doc].sort((a, b) => (a.slot ?? 99) - (b.slot ?? 99));
-        setDocs(applySpreadAuto(combined));
-        setSelectedId(doc.id);
-        if (!doc.detected) setMessage("Could not find the document. Open Adjust → Fix corners.");
-      } catch {
-        setMessage("Could not open this file. Please try another photo.");
-      } finally { setBusy(""); }
-      return;
-    }
-    return addFiles([file]);
+    // Drop/click on First or Second box: that box gets the first
+    // photo/PDF page, extra PDF pages become Page 3, 4, ...
+    await importFiles([file], index);
   };
 
   const rotateDoc = async (doc: DocItem, dir: 1 | -1) => {
@@ -407,13 +543,13 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.rotate((dir * Math.PI) / 2);
     ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
-    const fresh = await buildDoc(doc.label, canvas.toDataURL("image/jpeg", 0.92));
-    setDocs((prev) => prev.map((d) => (d.id === doc.id ? { ...fresh, id: doc.id, slot: doc.slot, presetId: doc.presetId, enhance: doc.enhance, colourStrength: doc.colourStrength, levels: doc.levels } : d)));
+    const fresh = await buildDoc(doc.label, canvas.toDataURL("image/jpeg", 0.92), { fromPdf: doc.fromPdf });
+    setDocs((prev) => prev.map((d) => (d.id === doc.id ? { ...fresh, id: doc.id, slot: doc.slot, presetId: doc.presetId, presetTouched: doc.presetTouched, spreadAuto: doc.spreadAuto, scale: doc.scale, enhance: doc.enhance, colourStrength: doc.colourStrength, levels: doc.levels } : d)));
   };
 
   const redetect = async (doc: DocItem) => {
-    const fresh = await buildDoc(doc.label, doc.src);
-    setDocs((prev) => prev.map((d) => (d.id === doc.id ? { ...fresh, id: doc.id, slot: doc.slot, enhance: doc.enhance, colourStrength: doc.colourStrength, levels: doc.levels } : d)));
+    const fresh = await buildDoc(doc.label, doc.src, { fromPdf: doc.fromPdf });
+    setDocs((prev) => applySpreadAuto(prev.map((d) => (d.id === doc.id ? { ...fresh, id: doc.id, slot: doc.slot, scale: doc.scale, enhance: doc.enhance, colourStrength: doc.colourStrength, levels: doc.levels } : d))));
     if (!fresh.detected)
       setMessage("Could not find the document. Open Adjust → Fix corners.");
   };
@@ -423,14 +559,20 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     setBusy("Creating A4 PDF…");
     try {
       const { jsPDF } = await import("jspdf");
-      const pdf = new jsPDF({ unit: "mm", format: "a4", orientation });
+      const pdf = new jsPDF({
+        unit: "mm", format: "a4", orientation: sheets[0].orientation,
+      });
       for (let i = 0; i < sheets.length; i++) {
-        if (i > 0) pdf.addPage("a4", orientation);
-        const canvas = await renderSheetCanvas(sheets[i], orientation);
-        pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, sheetDims.w, sheetDims.h);
+        const sheet = sheets[i];
+        if (i > 0) pdf.addPage("a4", sheet.orientation);
+        const canvas = await renderSheetCanvas(sheet.placements, sheet.orientation);
+        const dims = dimsOf(sheet.orientation);
+        pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, dims.w, dims.h);
       }
       pdf.save("AKSHAYA-Document-Auto-Crop-A4.pdf");
-      setMessage("A4 PDF downloaded ✅");
+      setMessage(sheets.length > 1
+        ? `A4 PDF downloaded ✅ (${sheets.length} Sheets)`
+        : "A4 PDF downloaded ✅");
     } finally { setBusy(""); }
   };
 
@@ -439,13 +581,15 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     setBusy("Creating JPG…");
     try {
       for (let i = 0; i < sheets.length; i++) {
-        const canvas = await renderSheetCanvas(sheets[i], orientation);
+        const canvas = await renderSheetCanvas(sheets[i].placements, sheets[i].orientation);
         download(canvas.toDataURL("image/jpeg", 0.92),
           `AKSHAYA-Document-Sheet${i + 1}.jpg`);
       }
-      setMessage(orientation === "landscape"
-        ? "JPG downloaded ✅ (3508 × 2480, Landscape, 300 DPI)"
-        : "JPG downloaded ✅ (2480 × 3508, 300 DPI)");
+      setMessage(sheets.length > 1
+        ? `JPG downloaded ✅ (${sheets.length} Sheets, 300 DPI)`
+        : sheets[0].orientation === "landscape"
+          ? "JPG downloaded ✅ (3508 × 2480, Landscape, 300 DPI)"
+          : "JPG downloaded ✅ (2480 × 3508, 300 DPI)");
     } finally { setBusy(""); }
   };
 
@@ -453,10 +597,13 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     if (!docs.length) return;
     setBusy("Preparing print…");
     try {
-      const imgs: string[] = [];
+      const pages: { src: string; orientation: SheetOrientation }[] = [];
       for (const sheet of sheets) {
-        const canvas = await renderSheetCanvas(sheet, orientation);
-        imgs.push(canvas.toDataURL("image/jpeg", 0.92));
+        const canvas = await renderSheetCanvas(sheet.placements, sheet.orientation);
+        pages.push({
+          src: canvas.toDataURL("image/jpeg", 0.92),
+          orientation: sheet.orientation,
+        });
       }
       const iframe = document.createElement("iframe");
       iframe.style.position = "fixed";
@@ -467,7 +614,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
       const doc = iframe.contentDocument;
       if (!doc) return;
       doc.open();
-      doc.write(`<html><head><style>@page{size:A4 ${orientation};margin:0}html,body{margin:0;padding:0}img{width:${sheetDims.w}mm;height:${sheetDims.h}mm;display:block;page-break-after:always}</style></head><body>${imgs.map((s) => `<img src="${s}">`).join("")}</body></html>`);
+      doc.write(`<html><head><style>@page portrait{size:A4 portrait;margin:0}@page landscape{size:A4 landscape;margin:0}html,body{margin:0;padding:0}img{display:block;page-break-after:always}.p{page:portrait;width:210mm;height:297mm}.l{page:landscape;width:297mm;height:210mm}</style></head><body>${pages.map((pg) => `<img class="${pg.orientation === "landscape" ? "l" : "p"}" src="${pg.src}">`).join("")}</body></html>`);
       doc.close();
       iframe.onload = () => {
         iframe.contentWindow?.focus();
@@ -552,23 +699,10 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                             onPointerUp={() => setCompareId(null)}
                             onPointerLeave={() => setCompareId(null)} />
                         : <Loader2 className="mt-3 animate-spin text-violet-600" size={26} />}
-                      <div className="mt-2 flex flex-wrap justify-center gap-1">
-                        {doc.detected
-                          ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-extrabold text-emerald-700 ring-1 ring-emerald-200">Auto Crop ✓</span>
-                          : <button className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-extrabold text-amber-800 ring-1 ring-amber-300"
-                              onClick={(e) => { e.stopPropagation(); setSelectedId(doc.id); setAdjustId(doc.id); }}>
-                              ⚠ Fix corners
-                            </button>}
-                        {doc.enhance === "auto" && (
-                          <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-extrabold text-sky-800 ring-1 ring-sky-200">Auto Colour ✓</span>
-                        )}
-                        {doc.spreadAuto && (
-                          <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-extrabold text-teal-800 ring-1 ring-teal-200">Landscape ✓</span>
-                        )}
-                      </div>
+                      <DocChips doc={doc} onFix={() => { setSelectedId(doc.id); setAdjustId(doc.id); }} />
                       <button title="Remove" aria-label={`Remove ${doc.label}`}
                         className="absolute right-2 top-2 rounded-lg bg-white/90 p-1.5 text-red-600 shadow-sm ring-1 ring-slate-200 hover:bg-red-50"
-                        onClick={(e) => { e.stopPropagation(); setDocs((p) => p.filter((d) => d.id !== doc.id)); }}>
+                        onClick={(e) => { e.stopPropagation(); setDocs((prev) => applySpreadAuto(prev.filter((d) => d.id !== doc.id))); }}>
                         <Trash2 size={16} />
                       </button>
                     </>
@@ -582,9 +716,16 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
               );
             })}
           </div>
-          <p className="text-center text-xs font-semibold text-slate-500">
-            Or drop both photos together anywhere · Paste with Ctrl+V
+          <p className="text-center text-xs font-extrabold text-violet-800">
+            ID Card · Passport · Ration Card · A4 Page — all automatic
           </p>
+          <p className="text-center text-xs font-semibold text-slate-500">
+            Or drop photos / PDF together anywhere · Paste with Ctrl+V
+          </p>
+          <button onClick={() => fileRef.current?.click()}
+            className="w-full rounded-xl border-2 border-dashed border-violet-400 bg-white/80 px-4 py-3 text-base font-extrabold text-violet-800 transition hover:bg-violet-50">
+            + Add Page
+          </button>
           <input ref={fileRef} type="file" accept="image/*,.pdf" multiple className="hidden"
             onChange={(e) => { if (e.target.files) void addFiles(e.target.files); e.target.value = ""; }} />
           <input ref={slotRef} type="file" accept="image/*,.pdf" className="hidden"
@@ -607,13 +748,26 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
           )}
 
           {docs.filter((d) => (d.slot ?? 0) >= 2).length > 0 && (
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 gap-3">
               {docs.filter((d) => (d.slot ?? 0) >= 2).map((doc) => (
-                <button key={doc.id} onClick={() => setSelectedId(doc.id)}
-                  className={`relative rounded-xl border bg-white p-1.5 text-center ${selected?.id === doc.id ? "border-violet-500 ring-2 ring-violet-200" : "border-slate-200"}`}>
-                  {doc.warped && <img src={doc.warped} alt={doc.label} className="h-12 w-20 rounded object-contain bg-slate-50" />}
-                  <span className="block text-[11px] font-bold text-slate-600">{doc.label}</span>
-                </button>
+                <div key={doc.id} onClick={() => setSelectedId(doc.id)}
+                  className={`relative flex min-h-[150px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed bg-white p-3 text-center transition ${
+                    selected?.id === doc.id
+                      ? "border-violet-500 ring-2 ring-violet-200"
+                      : "border-violet-300 hover:border-violet-500"
+                  }`}>
+                  <p className="text-base font-extrabold leading-tight text-slate-800">{doc.label}</p>
+                  {doc.warped
+                    ? <img src={doc.warped} alt={doc.label}
+                        className="mt-2 max-h-[84px] w-full rounded-lg border object-contain bg-slate-50" />
+                    : <Loader2 className="mt-3 animate-spin text-violet-600" size={24} />}
+                  <DocChips doc={doc} onFix={() => { setSelectedId(doc.id); setAdjustId(doc.id); }} />
+                  <button title="Remove" aria-label={`Remove ${doc.label}`}
+                    className="absolute right-2 top-2 rounded-lg bg-white/90 p-1.5 text-red-600 shadow-sm ring-1 ring-slate-200 hover:bg-red-50"
+                    onClick={(e) => { e.stopPropagation(); setDocs((prev) => applySpreadAuto(prev.filter((d) => d.id !== doc.id))); }}>
+                    <Trash2 size={16} />
+                  </button>
+                </div>
               ))}
             </div>
           )}
@@ -763,10 +917,6 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                       <input type="range" min={0} max={20} value={gap}
                         onChange={(e) => setGap(Number(e.target.value))} className="w-full accent-violet-600" />
                     </label>
-                    <button onClick={() => fileRef.current?.click()}
-                      className="mt-2 w-full rounded-lg bg-violet-50 px-3 py-2 text-sm font-bold text-violet-800 ring-1 ring-violet-200 transition hover:bg-violet-100">
-                      + Add another page
-                    </button>
                   </div>
                 </div>
               )}
@@ -777,10 +927,24 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
         {/* Right: A4 sheet preview + output */}
         <section className="flex min-h-0 flex-col lg:overflow-y-auto">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <p className="mr-auto flex items-center gap-2 text-base font-extrabold text-slate-700">
+            <p className="mr-auto flex flex-wrap items-center gap-2 text-base font-extrabold text-slate-700">
               A4 Sheet
-              {docs.length > 0 && orientation === "landscape" && (
-                <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-extrabold text-teal-800 ring-1 ring-teal-200">Landscape ✓</span>
+              {docs.length > 0 && (
+                <span className="rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-extrabold text-violet-800 ring-1 ring-violet-200">
+                  {docs.length} {docs.length === 1 ? "Page" : "Pages"}
+                  {sheets.length > 1 ? ` · ${sheets.length} Sheets` : ""}
+                </span>
+              )}
+              {sheets.length > 1 && (
+                <span className="inline-flex items-center gap-1 text-sm font-extrabold text-slate-600">
+                  <button aria-label="Previous sheet" disabled={sheetIdx <= 0}
+                    onClick={() => goSheet(sheetIdx - 1)}
+                    className="rounded-lg bg-white px-2.5 py-1 ring-1 ring-slate-300 transition hover:bg-violet-50 disabled:opacity-40">‹</button>
+                  Sheet {Math.min(sheetIdx + 1, sheets.length)} / {sheets.length}
+                  <button aria-label="Next sheet" disabled={sheetIdx >= sheets.length - 1}
+                    onClick={() => goSheet(sheetIdx + 1)}
+                    className="rounded-lg bg-white px-2.5 py-1 ring-1 ring-slate-300 transition hover:bg-violet-50 disabled:opacity-40">›</button>
+                </span>
               )}
             </p>
             <button disabled={!docs.length || !!busy} onClick={() => void printSheets()}
@@ -801,29 +965,35 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
             <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-violet-300 bg-white/70 p-8 text-center">
               <Camera size={48} className="text-violet-400" />
               <p className="mt-3 text-lg font-extrabold text-slate-700">Add First Page photo</p>
+              <p className="mt-1 text-sm font-extrabold text-violet-800">ID Card · Passport · Ration Card · A4 Page — all automatic</p>
               <p className="mt-1 text-sm font-semibold text-slate-500">Auto Crop ✓ &nbsp;·&nbsp; Auto Colour ✓ &nbsp;·&nbsp; Print ready</p>
             </div>
           ) : (
             <div className="flex flex-wrap items-start justify-center gap-4 pb-4">
-              {sheets.map((sheet, si) => (
-                <figure key={si} className={`w-full ${orientation === "landscape" ? "max-w-[760px]" : "max-w-[520px]"}`}>
+              {sheets.map((sheet, si) => {
+                const dims = dimsOf(sheet.orientation);
+                return (
+                <figure key={si}
+                  ref={(el) => { sheetRefs.current[si] = el; }}
+                  className={`w-full scroll-mt-2 ${sheet.orientation === "landscape" ? "max-w-[760px]" : "max-w-[520px]"}`}>
                   <div className="relative w-full overflow-hidden rounded-md bg-white shadow-xl ring-1 ring-slate-300"
-                    style={{ aspectRatio: `${sheetDims.w} / ${sheetDims.h}` }}>
-                    {sheet.filter((p) => p.doc.warped).map((p) => (
+                    style={{ aspectRatio: `${dims.w} / ${dims.h}` }}>
+                    {sheet.placements.filter((p) => p.doc.warped).map((p) => (
                       <img key={p.doc.id} src={p.doc.warped} alt={p.doc.label}
                         className="absolute cursor-pointer outline outline-1 outline-violet-200 transition hover:outline-violet-500"
                         style={{
-                          left: `${(p.x / sheetDims.w) * 100}%`, top: `${(p.y / sheetDims.h) * 100}%`,
-                          width: `${(p.w / sheetDims.w) * 100}%`, height: `${(p.h / sheetDims.h) * 100}%`,
+                          left: `${(p.x / dims.w) * 100}%`, top: `${(p.y / dims.h) * 100}%`,
+                          width: `${(p.w / dims.w) * 100}%`, height: `${(p.h / dims.h) * 100}%`,
                         }}
-                        onClick={() => setSelectedId(p.doc.id)} />
+                        onClick={() => { setSelectedId(p.doc.id); setSheetIdx(si); }} />
                     ))}
                   </div>
                   <figcaption className="mt-1.5 text-center text-xs font-semibold text-slate-500">
-                    {sheets.length > 1 ? `Sheet ${si + 1} of ${sheets.length} · ` : ""}A4 {orientation === "landscape" ? "Landscape" : "Portrait"}
+                    {sheets.length > 1 ? `Sheet ${si + 1} / ${sheets.length} · ` : ""}A4 {sheet.orientation === "landscape" ? "Landscape" : "Portrait"}
                   </figcaption>
                 </figure>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
@@ -1046,21 +1216,36 @@ function fileToDataUrl(file: File): Promise<string> {
   });
 }
 
-async function pdfFirstPageToDataUrl(file: File): Promise<string> {
+/** Render ALL pages of a PDF (max `maxPages`) to images, in order.
+ *  Each page becomes its own document/sheet in the tool. */
+async function pdfPagesToDataUrls(
+  file: File, maxPages: number
+): Promise<{ srcs: string[]; total: number }> {
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = new URL(
     "pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url
   ).toString();
   const buf = await file.arrayBuffer();
   const pdf = await pdfjs.getDocument({ data: buf }).promise;
-  const page = await pdf.getPage(1);
-  const viewport = page.getViewport({ scale: 2 });
-  const canvas = document.createElement("canvas");
-  canvas.width = viewport.width; canvas.height = viewport.height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("canvas");
-  await page.render({ canvas, canvasContext: ctx, viewport }).promise;
-  return canvas.toDataURL("image/jpeg", 0.92);
+  const total = pdf.numPages;
+  const srcs: string[] = [];
+  for (let n = 1; n <= Math.min(total, maxPages); n++) {
+    const page = await pdf.getPage(n);
+    const base = page.getViewport({ scale: 1 });
+    // ~200 DPI for an A4 page, capped for very large pages.
+    const scale = Math.min(3, Math.max(1.5, 1654 / base.width));
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(viewport.width);
+    canvas.height = Math.round(viewport.height);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("canvas");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvas, canvasContext: ctx, viewport }).promise;
+    srcs.push(canvas.toDataURL("image/jpeg", 0.92));
+  }
+  return { srcs, total };
 }
 
 /** Draggable 4-corner adjustment over the original photo. */
