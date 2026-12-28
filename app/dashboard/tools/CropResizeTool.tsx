@@ -116,7 +116,7 @@ export default function CropResizeTool({
                 Crop & Resize Image <Sparkles size={16} className="text-amber-200" />
               </h3>
               <p className="text-xs font-medium text-indigo-50/90">
-                Resize image with exact dimensions & high-quality output
+                Photo / signature crop & resize — കൃത്യമായ size-ൽ
               </p>
             </div>
           </div>

@@ -93,7 +93,7 @@ export default function PSCPhotoTool({
             </h3>
 
             <p className="text-xs font-medium text-indigo-50/90">
-              Kerala PSC standard photo & signature tools
+              Kerala PSC photo & signature — പേര്/date auto-fit, AI മുഖം നടുക്ക്
             </p>
           </div>
 
@@ -187,7 +187,7 @@ export default function PSCPhotoTool({
 
                   {/* PHOTO CARD */}
                   <div
-                    className="select-none overflow-hidden rounded-2xl border-2 border-slate-200 bg-white shadow-[0_18px_50px_rgba(15,23,42,0.14)]"
+                    className="relative select-none overflow-hidden rounded-2xl border-2 border-slate-200 bg-white shadow-[0_18px_50px_rgba(15,23,42,0.14)]"
                     style={{
                       width: 225,
                       height: 300,
@@ -277,15 +277,18 @@ export default function PSCPhotoTool({
 
                     </div>
 
+                    {/* PSC face guide (not printed) */}
+                    {psc.photo && (
+                      <div className="pointer-events-none absolute left-0 top-0 z-10" style={{ width: 225, height: 247 }}>
+                        <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-indigo-400/50" />
+                        <div className="absolute left-1/2 -translate-x-1/2 rounded-[50%] border-2 border-dashed border-indigo-400/70" style={{ top: 247 * 0.4 - 247 * 0.26, width: 225 * 0.52, height: 247 * 0.52 }} />
+                      </div>
+                    )}
+
                     {/* NAME */}
                     <div
-                      className="relative flex h-[27px] items-center justify-center border-t bg-white font-bold"
-                      style={{
-                        fontSize: Math.max(
-                          14,
-                          psc.nameFontSize
-                        ),
-                      }}
+                      className="relative flex h-[27px] items-center justify-center overflow-hidden whitespace-nowrap border-t bg-white px-1.5 font-bold"
+                      style={{ fontSize: psc.fittedNameFontSize, lineHeight: 1 }}
                       onMouseDown={(event) => {
                         event.stopPropagation();
                       }}
@@ -321,13 +324,8 @@ export default function PSCPhotoTool({
                           onClick={(event) =>
                             event.stopPropagation()
                           }
-                          className="h-full w-full border-none bg-white px-2 text-center font-bold uppercase text-black outline-none"
-                          style={{
-                            fontSize: Math.max(
-                              14,
-                              psc.nameFontSize
-                            ),
-                          }}
+                          className="h-full w-full border-none bg-white px-1 text-center font-bold uppercase text-black outline-none"
+                          style={{ fontSize: psc.fittedNameFontSize }}
                           placeholder="NAME"
                         />
 
@@ -346,13 +344,8 @@ export default function PSCPhotoTool({
 
                     {/* DATE */}
                     <div
-                      className="relative flex h-[26px] items-center justify-center bg-white text-black"
-                      style={{
-                        fontSize: Math.max(
-                          12,
-                          psc.dateFontSize
-                        ),
-                      }}
+                      className="relative flex h-[26px] items-center justify-center overflow-hidden whitespace-nowrap bg-white px-1.5 text-black"
+                      style={{ fontSize: psc.fittedDateFontSize, lineHeight: 1 }}
                       onMouseDown={(event) => {
                         event.stopPropagation();
                       }}
@@ -472,9 +465,9 @@ export default function PSCPhotoTool({
                   </p>
 
                   <p className="mt-1">
-                    Mouse wheel ഉപയോഗിച്ച് zoom ചെയ്യുക.
-                    ഫോട്ടോ click ചെയ്ത് drag ചെയ്ത്
-                    ശരിയായ സ്ഥാനത്ത് വയ്ക്കുക.
+                    Photo upload ചെയ്താൽ AI മുഖം നടുക്ക് set ചെയ്യും (photo computer വിട്ട് പോകില്ല).
+                    Dashed oval-ൽ മുഖം വരുന്നതാണ് PSC രീതി. Mouse wheel zoom, drag ചെയ്ത് മാറ്റാം.
+                    നീളമുള്ള പേര് box-ന് അകത്ത് fit ആകാൻ font തനിയെ ചെറുതാകും.
                   </p>
 
                 </div>
@@ -576,7 +569,7 @@ export default function PSCPhotoTool({
                 {/* NAME FONT */}
                 <label className="block text-xs font-semibold text-slate-600">
 
-                  Name Font Size: {psc.nameFontSize}px
+                  Name Font Size (maximum — നീളമുള്ള പേര് auto ചെറുതാകും): {psc.nameFontSize}px
 
                   <input
                     type="range"
@@ -596,7 +589,7 @@ export default function PSCPhotoTool({
                 {/* DATE FONT */}
                 <label className="block text-xs font-semibold text-slate-600">
 
-                  Date Font Size: {psc.dateFontSize}px
+                  Date Font Size (maximum — auto-fit): {psc.dateFontSize}px
 
                   <input
                     type="range"
@@ -612,6 +605,11 @@ export default function PSCPhotoTool({
                   />
 
                 </label>
+
+                <button type="button" disabled={!psc.photo} onClick={() => void psc.autoCentreFace()} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-teal-600 py-3 text-sm font-black text-white shadow-lg shadow-indigo-500/20 transition-all hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40">
+                  <Sparkles size={16} /> AI Face Centre — മുഖം നടുക്ക് വയ്ക്കൂ
+                </button>
+                {psc.faceStatus && <p className="rounded-xl bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-800">{psc.faceStatus}</p>}
 
                 {/* BUTTONS */}
                 <div className="grid grid-cols-1 gap-2 pt-2 sm:grid-cols-2">
