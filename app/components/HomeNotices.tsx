@@ -9,8 +9,8 @@ import styles from "./HomeNotices.module.css";
 // Instinct; Muse updates the file after his OK). No external fetch/tracking:
 // rendering is local; notice links stay in the data for staff/reference only and are not shown publicly.
 // Expired items hide themselves; undated items sort last.
-// Default view rolls through sets of 3 cards (1 on phones) every ~4s;
-// "എല്ലാം കാണുക" expands the full grid.
+// Default view shows ONE wide notice at a time (desktop + phones),
+// auto-rolling to the next every ~4s; "എല്ലാം കാണുക" expands the full grid.
 
 const MONTHS = [
   "ജനുവരി", "ഫെബ്രുവരി", "മാർച്ച്", "ഏപ്രിൽ", "മേയ്", "ജൂൺ",
@@ -80,7 +80,67 @@ function daysLeftLabel(left: number): string {
   return `${left} ദിവസം ബാക്കി`;
 }
 
-function NoticeCard({ notice, today, index }: { notice: Notice; today: string; index: number }) {
+function DocumentsBox({ notice, onOpenChange }: { notice: Notice; onOpenChange?: (open: boolean) => void }) {
+  const [open, setOpen] = useState(false);
+  if (!notice.documents?.length) return null;
+  const toggle = () => {
+    setOpen((v) => {
+      onOpenChange?.(!v);
+      return !v;
+    });
+  };
+  return (
+    <div className={styles.documentsBox}>
+      <button type="button" className={styles.documentsToggle} aria-expanded={open} onClick={toggle}>
+        <span className={styles.documentsHeading}>
+          <span className={styles.documentsIcon} aria-hidden="true">✓</span>
+          കൊണ്ടുവരേണ്ട രേഖകൾ ({notice.documents.length})
+        </span>
+        <span className={`${styles.documentsChevron} ${open ? styles.documentsChevronOpen : ""}`} aria-hidden="true">›</span>
+      </button>
+      {open ? (
+        <>
+          <p className={styles.documentsHint}>സെന്ററിൽ വരുമ്പോൾ ഇവ കൂടി കൊണ്ടുവരിക</p>
+          <ul className={styles.documentsList}>
+            {notice.documents.map((doc) => (
+              <li key={doc} className={styles.documentsItem}>
+                <span className={styles.documentsCheck} aria-hidden="true" />
+                <span>{doc}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function NoticeCard({ notice, today, index, variant = "grid", onDocsOpenChange }: { notice: Notice; today: string; index: number; variant?: "grid" | "single"; onDocsOpenChange?: (open: boolean) => void }) {
+  if (variant === "single") {
+    const left = daysLeft(notice, today);
+    return (
+      <li className={`${styles.card} ${styles.singleCard}`}>
+        <div className={`${styles.singleLayout} ${notice.documents?.length ? styles.singleHasDocs : ""}`}>
+          <div className={styles.singleMain}>
+            {notice.tag ? <span className={`${styles.tag} ${tagClass(notice.tag)}`}>{notice.tag}</span> : null}
+            <strong className={styles.singleTitle}>{notice.title}</strong>
+            <p className={styles.description}>{notice.description}</p>
+          </div>
+          <DocumentsBox notice={notice} onOpenChange={onDocsOpenChange} />
+          <div className={styles.singleDate}>
+            <span className={styles.singleDateLabel}>അവസാന തീയതി</span>
+            <span className={`${styles.dateBadge} ${styles.singleDateBadge} ${urgencyClass(left)}`}>
+              {notice.lastDate ? formatLastDate(notice.lastDate) : "തീയതി പ്രഖ്യാപിച്ചിട്ടില്ല"}
+            </span>
+            <span className={styles.daysLeft}>
+              {left !== null && left >= 0 ? daysLeftLabel(left) : "അവസാന തീയതി വരാനിരിക്കുന്നു"}
+            </span>
+          </div>
+        </div>
+        {/* notice.link is staff/reference only — not shown publicly. */}
+      </li>
+    );
+  }
   const left = daysLeft(notice, today);
   return (
     <li
@@ -99,23 +159,7 @@ function NoticeCard({ notice, today, index }: { notice: Notice; today: string; i
       </div>
       <strong className={styles.title}>{notice.title}</strong>
       <p className={styles.description}>{notice.description}</p>
-      {notice.documents?.length ? (
-        <div className={styles.documentsBox}>
-          <p className={styles.documentsHeading}>
-            <span className={styles.documentsIcon} aria-hidden="true">✓</span>
-            കൊണ്ടുവരേണ്ട രേഖകൾ
-          </p>
-          <p className={styles.documentsHint}>സെന്ററിൽ വരുമ്പോൾ ഇവ കൂടി കൊണ്ടുവരിക</p>
-          <ul className={styles.documentsList}>
-            {notice.documents.map((doc) => (
-              <li key={doc} className={styles.documentsItem}>
-                <span className={styles.documentsCheck} aria-hidden="true" />
-                <span>{doc}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <DocumentsBox notice={notice} />
       <div className={styles.cardFooter}>
         <span className={styles.daysLeft}>
           {left !== null && left >= 0 ? daysLeftLabel(left) : "അവസാന തീയതി വരാനിരിക്കുന്നു"}
@@ -138,7 +182,7 @@ export default function HomeNotices() {
       .then((data) => {
         if (!cancelled && Array.isArray(data?.notices) && data.notices.length) {
           setSource(data.notices);
-          setSetIndex(0);
+          setIndex(0);
         }
       })
       .catch(() => {});
@@ -147,46 +191,21 @@ export default function HomeNotices() {
   const visible = useMemo(() => getVisibleNotices(today, source), [today, source]);
 
   const [expanded, setExpanded] = useState(false);
-  const [setIndex, setSetIndex] = useState(0);
+  const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [paused, setPaused] = useState(false);
+  const [docsOpen, setDocsOpen] = useState(false);
   const [inView, setInView] = useState(true);
-  const [pageSize, setPageSize] = useState(3);
   const sectionRef = useRef<HTMLElement | null>(null);
   const touchX = useRef<number | null>(null);
 
-  // 3 cards on desktop, 2 on tablet, 1 on phones.
-  useEffect(() => {
-    const phone = window.matchMedia("(max-width: 620px)");
-    const tablet = window.matchMedia("(max-width: 980px)");
-    const update = () => setPageSize(phone.matches ? 1 : tablet.matches ? 2 : 3);
-    update();
-    phone.addEventListener("change", update);
-    tablet.addEventListener("change", update);
-    return () => {
-      phone.removeEventListener("change", update);
-      tablet.removeEventListener("change", update);
-    };
-  }, []);
-
-  const sets = useMemo(() => {
-    const chunks: Notice[][] = [];
-    for (let i = 0; i < visible.length; i += pageSize) {
-      chunks.push(visible.slice(i, i + pageSize));
-    }
-    return chunks;
-  }, [visible, pageSize]);
-
-  const setCount = sets.length;
-  const current = setCount ? ((setIndex % setCount) + setCount) % setCount : 0;
+  const count = visible.length;
+  const current = count ? ((index % count) + count) % count : 0;
 
   const go = (dir: 1 | -1) => {
+    setDocsOpen(false);
     setDirection(dir);
-    setSetIndex((i) => i + dir);
-  };
-  const goTo = (i: number) => {
-    setDirection(i >= current ? 1 : -1);
-    setSetIndex(i);
+    setIndex((i) => i + dir);
   };
 
   // Pause rolling while the section is off-screen.
@@ -203,17 +222,17 @@ export default function HomeNotices() {
 
   // Auto-roll every ~4s unless expanded/paused/hidden/reduced-motion.
   useEffect(() => {
-    if (expanded || paused || !inView || setCount <= 1) return;
+    if (expanded || paused || docsOpen || !inView || count <= 1) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const id = window.setInterval(() => {
       if (document.hidden) return;
       setDirection(1);
-      setSetIndex((i) => i + 1);
+      setIndex((i) => i + 1);
     }, ROLL_MS);
     return () => window.clearInterval(id);
-  }, [expanded, paused, inView, setCount, current]);
+  }, [expanded, paused, docsOpen, inView, count, current]);
 
-  const rolling = !expanded && setCount > 1;
+  const rolling = !expanded && count > 1;
 
   return (
     <section
@@ -233,7 +252,7 @@ export default function HomeNotices() {
         const start = touchX.current;
         touchX.current = null;
         window.setTimeout(() => setPaused(false), 2500);
-        if (start === null || expanded || setCount <= 1) return;
+        if (start === null || expanded || count <= 1) return;
         const dx = (e.changedTouches[0]?.clientX ?? start) - start;
         if (Math.abs(dx) > 45) go(dx < 0 ? 1 : -1);
       }}
@@ -259,13 +278,13 @@ export default function HomeNotices() {
         ) : (
           <div className={styles.rollViewport}>
             <ul
-              key={`${current}-${pageSize}`}
-              className={`${styles.grid} ${styles.rollRow} ${direction === 1 ? styles.rollNext : styles.rollPrev}`}
+              key={current}
+              className={`${styles.singleList} ${direction === 1 ? styles.rollNext : styles.rollPrev}`}
               aria-live="off"
             >
-              {(sets[current] ?? []).map((notice, index) => (
-                <NoticeCard key={notice.title} notice={notice} today={today} index={index} />
-              ))}
+              {visible[current] ? (
+                <NoticeCard key={visible[current].title} notice={visible[current]} today={today} index={current} variant="single" onDocsOpenChange={setDocsOpen} />
+              ) : null}
             </ul>
             {rolling ? (
               <div className={styles.progressTrack} aria-hidden="true">
@@ -274,7 +293,7 @@ export default function HomeNotices() {
                   className={styles.progressBar}
                   style={{
                     animationDuration: `${ROLL_MS}ms`,
-                    animationPlayState: paused || !inView ? "paused" : "running",
+                    animationPlayState: paused || docsOpen || !inView ? "paused" : "running",
                   }}
                 />
               </div>
@@ -282,30 +301,18 @@ export default function HomeNotices() {
           </div>
         )}
 
-        {visible.length > pageSize ? (
+        {visible.length > 1 ? (
           <div className={styles.controls}>
             {rolling ? (
               <div className={styles.navGroup}>
-                <button type="button" className={styles.arrow} aria-label="മുമ്പത്തെ അറിയിപ്പുകൾ" onClick={() => go(-1)}>
+                <button type="button" className={styles.arrow} aria-label="മുമ്പത്തെ അറിയിപ്പ്" onClick={() => go(-1)}>
                   ‹
                 </button>
-                <div className={styles.dots}>
-                  {sets.map((_, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      aria-label={`${i + 1}-ാം കൂട്ടം അറിയിപ്പുകൾ`}
-                      aria-current={i === current}
-                      className={i === current ? styles.dotActive : styles.dot}
-                      onClick={() => goTo(i)}
-                    />
-                  ))}
-                </div>
-                <button type="button" className={styles.arrow} aria-label="അടുത്ത അറിയിപ്പുകൾ" onClick={() => go(1)}>
+                <button type="button" className={styles.arrow} aria-label="അടുത്ത അറിയിപ്പ്" onClick={() => go(1)}>
                   ›
                 </button>
                 <span className={styles.setCounter}>
-                  {current + 1} / {setCount}
+                  {current + 1} / {count}
                 </span>
               </div>
             ) : (
