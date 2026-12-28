@@ -13,7 +13,6 @@ import { detectFaceBox } from "../lib/faceCentre";
 import {
   computeFaceFraming,
   loadImageEl,
-  type FaceBoxLike,
 } from "../lib/photoEnhance";
 
 export default function PassportSize({ onClose, standalone = false }: { onClose?: () => void; standalone?: boolean }) {
@@ -40,7 +39,6 @@ export default function PassportSize({ onClose, standalone = false }: { onClose?
     retryBackgroundRemoval,
   } = passport;
 
-  const [faceBox, setFaceBox] = useState<FaceBoxLike | null>(null);
   const [faceStatus, setFaceStatus] = useState("");
   const [perspectiveOpen, setPerspectiveOpen] = useState(false);
 
@@ -48,14 +46,12 @@ export default function PassportSize({ onClose, standalone = false }: { onClose?
   const enhance = usePassportEnhance({
     image,
     cutout: processedImage,
-    faceBox,
     ensureCutout,
   });
 
   const close = onClose ?? (() => router.push("/dashboard"));
 
   const handleCropSave = (cropped: string) => {
-    setFaceBox(null);
     setImage(cropped);
     setCropImage(null);
     setCropOpen(false);
@@ -83,12 +79,6 @@ export default function PassportSize({ onClose, standalone = false }: { onClose?
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "high";
       ctx.drawImage(img, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h);
-      setFaceBox({
-        x: found.box.x - rect.x,
-        y: found.box.y - rect.y,
-        width: found.box.width,
-        height: found.box.height,
-      });
       setImage(canvas.toDataURL("image/png"));
       setFaceStatus("✓ Face centred with AI — headroom and shoulders kept. Drag/zoom in Crop settings to adjust.");
     } catch {
@@ -99,7 +89,6 @@ export default function PassportSize({ onClose, standalone = false }: { onClose?
   const handlePerspectiveDone = (straightened: string) => {
     setPerspectiveOpen(false);
     setOriginalImage(straightened);
-    setFaceBox(null);
     setImage(straightened);
     setFaceStatus("Photo straightened. Now use AI Face Centre or Crop Again to frame it.");
   };
@@ -110,7 +99,7 @@ export default function PassportSize({ onClose, standalone = false }: { onClose?
         {!standalone && <header className="premium-enter mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-gradient-to-r from-indigo-600 via-teal-600 to-amber-500 px-4 py-3 text-white shadow-[0_14px_32px_rgba(79,70,229,0.18)] sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
             <span className="premium-tilt flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20"><Camera size={20}/></span>
-            <div className="min-w-0"><h1 className="truncate text-lg font-black sm:text-xl">Passport Photo Creator</h1><p className="text-xs text-indigo-50/90">Face centre, background, dress colour and print sheets</p></div>
+            <div className="min-w-0"><h1 className="truncate text-lg font-black sm:text-xl">Passport Photo Creator</h1><p className="text-xs text-indigo-50/90">Face centre, background colour and print sheets</p></div>
           </div>
           <button type="button" onClick={close} aria-label="Close Passport Photo Creator" className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 transition hover:-translate-y-0.5 hover:bg-white/20"><X size={19}/></button>
         </header>}

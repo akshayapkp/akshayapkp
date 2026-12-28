@@ -1,9 +1,8 @@
 "use client";
 
-import { Eraser, ScanFace, Shirt, SlidersHorizontal, Sparkles, Wand2 } from "lucide-react";
+import { Eraser, ScanFace, SlidersHorizontal, Sparkles, Wand2 } from "lucide-react";
 import {
   BG_COLOURS,
-  DRESS_COLOURS,
   type BgMode,
   usePassportEnhance,
 } from "../hooks/usePassportEnhance";
@@ -163,62 +162,15 @@ export default function PassportEnhancePanel({
           </>
         )}
         <p className="text-[11px] leading-4 text-slate-500">
-          Pick a colour and the background is replaced automatically. First use
+          White shirt on a white background can disappear — use Light grey
+          or Light blue for those customers. Pick a colour and the
+          background is replaced automatically. First use
           downloads the AI model once, then it is cached. Sheet paper always
           stays white — colour applies inside the photo frame only.
         </p>
       </Section>
 
-      <Section icon={<Shirt size={15} />} title="3 · Change Dress Colour">
-        <label className="flex cursor-pointer items-center justify-between gap-3 text-sm font-black text-slate-800">
-          Recolour the dress
-          <button
-            type="button" role="switch" aria-checked={e.dressEnabled} aria-label="Recolour the dress"
-            disabled={!hasPhoto}
-            onClick={() => e.setDressEnabled(!e.dressEnabled)}
-            className={`relative h-7 w-12 shrink-0 rounded-full shadow-inner transition-colors disabled:opacity-40 ${e.dressEnabled ? "bg-gradient-to-r from-violet-600 to-fuchsia-600" : "bg-slate-300"}`}
-          >
-            <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${e.dressEnabled ? "left-6" : "left-1"}`} />
-          </button>
-        </label>
-        {e.dressEnabled && (
-          <>
-            <div className="grid grid-cols-2 gap-2">
-              {DRESS_COLOURS.map((c) => (
-                <ColourButton key={c.value} label={c.label} value={c.value}
-                  selected={e.dressColour === c.value}
-                  onClick={() => e.setDressColour(c.value)} />
-              ))}
-            </div>
-            <label className="flex items-center justify-between gap-3 text-xs font-semibold text-slate-700">
-              Any other colour
-              <input
-                aria-label="Custom dress colour" type="color" value={e.dressColour}
-                onChange={(ev) => e.setDressColour(ev.target.value)}
-                className="h-9 w-14 cursor-pointer rounded border border-slate-300 bg-white p-1"
-              />
-            </label>
-            <Slider label="Recolour strength" value={e.dressStrength} min={0} max={100} onChange={e.setDressStrength} />
-            <Slider label="Shadow detail" value={e.shadowDetail} min={0} max={100} onChange={e.setShadowDetail} />
-            <button
-              type="button" onClick={() => e.setDressEnabled(false)}
-              className="w-full rounded-lg border px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
-            >
-              Original dress (undo)
-            </button>
-          </>
-        )}
-        {e.dressStatus && (
-          <p className="rounded-xl bg-violet-50 px-3 py-2 text-xs font-bold text-violet-900">{e.dressStatus}</p>
-        )}
-        <p className="text-[11px] leading-4 text-slate-500">
-          Only the dress changes — skin, hair and background stay as they are.
-          Dark, plain dresses work best. No AI credit used; the photo never
-          leaves this computer.
-        </p>
-      </Section>
-
-      <Section icon={<SlidersHorizontal size={15} />} title="4 · Colour & Light">
+      <Section icon={<SlidersHorizontal size={15} />} title="3 · Colour & Light">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold text-slate-700">Automatic correction</span>
           <button type="button" disabled={!hasPhoto} onClick={() => void e.autoAdjust()}
@@ -240,7 +192,7 @@ export default function PassportEnhancePanel({
         </button>
       </Section>
 
-      <Section icon={<Wand2 size={15} />} title="5 · Improve Quality">
+      <Section icon={<Wand2 size={15} />} title="4 · Improve Quality">
         <label className="flex cursor-pointer items-center justify-between gap-3 text-sm font-black text-slate-800">
           Upscale & sharpen
           <button
@@ -261,7 +213,7 @@ export default function PassportEnhancePanel({
         <p className="flex items-start gap-1.5 text-[11px] leading-4 text-slate-500">
           <Sparkles size={13} className="mt-0.5 shrink-0 text-violet-500" />
           Best for small WhatsApp photos. Do this first, then change the
-          background or dress colour.
+          background colour.
         </p>
       </Section>
     </div>
