@@ -87,19 +87,71 @@ sections:[
 place:nclPlace};
 
 
+/* One and Same, rebuilt 2026-12-28 to the exact format Irfan uploaded
+   (one_and_same_malayalam.pdf): the scanned dotted-line form itself is the
+   page background (images/one-same-page1.png, cleaned of speckles, bundled
+   locally so Download PDF keeps it) and typed values are overlaid on the
+   dotted segments, the same way PCC/NCL work. This replaces the earlier
+   HTML re-typeset, whose layout did not match the official format.
+   Coordinates measured in points on the 595.3 x 841.9 (A4) page directly
+   off the scan: each dotted segment's x-range and dot-line y. The printed
+   body text is larger than PCC's, so values are 15pt (17.5pt on the big
+   declarant-name line) to sit level with it. The declarant name fills all
+   three slots (heading, പേര്:, attestation) from the one
+   field; signature slots stay blank for hand-signing. */
 var osFields=[
 F("os_applicant","സത്യപ്രസ്താവന സമർപ്പിക്കുന്ന വ്യക്തിയുടെ പേര്"),F("os_district","ജില്ല"),F("os_taluk","താലൂക്ക്"),F("os_village","വില്ലേജ്"),F("os_panchayat","പഞ്ചായത്ത്"),
-F("os_doc1_no","ആദ്യ രേഖയുടെ നമ്പർ"),F("os_doc1_type","ആദ്യ രേഖയുടെ പേര് / തരം"),F("os_doc1_name","ആദ്യ രേഖയിലെ പേര്"),F("os_doc1_address","ആദ്യ രേഖയിലെ അഡ്രസ്","textarea",{rows:2}),
-F("os_doc2_no","രണ്ടാമത്തെ രേഖയുടെ നമ്പർ"),F("os_doc2_type","രണ്ടാമത്തെ രേഖയുടെ പേര് / തരം"),F("os_doc2_name","രണ്ടാമത്തെ രേഖയിലെ പേര്"),F("os_doc2_address","രണ്ടാമത്തെ രേഖയിലെ അഡ്രസ്","textarea",{rows:2}),
-F("os_place","സ്ഥലം"),F("os_date","തീയതി","date",{ml:false,today:true}),F("os_sign","പേര്"),F("os_witness","സാക്ഷ്യപ്പെടുത്തിയ തീയതി","date",{ml:false}),F("os_officer_place","ഗസറ്റഡ് ഓഫീസർ സ്ഥലം"),F("os_officer_date","ഗസറ്റഡ് ഓഫീസർ തീയതി","date",{ml:false}),F("os_officer_name","ഗസറ്റഡ് ഉദ്യോഗസ്ഥന്റെ പേര്")
+F("os_doc1_no","ആദ്യ രേഖയുടെ നമ്പർ","text",{ml:false}),F("os_doc1_type","ആദ്യ രേഖയുടെ പേര് / തരം"),F("os_doc1_name","ആദ്യ രേഖയിലെ പേര് / അഡ്രസ്","textarea",{rows:2}),
+F("os_doc2_no","രണ്ടാമത്തെ രേഖയുടെ നമ്പർ","text",{ml:false}),F("os_doc2_type","രണ്ടാമത്തെ രേഖയുടെ പേര് / തരം"),F("os_doc2_name","രണ്ടാമത്തെ രേഖയിലെ പേര് / അഡ്രസ്","textarea",{rows:2}),
+F("os_place","സ്ഥലം"),F("os_date","തീയതി","date",{ml:false,today:true}),
+F("os_witness","ഒപ്പ് വെച്ച തീയതി (സാക്ഷ്യപ്പെടുത്തൽ)","date",{ml:false,today:true}),
+F("os_officer_place","ഗസറ്റഡ് ഉദ്യോഗസ്ഥൻ സ്ഥലം","text",{link:"os_place"}),
+F("os_officer_date","ഗസറ്റഡ് ഉദ്യോഗസ്ഥൻ തീയതി","date",{ml:false,today:true}),
+F("os_officer_name","ഗസറ്റഡ് ഉദ്യോഗസ്ഥന്റെ പേര്")
 ];
-var os={id:"one_same",title:"One and Same Certificate",sub:"G.O.(P) No.1/2021/PIE&MD · 07/10/2021",pages:[A],
-sections:[{title:"Applicant details",fields:osFields.slice(0,5)},{title:"First document",fields:osFields.slice(5,9)},{title:"Second document",fields:osFields.slice(9,13)},{title:"Attestation",fields:osFields.slice(13)}],
-render:function(_,v){
-var DT=function(k){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v&&v[k]?String(v[k]).trim():"");return m?(m[3]+"-"+m[2]+"-"+m[1]):V(v,k);};
-var VAL=function(k){return '<span class="val">'+V(v,k)+'</span>';};
-return '<div class="official"><p style="text-align:center;font-weight:700">G.O.(P) No.1/2021/PIE&amp;MD തീയതി 07/10/2021 പ്രകാരം</p><p style="text-align:center">'+B(v,"os_applicant",220)+' എന്ന ഞാൻ സമർപ്പിക്കുന്ന സത്യപ്രസ്താവന</p><p>'+B(v,"os_district",70)+' ജില്ലയിൽ '+B(v,"os_taluk",70)+' താലൂക്കിൽ '+B(v,"os_village",70)+' വില്ലേജിൽ '+B(v,"os_panchayat",90)+' പഞ്ചായത്ത് താമസിക്കുന്ന എന്റെ</p><p>'+B(v,"os_doc1_no",85)+' നമ്പർ '+B(v,"os_doc1_type",110)+' രേഖയിൽ<br>പേര് / അഡ്രസ്<br>'+B(v,"os_doc1_name",430)+'<br>'+B(v,"os_doc1_address",430)+'</p><p>എന്നും എന്റെ</p><p>'+B(v,"os_doc2_no",85)+' നമ്പർ '+B(v,"os_doc2_type",110)+' രേഖയിൽ<br>പേര് / അഡ്രസ്<br>'+B(v,"os_doc2_name",430)+'<br>'+B(v,"os_doc2_address",430)+'</p><p>എന്നുമാണ് രേഖപ്പെടുത്തിയിട്ടുള്ളത്. ഈ രണ്ടു പേരിൽ / അഡ്രസ്സിൽ അറിയപ്പെടുന്ന ആളും ഞാൻ തന്നെ ആണെന്ന് സാക്ഷ്യപ്പെടുത്തുന്നു.</p><div class="two"><div><p>സ്ഥലം : '+VAL("os_place")+'</p><p>തീയതി : <span class="val">'+DT("os_date")+'</span></p></div><div><p>ഒപ്പ് :</p><p>പേര് : '+VAL("os_sign")+'</p></div></div><p style="margin-top:32px">'+B(v,"os_sign",230)+' എന്ന വ്യക്തി <span class="val">'+DT("os_witness")+'</span> തീയതിയിൽ എന്റെ മുൻപിൽ വെച്ച് ഒപ്പ് വെച്ചിരിക്കുന്നു.</p><div class="two" style="margin-top:25px"><div><p>സ്ഥലം : '+VAL("os_officer_place")+'</p><p>തീയതി : <span class="val">'+DT("os_officer_date")+'</span></p></div><div><p>ഗസറ്റഡ് ഉദ്യോഗസ്ഥന്റെ ഒപ്പ് :</p><p>പേര് : '+VAL("os_officer_name")+'</p></div></div></div>';}
-};
+var osPlace=[];
+/* OPL(f, x0, x1, dotY, size, align): value centred on the dotted segment
+   x0..x1 (or left-aligned after a printed label) with its baseline just
+   above the dots so they do not cut the letters, as in the PCC fix. */
+function OPL(f,x0,x1,dotY,size,align){size=size||15;
+if(!align||align==="center"){x0+=3;x1-=3;} /* keep a full-width value off the printed words at both ends */
+osPlace.push({p:0,f:f,x:x0,y:dotY-size*1.18,w:x1-x0,h:size*1.3,size:size,align:align||"center"});}
+/* name/address lines may wrap to a second line under the dots (the gap to
+   the next printed line takes it); fitAll shrinks anything longer. */
+function OPM(f,x0,x1,dotY,size){size=size||15;osPlace.push({p:0,f:f,x:x0,y:dotY-size*1.18,w:x1-x0,h:size*2.6,size:size,align:"center",multi:true});}
+OPL("os_applicant",39,184,73.5,17.5);
+OPL("os_district",37,124,146.8);
+OPL("os_taluk",186,291,147.8);
+OPL("os_village",367,486,149);
+OPL("os_panchayat",37,163,179.8);
+OPL("os_doc1_no",37,186,213.1);
+OPL("os_doc1_type",224,491,214.7);
+OPM("os_doc1_name",124,555,247.8);
+OPL("os_doc2_no",37,185,311.6);
+OPL("os_doc2_type",224,491,312.7);
+OPM("os_doc2_name",129,555,345.1);
+/* സ്ഥലം: / തീയതി: left, ഒപ്പ്: blank, പേര്: = declarant name */
+OPL("os_place",92,360,496.3,15,"left");
+OPL("os_date",92,360,525.5,15,"left");
+OPL("os_applicant",418,578,526.6,15,"left");
+/* attestation: [declarant] എന്ന വ്യക്തി [date] തീയതിയിൽ */
+OPL("os_applicant",36,233,611.5);
+OPL("os_witness",326,475,611.3);
+/* സ്ഥലം: / തീയതി: left, officer ഒപ്പ്: blank, പേര്: = officer name only */
+OPL("os_officer_place",92,360,732.8,15,"left");
+OPL("os_officer_date",92,360,762,15,"left");
+OPL("os_officer_name",455,578,762,15,"left");
+
+var os={id:"one_same",title:"One and Same Certificate",sub:"വൺ ആന്റ് സെയിം സത്യപ്രസ്താവന · G.O.(P) No.1/2021/PIE&MD · 07/10/2021",
+pages:[{img:"/affidavit-writer/images/one-same-page1.png",w:595.3,h:841.9}],
+sections:[
+{title:"സത്യപ്രസ്താവകൻ",fields:osFields.slice(0,5)},
+{title:"ആദ്യ രേഖ",fields:osFields.slice(5,8)},
+{title:"രണ്ടാമത്തെ രേഖ",fields:osFields.slice(8,11)},
+{title:"സ്ഥലം, തീയതി",fields:osFields.slice(11,13)},
+{title:"ഗസറ്റഡ് ഉദ്യോഗസ്ഥൻ (സാക്ഷ്യപ്പെടുത്തൽ)",fields:osFields.slice(13)}
+],
+place:osPlace};
 
 var pccFields=[
 F("pcc_station","പോലീസ് സ്റ്റേഷന്റെ പേര്"),F("pcc_district","ജില്ല"),F("pcc_taluk","താലൂക്ക്"),F("pcc_village","വില്ലേജ്"),F("pcc_kara","കര"),F("pcc_house","വീട്ടുപേര്"),

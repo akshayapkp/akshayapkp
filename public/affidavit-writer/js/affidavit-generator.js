@@ -579,7 +579,12 @@
 					box.style.fontSize = size + 'px';
 				}
 			} else {
-				while (span.offsetWidth > box.clientWidth - 1 && size > base * 0.5 && guard++ < 40) {
+				/* rect width, not offsetWidth: shaped Malayalam can measure a
+				   few px wider than offsetWidth reports, letting a value spill
+				   over the printed word after its dotted segment. The floor is
+				   low enough that a long name in a narrow slot (One and Same
+				   പേര്:) shrinks to fit instead of being clipped. */
+				while (span.getBoundingClientRect().width > box.clientWidth - 3 && size > base * 0.38 && guard++ < 60) {
 					size *= 0.96;
 					box.style.fontSize = size + 'px';
 				}
