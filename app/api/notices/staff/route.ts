@@ -20,7 +20,7 @@ export async function GET() {
     session = null;
   }
   if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
 
   const headers = { "Cache-Control": "private, no-store" };
@@ -30,7 +30,7 @@ export async function GET() {
       const validated = validateNotices({ notices: record.notices });
       if ("notices" in validated) {
         return NextResponse.json(
-          { notices: validated.notices, source: "auto", updated_at: record.updated_at },
+          { ok: true, notices: validated.notices, source: "auto", updated_at: record.updated_at },
           { headers },
         );
       }
@@ -39,7 +39,7 @@ export async function GET() {
     // Table missing / Supabase unreachable: fall through to static list.
   }
   return NextResponse.json(
-    { notices: staticNotices, source: "fallback", updated_at: null },
+    { ok: true, notices: staticNotices, source: "fallback", updated_at: null },
     { headers },
   );
 }
