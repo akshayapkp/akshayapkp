@@ -1,0 +1,6088 @@
+{
+  "backupVersion": 1,
+  "exportedFrom": "Akshaya PKP GitHub repository",
+  "sourceBranch": "main",
+  "sourceFiles": {
+    "serviceDocumentCatalog": {
+      "path": "app/dashboard/tools/serviceDocumentCatalog.ts",
+      "sha": "82dc0e6699a0894edc92a2ae0c34ac3c74d5256e"
+    },
+    "serviceManagement": {
+      "path": "app/dashboard/service-management/page.tsx",
+      "sha": "4e3f97a2a6ab591aaf818e850210deee68be1e85"
+    }
+  },
+  "customServices": [
+    {
+      "id": "akpk-doc-1",
+      "name": "AADHAAR ADDRESS CORRECTION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "ADDRESS PROOF"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-2",
+      "name": "AADHAAR BANK SEEDING",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR",
+        "BANK",
+        "MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-3",
+      "name": "AADHAAR DATE OF BIRTH CORRECTION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "DATE OF BIRTH PROOF",
+        "BIRTH CERTIFICATE",
+        "SSLC CERTIFICATE",
+        "PASSPORT"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-4",
+      "name": "AADHAAR DOCUMENT UPDATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR",
+        "NAME PROOF",
+        "ADDRESS PROOF"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-5",
+      "name": "AADHAAR MOBILE NUMBER UPDATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "MOBILE",
+        "AADHAR CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-6",
+      "name": "AADHAAR NAME CORRECTION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "NAME PROOF",
+        "GAZETTE NOTIFICATION"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-7",
+      "name": "AADHAAR NEW ENROLLMENT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "ID PROOF",
+        "ADDRESS PROOF",
+        "DOB PROOF"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-8",
+      "name": "AADHAAR PAN LINKING",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PAN CARD",
+        "AADHAR CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-9",
+      "name": "AADHAAR PVC CARD",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "AADHAAR LINKED MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-10",
+      "name": "AADHAAR REPRINT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR NUMBER",
+        "AADHAAR LINKED MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-11",
+      "name": "AADHAR BIOMETRIC UPDATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-12",
+      "name": "ABC / APAR ID",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR",
+        "AADHAAR LINKED MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-13",
+      "name": "ABHA HEALTH ID CARD REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAR CARD",
+        "AADHAAR LINKED PHONE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-14",
+      "name": "ABHAYA KIRANAM SCHEME",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "INCOME CERTIFICATE RATION CARD",
+        "OTHER DOCUMENTS"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-15",
+      "name": "ACCIDENT GD REPORT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "DRIVING LICENSE",
+        "ACCIDENT PHOTOS"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-16",
+      "name": "ADDITION OF CLASS IN DRIVING LICENSE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "DRIVING LICENSE",
+        "PHOTO",
+        "MEDICAL CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-17",
+      "name": "AGRI MACHINERY APPLICATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PAN CARD",
+        "BANK PASSBOOK",
+        "CAST CERTIFICATE",
+        "PHOTO"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-18",
+      "name": "AGRISTACK FARMER REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR",
+        "LAND TAX RECEIPT",
+        "RATION CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-19",
+      "name": "AICTE PRAGATHI SCHOLARSHIP",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "SSLC CERTIFICATE",
+        "PLUS TWO CERTIFICATE",
+        "BONAFIDE CERTIFICATE",
+        "INCOME CERTIFICATE",
+        "BANK PASSBOOK",
+        "ADMISSION LETTER"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-20",
+      "name": "AICTE SARASWATHI SCHOLARSHIP",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "EDUCATION DOCUMENTS",
+        "INCOME CERTIFICATE",
+        "AADHAAR CARD",
+        "BANK PASSBOOK",
+        "PHOTO"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-21",
+      "name": "AIIMS",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHOTO",
+        "SSLC CERTIFICATE",
+        "SIGNATURE",
+        "NON CREAMY LAYER CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-22",
+      "name": "AIR FORCE REGSTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PHOTO",
+        "AADHAR CARD",
+        "SSLC BOOK"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-23",
+      "name": "ALIGARH MUSLIM UNIVERSITY COURSE REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "COURSE CERTIFICATE",
+        "THUMP",
+        "AADHAAR CARD",
+        "MAIL ID",
+        "MOBILE",
+        "PHOTO",
+        "SIGNATURE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-24",
+      "name": "APJ ABDUL KALAM SCHOLARSHIP",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "EDUCATION CERTIFICATES",
+        "ALLOTMENT MEMO",
+        "BANK PASSBOOK",
+        "AADHAAR CARD",
+        "INCOME CERTIFICATE",
+        "RATION CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-25",
+      "name": "ARMY REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SCHOOL CERTIFICATES",
+        "AADHAAR CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-26",
+      "name": "ARTISAN TOOL KIT GRAND",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "INCOME CERTIFICATE",
+        "BANK PASSBOOK",
+        "CASTE CERTIFICATE",
+        "EXPERIENCE CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-27",
+      "name": "AUTO RICKSHAW METER SEAL",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "VEHICLE RC",
+        "METER DETAILS"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-28",
+      "name": "AYYANKALI SCHOLARSHIP",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHOTO",
+        "MARK LIST",
+        "INCOME CERTIFICATE",
+        "CASTE CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-29",
+      "name": "BADGE RENEWAL",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "DRIVING LICENSE",
+        "PHOTO",
+        "MEDICAL CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-30",
+      "name": "BANK EXAM REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "SCHOOL CERTIFICATE",
+        "PHOTO",
+        "SIGNATURE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-31",
+      "name": "BANK STATEMENT GENERATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PAN CARD",
+        "BANK DETAILS"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-32",
+      "name": "BCDC SCHOLARSHIP",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "MARK LIST",
+        "BANK PASSBOOK",
+        "CAST CERTIFICATE",
+        "INCOME CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-33",
+      "name": "BEEDI WELFARE REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "BEEDI WORKER ID",
+        "AADHAAR CARD",
+        "BANK PASSBOOK"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-34",
+      "name": "BEEDI WORKER SCHOLARSHIP",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PREVIOUS CLASS MARK LIST",
+        "BEEDI WORKER ID",
+        "AADHAAR CARD",
+        "PHOTO"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-35",
+      "name": "BHAVANA SAMUNNATHI",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "INCOME CERTIFICATE",
+        "AADHAAR CARD",
+        "BUILDING TAX RECEIPT",
+        "APPLICATION FORM"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-36",
+      "name": "BHOOMI THARAM MATTAM FORM 5",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SALES DEED",
+        "LAND TAX RECEIPT",
+        "MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-37",
+      "name": "BHOOMI THARAM MATTAM FORM 6",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "LAND TAX RECEIPT",
+        "SALES DEED",
+        "POSSESSION CERTIFICATE",
+        "SKETCH",
+        "DATA BANK CERTIFICATE",
+        "LAND PHOTOS"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-38",
+      "name": "BIODATA",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PERSONAL DETAILS",
+        "EDUCATION DETAILS",
+        "EXPERIENCE DETAILS",
+        "PHOTO"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-39",
+      "name": "BIRTH CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "DATE OF BIRTH",
+        "MOTHER NAME",
+        "LOCAL BODY NAME"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-40",
+      "name": "BIRTH CERTIFICATE NAME CORRECTION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "BIRTH CERTIFICATE",
+        "AADHAAR",
+        "SCHOOL CERTIFICATE",
+        "OTHER DOCUMENTS"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-41",
+      "name": "BIRTH CERTIFICATE NAME INCLUSION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "BIRTH CERTIFICATE",
+        "AADHAAR",
+        "SCHOOL CERTIFICATE",
+        "OTHER DOCUMENTS"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-42",
+      "name": "BIRTH CERTIFICATE OTHER CORRECTIONS",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "BIRTH CERTIFICATE",
+        "AADHAAR CARD",
+        "SCHOOL CERTIFICATES"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-43",
+      "name": "BIRTH REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "BIRTH DETAILS",
+        "INFORMERS AADHAAR",
+        "BIRTH PROOF"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-44",
+      "name": "BIRTH REGISTRATION BORN OUT SIDE INDIA",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PASSPORT",
+        "OUT SIDE BIRTH CERTIFICATE",
+        "PARENTS PASSPORT",
+        "PARENTS AADHAAR"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-45",
+      "name": "BOOKING CF TEST DATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RC BOOK"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-46",
+      "name": "BPL CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR",
+        "RATION CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-47",
+      "name": "BSNL BILL PAYMANT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "BSNL BILL"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-48",
+      "name": "BUILDING AADHAAR LINK",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR",
+        "LOCAL BODY DETAILS",
+        "BUILDING NUMBER",
+        "AADHAAR LINKED MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-49",
+      "name": "BUILDING CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "BUILDING NUMBER"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-50",
+      "name": "BUILDING LABOUR CESS",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PERMIT",
+        "AADHAAR CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-51",
+      "name": "BUILDING OWNERSHIP CHANGE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SALES DEED",
+        "TAX RECEIPT",
+        "AADHAAR CARD",
+        "LEGAL HEIR CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-52",
+      "name": "BUILDING TAX PAYMENT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "LOCAL BODY NAME",
+        "BUILDING NUMBER"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-53",
+      "name": "CALICUT UNIVERSITY UG CAP",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC",
+        "PLUS TWO",
+        "AADHAAR",
+        "PHOTO"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-54",
+      "name": "CAMERA FINE PAYMENT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "VEHICLE REG NUMBER"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-55",
+      "name": "CANCER PENSION APPLICATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "MEDICAL CERTIFICATE",
+        "AADHAAR CARD",
+        "BANK PASSBOOK",
+        "RATION CARD",
+        "INCOME CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-56",
+      "name": "CASTE  CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC BOOK",
+        "RATION CARD",
+        "AADHAR CARD",
+        "PARENTS SCHOOL CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-57",
+      "name": "CENTRAL SECTOR SCHOLARSHIP",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHOTO",
+        "PLUS TWO MARK LIST"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-58",
+      "name": "CEPTAM APPLICATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC BOOK",
+        "AADHAR CARD",
+        "PHOTO"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-59",
+      "name": "CERTIFIED COPY APPLICATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "DOCUMENT NUMBER",
+        "MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-60",
+      "name": "CH MUHAMMED KOYA SCHOLARSHIP",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SCHOOL CERTIFICATES",
+        "AADHAAR CARD",
+        "BANK PASSBOOK",
+        "ALLOTMENT MEMO",
+        "INCOME CERTIFICATE",
+        "NATIVITY AND COMMUNITY CERTIFICATE",
+        "RATION CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-61",
+      "name": "CHECK POST TAX",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RC",
+        "MOBILE NUMBER"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-62",
+      "name": "CHITTILLAPPILLI FOUNDATION MEDICAL RELIEF FUND",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "MEDICAL CERTIFICATE",
+        "AADHAAR CARD",
+        "RATION CARD",
+        "BANK PASSBOOK",
+        "PHOTO"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-63",
+      "name": "CHRISTIAN MANAGEMENT NUSRING",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHOTO",
+        "SCHOOL CERTIFICATES",
+        "MOBILE",
+        "EMAIL",
+        "SIGNATURE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-64",
+      "name": "CIBIL REPORT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PAN CARD",
+        "MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-65",
+      "name": "CLAT LLB ENTRENCE REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "SSLC CERTIFICATE",
+        "PLUS TWO CERTIFICATE",
+        "PHOTO",
+        "EMAIL ID",
+        "MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-66",
+      "name": "CLUB REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "BY-LAW",
+        "AADHAAR",
+        "PHOTO",
+        "MINUTES OF MEETING"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-67",
+      "name": "CMAT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-68",
+      "name": "CMDRF APPLICATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "MEDICAL CERTIFICATE",
+        "RATION CARD",
+        "AADHAAR CARD",
+        "BANK PASSBOOK",
+        "INCOME CERTIFICATE",
+        "MOBILE",
+        "MEDICAL BILLS"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-69",
+      "name": "COFFEE BOARD SUBSIDY",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "POSSESSION CERTIFICATE",
+        "AADHAAR CARD",
+        "BANK PASSBOOK",
+        "PHOTO",
+        "LAND SKETCH",
+        "PLAN AND ESTIMATE",
+        "QUOTATION"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-70",
+      "name": "COMEDK ENTRANCE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "SCHOOL CERTIFICATE",
+        "PHOTO",
+        "SIGNATURE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-71",
+      "name": "CREDIT CARD APPLICATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PAN CARD",
+        "AADHAAR LINKED PHONE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-72",
+      "name": "CSIR NET",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHOTO",
+        "SIGNATURE",
+        "EDUCATION CERTIFICATES"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-73",
+      "name": "CTET",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SCHOOL CERTIFICATES",
+        "AADHAAR CARD",
+        "PHOTO",
+        "SIGNATURE",
+        "SIGN",
+        "MOBILE",
+        "EMAIL"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-74",
+      "name": "CUET PG",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SCHOOL CERTIFICATES",
+        "DEGREE CERTIFICATE",
+        "AADHAAR CARD",
+        "PHOTO",
+        "SIGNATURE",
+        "MOBILE",
+        "EMAIL"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-75",
+      "name": "CUET UG",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHOTO",
+        "SIGNATURE",
+        "SSLC CERTIFICATE",
+        "PLUS TWO CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-76",
+      "name": "CULTURAL WELFARE PAYMENT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "CULTURAL WELFARE ID"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-77",
+      "name": "CUSAT ENTRANCE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "SCHOOL CERTIFICATE",
+        "PHOTO",
+        "SIGNATURE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-78",
+      "name": "DEATH CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "NAME",
+        "DATE OF DEATH",
+        "LSG DETAILS"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-79",
+      "name": "DEATH REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR",
+        "INFORMER AADHAAR"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-80",
+      "name": "DEPENDENCY CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RATION CARD",
+        "AADHAAR CARD",
+        "LAND TAX",
+        "AFFIDAVIT"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-81",
+      "name": "DESTITUTE CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RATION CARD",
+        "AADHAR CARD",
+        "AFFIDAVIT"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-82",
+      "name": "DIGILOCKER",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "AADHAAR LINKED MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-83",
+      "name": "DIGITAL SIGNATURE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PAN CARD",
+        "AADHAAR CARD",
+        "MOBILE",
+        "EMAIL"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-84",
+      "name": "DISABILITY ID CARD",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PHOTO",
+        "AADHAAR CARD",
+        "MEDICAL CERTIFICATE",
+        "RATION CARD",
+        "SIGNATURE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-85",
+      "name": "DOG LICENSE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "VACCINATION CARD",
+        "PHOTO OF DOG",
+        "AADHAAR OF OWNER"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-86",
+      "name": "DOMICILE CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "BIRTH CEFT",
+        "RATION CARD",
+        "AADHAR CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-87",
+      "name": "DRDO REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PHOTO",
+        "AADHAAR CARD",
+        "SSLC BOOK",
+        "MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-88",
+      "name": "DRIVING LICENCE DUPLICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PHOTO",
+        "DL NUMBER OR COPY",
+        "DATE OF BIRTH"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-89",
+      "name": "DRIVING LICENCE EXTRACT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "DRIVING LICENSE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-90",
+      "name": "DRIVING LICENCE NEW",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC BOOK",
+        "PHOTO",
+        "MEDICAL CERTIFICATE",
+        "SIGNATURE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-91",
+      "name": "DRIVING LICENCE RENEWAL",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "DRIVING LICENCE",
+        "PHOTO",
+        "MEDICAL CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-92",
+      "name": "DRUG LICENCE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SHOP LICENSE",
+        "AADHAAR CARD",
+        "PHOTO",
+        "OTHER QUALIFICATION CERTIFICATES"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-93",
+      "name": "DUPLICATE RC",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RC COPPY"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-94",
+      "name": "E AADHAAR",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR NUMBER",
+        "ENTROLMENT SLIP",
+        "AADHAAR LINKED MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-95",
+      "name": "E CHALLAN",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "VEHICLE NUMBER",
+        "MOBILE PHONE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-96",
+      "name": "E HEALTH CARD",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "AADHAAR LINKED PHONE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-97",
+      "name": "E TREASURY PAYMENT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "DEPARTMENT DETAILS",
+        "REMITTANCE HEAD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-98",
+      "name": "ECNR REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PASSPORT",
+        "AADHAR",
+        "MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-99",
+      "name": "EGRANTZ",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PHOTO",
+        "AADHAAR CARD",
+        "SSLC CERTIFICATE",
+        "CAST CERTIFICATE",
+        "INCOME CERTIFICATE",
+        "BANK PASSBOOK",
+        "ALLOTMENT MEMO"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-100",
+      "name": "EMPLOYMENT REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SCHOOL CERTIFICATE",
+        "AADHAAR CARD",
+        "MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-101",
+      "name": "EMPLOYMENT REGISTRATION RENEWAL",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "MOBILE",
+        "EMAIL",
+        "REGISTRATION DETAILS"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-102",
+      "name": "EMPLOYMENT REGISTRATION SPECIAL RENEWAL",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "MOBILE",
+        "EMAIL",
+        "REGISTRATION DETAILS"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-103",
+      "name": "EMUDHRA DIGITAL SIGNATURE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-104",
+      "name": "ENCUMBRANCE CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SALES DEED",
+        "LAND TAX"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-105",
+      "name": "ENTE BHOOMI PORTAL",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-106",
+      "name": "EPF E NOMINATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "UAN NUMBER PASSWORD",
+        "AADHAAR CARD",
+        "PAN CARD",
+        "BANK PASSBOOK",
+        "PHOTO"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-107",
+      "name": "EPF WITHDRAWAL",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "UAN NUMBER PASSWORD",
+        "BANK PASSBOOK"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-108",
+      "name": "EQUIVALENCY EXAM / THULYATHA",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PHOTO",
+        "AADHAAR CARD",
+        "SCHOOL CERTIFICATES"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-109",
+      "name": "ESHRAM REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "BANK PASSBOOK"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-110",
+      "name": "EUROPASS CV",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "EDUCATION DETAILS",
+        "EXPERIENCE DETAILS",
+        "PHOTO",
+        "OTHER DETAILS TO BE ADDED"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-111",
+      "name": "FACTORY LICENCE REGISTATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PHOTO",
+        "AADHAAR CARD",
+        "SIGNATURE",
+        "MOBILE",
+        "MAIL ID",
+        "LAND TAX",
+        "SHOP LICENCE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-112",
+      "name": "FAMILY MEMBERSHIP",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RATION CARD",
+        "AADHAR CARD",
+        "AFFIDAVIT",
+        "DEATH CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-113",
+      "name": "FISHERIES E GRANTZ",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHOTO",
+        "BANK PASSBOOK",
+        "INCOME CERTIFICATE",
+        "FISHERIES PASSBOOK",
+        "MARK LIST"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-114",
+      "name": "FISHERIES WELFARE REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR",
+        "RATION CARD",
+        "PHOTO",
+        "SCHOOL CERTIFICATE",
+        "FAMILY MEMBER ID",
+        "BANK PASSBOOK",
+        "AFFIDAVIT"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-115",
+      "name": "FOOD SAFETY LICENCE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAR CARD",
+        "MEDICAL CERTIFICATE",
+        "HEALTH CARD",
+        "SHOP LICENCE",
+        "WATER TEST REPORT"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-116",
+      "name": "FOOD SAFETY LICENSE RENEWAL",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "FOOD SAFETY LICENSE",
+        "LOGIN DETAILS"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-117",
+      "name": "FOOD SAFETY REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHOTO",
+        "SHOP LICENSE",
+        "PAN CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-118",
+      "name": "FOREST DEPARTMENT SERVICES",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-119",
+      "name": "GEOLOGY VEHICLE PERMIT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "VEHICLE RC",
+        "GOODS CARRIAGE PERMIT"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-120",
+      "name": "GNM AND ANM",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC CERTIFICATE",
+        "PLUS TWO CERTIFICATE",
+        "AADHAAR CARD",
+        "PHOTO",
+        "MOBILE",
+        "EMAIL"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-121",
+      "name": "GPAT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-122",
+      "name": "GST REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PAN CARD",
+        "REGISTRATION CERTIFICATE",
+        "DIGITAL SIGNATURE",
+        "BANK DETAILS",
+        "BUSINESS ADDRESS PROOF",
+        "PHOTO OF AUTHORIZED SIGNATORY"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-123",
+      "name": "GURUVAYOOR VIRTUAL QUEUE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHOTO",
+        "MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-124",
+      "name": "HAJJ APPLICATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PASSPORT",
+        "AADHAAR CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-125",
+      "name": "HDFC FASTAG LOGIN",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR",
+        "RC",
+        "MOBILE NUMBER",
+        "PAN CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-126",
+      "name": "HIGH COURT RECRUITMENT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-127",
+      "name": "HIGHER EDUCATION SCHOLARSHIP",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHOTO",
+        "SSLC BOOK",
+        "CAST CERTIFICATE",
+        "INCOME CERTIFICATE",
+        "SIGNATURE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-128",
+      "name": "HSCAP",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "MARK LIST",
+        "CERTIFICATES"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-129",
+      "name": "HYPOTHECATION CANCELLATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RC BOOK",
+        "NOC FROM FINANCIER"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-130",
+      "name": "ICAR ENTRANCE REGSTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "SCHOOL CERTIFICATE",
+        "PHOTO",
+        "SIGNATURE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-131",
+      "name": "IDENTIFICATION CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC BOOK",
+        "AADHAR CARD",
+        "IDENTIFICATION MARK"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-132",
+      "name": "IGNOU REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PHOTO",
+        "AADHAR CARD",
+        "SSLC CERTIFICATE",
+        "PLUS TWO CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-133",
+      "name": "IISC ENTRANCE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHOTO",
+        "SSLC CERTIFICATE",
+        "PLUS TWO CERTIFICATE",
+        "MOBILE",
+        "EMAIL"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-134",
+      "name": "IISER ENTRANCE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "SCHOOL CERTIFICATES",
+        "PHOTO",
+        "SIGNATURE",
+        "MOBILE",
+        "EMAIL"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-135",
+      "name": "IIT ENTRANCE REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "BIRTH CERTIFICATE",
+        "SSLC CERTIFICATE",
+        "PLUS TWO CERTIFICATE",
+        "PHOTO"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-136",
+      "name": "INCOME CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RATION CARD",
+        "AADHAR CARD",
+        "LAND TAX",
+        "SALARY CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-137",
+      "name": "INDIA POST GDS",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC CERTIFICATE",
+        "PHOTO",
+        "SIGNATURE",
+        "AADHAAR CARD",
+        "CAST CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-138",
+      "name": "INDIAN NAVY RECRUITMENT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PHOTO",
+        "AADHAAR CARD",
+        "SSLC CERTIFICATE",
+        "SIGNATURE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-139",
+      "name": "INI CET",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-140",
+      "name": "IOCL RECRUITMENT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-141",
+      "name": "ITBP RECRUITMENT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "EDUCATION CERTIFICATES",
+        "AADHAAR CARD",
+        "PHOTO",
+        "MOBILE",
+        "EMAIL",
+        "SIGNATURE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-142",
+      "name": "ITI ADMISSION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC CERTIFICATE",
+        "AADHAAR CARD",
+        "PHOTO",
+        "MOBILE",
+        "EMAIL"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-143",
+      "name": "ITI APPRENTICESHIP REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR NO",
+        "COURSE CERTIFICATE",
+        "SSLC BOOK"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-144",
+      "name": "JEE ADVANCED",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-145",
+      "name": "JEE MAIN",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC BOOK",
+        "AADHAAR CARD",
+        "PHOTO",
+        "SIGNATURE",
+        "MAIL ID"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-146",
+      "name": "JEEVAN PRAMAAN LIFE CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PPO NUMBER",
+        "BANK PASSBOOK",
+        "MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-147",
+      "name": "JIPMAT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SCHOOL CERTIFICATES",
+        "AADHAAR CARD",
+        "PHOTO",
+        "SIGNATURE",
+        "MOBILE",
+        "EMAIL"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-148",
+      "name": "JIPMER",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC BOOK",
+        "AADHAAR CARD",
+        "PHOTO",
+        "CAST CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-149",
+      "name": "JIPMER ADMISSION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-150",
+      "name": "K MAT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR NO.",
+        "SIGNATURE",
+        "PHOTO",
+        "SSLC BOOK",
+        "COURSE CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-151",
+      "name": "K SMART",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-152",
+      "name": "K TET",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PHOTO",
+        "SSLC CERTIFICATE",
+        "PLUS TWO CERTIFICATE",
+        "AADHAAR CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-153",
+      "name": "KANNUR UNIVERSITY BED APPLICATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC",
+        "PLUS TWO",
+        "PHOTO",
+        "AADHAAR",
+        "INCOME CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-154",
+      "name": "KATHIR ID REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR",
+        "PHOTO",
+        "BANK PASSBOOK",
+        "RATION CARD",
+        "LAND TAX RECEIPT"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-155",
+      "name": "KEAM",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "CAST CERTIFICATE",
+        "NATIVITY CERTIFICATE",
+        "NON CREAMY LAYER CERTIFICATE",
+        "INCOME CERTIFICATE",
+        "PHOTO",
+        "SIGNATURE",
+        "SSLC CERTIFICATE",
+        "AADHAR CARD",
+        "BIRTH CERTIFICATE",
+        "NEET APPLICATION NO"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-156",
+      "name": "KENDRIYA VIDHYALAYA FEE PAYMENT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "STUDENT ID",
+        "DATE OF BIRTH",
+        "MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-157",
+      "name": "KENDRIYA VIDYALAYA ADMISSION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "MAIL ID",
+        "BIRTH CERTIFICATE",
+        "RELATION SHIP CERTIFICATE",
+        "NON CREAMY LAYER CERTIFICATE",
+        "RESIDENCE CERTIFICATE",
+        "PHOTO"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-158",
+      "name": "KERALA NURSING COUNCIL REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "NURSING CERTIFICATES",
+        "PHOTO",
+        "AADHAAR CARD",
+        "SSLC CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-159",
+      "name": "KERALA POLICE SERVICES",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-160",
+      "name": "KERALA SHOPS AND COMMERCIAL WELFARE BOഎ.ആർ.ഡി",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-161",
+      "name": "KERALA UNIVERSITY BED APPLICATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC",
+        "PLUS TWO",
+        "PHOTO",
+        "AADHAAR",
+        "INCOME CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-162",
+      "name": "KERALA UNIVERSITY UG CAP",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC",
+        "PLUS TWO",
+        "AADHAAR",
+        "PHOTO"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-163",
+      "name": "KNRK PAYMENT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "KNRK PASSBOOK"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-164",
+      "name": "KSEB BILL PAYMENT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "KSEB BILL"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-165",
+      "name": "KSEB NEW CONNECTION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "OWNERSHIP CERTIFICATE",
+        "POSSESSION CERTIFICATE",
+        "COMPLETION CERTIFICATE",
+        "ELCB DETAILS",
+        "MOBILE",
+        "EMAIL"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-166",
+      "name": "KSEB OWNERSHIP CHANGE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PHOTO",
+        "AADHAAR",
+        "OWNERSHIP CERTIFICATE",
+        "LAND TAX RECEIPT"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-167",
+      "name": "KSEB SERVICES",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-168",
+      "name": "KSHEERASREE REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHOTO",
+        "BANK PASSBOOK"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-169",
+      "name": "KSWIFT REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PAN",
+        "AADHAR",
+        "PHOTO",
+        "SIGNATURE",
+        "MAIL ID"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-170",
+      "name": "KTET",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "EDUCATION CERTIFICATES",
+        "PHOTO",
+        "MOBILE",
+        "EMAIL"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-171",
+      "name": "KWA BPL CONCESSION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RATION CARD",
+        "KWA CONSUMER NUMBER"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-172",
+      "name": "LABOUR REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAR CARD",
+        "SHOP LICENSE",
+        "EMPLOYEE DETAILS"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-173",
+      "name": "LABOUR REGISTRATION RENEWAL",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "EMPLOYEES DETAILS",
+        "LABOUR LICENCE NUMBER"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-174",
+      "name": "LAKSHADWEEP PERMIT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHONE",
+        "EMAIL"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-175",
+      "name": "LAND TAX PAYMENT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "OLD TAX RECEIPT"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-176",
+      "name": "LBS BSC NURSING",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHOTO",
+        "SIGNATURE",
+        "EDUCATION CERTIFICATES"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-177",
+      "name": "LEGAL METROLOGY REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "SHOP LICENSE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-178",
+      "name": "LEGALHEIRSHIP CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "DEATH CERTIFICATE",
+        "AADHAAR CARD",
+        "RATION CARD",
+        "WITNESS AADHAAR",
+        "STATMENT FROM VILLAGE OFFICE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-179",
+      "name": "LIC PAYMENT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "POLICY NUMBER",
+        "DATE OF BIRTH",
+        "EMAIL",
+        "MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-180",
+      "name": "LICENSE PARTICULARS",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "DRIVING LICENSE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-181",
+      "name": "LIST CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "NAME TO SEARCH"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-182",
+      "name": "LOCATION CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SALES DEED",
+        "LAND TAX",
+        "LOCATION SKETCH"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-183",
+      "name": "MALABAR GOLD CHARITABLE TRUST",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAR CARD",
+        "AFFIDAVIT",
+        "PHOTO"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-184",
+      "name": "MANDAHASAM SCHEME",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RATION CARD",
+        "AADHAR CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-185",
+      "name": "MARRIAGE REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC CERTIFICATE",
+        "PHOTO",
+        "MARRIAGE PROOF",
+        "AADHAAR CARD",
+        "AADHAAR OF WITNESS",
+        "AADHAAR LINKED MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-186",
+      "name": "MIC PERMISSION FOR VEHICLE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR",
+        "PHOTO",
+        "VEHICLE INSURANCE",
+        "RC",
+        "ROUTE DETAILS"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-187",
+      "name": "MIC PERMISSION STATIONERY",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR",
+        "PHOTO",
+        "CONSENT LETTER"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-188",
+      "name": "MILMA RECRUITMENT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-189",
+      "name": "MINORITY CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC BOOK",
+        "RATION CARD",
+        "AADHAR CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-190",
+      "name": "MOTHER THERESA SCHOLARSHIP",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHOTO",
+        "SSLC",
+        "INCOME CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-191",
+      "name": "MOTOR TRANSPORT WORKER WELFARE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-192",
+      "name": "MOTOR WORKERS WELFARE REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR",
+        "PHOTO",
+        "BANK",
+        "RATION CARD",
+        "RC",
+        "DRIVING LICENSE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-193",
+      "name": "MOULANA SCHOLARSHIP",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC BOOK",
+        "INCOME CERTIFICATE",
+        "AADHAAR CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-194",
+      "name": "NAD",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR",
+        "AADHAAR LINKED MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-195",
+      "name": "NATA ENTRANCE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "EDUCATION CERTIFICATES",
+        "AADHAAR CARD",
+        "PHOTO",
+        "SIGN",
+        "MOBILE",
+        "EMAIL"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-196",
+      "name": "NATIONAL SCHOLARSHIP",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "BANK PASSBOOK",
+        "PHOTO",
+        "EDUCATION CERTIFICATES",
+        "INCOME CERTIFICATE",
+        "CASTE CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-197",
+      "name": "NATIVITY CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "BIRTH CERTIFICATE",
+        "SSLC BOOK",
+        "RATION CARD",
+        "AADHAR CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-198",
+      "name": "NAVODAYA ADMISSION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PHOTO",
+        "SCHOOL ATTESTATION FORM",
+        "SIGN",
+        "PARENT SIGN"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-199",
+      "name": "NCET EXAM REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SCHOOL CERTIFICATES",
+        "AADHAAR CARD",
+        "PHOTO",
+        "SIGNATURE",
+        "MOBILE",
+        "EMAIL"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-200",
+      "name": "NEET EXAM",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "SSLC BOOK",
+        "PHOTO",
+        "SIGNATURE",
+        "CAST CERTIFICATE",
+        "NATIVITY CERTIFICATE",
+        "NON CREAMY LAYER CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-201",
+      "name": "NEST",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PHOTO",
+        "AADHAAR CARD",
+        "SSLC CERTIFICATE",
+        "SIGNATURE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-202",
+      "name": "NEW FASTAG",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "MOBILE",
+        "AADHAAR CARD",
+        "RC BOOK",
+        "PAN CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-203",
+      "name": "NEW PAN CARD",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR",
+        "DOB PROOF",
+        "PHOTOS",
+        "MOBILE",
+        "EMAIL"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-204",
+      "name": "NEW RATION CARD",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "INCOME CERTIFICATE",
+        "OWNERSHIP CERTIFICATE",
+        "CERTIFICATE",
+        "SAMMATHA PATHRAM",
+        "TRANSFER CERTIFICATE",
+        "KSEB CONSUMER NUMBER",
+        "LPG CONSUMER NUMBER",
+        "ARD NUMBER",
+        "PHOTO"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-205",
+      "name": "NEW TAX ASSESSMENT FOR BUILDING",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR",
+        "OCCUPANCY",
+        "COMPLETION CERTIFICATE",
+        "PERMIT",
+        "PLAN"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-206",
+      "name": "NEW VOTER ID",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "SCHOOL CERTIFICATE",
+        "PHOTO",
+        "VOTER ID OF FAMILY MEMBER",
+        "ADHAAR LINKED MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-207",
+      "name": "NEW WATER CONNECTION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR",
+        "RATION CARD",
+        "OWNERSHIP CERTIFICATE",
+        "LAND TAX RECEIPT"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-208",
+      "name": "NFDP REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR",
+        "PHONE",
+        "FISHERIES PASSBOOK"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-209",
+      "name": "NIRAMAYA HELTH INSURANCE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "UDID CARD",
+        "BANK PASSBOOK",
+        "PHOTO",
+        "MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-210",
+      "name": "NMMS EXAM REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "INCOME CERTIFICATE",
+        "AADHAAR CARD",
+        "PHOTO",
+        "MARK LIST"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-211",
+      "name": "NO LAND CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "APPLICATION FORM",
+        "AADHAAR CARD",
+        "RATION CARD",
+        "LAND TAX"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-212",
+      "name": "NON AVAILABILITY CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-213",
+      "name": "NON CREAMYLAYER",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC BOOK",
+        "RATION CARD",
+        "AADHAR CARD",
+        "LAND TAX",
+        "CAST CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-214",
+      "name": "NON REMARRIAGE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RATION CARD",
+        "AADHAR CARD",
+        "AFFIDAVIT",
+        "DEATH CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-215",
+      "name": "NON REMARRIAGE CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "LETTER FROM WARD MEMBER",
+        "DEATH CERTIFICATE",
+        "DIVORCE ORDER"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-216",
+      "name": "NORKA ID REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PASSPORT",
+        "VISA",
+        "PHOTO",
+        "SIGNATURE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-217",
+      "name": "NSDL PAN LOGIN",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-218",
+      "name": "ONE AND THE SAME CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC BOOK",
+        "RATION CARD",
+        "AADHAR CARD",
+        "MISMACH PROOFS"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-219",
+      "name": "ONE TIME TAX REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "COMPLETION PLAN",
+        "OCCUPANCY",
+        "TAX RECEIPT"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-220",
+      "name": "OWNERSHIP CERTIFICAE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "BUILDING NUMBER"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-221",
+      "name": "PACKING UNIT LICENSE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PAN CARD",
+        "BUILDING TAX RECEIPT",
+        "FOOD SAFETY LICENSE",
+        "TRADE CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-222",
+      "name": "PADAVUKAL SCHOLARSHIP",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "SCHOOL CERTIFICATES",
+        "INCOME CERTIFICATE",
+        "WIDOW CERTIFICATE OF MOTHER"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-223",
+      "name": "PADDY LAND ROYALTY APPLICATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "LAND TAX RECEIPT",
+        "BANK PASSBOOK"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-224",
+      "name": "PAN CARD CORRECTION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PAN CARD",
+        "SUPPORTING DOCUMENTS",
+        "PHOTOS",
+        "MOBILE",
+        "EMAIL"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-225",
+      "name": "PASSPORT MAJOR",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC CERTIFICATE",
+        "E AADHAAR"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-226",
+      "name": "PASSPORT MINOR",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "BIRTH CERTIFICATE",
+        "PARENTS PASSPORT"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-227",
+      "name": "PASSPORT RENEWAL",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PASSPORT",
+        "AADHAAR CARD",
+        "MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-228",
+      "name": "PCC FOR ABROAD",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PASSPORT",
+        "AADHAAR CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-229",
+      "name": "PCC FROM KERALA POLICE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHOTO",
+        "REQUEST LETTER"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-230",
+      "name": "PENSION MUSTERING",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-231",
+      "name": "PM FASAL BHIMA YOJANA",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-232",
+      "name": "PM KISAN EKYC",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-233",
+      "name": "PM KISAN LAND VERIFICATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "LAND TAX",
+        "MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-234",
+      "name": "PM KISAN REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "BANK PASSBOOK",
+        "PHOTO",
+        "LAND TAX RECEIPT",
+        "MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-235",
+      "name": "PM LAKSHMI",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHOTO",
+        "SSLC CERTIFICATE",
+        "SIGNATURE",
+        "BANK PASSBOOK",
+        "PAN CARD",
+        "COURSE CERTIFICATE",
+        "FEES STRUCTURE",
+        "ADMISSION PROOF"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-236",
+      "name": "PM SVANIDHI",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "VENDOR ID CARD",
+        "BANK PASSBOOK",
+        "LETTER"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-237",
+      "name": "PM VISHWAKARAMA",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD OF APPLICANT",
+        "AADHAAR CARD OF FAMILY MEMBERS",
+        "PAN CARD",
+        "BANK PASSBOOK"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-238",
+      "name": "POLYTECHNIC ADMISSION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC BOOK",
+        "AADHAAR CARD",
+        "INCOME CERTIFICATE",
+        "MOBILE",
+        "EMAIL"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-239",
+      "name": "POSSESSION AND NON ATTACHMENT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SALES DEED",
+        "LAND TAX",
+        "ENCUMBRANCE CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-240",
+      "name": "POSSESSION CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SALES DEED",
+        "LAND TAX"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-241",
+      "name": "PRAVASI WELFARE REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PASSPORT",
+        "VISA",
+        "PHOTO",
+        "EMAIL",
+        "PHONE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-242",
+      "name": "PRIVATE NURSING ADMISSION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "EDUCATION CERTIFICATES",
+        "PHOTO"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-243",
+      "name": "PSC DEPARTMENT TEST",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHOTO",
+        "OTHER DETAILS"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-244",
+      "name": "PSC REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC BOOK",
+        "AADHAR CARD",
+        "PHOTO",
+        "MOBILE",
+        "MAIL ID",
+        "SIGNATURE",
+        "QUALIFICATION CERTIFICATES"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-245",
+      "name": "PWD REST HOUSE BOOKING",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHONE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-246",
+      "name": "RAILWAY DIVYANGJAN CARD REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "SCHOOL CERTIFICATE",
+        "MEDICAL CERTIFICATE",
+        "PHOTO"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-247",
+      "name": "RAILWAY RECRUITMENT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-248",
+      "name": "RATION CARD AADHAR LINK",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RATION CARD",
+        "AADHAAR CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-249",
+      "name": "RATION CARD ADDRESS CORRECTION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RATION CARD",
+        "OWNERSHIP CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-250",
+      "name": "RATION CARD ADITION OF MEMBER",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "SAMMATHA PATHRAM",
+        "TRANSFER CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-251",
+      "name": "RATION CARD BPL CONVERTION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RATION CARD",
+        "INCOME CERTIFICATE",
+        "AADHAAR CARD",
+        "BPL CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-252",
+      "name": "RATION CARD MOBILE NUMBER CORRECTION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RATION CARD",
+        "MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-253",
+      "name": "RATION CARD NAME CORRECTION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RATION CARD",
+        "AADHAAR CARD",
+        "SCHOOL CERTIFICATES",
+        "MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-254",
+      "name": "RATION CARD OWNERSHIP CHANGE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PHOTO",
+        "SAMMATHA PATHRAM/DEATH CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-255",
+      "name": "RATION CARD SERVICES",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-256",
+      "name": "RATION CARD TRANSFER OF MEMBER",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SAMMATHA PATHRAM",
+        "RATION CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-257",
+      "name": "RC ADDRESS CHANGE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAR CARD",
+        "RC BOOK",
+        "AADHAAR LINKED MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-258",
+      "name": "RC MOBILE UPDATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RC",
+        "MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-259",
+      "name": "RC OWNERSHIP TRANSFER",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARDS",
+        "RC BOOK"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-260",
+      "name": "RC PARTICULARS",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RC BOOK"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-261",
+      "name": "RELATIONSHIP CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RATION CARD",
+        "AADHAR CARD",
+        "PROOF OF RELATION"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-262",
+      "name": "RESIDENCE CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RATION CARD",
+        "AADHAR CARD",
+        "RENT AGREEMENT/AFFIDAVIT"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-263",
+      "name": "RRB EXAMINATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHOTO",
+        "SSLC CERTIFICATE",
+        "OTHER QUALIFICATION CERTIFICATES"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-264",
+      "name": "SABARIMALA VIRTUAL QUEUE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PHOTO",
+        "AADHAR CARD",
+        "MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-265",
+      "name": "SAMUNNATHI SCHOLARSHIP",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHOTO",
+        "INCOME CERTIFICATE",
+        "SSLC CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-266",
+      "name": "SBI ASHA SCHOLARSHIP",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "MARK LIST",
+        "AADHAAR CARD",
+        "FEES RECEIPT",
+        "BANK PASSBOOK",
+        "CASTE CERTIFICATE",
+        "INCOME CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-267",
+      "name": "SBI FASTAG AGENT LOGIN",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-268",
+      "name": "SBI FASTAG LOGIN",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-269",
+      "name": "SEARCH RECEIPT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SALES DEED",
+        "LAND TAX"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-270",
+      "name": "SET EXAM REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PHOTO",
+        "AADHAAR CARD",
+        "SCHOOL CERTIFICATES"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-271",
+      "name": "SHOP LICENSE RENEWAL",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "PROFESSION TAX",
+        "BUILDING TAX",
+        "HARITHAKARMA SENA CARD",
+        "OTHER DOCUMENTS"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-272",
+      "name": "SIGNX DIGITAL SIGNATURE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-273",
+      "name": "SOCIAL SECURITY PENSION APPLICATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "INCOME CERTIFICATE",
+        "PHOTO",
+        "BANK PASSBOOK",
+        "RATION CARD",
+        "AGE PROOF",
+        "BUILDING TAX RECEIPT",
+        "LAND TAX RECEIPT"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-274",
+      "name": "SREE NARAYANA GURU OPEN UNIVERSITY",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "QUALIFICATIONS CERTIFICATES",
+        "AADHAAR",
+        "PHOTO"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-275",
+      "name": "SSC REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHOTO",
+        "SSLC CERTIFICATE",
+        "PLUS TWO CERTIFICATE",
+        "SIGNATURE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-276",
+      "name": "SUNEETHI PORTAL",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-277",
+      "name": "T GRANTZ",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "MEDICAL CERTIFICATE",
+        "BANK PASSBOOK",
+        "RATION CARD",
+        "INCOME CERTIFICATE",
+        "CASTE CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-278",
+      "name": "TAILORING WELFARE PAYMENT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "TAILORING WELFARE PASSBOOK"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-279",
+      "name": "TAILORING WELFARE REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC BOOK",
+        "PHOTO",
+        "SIGNATURE",
+        "BANK PASSBOOK",
+        "ASSOCIATION CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-280",
+      "name": "TRAIN TICKET",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-281",
+      "name": "UDYAM REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PAN CARD",
+        "BANK PASSBOOK"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-282",
+      "name": "UGC NET EXAM",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "PHOTO",
+        "SIGNATURE",
+        "EDUCATION CERTIFICATES"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-283",
+      "name": "UPSC REGISTRATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SSLC CERTIFICATE",
+        "PLUS TWO CERTIFICATE",
+        "AADHAR CARD",
+        "PHOTO",
+        "MOBILE",
+        "MAIL ID"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-284",
+      "name": "UTI PAN LOGIN",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-285",
+      "name": "VALUATION CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "SALES DEED",
+        "LAND TAX",
+        "ENCUMBRANCE CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-286",
+      "name": "VEHICLE INSURANCE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RC",
+        "PREVIOUS INSURANCE",
+        "KYC DOCUMENTS"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-287",
+      "name": "VEHICLE PERMIT RENEWAL",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RC BOOK",
+        "INSURANCE",
+        "PERMIT DETAILS"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-288",
+      "name": "VHSCAP",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR",
+        "MARKLIST"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-289",
+      "name": "VIDHYADHAN SCHOLARSHIP",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "INCOME CERTIFICATE",
+        "PHOTO MARK LIST"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-290",
+      "name": "VILA INSURANCE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "LAND TAX RECEIPT",
+        "BANK PASSBOOK",
+        "PHONE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-291",
+      "name": "VOTER ID CORRECTION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "VOTER ID",
+        "SUPPORTING DOCUMENTS",
+        "AADHAAR LINKED PHONE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-292",
+      "name": "VOTER ID SERVICES",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-293",
+      "name": "WATER AUTHORITY SERVICES",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-294",
+      "name": "WATER BILL PAYMENT",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "WATER BILL"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-295",
+      "name": "WATER QUALITY TEST",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "APPLICANT DETAILS",
+        "SHOP/HOUSE DETAILS",
+        "MOBILE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-296",
+      "name": "WIDOW WIDOWER CERTIFICATE",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "RATION CARD",
+        "AADHAR CARD",
+        "DEATH CERTIFICATE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-297",
+      "name": "WILD LIFE ATTACK COMPENSATION",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR CARD",
+        "MEDICAL CERTIFICATE",
+        "RATION CARD",
+        "BANK PASSBOOK"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-doc-298",
+      "name": "യു.ഡി.ഐ.ഡി CARD",
+      "category": "Document Checklist",
+      "description": "Documents required (Akshaya PKP Service Document Generator)",
+      "url": "",
+      "emoji": "📄",
+      "docs": [
+        "AADHAAR",
+        "MEDICAL CERTIFICATE (OPTIONAL)",
+        "PHOTO",
+        "SIGNATURE"
+      ],
+      "source": "Service Document Generator"
+    },
+    {
+      "id": "akpk-service-1",
+      "name": "Aadhaar 125",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹125 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 125,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-2",
+      "name": "Aadhaar 50",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-3",
+      "name": "Aadhaar 75",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹75 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 75,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-4",
+      "name": "Aadhaar online Demographic Update",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹83 | Service Charge: ₹57 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://myaadhaar.uidai.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 83,
+      "srvCharge": 57,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-5",
+      "name": "Aadhaar Online Document Update",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹75 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://myaadhaar.uidai.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 75,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-6",
+      "name": "Aadhaar Printout",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹20 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 20,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-7",
+      "name": "Aadhaar PVC",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹75 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://myaadhaar.uidai.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 75,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-8",
+      "name": "Agnipath/Agniveer",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹100 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 100,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-9",
+      "name": "Agristack Farmer Registration",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹60 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 60,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-10",
+      "name": "AIIMS-Agriculture",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹100 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 100,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-11",
+      "name": "All Bank Balance & Mini Statement",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹30 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 30,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-12",
+      "name": "AYUSHMAN CARD",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-13",
+      "name": "Bank Account Opening",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹100 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 100,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-14",
+      "name": "Birth Certificate",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-15",
+      "name": "Caste Certificate",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹30 | Service Charge: ₹40 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://e-district.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 30,
+      "srvCharge": 40,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-16",
+      "name": "Driving Licence Application",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹200 | Service Charge: ₹100 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://parivahan.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 200,
+      "srvCharge": 100,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-17",
+      "name": "Electricity Bill Payment",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹20 | Commission: 2% | Follow-up: 0 days",
+      "url": "https://kseb.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 20,
+      "commission": 2,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-18",
+      "name": "Income Certificate",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹30 | Service Charge: ₹40 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://e-district.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 30,
+      "srvCharge": 40,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-19",
+      "name": "PAN Card Application",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹107 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://www.protean.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 107,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-20",
+      "name": "Ration Card Services",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹0 | Service Charge: ₹60 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://civilsupplieskerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 0,
+      "srvCharge": 60,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-21",
+      "name": "Aadhaar Address Update",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹50 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://myaadhaar.uidai.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 50,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-22",
+      "name": "Passport Application",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹1500 | Service Charge: ₹200 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://www.passportindia.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 1500,
+      "srvCharge": 200,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-23",
+      "name": "Voter ID Registration",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://voters.eci.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-24",
+      "name": "SSLC Book Copy",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹100 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 100,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-25",
+      "name": "Pancard Correction",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹107 | Service Charge: ₹60 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://www.protean.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 107,
+      "srvCharge": 60,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-26",
+      "name": "Employment Exchange Registration",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹40 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 40,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-27",
+      "name": "Police Clearance Certificate",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹250 | Service Charge: ₹100 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 250,
+      "srvCharge": 100,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-28",
+      "name": "Property Tax Payment",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹30 | Commission: 2% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 30,
+      "commission": 2,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-29",
+      "name": "Water Bill Payment",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹20 | Commission: 2% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 20,
+      "commission": 2,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-30",
+      "name": "Life Certificate (Jeevan Pramaan)",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹40 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 40,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-31",
+      "name": "Senior Citizen ID Card",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-32",
+      "name": "LLDC / Ownership Certificate",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹30 | Service Charge: ₹40 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://e-district.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 30,
+      "srvCharge": 40,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-33",
+      "name": "Non-Creamy Layer Certificate",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹30 | Service Charge: ₹40 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://e-district.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 30,
+      "srvCharge": 40,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-34",
+      "name": "Community Certificate",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹30 | Service Charge: ₹40 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://e-district.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 30,
+      "srvCharge": 40,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-35",
+      "name": "Nativity Certificate",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹30 | Service Charge: ₹40 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://e-district.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 30,
+      "srvCharge": 40,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-36",
+      "name": "Family Membership Certificate",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹30 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://e-district.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 30,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-37",
+      "name": "Solvency Certificate",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹50 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://e-district.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 50,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-38",
+      "name": "POSDC / Possession Certificate",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹30 | Service Charge: ₹40 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://e-district.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 30,
+      "srvCharge": 40,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-39",
+      "name": "Relationship Certificate",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹30 | Service Charge: ₹40 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://e-district.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 30,
+      "srvCharge": 40,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-40",
+      "name": "Inter-caste Marriage Certificate",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹30 | Service Charge: ₹40 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://e-district.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 30,
+      "srvCharge": 40,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-41",
+      "name": "Destitute Certificate",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹30 | Service Charge: ₹40 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://e-district.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 30,
+      "srvCharge": 40,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-42",
+      "name": "Aadhar Bio-metric Lock/Unlock",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹30 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://myaadhaar.uidai.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 30,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-43",
+      "name": "Passport Seva Renewal",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹1500 | Service Charge: ₹200 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://www.passportindia.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 1500,
+      "srvCharge": 200,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-44",
+      "name": "Voter ID Correction",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://voters.eci.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-45",
+      "name": "Voter ID Address Shift",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://voters.eci.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-46",
+      "name": "Ration Card New Member Addition",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹0 | Service Charge: ₹60 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://civilsupplieskerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 0,
+      "srvCharge": 60,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-47",
+      "name": "Ration Card Address Change",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹0 | Service Charge: ₹60 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://civilsupplieskerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 0,
+      "srvCharge": 60,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-48",
+      "name": "Ration Card Surrender Certificate",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹0 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://civilsupplieskerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 0,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-49",
+      "name": "Udyam Registration (MSME)",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹100 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://udyamregistration.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 100,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-50",
+      "name": "FSSAI Food License Registration",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹100 | Service Charge: ₹150 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://foscos.fssai.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 100,
+      "srvCharge": 150,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-51",
+      "name": "E-Shram Card Registration",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹40 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://eshram.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 40,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-52",
+      "name": "PM Kisan Samman Nidhi Registration",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://pmkisan.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-53",
+      "name": "K-FON Broadband Application",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-54",
+      "name": "Driving Licence Renewal",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹200 | Service Charge: ₹100 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://parivahan.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 200,
+      "srvCharge": 100,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-55",
+      "name": "Learners Licence Application",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹150 | Service Charge: ₹100 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://parivahan.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 150,
+      "srvCharge": 100,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-56",
+      "name": "International Driving Permit (IDP)",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹1000 | Service Charge: ₹200 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://parivahan.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 1000,
+      "srvCharge": 200,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-57",
+      "name": "Vehicle Ownership Transfer",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹300 | Service Charge: ₹150 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://parivahan.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 300,
+      "srvCharge": 150,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-58",
+      "name": "Vehicle Fitness Certificate",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹600 | Service Charge: ₹150 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://parivahan.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 600,
+      "srvCharge": 150,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-59",
+      "name": "Property Mutation (Pokkuvaravu)",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹50 | Service Charge: ₹100 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://elam.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 50,
+      "srvCharge": 100,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-60",
+      "name": "Land Tax Payment Online",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹30 | Commission: 2% | Follow-up: 0 days",
+      "url": "https://www.revenue.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 30,
+      "commission": 2,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-61",
+      "name": "Encumbrance Certificate (EC)",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹50 | Service Charge: ₹60 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://pearl.registration.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 50,
+      "srvCharge": 60,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-62",
+      "name": "Certified Copy of Deed",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹100 | Service Charge: ₹80 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://pearl.registration.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 100,
+      "srvCharge": 80,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-63",
+      "name": "Marriage Registration (Common)",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹100 | Service Charge: ₹150 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://marriage.lsgkerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 100,
+      "srvCharge": 150,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-64",
+      "name": "Marriage Registration (Hindu)",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹100 | Service Charge: ₹150 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://reg.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 100,
+      "srvCharge": 150,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-65",
+      "name": "Death Certificate",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-66",
+      "name": "Electricity New Connection",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹500 | Service Charge: ₹200 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://kseb.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 500,
+      "srvCharge": 200,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-67",
+      "name": "Water New Connection",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹500 | Service Charge: ₹200 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 500,
+      "srvCharge": 200,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-68",
+      "name": "LPG Subsidy Linking",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹30 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://www.mylpg.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 30,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-69",
+      "name": "NEET Exam Registration",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹1700 | Service Charge: ₹150 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://neet.nta.nic.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 1700,
+      "srvCharge": 150,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-70",
+      "name": "CUET Exam Registration",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹1000 | Service Charge: ₹150 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://cuet.samarth.ac.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 1000,
+      "srvCharge": 150,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-71",
+      "name": "KEAM Application",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹900 | Service Charge: ₹150 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://cee.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 900,
+      "srvCharge": 150,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-72",
+      "name": "PSC One Time Registration",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹100 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://thulasi.psc.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 100,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-73",
+      "name": "PSC Exam Application",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://thulasi.psc.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-74",
+      "name": "UPSC Civil Services Application",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹100 | Service Charge: ₹200 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://upsconline.nic.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 100,
+      "srvCharge": 200,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-75",
+      "name": "SSC CGL / CHSL Application",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹100 | Service Charge: ₹150 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://ssc.nic.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 100,
+      "srvCharge": 150,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-76",
+      "name": "RRB Railway Exam Application",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹500 | Service Charge: ₹150 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://www.rrbcdg.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 500,
+      "srvCharge": 150,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-77",
+      "name": "IBPS Banking Exam Application",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹850 | Service Charge: ₹150 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://www.ibps.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 850,
+      "srvCharge": 150,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-78",
+      "name": "Scholarship Application (DCE)",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹100 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://dcescholarship.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 100,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-79",
+      "name": "Scholarship Application (E-Grantz)",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹100 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://egrantz.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 100,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-80",
+      "name": "National Scholarship Portal (NSP)",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹100 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://scholarships.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 100,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-81",
+      "name": "Income Tax Return Filing (ITR-1)",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹500 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://www.incometax.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 500,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-82",
+      "name": "Income Tax Return Filing (ITR-4)",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹800 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://www.incometax.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 800,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-83",
+      "name": "GST Registration",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹1000 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://www.gst.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 1000,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-84",
+      "name": "GST Monthly Return Filing",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹300 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://www.gst.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 300,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-85",
+      "name": "EPF Member Passbook Download",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹30 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://www.epfindia.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 30,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-86",
+      "name": "EPF UAN Activation & KYC",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://www.epfindia.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-87",
+      "name": "ESIC Portal Services",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://www.esic.nic.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-88",
+      "name": "Police Verification Report (PVR)",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹250 | Service Charge: ₹100 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 250,
+      "srvCharge": 100,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-89",
+      "name": "Arms License Application",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹1000 | Service Charge: ₹500 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 1000,
+      "srvCharge": 500,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-90",
+      "name": "Fire NOC Application",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹500 | Service Charge: ₹300 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 500,
+      "srvCharge": 300,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-91",
+      "name": "Food Safety Annual Return",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹100 | Service Charge: ₹200 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://foscos.fssai.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 100,
+      "srvCharge": 200,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-92",
+      "name": "Trade License Renewal",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹200 | Service Charge: ₹150 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 200,
+      "srvCharge": 150,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-93",
+      "name": "Building Permit Application",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹1000 | Service Charge: ₹500 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://sanketham.lsgkerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 1000,
+      "srvCharge": 500,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-94",
+      "name": "Ownership Transfer of Building",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹200 | Service Charge: ₹150 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 200,
+      "srvCharge": 150,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-95",
+      "name": "Panchayat/Municipality Tax Assessment",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹100 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 100,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-96",
+      "name": "Professional Tax Payment",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹50 | Commission: 2% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 50,
+      "commission": 2,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-97",
+      "name": "Veterinary Pet Registration",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹50 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 50,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-98",
+      "name": "Sub-Collector Court Case Status",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-99",
+      "name": "Legal Heir Certificate",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹50 | Service Charge: ₹100 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://e-district.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 50,
+      "srvCharge": 100,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-100",
+      "name": "Dependency Certificate",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹30 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://e-district.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 30,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-101",
+      "name": "Possession & Non-Attachment Certificate",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹30 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://e-district.kerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 30,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-102",
+      "name": "Silviculture / Tree Cutting Permit",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹100 | Service Charge: ₹200 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 100,
+      "srvCharge": 200,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-103",
+      "name": "Fisheries ID Card Application",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-104",
+      "name": "Handloom Weavers ID Card",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-105",
+      "name": "Toddy Tappers Welfare Fund Services",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-106",
+      "name": "KSEB Solar Rooftop Subsidy Application",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹200 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://www.pmsuryaghar.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 200,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-107",
+      "name": "AAY / PHH Ration Card Split",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹0 | Service Charge: ₹80 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://civilsupplieskerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 0,
+      "srvCharge": 80,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-108",
+      "name": "Ration Card Cancellation",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹0 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://civilsupplieskerala.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 0,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-109",
+      "name": "Duplicate SSLC Certificate Apply",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹200 | Service Charge: ₹100 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 200,
+      "srvCharge": 100,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-110",
+      "name": "Plus Two Certificate Verification",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹150 | Service Charge: ₹100 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 150,
+      "srvCharge": 100,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-111",
+      "name": "University Degree Certificate Attestation",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹500 | Service Charge: ₹200 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 500,
+      "srvCharge": 200,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-112",
+      "name": "MEA Attestation Online Processing",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹500 | Service Charge: ₹300 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://www.mea.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 500,
+      "srvCharge": 300,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-113",
+      "name": "Apostille Attestation Services",
+      "category": "Service Management",
+      "description": "Wallet: BANK | Dept Fee: ₹1000 | Service Charge: ₹400 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "BANK",
+      "deptFee": 1000,
+      "srvCharge": 400,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-114",
+      "name": "Railway Ticket Booking (IRCTC)",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹50 | Commission: 10% | Follow-up: 0 days",
+      "url": "https://www.irctc.co.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 50,
+      "commission": 10,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-115",
+      "name": "Flight Ticket Booking",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹200 | Commission: 20% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 200,
+      "commission": 20,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-116",
+      "name": "Bus Ticket Booking (KSRTC/Private)",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹30 | Commission: 5% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 30,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-117",
+      "name": "Fastag Recharge Services",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹20 | Commission: 2% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 20,
+      "commission": 2,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-118",
+      "name": "Mobile / DTH Recharge",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹10 | Commission: 2% | Follow-up: 0 days",
+      "url": "",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 10,
+      "commission": 2,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-119",
+      "name": "PAN-Aadhaar Linking Check",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹30 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://www.incometax.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 30,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-120",
+      "name": "NAD / ABC ID Creation (Academic Bank of Credits)",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹50 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://www.abc.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 50,
+      "commission": 5,
+      "followupDays": 0
+    },
+    {
+      "id": "akpk-service-121",
+      "name": "DigiLocker Account Creation & Document Fetch",
+      "category": "Service Management",
+      "description": "Wallet: CASH | Dept Fee: ₹0 | Service Charge: ₹40 | Commission: 5% | Follow-up: 0 days",
+      "url": "https://www.digilocker.gov.in/",
+      "emoji": "🔗",
+      "docs": [],
+      "source": "Service Management",
+      "wallet": "CASH",
+      "deptFee": 0,
+      "srvCharge": 40,
+      "commission": 5,
+      "followupDays": 0
+    }
+  ],
+  "favorites": [],
+  "theme": "light"
+}
