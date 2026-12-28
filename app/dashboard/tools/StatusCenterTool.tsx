@@ -37,6 +37,62 @@ const CERTIFICATES: CertificateOption[] = [
   { name: "Relationship", code: "8" },
 ];
 
+/* Instant feedback while the government site responds: skeleton card +
+   elapsed seconds, so staff can see it is working (gov sites take
+   1-5s normally, sometimes much longer). */
+function StatusLoading({ source }: { source: string }) {
+  const [seconds, setSeconds] = useState(0);
+  React.useEffect(() => {
+    const started = Date.now();
+    const timer = setInterval(
+      () => setSeconds(Math.floor((Date.now() - started) / 1000)),
+      500
+    );
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      style={{
+        marginTop: 16, padding: "16px 18px", borderRadius: 12,
+        background: "#eff6ff", border: "1px solid #bfdbfe", color: "#1e40af",
+        fontSize: 14, fontWeight: 600,
+      }}
+    >
+      <div>
+        {source} സർക്കാർ സൈറ്റിൽ നിന്ന് status എടുക്കുന്നു… {seconds}s
+      </div>
+      <div style={{ marginTop: 4, fontSize: 12, fontWeight: 500, color: "#3b82f6" }}>
+        {seconds >= 8
+          ? "സൈറ്റ് ഇപ്പോൾ slow ആണ്, കുറച്ച് wait ചെയ്യൂ…"
+          : "സാധാരണ 2–5 സെക്കൻഡ് എടുക്കും."}
+      </div>
+      <div aria-hidden style={{ marginTop: 12, display: "grid", gap: 8 }}>
+        {[82, 58, 70].map((w) => (
+          <div key={w} className="status-skeleton-bar" style={{ width: `${w}%` }} />
+        ))}
+      </div>
+      <style jsx>{`
+        .status-skeleton-bar {
+          height: 12px; border-radius: 6px;
+          background: linear-gradient(90deg, #dbeafe, #bfdbfe, #dbeafe);
+          background-size: 200% 100%;
+          animation: status-shimmer 1.2s linear infinite;
+        }
+        @keyframes status-shimmer {
+          from { background-position: 200% 0; }
+          to { background-position: -200% 0; }
+        }
+      `}</style>
+    </div>
+  );
+}
+
+const CLIENT_TIMEOUT_MS = 30_000;
+const CLIENT_SLOW_MSG =
+  "സർക്കാർ സൈറ്റ് respond ചെയ്യാൻ വളരെ സമയമെടുക്കുന്നു. കുറച്ച് കഴിഞ്ഞ് വീണ്ടും try ചെയ്യൂ.";
+
 function StatusEdistrictTool() {
   const [certificateCode, setCertificateCode] = useState("4");
   const [applicationNumber, setApplicationNumber] = useState("");
@@ -54,7 +110,7 @@ function StatusEdistrictTool() {
 
     const applNo = applicationNumber.trim();
     if (!applNo) {
-      setError("Please enter an application number.");
+      setError("Application number enter ചെയ്യൂ.");
       setResult(null);
       return;
     }
@@ -71,22 +127,29 @@ function StatusEdistrictTool() {
           applicationNumber: applNo,
           serviceCode: certificateCode,
         }),
+        signal: AbortSignal.timeout(CLIENT_TIMEOUT_MS),
       });
 
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        throw new Error(data.error || "Unable to fetch application status.");
+        throw new Error(data.error || "Status എടുക്കാൻ കഴിഞ്ഞില്ല. വീണ്ടും try ചെയ്യൂ.");
       }
 
       if (!data.data) {
-        setError(`No application was found for ${applNo}.`);
+        setError(`${applNo} എന്ന number-ൽ application കണ്ടെത്തിയില്ല. Number-ഉം certificate type-ഉം ശരിയാണോ എന്ന് check ചെയ്യൂ.`);
         return;
       }
 
       setResult(data.data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to fetch application status.");
+      setError(
+        err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")
+          ? CLIENT_SLOW_MSG
+          : err instanceof Error
+            ? err.message
+            : "Status എടുക്കാൻ കഴിഞ്ഞില്ല. വീണ്ടും try ചെയ്യൂ."
+      );
     } finally {
       setLoading(false);
     }
@@ -402,7 +465,7 @@ function StatusEdistrictTool() {
                 <button className="edistrict-button edistrict-track" type="submit" disabled={loading}>
                   {loading ? "Checking..." : "Check Status"}
                 </button>
-                <button className="edistrict-button edistrict-clear" type="button" onClick={clearSearch}>
+                <button className="edistrict-button edistrict-clear" type="button" onClick={clearSearch} disabled={loading}>
                   Clear
                 </button>
               </div>
@@ -413,6 +476,7 @@ function StatusEdistrictTool() {
             Live status source: Kerala Government e-District • Selected service: {selectedCertificate}
           </div>
 
+          {loading && <StatusLoading source="e-District" />}
           {error && <div className="edistrict-error">{error}</div>}
         </section>
 
@@ -518,12 +582,13 @@ function StatusGazetteTool() {
 
     const value = searchValue.trim();
     if (!value) {
-      setError(`Please enter a ${searchType === "applicationNumber"
-        ? "Application Number"
-        : searchType === "mobileNumber"
-          ? "Mobile Number"
-          : "Name"
-      }.`);
+      setError(
+        searchType === "applicationNumber"
+          ? "Application Number enter ചെയ്യൂ."
+          : searchType === "mobileNumber"
+            ? "Mobile Number enter ചെയ്യൂ."
+            : "പേര് enter ചെയ്യൂ."
+      );
       return;
     }
 
@@ -541,13 +606,14 @@ function StatusGazetteTool() {
           searchType,
           searchValue: value,
         }),
+        signal: AbortSignal.timeout(CLIENT_TIMEOUT_MS),
       });
 
       const data = await response.json();
 
       if (!response.ok || !data.success) {
         throw new Error(
-          data.error || "Unable to fetch application status."
+          data.error || "Status എടുക്കാൻ കഴിഞ്ഞില്ല. വീണ്ടും try ചെയ്യൂ."
         );
       }
 
@@ -558,7 +624,7 @@ function StatusGazetteTool() {
           : [];
 
       if (apiResults.length === 0) {
-        setError(`No application was found for ${value}.`);
+        setError(`${value} എന്നതിൽ application കണ്ടെത്തിയില്ല. വിവരങ്ങൾ ശരിയാണോ എന്ന് check ചെയ്യൂ.`);
         return;
       }
 
@@ -578,9 +644,11 @@ function StatusGazetteTool() {
       );
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to fetch the application status."
+        err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")
+          ? CLIENT_SLOW_MSG
+          : err instanceof Error
+            ? err.message
+            : "Status എടുക്കാൻ കഴിഞ്ഞില്ല. വീണ്ടും try ചെയ്യൂ."
       );
     } finally {
       setLoading(false);
@@ -649,6 +717,7 @@ function StatusGazetteTool() {
           <p className="gazette-hint">{getHint()}</p>
         </section>
 
+        {loading && <StatusLoading source="Kerala Gazette" />}
         {error && <div className="gazette-error">{error}</div>}
 
         {results.map((result, index) => (

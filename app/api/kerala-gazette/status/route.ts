@@ -341,6 +341,7 @@ async function getGazetteNumber(
         ...(cookieHeader ? { Cookie: cookieHeader } : {}),
       },
       body,
+      signal: AbortSignal.timeout(6_000),
     }
   );
 
@@ -366,6 +367,84 @@ async function getGazetteNumber(
   };
 }
 
+/* Speed fix (2026-12-28): the old flow downloaded the full 108KB COMPOSE
+   tracking page (~3.3s, body never even read) plus a generateId call
+   before EVERY search, had no timeouts, and fetched gazette numbers one
+   result at a time. Measured: generateId alone sets the JSESSIONID, and
+   the same DWR session works for repeated lookups. Now: cache one warm
+   session for a few minutes, cap every upstream call, fetch gazette
+   numbers in parallel, and rebuild the session once if it goes stale. */
+const SESSION_TTL_MS = 4 * 60 * 1000;
+const SLOW_MSG =
+  "Kerala Gazette (COMPOSE) സർക്കാർ സൈറ്റ് ഇപ്പോൾ respond ചെയ്യുന്നില്ല (വളരെ slow). കുറച്ച് കഴിഞ്ഞ് വീണ്ടും try ചെയ്യൂ.";
+const FAIL_MSG =
+  "Kerala Gazette സൈറ്റിലേക്ക് connect ചെയ്യാൻ കഴിഞ്ഞില്ല. Internet check ചെയ്ത് വീണ്ടും try ചെയ്യൂ.";
+
+type ComposeSession = {
+  cookieHeader: string;
+  scriptSessionId: string;
+  createdAt: number;
+};
+
+let cachedSession: ComposeSession | null = null;
+
+function isTimeout(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error.name === "TimeoutError" || error.name === "AbortError")
+  );
+}
+
+async function createSession(): Promise<ComposeSession> {
+  const pageId = createPageId();
+  const generateBody = createDwrBody({
+    batchId: "0",
+    instanceId: "0",
+    page: TRACKING_PAGE,
+    scriptSessionId: "",
+    scriptName: "__System",
+    methodName: "generateId",
+    callId: "0",
+  });
+
+  const generateResponse = await fetch(
+    `${COMPOSE_ORIGIN}/dwr/call/plaincall/__System.generateId.dwr`,
+    {
+      method: "POST",
+      cache: "no-store",
+      headers: {
+        "Content-Type": "text/plain",
+        Accept: "*/*",
+        Referer: `${COMPOSE_ORIGIN}${TRACKING_PAGE}`,
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140 Safari/537.36",
+      },
+      body: generateBody,
+      signal: AbortSignal.timeout(8_000),
+    }
+  );
+
+  const generateText = await generateResponse.text();
+  if (!generateResponse.ok) {
+    throw new Error(`COMPOSE generateId HTTP ${generateResponse.status}`);
+  }
+
+  const session: ComposeSession = {
+    cookieHeader: buildCookieHeader(getSetCookieHeaders(generateResponse)),
+    scriptSessionId: `${extractGenerateId(generateText)}/${pageId}`,
+    createdAt: Date.now(),
+  };
+  cachedSession = session;
+  return session;
+}
+
+async function getSession(): Promise<{ session: ComposeSession; reused: boolean }> {
+  if (cachedSession && Date.now() - cachedSession.createdAt < SESSION_TTL_MS) {
+    return { session: cachedSession, reused: true };
+  }
+  return { session: await createSession(), reused: false };
+}
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();
@@ -381,7 +460,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: "Please select a valid search option.",
+          error: "Search option select ചെയ്യൂ.",
         },
         { status: 400 }
       );
@@ -396,7 +475,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             success: false,
-            error: "Please enter a valid Application Number.",
+            error: "ശരിയായ Application Number enter ചെയ്യൂ.",
           },
           { status: 400 }
         );
@@ -410,7 +489,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             success: false,
-            error: "Please enter a valid Mobile Number.",
+            error: "ശരിയായ Mobile Number enter ചെയ്യൂ.",
           },
           { status: 400 }
         );
@@ -421,95 +500,13 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: "Please enter a valid Name.",
+          error: "പേര് enter ചെയ്യൂ.",
         },
         { status: 400 }
       );
     }
 
-    /*
-     * Start a fresh COMPOSE session.
-     * The tracking page sets the JSESSIONID used by the DWR calls.
-     */
-    const pageResponse = await fetch(
-      `${COMPOSE_ORIGIN}${TRACKING_PAGE}`,
-      {
-        method: "GET",
-        cache: "no-store",
-        headers: {
-          Accept:
-            "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-          "User-Agent":
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140 Safari/537.36",
-        },
-      }
-    );
-
-    const setCookies = getSetCookieHeaders(pageResponse);
-    const cookieHeader = buildCookieHeader(setCookies);
-
-    if (!pageResponse.ok) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: `Unable to open Kerala COMPOSE tracking page (HTTP ${pageResponse.status}).`,
-        },
-        { status: 502 }
-      );
-    }
-
-    const pageId = createPageId();
-
-    /*
-     * DWR first creates a DWRSESSIONID through __System.generateId.
-     */
-    const generateBody = createDwrBody({
-      batchId: "0",
-      instanceId: "0",
-      page: TRACKING_PAGE,
-      scriptSessionId: "",
-      scriptName: "__System",
-      methodName: "generateId",
-      callId: "0",
-    });
-
-    const generateResponse = await fetch(
-      `${COMPOSE_ORIGIN}/dwr/call/plaincall/__System.generateId.dwr`,
-      {
-        method: "POST",
-        cache: "no-store",
-        headers: {
-          "Content-Type": "text/plain",
-          Accept: "*/*",
-          Referer: `${COMPOSE_ORIGIN}${TRACKING_PAGE}`,
-          "User-Agent":
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140 Safari/537.36",
-          ...(cookieHeader ? { Cookie: cookieHeader } : {}),
-        },
-        body: generateBody,
-      }
-    );
-
-    const generateText = await generateResponse.text();
-
-    if (!generateResponse.ok) {
-      console.error(
-        "DWR generateId failed:",
-        generateResponse.status,
-        generateText
-      );
-
-      return NextResponse.json(
-        {
-          success: false,
-          error: `Kerala COMPOSE DWR session request failed (HTTP ${generateResponse.status}).`,
-        },
-        { status: 502 }
-      );
-    }
-
-    const dwrSessionId = extractGenerateId(generateText);
-    const scriptSessionId = `${dwrSessionId}/${pageId}`;
+    let { session, reused } = await getSession();
 
     let methodName: string;
     let methodParams: string[];
@@ -528,20 +525,19 @@ export async function POST(request: Request) {
     const endpoint =
       `/dwr/call/plaincall/masterDAO.${methodName}.dwr`;
 
-    const lookupBody = createDwrBody({
-      batchId: "1",
-      instanceId: "0",
-      page: TRACKING_PAGE,
-      scriptSessionId,
-      scriptName: "masterDAO",
-      methodName,
-      callId: "0",
-      params: methodParams,
-    });
+    const doLookup = async (active: ComposeSession) => {
+      const lookupBody = createDwrBody({
+        batchId: "1",
+        instanceId: "0",
+        page: TRACKING_PAGE,
+        scriptSessionId: active.scriptSessionId,
+        scriptName: "masterDAO",
+        methodName,
+        callId: "0",
+        params: methodParams,
+      });
 
-    const lookupResponse = await fetch(
-      `${COMPOSE_ORIGIN}${endpoint}`,
-      {
+      const response = await fetch(`${COMPOSE_ORIGIN}${endpoint}`, {
         method: "POST",
         cache: "no-store",
         headers: {
@@ -550,26 +546,28 @@ export async function POST(request: Request) {
           Referer: `${COMPOSE_ORIGIN}${TRACKING_PAGE}`,
           "User-Agent":
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140 Safari/537.36",
-          ...(cookieHeader ? { Cookie: cookieHeader } : {}),
+          ...(active.cookieHeader ? { Cookie: active.cookieHeader } : {}),
         },
         body: lookupBody,
-      }
-    );
+        signal: AbortSignal.timeout(12_000),
+      });
+      return { response, text: await response.text() };
+    };
 
-    const lookupText = await lookupResponse.text();
+    let { response: lookupResponse, text: lookupText } = await doLookup(session);
+
+    if (!lookupResponse.ok && reused) {
+      // Cached session may have expired upstream: rebuild once and retry.
+      cachedSession = null;
+      session = await createSession();
+      reused = false;
+      ({ response: lookupResponse, text: lookupText } = await doLookup(session));
+    }
 
     if (!lookupResponse.ok) {
-      console.error(
-        "Gazette lookup failed:",
-        lookupResponse.status,
-        lookupText
-      );
-
+      console.error("Gazette lookup failed:", lookupResponse.status, lookupText);
       return NextResponse.json(
-        {
-          success: false,
-          error: `Kerala COMPOSE returned HTTP ${lookupResponse.status}.`,
-        },
+        { success: false, error: FAIL_MSG },
         { status: 502 }
       );
     }
@@ -596,27 +594,29 @@ export async function POST(request: Request) {
 
     results = results.filter((result) => Boolean(result.status.trim()));
 
-    for (const result of results) {
-      if (result.applicationNumber) {
+    // Gazette numbers in parallel (was one-by-one: N results = N waits).
+    await Promise.all(
+      results.map(async (result) => {
+        if (!result.applicationNumber) return;
         try {
           const gazette = await getGazetteNumber(
             result.internalId,
-            scriptSessionId,
-            cookieHeader
+            session.scriptSessionId,
+            session.cookieHeader
           );
           result.gazetteNumber = gazette.gazetteNumber;
           result.gazetteYear = gazette.gazetteYear;
         } catch (gazetteError) {
           console.error("Gazette number lookup failed:", gazetteError);
         }
-      }
-    }
+      })
+    );
 
     if (results.length === 0) {
       return NextResponse.json(
         {
           success: false,
-          error: `No application was found for ${value}.`,
+          error: `${value} എന്നതിൽ application കണ്ടെത്തിയില്ല. വിവരങ്ങൾ ശരിയാണോ എന്ന് check ചെയ്യൂ.`,
         },
         { status: 404 }
       );
@@ -635,12 +635,9 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         success: false,
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unable to fetch Kerala Gazette status.",
+        error: isTimeout(error) ? SLOW_MSG : FAIL_MSG,
       },
-      { status: 500 }
+      { status: 502 }
     );
   }
 }

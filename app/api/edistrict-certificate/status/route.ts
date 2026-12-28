@@ -6,6 +6,104 @@ const SEARCH_PAGE_URL = `${EDISTRICT_ORIGIN}/openSearch.do?openStat=openSearch&l
 
 export const runtime = "nodejs";
 
+/* Speed fix (2026-12-28): the old flow opened a brand-new e-District
+   session (full search-page GET, ~1.2-1.6s) before EVERY search and had
+   no timeout at all, so a hung government server hung the tool forever
+   (measured once at 56s + socket error). Now: reuse one warm session
+   cookie for a few minutes (same as a browser tab does), cancel the
+   search-page body we never read, and cap every upstream call. */
+const SESSION_TTL_MS = 4 * 60 * 1000;
+const PAGE_TIMEOUT_MS = 8_000;
+const SEARCH_TIMEOUT_MS = 12_000;
+
+let cachedSession: { cookies: string; createdAt: number } | null = null;
+
+const SLOW_MSG =
+  "e-District സർക്കാർ സൈറ്റ് ഇപ്പോൾ respond ചെയ്യുന്നില്ല (വളരെ slow). കുറച്ച് കഴിഞ്ഞ് വീണ്ടും try ചെയ്യൂ.";
+const FAIL_MSG =
+  "e-District സൈറ്റിലേക്ക് connect ചെയ്യാൻ കഴിഞ്ഞില്ല. Internet check ചെയ്ത് വീണ്ടും try ചെയ്യൂ.";
+
+function isTimeout(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error.name === "TimeoutError" || error.name === "AbortError")
+  );
+}
+
+async function freshSessionCookies(): Promise<string> {
+  const initialPage = await fetch(SEARCH_PAGE_URL, {
+    method: "GET",
+    headers: {
+      "User-Agent": "Mozilla/5.0",
+      Accept:
+        "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    },
+    cache: "no-store",
+    signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
+  });
+  const cookies = addCookies("", initialPage);
+  // We only need the session cookie; don't download the 20KB page body.
+  await initialPage.body?.cancel().catch(() => undefined);
+  if (cookies) cachedSession = { cookies, createdAt: Date.now() };
+  return cookies;
+}
+
+async function searchOnce(
+  applicationNumber: string,
+  serviceCode: string,
+  cookies: string
+): Promise<string> {
+  const form = new URLSearchParams({
+    searchService: "publicSearch",
+    applNo: applicationNumber,
+    serviceCode,
+    hiddenval: "",
+    hiddenServiceType: "RC",
+    srvceType: "",
+    scode: "",
+    applicationNo: "",
+    token: "",
+    ctypecheck: "",
+  });
+
+  const searchResponse = await fetch(SEARCH_URL, {
+    method: "POST",
+    headers: {
+      "User-Agent": "Mozilla/5.0",
+      Accept:
+        "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Content-Type": "application/x-www-form-urlencoded",
+      Origin: EDISTRICT_ORIGIN,
+      Referer: SEARCH_URL,
+      ...(cookies ? { Cookie: cookies } : {}),
+    },
+    body: form.toString(),
+    cache: "no-store",
+    redirect: "manual",
+    signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
+  });
+
+  const location = searchResponse.headers.get("location");
+  if (!location) return searchResponse.text();
+
+  // Redirect after POST: follow with the same session cookies, without
+  // first downloading the (useless) redirect body.
+  const nextCookies = addCookies(cookies, searchResponse);
+  await searchResponse.body?.cancel().catch(() => undefined);
+  const redirected = await fetch(new URL(location, EDISTRICT_ORIGIN).toString(), {
+    method: "GET",
+    headers: {
+      "User-Agent": "Mozilla/5.0",
+      Accept:
+        "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      ...(nextCookies ? { Cookie: nextCookies } : {}),
+    },
+    cache: "no-store",
+    signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
+  });
+  return redirected.text();
+}
+
 const CERTIFICATE_CODES: Record<string, string> = {
   "2": "Caste",
   "1": "Community",
@@ -247,7 +345,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: "Application number is required.",
+          error: "Application number enter ചെയ്യൂ.",
         },
         { status: 400 }
       );
@@ -257,7 +355,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: "Please enter a valid numeric application number.",
+          error: "ശരിയായ application number (അക്കങ്ങൾ മാത്രം) enter ചെയ്യൂ.",
         },
         { status: 400 }
       );
@@ -269,109 +367,48 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: "Invalid certificate type.",
+          error: "Certificate type select ചെയ്യൂ.",
         },
         { status: 400 }
       );
     }
 
-    let cookies = "";
+    const reused =
+      cachedSession && Date.now() - cachedSession.createdAt < SESSION_TTL_MS
+        ? cachedSession
+        : null;
+    const cookies = reused ? reused.cookies : await freshSessionCookies();
 
-    // 1. Open the official search page first to establish the session.
-    const initialPage = await fetch(SEARCH_PAGE_URL, {
-      method: "GET",
-      headers: {
-        "User-Agent": "Mozilla/5.0",
-        Accept:
-          "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      },
-      cache: "no-store",
-    });
+    let html = await searchOnce(applicationNumber, serviceCode, cookies);
+    let data = html
+      ? parseResult(html, applicationNumber, selectedCertificate)
+      : null;
 
-    cookies = addCookies(cookies, initialPage);
-
-    // 2. Submit exactly the same public-search form used by the
-    // official e-District page.
-    const form = new URLSearchParams({
-      searchService: "publicSearch",
-      applNo: applicationNumber,
-      serviceCode,
-      hiddenval: "",
-      hiddenServiceType: "RC",
-      srvceType: "",
-      scode: "",
-      applicationNo: "",
-      token: "",
-      ctypecheck: "",
-    });
-
-    const searchResponse = await fetch(SEARCH_URL, {
-      method: "POST",
-      headers: {
-        "User-Agent": "Mozilla/5.0",
-        Accept:
-          "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Content-Type": "application/x-www-form-urlencoded",
-        Origin: EDISTRICT_ORIGIN,
-        Referer: SEARCH_URL,
-        ...(cookies ? { Cookie: cookies } : {}),
-      },
-      body: form.toString(),
-      cache: "no-store",
-      redirect: "manual",
-    });
-
-    cookies = addCookies(cookies, searchResponse);
-
-    let html = await searchResponse.text();
-
-    // Some deployments redirect after POST. Follow the redirect using
-    // the same session cookies.
-    const location = searchResponse.headers.get("location");
-
-    if (location) {
-      const redirectUrl = new URL(
-        location,
-        EDISTRICT_ORIGIN
-      ).toString();
-
-      const redirected = await fetch(redirectUrl, {
-        method: "GET",
-        headers: {
-          "User-Agent": "Mozilla/5.0",
-          Accept:
-            "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-          ...(cookies ? { Cookie: cookies } : {}),
-        },
-        cache: "no-store",
-      });
-
-      cookies = addCookies(cookies, redirected);
-      html = await redirected.text();
+    if (!data && reused) {
+      // A reused session may have expired upstream, which looks exactly
+      // like "application not found". Retry once with a fresh session so
+      // a valid number is never reported as missing. (Valid searches hit
+      // the fast path above; only no-result searches pay this retry.)
+      cachedSession = null;
+      const freshCookies = await freshSessionCookies();
+      html = await searchOnce(applicationNumber, serviceCode, freshCookies);
+      data = html
+        ? parseResult(html, applicationNumber, selectedCertificate)
+        : null;
     }
 
     if (!html) {
       return NextResponse.json(
-        {
-          success: false,
-          error:
-            "The e-District server returned an empty response.",
-        },
+        { success: false, error: FAIL_MSG },
         { status: 502 }
       );
     }
-
-    const data = parseResult(
-      html,
-      applicationNumber,
-      selectedCertificate
-    );
 
     if (!data) {
       return NextResponse.json({
         success: true,
         data: null,
-        error: `No application was found for ${applicationNumber}.`,
+        error: `${applicationNumber} എന്ന number-ൽ application കണ്ടെത്തിയില്ല. Number-ഉം certificate type-ഉം ശരിയാണോ എന്ന് check ചെയ്യൂ.`,
         searchType: "applicationNumber",
         searchValue: applicationNumber,
       });
@@ -389,10 +426,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         success: false,
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unable to connect to Kerala e-District.",
+        error: isTimeout(error) ? SLOW_MSG : FAIL_MSG,
       },
       { status: 502 }
     );
