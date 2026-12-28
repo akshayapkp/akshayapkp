@@ -107,7 +107,7 @@ export default function ServiceDocumentGeneratorTool({ onClose }: { onClose?: ()
   const shareNow=new Date();
   const shareDate=shareNow.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
   const shareTime=shareNow.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",hour12:true});
-  return <div className="fixed inset-0 z-[10001] flex items-center justify-center bg-slate-900/30 p-2 backdrop-blur-sm"><div className="flex h-[96vh] w-full max-w-[1220px] flex-col overflow-hidden rounded-[26px] border border-slate-200 bg-[#f3f8fd] text-slate-800 shadow-2xl">
+  return <div className="h-full w-full overflow-hidden bg-gradient-to-br from-slate-100 via-white to-cyan-50 p-2 sm:p-4 flex items-stretch justify-center"><div className="flex h-full w-full max-w-[1400px] flex-col overflow-hidden rounded-[26px] border border-slate-200 bg-[#f3f8fd] text-slate-800 shadow-2xl">
     <div ref={sharePreviewRef} aria-hidden="true" className="pointer-events-none absolute left-[-10000px] top-0 w-[900px] overflow-hidden bg-[#eef5fc] text-[#142d5d]">
       <div style={{background:"linear-gradient(135deg,#0f4da8,#1689e8)",borderRadius:"0 0 42px 42px",padding:"30px 34px 32px",color:"#fff"}}>
         <div className="flex items-center gap-6">

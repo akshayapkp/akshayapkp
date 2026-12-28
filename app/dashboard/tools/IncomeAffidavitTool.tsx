@@ -10,7 +10,7 @@ import {
 
 type Data=Record<string,string>;
 type RecordItem={id:string;name:string;house_name:string;mobile:string;ration_card:string;updated_at:string;data:Data};
-type Props={onClose?:()=>void;publicMode?:boolean};
+type Props={onClose?:()=>void;publicMode?:boolean;fullPage?:boolean};
 
 const MEMBERS=STATEMENT_MEMBERS;
 const now=new Date();const today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
@@ -34,7 +34,7 @@ const DEFAULT_PURPOSES=["Pension","Scholarship","Education","Bank Loan","Medical
 const LIST_STORE="income_affidavit_lists_v1";
 const dateFmt=(v:string)=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);return m?`${m[3]}/${m[2]}/${m[1]}`:v};
 
-export default function IncomeAffidavitTool({onClose,publicMode=false}:Props){
+export default function IncomeAffidavitTool({onClose,publicMode=false,fullPage=false}:Props){
  const [form,setForm]=useState<Data>(initial),[auto,setAuto]=useState(true),[records,setRecords]=useState<RecordItem[]>([]);
  const [historyOpen,setHistoryOpen]=useState(false),[previewOpen,setPreviewOpen]=useState(false),[query,setQuery]=useState("");
  const [toast,setToast]=useState(""),[busy,setBusy]=useState(false),[dirty,setDirty]=useState(false),[currentId,setCurrentId]=useState<string|null>(null);
@@ -46,7 +46,7 @@ export default function IncomeAffidavitTool({onClose,publicMode=false}:Props){
  const [villageList,setVillageList]=useState<string[]>(DEFAULT_VILLAGES),[placeList,setPlaceList]=useState<string[]>(DEFAULT_PLACES),[purposeList,setPurposeList]=useState<string[]>(DEFAULT_PURPOSES);
  const [savedSuggestions,setSavedSuggestions]=useState<{house:string[];parent:string[];applicant:string[];mobile:string[]}>({house:[],parent:[],applicant:[],mobile:[]});
  const [activeList,setActiveList]=useState<string|null>(null);
- const [sidebarInset,setSidebarInset]=useState(72);
+ const [sidebarInset,setSidebarInset]=useState(fullPage||publicMode?0:72);
  const pages=useRef<(HTMLDivElement|null)[]>([]);
  useEffect(()=>{
   if(!activeList)return;
@@ -95,7 +95,7 @@ export default function IncomeAffidavitTool({onClose,publicMode=false}:Props){
  },[]);
  useEffect(()=>{
   const updateInset=()=>{
-   if(publicMode || window.innerWidth<768){setSidebarInset(0);return;}
+   if(fullPage || publicMode || window.innerWidth<768){setSidebarInset(0);return;}
    const shell=document.querySelector(".dashboard-sidebar-shell") as HTMLElement|null;
    const rail=document.querySelector('[aria-label="Collapsed navigation"]') as HTMLElement|null;
    const shellRect=shell?.getBoundingClientRect();

@@ -112,9 +112,9 @@ export default function PassportSize({
 
   return (
     <>
-      <div className="fixed inset-0 z-[99999] overflow-auto bg-slate-950/65 backdrop-blur-md">
-        <div className="flex min-h-screen items-center justify-center p-3 sm:p-5">
-          <div className="w-full max-w-6xl overflow-hidden rounded-[30px] border border-white/70 bg-slate-50/95 shadow-[0_30px_100px_rgba(15,23,42,0.3)] backdrop-blur-2xl">
+      <div className="h-full w-full overflow-auto bg-gradient-to-br from-slate-100 via-white to-rose-50">
+        <div className="flex min-h-full items-start justify-center p-3 sm:p-5">
+          <div className="w-full max-w-7xl overflow-hidden rounded-[30px] border border-white/70 bg-slate-50/95 shadow-[0_30px_100px_rgba(15,23,42,0.3)] backdrop-blur-2xl">
             
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 bg-gradient-to-br from-rose-600 via-pink-600 to-fuchsia-700 px-5 py-5 text-white shadow-lg sm:px-7 sm:py-6">

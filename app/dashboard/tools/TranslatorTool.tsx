@@ -66,8 +66,8 @@ export default function TranslatorTool({ onClose }: { onClose: () => void }) {
   ];
 
   return (
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm">
-      <div className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+    <div className="h-full w-full overflow-y-auto bg-gradient-to-br from-slate-100 via-white to-blue-50 p-3 sm:p-5 flex items-start justify-center">
+      <div className="flex w-full max-w-7xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 bg-white px-5 py-4">
           <div>
             <h2 className="text-lg font-black text-slate-900">🌐 Smart Text Assistant</h2>

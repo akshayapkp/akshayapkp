@@ -290,8 +290,8 @@ export default function PDFToolkitTool({ onClose }: PDFToolkitProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/70 p-2 backdrop-blur-sm sm:p-4">
-      <div className="flex h-[96vh] w-full max-w-[1250px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+    <div className="h-full w-full overflow-hidden bg-gradient-to-br from-slate-100 via-white to-indigo-50 p-2 sm:p-4 flex items-stretch justify-center">
+      <div className="flex h-full w-full max-w-[1400px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
         {/* Header */}
         <header className="shrink-0 border-b border-slate-300 bg-white">
           <div className="flex items-center justify-between px-4 py-3 sm:px-6">

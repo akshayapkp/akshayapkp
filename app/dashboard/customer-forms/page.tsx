@@ -7,7 +7,6 @@ import {
 } from "lucide-react";
 import { FORMS, FORM_TYPES, type FormType } from "@/app/customer-forms/forms";
 import { buildCustomerFormPdf, pdfFileName } from "@/app/customer-forms/pdf";
-import IncomeAffidavitTool from "../tools/IncomeAffidavitTool";
 
 interface Submission {
   id: string; reference: string; form_type: FormType; data: any;
@@ -29,7 +28,6 @@ export default function CustomerFormsStaffPage() {
   const [search, setSearch] = useState("");
   const [dateFilter, setDateFilter] = useState<"all" | "today" | string>("all");
   const [downloading, setDownloading] = useState<string | null>(null);
-  const [oldToolOpen, setOldToolOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -120,10 +118,10 @@ export default function CustomerFormsStaffPage() {
             പൂരിപ്പിക്കും, PDF ഇവിടെ Generated Forms-ൽ വരും. Link 24 മണിക്കൂർ valid, ഒരിക്കൽ മാത്രം.
           </p>
         </div>
-        <button onClick={() => setOldToolOpen(true)}
+        <a href="/income-affidavit"
           className="flex items-center gap-2 rounded-full border border-violet-300 bg-white/80 px-4 py-2 text-xs font-extrabold text-violet-700 dark:bg-white/10 dark:text-violet-200">
           <ScrollText size={15} /> Old Income Affidavit tool (staff fill)
-        </button>
+        </a>
       </header>
 
       {notice && (
@@ -279,7 +277,6 @@ export default function CustomerFormsStaffPage() {
         </div>
       )}
 
-      {oldToolOpen && <IncomeAffidavitTool onClose={() => setOldToolOpen(false)} />}
     </main>
   );
 }

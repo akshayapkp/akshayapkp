@@ -1,0 +1,12 @@
+"use client";
+
+import StaffToolPage from "@/app/components/StaffToolPage";
+import TranslatorTool from "@/app/dashboard/tools/TranslatorTool";
+
+export default function Page() {
+  return (
+    <StaffToolPage title="Translator">
+      {(onBack) => <TranslatorTool onClose={onBack} />}
+    </StaffToolPage>
+  );
+}

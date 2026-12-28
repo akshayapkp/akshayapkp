@@ -38,8 +38,8 @@ export default function LandAreaConverterTool({ onClose }: ConverterProps) {
   }, [converterValue, fromUnit, toUnit]);
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-slate-950/65 p-3 backdrop-blur-md sm:p-5">
-      <div className="w-full max-w-3xl overflow-hidden rounded-[30px] border border-white/80 bg-white/95 shadow-[0_30px_100px_rgba(15,23,42,0.28)] backdrop-blur-2xl">
+    <div className="h-full w-full overflow-y-auto bg-gradient-to-br from-slate-100 via-white to-blue-50 p-3 sm:p-5 flex items-start justify-center">
+      <div className="w-full max-w-4xl overflow-hidden rounded-[30px] border border-white/80 bg-white/95 shadow-[0_30px_100px_rgba(15,23,42,0.28)] backdrop-blur-2xl">
         <div className="flex items-center justify-between border-b border-slate-200/80 bg-white/90 px-5 py-4 backdrop-blur-xl sm:px-6 sm:py-5">
           <div>
             <h3 className="text-xl font-black tracking-tight text-slate-800">Land Area Converter</h3>
