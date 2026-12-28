@@ -1,4 +1,4 @@
-export type FormType = "income-affidavit" | "police-clearance" | "ration-card-reduction";
+export type FormType = "income-affidavit" | "police-clearance" | "ration-card-reduction" | "non-creamy-layer";
 
 export type FieldType =
   | "text" | "tel" | "number" | "radio" | "select"
@@ -14,7 +14,7 @@ export interface StepDef {
   translit?: boolean; // Malayalam typing suggestions
   inputMode?: "text" | "tel" | "numeric";
   optional?: boolean; // may be left blank (prints blank/— in the exact format)
-  showIf?: { key: string; equals: string }; // conditional step
+  showIf?: { key: string; equals: string | string[] }; // conditional step
 }
 
 export interface FormDef {
@@ -29,6 +29,37 @@ export type FormData = Record<string, any>;
 
 const t = (key: string, label: string, labelEn: string, extra: Partial<StepDef> = {}): StepDef =>
   ({ key, label, labelEn, type: "text", translit: true, ...extra });
+
+
+/** NCL parent block (rows 6–17 for പിതാവ്, then the same for മാതാവ്). */
+function parentSteps(prefix: "father" | "mother", who: string): StepDef[] {
+  const poss = who === "പിതാവ്" ? "പിതാവിന്റെ" : "മാതാവിന്റെ";
+  const k = (n: string) => `${prefix}${n}`;
+  return [
+    t(k("Name"), `${poss} പേര് എന്താണ്?`, `${who} name`),
+    t(k("BornPlace"), `${who} ജനിച്ചു വളർന്ന താലൂക്ക്, വില്ലേജ് ഏതാണ്?`, `${who} born/raised taluk, village`,
+      { placeholder: "ഉദാ: തിരൂരങ്ങാടി താലൂക്ക്, എടയൂർ വില്ലേജ്" }),
+    t(k("ReligionCaste"), `${poss} മതം, ജാതി ഏതാണ്?`, `${who} religion, caste`),
+    { key: k("Deceased"), label: `${who} മരണപ്പെട്ടയാളാണോ?`, labelEn: `${who} deceased?`, type: "radio", options: ["അതെ", "അല്ല"] },
+    { key: k("Pensioner"), label: `${who} പെൻഷണറാണോ?`, labelEn: `${who} pensioner?`, type: "radio", options: ["അതെ", "അല്ല"],
+      showIf: { key: k("Deceased"), equals: "അല്ല" } },
+    t(k("Occupation"), `${poss} തൊഴിൽ എന്താണ്?`, `${who} occupation`,
+      { optional: true, placeholder: "സർക്കാർ/പൊതുമേഖല/ഡിഫൻസ് ആണെങ്കിൽ വകുപ്പും തസ്തികയും; ഇല്ലെങ്കിൽ ഒഴിച്ചിടുക" }),
+    { key: k("WorkLocation"), label: `${who} തൊഴിൽ ചെയ്യുന്നത് സ്വദേശത്താണോ വിദേശത്താണോ?`, labelEn: `${who} work location`,
+      type: "radio", options: ["സ്വദേശത്ത്", "വിദേശത്ത്"], optional: true,
+      showIf: { key: k("Deceased"), equals: "അല്ല" } },
+    t(k("ServiceEntry"), `${who} സർവ്വീസിൽ പ്രവേശിച്ച തസ്തിക, വകുപ്പ് ഏതാണ്?`, `${who} service entry post, department`,
+      { optional: true, showIf: { key: k("Pensioner"), equals: "അതെ" } }),
+    t(k("Retirement"), `${who} റിട്ടയർ ചെയ്തപ്പോൾ വഹിച്ച തസ്തിക, വകുപ്പ് ഏതാണ്?`, `${who} retirement post, department`,
+      { optional: true, showIf: { key: k("Pensioner"), equals: "അതെ" } }),
+    t(k("MonthlyIncome"), `${who}ക്ക് തൊഴിലിൽ നിന്ന് ലഭിക്കുന്ന മാസ വരുമാനം എത്ര രൂപയാണ്?`, `${who} monthly income (₹)`,
+      { translit: false, inputMode: "numeric", optional: true, placeholder: "ഉദാ: 25000" }),
+    { key: k("ItReturn"), label: `${who} ഇൻകം ടാക്സ് റിട്ടേൺ ഫയൽ ചെയ്യുന്നയാളാണോ?`, labelEn: `${who} income-tax return filer?`,
+      type: "radio", options: ["അതെ", "അല്ല"] },
+    t(k("TotalLand"), `${who}ക്ക് എല്ലാ വില്ലേജുകളിലും ആകെ കൈവശമുള്ള ഭൂമിയുടെ വിസ്തീർണ്ണം എത്രയാണ്?`, `${who} total land in all villages`,
+      { optional: true, placeholder: "ഉദാ: 25 സെന്റ്; ഇല്ലെങ്കിൽ ഒഴിച്ചിടുക" }),
+  ];
+}
 
 export const FORMS: Record<FormType, FormDef> = {
   "income-affidavit": {
@@ -115,6 +146,30 @@ export const FORMS: Record<FormType, FormDef> = {
       { key: "review", label: "വിവരങ്ങൾ പരിശോധിക്കുക", labelEn: "Review", type: "review" },
     ],
   },
+  "non-creamy-layer": {
+    type: "non-creamy-layer",
+    name: "Non-Creamy Layer Certificate",
+    nameMl: "നോൺ ക്രീമിലെയർ സർട്ടിഫിക്കറ്റ്",
+    descMl: "നോൺ ക്രീമിലെയർ സർട്ടിഫിക്കറ്റിനുള്ള സത്യവാങ്മൂലം",
+    steps: [
+      t("name", "സത്യവാങ്മൂലം സമർപ്പിക്കുന്ന നിങ്ങളുടെ പേര് എന്താണ്?", "Your name (declarant)"),
+      t("age", "നിങ്ങളുടെ വയസ്സ് എത്രയാണ്?", "Your age", { type: "number", translit: false, inputMode: "numeric" }),
+      t("taluk", "നിങ്ങൾ താമസിക്കുന്ന താലൂക്ക് ഏതാണ്?", "Taluk"),
+      t("village", "നിങ്ങൾ താമസിക്കുന്ന വില്ലേജ് ഏതാണ്?", "Village"),
+      t("address", "നിങ്ങളുടെ മേൽവിലാസം നൽകുക", "Your address", { placeholder: "വീട്ടുപേര്, സ്ഥലം, പോസ്റ്റ്" }),
+      t("mobile", "മൊബൈൽ നമ്പർ നൽകുക", "Mobile number", { type: "tel", translit: false, inputMode: "tel", placeholder: "10 അക്ക മൊബൈൽ നമ്പർ" }),
+      t("purpose", "സർട്ടിഫിക്കറ്റ് എന്ത് ആവശ്യത്തിനാണ്?", "Purpose of certificate", { placeholder: "ഉദാ: കേന്ദ്ര സർക്കാർ ജോലി, വിദ്യാഭ്യാസം" }),
+      t("applicantName", "സർട്ടിഫിക്കറ്റ് ആവശ്യമുള്ളയാളുടെ പേര് എന്താണ്?", "Applicant name"),
+      t("applicantBornPlace", "സർട്ടിഫിക്കറ്റ് ആവശ്യമുള്ളയാൾ ജനിച്ചു വളർന്ന താലൂക്ക്, വില്ലേജ് ഏതാണ്?", "Applicant born/raised taluk, village",
+        { placeholder: "ഉദാ: തിരൂരങ്ങാടി താലൂക്ക്, എടയൂർ വില്ലേജ്" }),
+      t("applicantReligionCaste", "സർട്ടിഫിക്കറ്റ് ആവശ്യമുള്ളയാളുടെ മതം, ജാതി ഏതാണ്?", "Applicant religion, caste"),
+      t("applicantOccupation", "സർട്ടിഫിക്കറ്റ് ആവശ്യമുള്ളയാളുടെ തൊഴിൽ എന്താണ്?", "Applicant occupation", { optional: true }),
+      ...parentSteps("father", "പിതാവ്"),
+      ...parentSteps("mother", "മാതാവ്"),
+      { key: "signature", label: "ഒപ്പ് വരയ്ക്കുക", labelEn: "Signature", type: "signature" },
+      { key: "review", label: "വിവരങ്ങൾ പരിശോധിക്കുക", labelEn: "Review", type: "review" },
+    ],
+  },
 };
 
 export const FORM_TYPES = Object.keys(FORMS) as FormType[];
@@ -136,7 +191,9 @@ export const INCOME_FIELDS: Array<[string, string, string]> = [
 ];
 
 export function isStepVisible(step: StepDef, data: FormData): boolean {
-  return !step.showIf || String(data?.[step.showIf.key] ?? "") === step.showIf.equals;
+  if (!step.showIf) return true;
+  const v = String(data?.[step.showIf.key] ?? "");
+  return Array.isArray(step.showIf.equals) ? step.showIf.equals.includes(v) : v === step.showIf.equals;
 }
 export function visibleSteps(form: FormDef, data: FormData): StepDef[] {
   return form.steps.filter(s => isStepVisible(s, data));

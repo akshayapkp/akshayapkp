@@ -8,7 +8,7 @@
 create table if not exists public.customer_form_links (
   id uuid primary key,
   token_hash text not null unique,
-  form_type text not null check (form_type in ('income-affidavit','police-clearance','ration-card-reduction')),
+  form_type text not null check (form_type in ('income-affidavit','police-clearance','ration-card-reduction','non-creamy-layer')),
   created_at timestamptz not null default now(),
   expires_at timestamptz not null,
   used_at timestamptz,
@@ -21,7 +21,7 @@ create index if not exists customer_form_links_expires_idx
 create table if not exists public.customer_form_submissions (
   id uuid primary key,
   reference text not null unique,
-  form_type text not null check (form_type in ('income-affidavit','police-clearance','ration-card-reduction')),
+  form_type text not null check (form_type in ('income-affidavit','police-clearance','ration-card-reduction','non-creamy-layer')),
   data jsonb not null default '{}'::jsonb,
   customer_name text not null default '',
   mobile text not null default '',
@@ -33,6 +33,6 @@ create index if not exists customer_form_submissions_created_idx
   on public.customer_form_submissions (created_at desc);
 
 comment on table public.customer_form_links is
-  'One-time Customer Forms fill links (token stored as SHA-256 hash, 48h expiry, single use). Server API only.';
+  'One-time Customer Forms fill links (token stored as SHA-256 hash, 24h expiry, single use). Server API only.';
 comment on table public.customer_form_submissions is
   'Customer Forms submissions from one-time links; staff inbox downloads the generated Malayalam PDF. Server API only.';

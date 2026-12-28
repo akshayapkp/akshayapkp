@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
  * Local demo (no Supabase env, or CUSTOMER_FORMS_LOCAL_STORE=1): JSON file
  * in the OS temp dir so dummy testing never touches production.
  */
-const EXPIRY_HOURS = 48;
+const EXPIRY_HOURS = 24;
 
 interface LinkRow {
   id: string; token_hash: string; form_type: FormType;

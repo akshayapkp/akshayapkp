@@ -191,6 +191,14 @@ export default function CustomerFormWizard() {
         return { ...d, familyMembers: fam };
       });
     }
+    if (form.type === "non-creamy-layer") {
+      setData(d => ({
+        ...d,
+        applicantName: d.applicantName || d.name,
+        fatherReligionCaste: d.fatherReligionCaste || d.applicantReligionCaste,
+        motherReligionCaste: d.motherReligionCaste || d.applicantReligionCaste,
+      }));
+    }
     setStep(s => Math.min(s + 1, total - 1));
     window.scrollTo({ top: 0 });
   };

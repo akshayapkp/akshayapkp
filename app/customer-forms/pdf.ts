@@ -4,8 +4,8 @@
  * Malayalam PDF generation for Customer Forms.
  * Renders print-ready A4 page(s) as HTML (browser does correct Malayalam
  * shaping with Noto Sans Malayalam), then html2canvas -> jsPDF. Same
- * generator for customer PDF Preview and staff Download. Income and Police
- * use the EXACT existing formats (income/police/ration Statement.ts).
+ * generator for customer PDF Preview and staff Download. All forms
+ * use the EXACT existing formats (income/police/ration/ncl Statement.ts).
  */
 import { FORMS, type FormData, type FormType } from "./forms";
 import {
@@ -13,12 +13,14 @@ import {
 } from "./incomeStatement";
 import { POLICE_STATEMENT_CSS, policeStatementPages } from "./policeStatement";
 import { RATION_STATEMENT_CSS, rationStatementPages } from "./rationStatement";
+import { NCL_STATEMENT_CSS, nclStatementPages } from "./nclStatement";
 
 export function pdfPagesHtml(formType: FormType, data: FormData): string[] {
-  // All three: EXACT existing formats (see incomeStatement.ts /
+  // All four: EXACT existing formats (see incomeStatement.ts /
   // policeStatement.ts / rationStatement.ts) — same layout/font/wording.
   if (formType === "income-affidavit") return incomeStatementPages(statementFromWizard(data));
   if (formType === "police-clearance") return policeStatementPages(data);
+  if (formType === "non-creamy-layer") return nclStatementPages(data);
   return rationStatementPages(data);
 }
 
@@ -26,6 +28,7 @@ export function pdfPagesHtml(formType: FormType, data: FormData): string[] {
 function pageShell(formType: FormType): { css: string; cls: string } {
   if (formType === "income-affidavit") return { css: INCOME_STATEMENT_CSS, cls: "ia-page" };
   if (formType === "police-clearance") return { css: POLICE_STATEMENT_CSS, cls: "pcc-page" };
+  if (formType === "non-creamy-layer") return { css: NCL_STATEMENT_CSS, cls: "ncl-page" };
   return { css: RATION_STATEMENT_CSS, cls: "rc-page" };
 }
 

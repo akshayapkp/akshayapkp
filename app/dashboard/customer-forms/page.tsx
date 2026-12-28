@@ -117,7 +117,7 @@ export default function CustomerFormsStaffPage() {
           <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">Customer Forms</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">
             One-time link ഉണ്ടാക്കി customer-ന് WhatsApp-ൽ അയക്കുക. അവർ ഫോണിൽ Malayalam-ൽ
-            പൂരിപ്പിക്കും, PDF ഇവിടെ Generated Forms-ൽ വരും. Link 48 മണിക്കൂർ valid, ഒരിക്കൽ മാത്രം.
+            പൂരിപ്പിക്കും, PDF ഇവിടെ Generated Forms-ൽ വരും. Link 24 മണിക്കൂർ valid, ഒരിക്കൽ മാത്രം.
           </p>
         </div>
         <button onClick={() => setOldToolOpen(true)}
@@ -132,7 +132,7 @@ export default function CustomerFormsStaffPage() {
         </div>
       )}
 
-      <section className="grid gap-4 sm:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {FORM_TYPES.map(type => {
           const f = FORMS[type];
           return (
