@@ -392,13 +392,18 @@ function MemberEditor({ rows, family, translit, onChange }: {
               placeholder="പേര് നൽകുക" enabled={translit} />
           </label>
           <div className="grid grid-cols-2 gap-3">
-            {family && (
-              <label className="block text-sm font-bold text-slate-500">വയസ്സ്
-                <input value={row.age || ""} inputMode="numeric" placeholder="വയസ്സ്"
-                  onChange={e => update(i, { age: e.target.value.replace(/[^0-9]/g, "") })}
+            {!family && (
+              <label className="block text-sm font-bold text-slate-500">ക്രമ നമ്പർ (കാർഡിലെ)
+                <input value={row.serialNo || ""} inputMode="numeric" placeholder="ക്രമ നമ്പർ"
+                  onChange={e => update(i, { serialNo: e.target.value.replace(/[^0-9]/g, "") })}
                   className="mt-1 w-full rounded-2xl border-2 border-violet-200 bg-white px-4 py-3 text-lg outline-none focus:border-violet-500" />
               </label>
             )}
+            <label className="block text-sm font-bold text-slate-500">വയസ്സ്
+              <input value={row.age || ""} inputMode="numeric" placeholder="വയസ്സ്"
+                onChange={e => update(i, { age: e.target.value.replace(/[^0-9]/g, "") })}
+                className="mt-1 w-full rounded-2xl border-2 border-violet-200 bg-white px-4 py-3 text-lg outline-none focus:border-violet-500" />
+            </label>
             <label className="block text-sm font-bold text-slate-500">ബന്ധം
               <select value={row.relation || ""} onChange={e => update(i, { relation: e.target.value })}
                 className="mt-1 w-full rounded-2xl border-2 border-violet-200 bg-white px-3 py-3.5 text-base outline-none focus:border-violet-500">
@@ -415,13 +420,15 @@ function MemberEditor({ rows, family, translit, onChange }: {
           )}
         </div>
       ))}
+      {(family || rows.length < 5) && (
       <button type="button"
         onClick={() => onChange([...rows, family
           ? { name: "", age: "", relation: "", occupation: "" }
-          : { name: "", relation: "" }])}
+          : { serialNo: "", name: "", age: "", relation: "" }])}
         className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-violet-300 bg-white px-4 py-4 font-extrabold text-violet-700">
         <Plus size={19} /> {family ? "അംഗത്തെ ചേർക്കുക" : "മറ്റൊരു അംഗത്തെ ചേർക്കുക"}
       </button>
+      )}
     </div>
   );
 }

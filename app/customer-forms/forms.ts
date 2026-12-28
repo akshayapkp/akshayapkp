@@ -106,14 +106,12 @@ export const FORMS: Record<FormType, FormDef> = {
     nameMl: "റേഷൻ കാർഡിൽ നിന്ന് അംഗങ്ങളെ ഒഴിവാക്കൽ",
     descMl: "റേഷൻ കാർഡിൽ നിന്ന് അംഗങ്ങളെ നീക്കം ചെയ്യാനുള്ള അപേക്ഷ",
     steps: [
-      t("name", "അപേക്ഷകന്റെ പേര് എന്താണ്?", "Applicant name"),
-      t("houseName", "വീട്ടുപേര് എന്താണ്?", "House name"),
-      t("place", "സ്ഥലം / പോസ്റ്റ് ഏതാണ്?", "Place / Post"),
+      t("name", "റേഷൻ കാർഡ് ഉടമയുടെ പേര് എന്താണ്?", "Ration card owner name"),
+      t("taluk", "താലൂക്ക് ഏതാണ്?", "Taluk"),
+      t("village", "വില്ലേജ് ഏതാണ്?", "Village"),
       t("rationCard", "റേഷൻ കാർഡ് നമ്പർ നൽകുക", "Ration card number", { translit: false }),
       t("mobile", "മൊബൈൽ നമ്പർ നൽകുക", "Mobile number", { type: "tel", translit: false, inputMode: "tel", placeholder: "10 അക്ക മൊബൈൽ നമ്പർ" }),
-      { key: "removeMembers", label: "ഒഴിവാക്കേണ്ട അംഗങ്ങളുടെ വിവരങ്ങൾ നൽകുക", labelEn: "Members to remove", type: "members" },
-      { key: "reason", label: "ഒഴിവാക്കാനുള്ള കാരണം എന്താണ്?", labelEn: "Reason", type: "select",
-        options: ["വിവാഹം കഴിഞ്ഞു", "മരണപ്പെട്ടു", "മറ്റൊരു കാർഡിലേക്ക് മാറി", "മറ്റ് കാരണങ്ങൾ"] },
+      { key: "removeMembers", label: "നീക്കം ചെയ്യേണ്ട അംഗങ്ങളുടെ വിവരങ്ങൾ നൽകുക (പരമാവധി 5 പേർ)", labelEn: "Members to remove (max 5)", type: "members" },
       { key: "review", label: "വിവരങ്ങൾ പരിശോധിക്കുക", labelEn: "Review", type: "review" },
     ],
   },
@@ -150,7 +148,7 @@ export function emptyData(form: FormDef): FormData {
     if (s.type === "counts") d[s.key] = { govt: "", private: "", business: "", other: "" };
     else if (s.type === "income") d[s.key] = Object.fromEntries(INCOME_FIELDS.map(([k]) => [k, ""]));
     else if (s.type === "family") d[s.key] = [{ name: "", age: "", relation: RELATIONS[0], occupation: "" }];
-    else if (s.type === "members") d[s.key] = [{ name: "", relation: "" }];
+    else if (s.type === "members") d[s.key] = [{ serialNo: "", name: "", age: "", relation: "" }];
     else if (s.type !== "review") d[s.key] = "";
   }
   return d;
@@ -172,7 +170,7 @@ export function displayValue(step: StepDef, value: any): string {
   }
   if (step.type === "members") {
     return (value as any[]).filter(m => m?.name?.trim())
-      .map(m => `${m.name}${m.relation ? ` (${m.relation})` : ""}`).join("; ") || "—";
+      .map(m => `${m.name}${m.serialNo ? ` (ക്രമ നമ്പർ ${m.serialNo})` : ""}${m.age ? `, ${m.age} വയസ്സ്` : ""}${m.relation ? `, ${m.relation}` : ""}`).join("; ") || "—";
   }
   if (step.type === "income") {
     const num = (k: string) => Number(String(value?.[k] ?? "").replace(/[^0-9]/g, "") || 0);
@@ -209,7 +207,9 @@ export function validateStep(step: StepDef, value: any, data?: FormData): string
     }
     case "members": {
       const rows = (value as any[]).filter(m => m?.name?.trim());
-      if (!rows.length) return "ഒഴിവാക്കേണ്ട അംഗത്തിന്റെ പേര് നൽകുക";
+      if (!rows.length) return "നീക്കം ചെയ്യേണ്ട അംഗത്തിന്റെ പേര് നൽകുക";
+      if (rows.length > 5) return "പരമാവധി 5 അംഗങ്ങളെ മാത്രമേ നൽകാനാകൂ";
+      if (rows.some(m => !String(m.age || "").trim())) return "എല്ലാ അംഗങ്ങളുടെയും വയസ്സ് നൽകുക";
       if (rows.some(m => !String(m.relation || "").trim())) return "ബന്ധം നൽകുക";
       return null;
     }

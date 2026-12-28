@@ -155,8 +155,9 @@ function sanitizeData(formType: FormType, raw: any) {
       out[step.key] = Object.fromEntries(INCOME_FIELDS
         .map(([k]) => [k, String(v?.[k] ?? "").replace(/[^0-9]/g, "").slice(0, 9)]));
     } else if (step.type === "family" || step.type === "members") {
-      if (!Array.isArray(v) || v.length > 20) return null;
+      if (!Array.isArray(v) || v.length > (step.type === "members" ? 5 : 20)) return null;
       out[step.key] = v.map((m: any) => ({
+        serialNo: String(m?.serialNo ?? "").replace(/[^0-9]/g, "").slice(0, 3),
         name: String(m?.name ?? "").slice(0, 120),
         age: String(m?.age ?? "").slice(0, 3),
         relation: String(m?.relation ?? "").slice(0, 60),
