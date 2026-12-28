@@ -26,7 +26,7 @@ type ServiceItem = {
 
 type FieldKey = "name" | "mobile" | "address" | "dob" | "aadhaar" | "parentName";
 type CustomerApplication = { applicationNumber: string; service: string; audience: string; customer: Record<string, string>; documentNames: string[]; submittedAt: string; status: string; note?: string; updatedAt?: string; };
-type HomepagePoster = { id: string; title: string; subtitle: string; image: string; serviceName: string; apply: boolean };
+type HomepagePoster = { id: string; title: string; subtitle: string; image: string; serviceName: string; apply: boolean; official?: boolean };
 type HomepageSettings = {
   contact: { email: string; mobile: string; mobile2: string; whatsapp: string; address: string };
   theme: { primary: string; accent: string; background: string };
@@ -66,7 +66,7 @@ const serviceCategory = (name: string) => {
   return "Other";
 };
 
-const defaultFeaturedServices = [
+const defaultFeaturedServices: HomepagePoster[] = [
   { id: "poster-aadhaar", title: "ആധാർ സേവനങ്ങൾ", subtitle: "Update • Correction • Enrolment — എല്ലാം ഇവിടെ ചെയ്യാം", image: "/demo-posters/aadhaar-update.svg", serviceName: "Aadhaar Services", apply: true },
   { id: "poster-pan", title: "PAN കാർഡ് സേവനം", subtitle: "New PAN • Correction • Reprint — വേഗത്തിൽ ലഭിക്കും", image: "/demo-posters/pan-card.svg", serviceName: "PAN Card Service", apply: true },
   { id: "poster-passport", title: "പാസ്‌പോർട്ട് സേവനങ്ങൾ", subtitle: "New Passport • Renewal • Support — സഹായം ഉറപ്പ്", image: "/demo-posters/passport.svg", serviceName: "Passport Services", apply: true },
@@ -141,6 +141,8 @@ export default function HomePage() {
   const [statusLoading, setStatusLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [featuredIndex, setFeaturedIndex] = useState(0);
+  const [officialPosters, setOfficialPosters] = useState<HomepagePoster[]>([]);
+  const [officialNotifications, setOfficialNotifications] = useState<{ id: string; title: string; date: string | null; link: string | null }[]>([]);
   const [featuredPaused, setFeaturedPaused] = useState(false);
   const posterViewportRef = useRef<HTMLDivElement>(null);
   const posterInViewRef = useRef(true);
@@ -195,7 +197,18 @@ export default function HomePage() {
   }
 
   const whatsappNumber = homepageSettings.contact.whatsapp.replace(/\D/g, "") || homepageSettings.contact.mobile.replace(/\D/g, "") || process.env.NEXT_PUBLIC_AKSHAYA_WHATSAPP || "917XXXXXXXXX";
-  const featuredServices = homepageSettings.posters.length ? homepageSettings.posters : defaultFeaturedServices;
+  // Poster precedence: staff-set posters first (centre's own notices),
+  // then the official Akshaya Kerala service posters fetched server-side
+  // via /api/official-posters. With no staff posters the official set
+  // replaces the built-in defaults; if the official feed is unavailable
+  // the defaults keep the carousel working exactly as before.
+  const featuredServices: HomepagePoster[] = (() => {
+    const staff = homepageSettings.posters;
+    if (!officialPosters.length) return staff.length ? staff : defaultFeaturedServices;
+    if (!staff.length) return officialPosters;
+    const seen = new Set(staff.map(item => item.image));
+    return [...staff, ...officialPosters.filter(item => !seen.has(item.image))];
+  })();
   const posterCount = featuredServices.length;
   const activePosterIndex = posterCount ? ((featuredIndex % posterCount) + posterCount) % posterCount : 0;
   // Circular offset from the centre poster: 0 = centre, -1 = left peek,
@@ -264,6 +277,55 @@ export default function HomePage() {
       return matchesCategory && matchesSearch;
     });
   }, [services, search, selectedCategory]);
+
+  // Official Akshaya Kerala posters (server-cached, see
+  // app/api/official-posters). Any failure simply leaves the
+  // staff/default posters in place.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/official-posters")
+      .then(response => (response.ok ? response.json() : null))
+      .then(data => {
+        if (cancelled || !Array.isArray(data?.posters)) return;
+        const posters = data.posters
+          .filter((item: any) => item && typeof item.image === "string" && typeof item.title === "string")
+          .map((item: any) => ({
+            id: String(item.id || item.image),
+            title: String(item.title),
+            subtitle: "",
+            image: String(item.image),
+            serviceName: String(item.serviceName || item.title),
+            apply: true,
+            official: true,
+          }));
+        if (posters.length) setOfficialPosters(posters);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
+  // Latest official notifications strip (server-cached, see
+  // app/api/official-notifications). Hidden entirely on any failure.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/official-notifications")
+      .then(response => (response.ok ? response.json() : null))
+      .then(data => {
+        if (cancelled || !Array.isArray(data?.notifications)) return;
+        const items = data.notifications
+          .filter((item: any) => item && typeof item.title === "string")
+          .slice(0, 4)
+          .map((item: any) => ({
+            id: String(item.id || item.title),
+            title: String(item.title),
+            date: typeof item.date === "string" ? item.date : null,
+            link: typeof item.link === "string" ? item.link : null,
+          }));
+        if (items.length) setOfficialNotifications(items);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   // Reveal-on-scroll: add the visible class as sections/cards enter view.
   useEffect(() => {
@@ -815,6 +877,7 @@ export default function HomePage() {
                 data-active={isCenter}
                 data-position={position}
                 data-variant={i % 3}
+                data-official={item.official ? "true" : undefined}
                 key={item.id}
                 aria-hidden={position === "hidden" ? true : undefined}
                 role={!isCenter && position !== "hidden" ? "button" : undefined}
@@ -824,14 +887,22 @@ export default function HomePage() {
                 onKeyDown={!isCenter && position !== "hidden" ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); goToPoster(i); } } : undefined}
                 style={{ "--poster-image": `url("${item.image}")`, "--poster-offset": offset } as React.CSSProperties}
               >
-                <img src={item.image} alt={isCenter ? item.title : ""} draggable={false} />
+                {item.official && <span className={styles.posterBackdrop} aria-hidden="true" />}
+                <img
+                  src={item.image}
+                  alt={isCenter ? item.title : ""}
+                  draggable={false}
+                  loading={isCenter ? "eager" : "lazy"}
+                  decoding="async"
+                  onError={item.official ? () => setOfficialPosters(current => current.filter(poster => poster.id !== item.id)) : undefined}
+                />
                 <span className={styles.posterOrb} aria-hidden="true" />
                 <span className={styles.posterOrbSmall} aria-hidden="true" />
                 <div className={styles.posterOverlay}>
                   <div className={styles.posterCopy}>
                     <span className={styles.posterBadge}><Sparkles size={13}/> അക്ഷയ പൂക്കിപ്പറമ്പ്</span>
                     <h3>{item.title}</h3>
-                    <p>{item.subtitle}</p>
+                    {!item.official && <p>{item.subtitle}</p>}
                     {item.apply !== false && isCenter && <button type="button" onClick={() => applyFeatured(item)}>ഇപ്പോൾ അപേക്ഷിക്കൂ <ArrowRight size={16}/></button>}
                   </div>
                 </div>
@@ -852,6 +923,29 @@ export default function HomePage() {
         {featuredServices.length > 1 && (
           <div className={styles.sliderDots}>
             {featuredServices.map((item, i) => <button key={item.id} aria-label={item.title} className={i === activePosterIndex ? styles.sliderDotActive : styles.sliderDot} onClick={() => goToPoster(i)} />)}
+          </div>
+        )}
+        {officialNotifications.length > 0 && (
+          <div className={styles.officialNotifications} aria-label="ഔദ്യോഗിക അറിയിപ്പുകൾ">
+            <span className={styles.officialNotificationsLabel}>📢 ഔദ്യോഗിക അറിയിപ്പുകൾ</span>
+            <div className={styles.officialNotificationsList}>
+              {officialNotifications.map(item => {
+                const dateLabel = item.date
+                  ? new Date(item.date).toLocaleDateString("ml-IN", { day: "numeric", month: "short", year: "numeric" })
+                  : "";
+                const content = (
+                  <>
+                    <strong>{item.title}</strong>
+                    {dateLabel && <small>{dateLabel}</small>}
+                  </>
+                );
+                return item.link ? (
+                  <a key={item.id} href={item.link} target="_blank" rel="noopener noreferrer" className={styles.officialNotificationItem}>{content}</a>
+                ) : (
+                  <span key={item.id} className={styles.officialNotificationItem}>{content}</span>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>
