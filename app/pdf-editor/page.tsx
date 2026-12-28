@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import PdfEditor from "./PdfEditor";
+import PettyService from "@/app/dashboard/components/PettyService";
 import {
   clearLoginSession,
   getMillisecondsUntilNextMidnight,
@@ -70,6 +71,7 @@ export default function PdfEditorPage() {
   return (
     <main className="h-[100dvh] w-full overflow-auto bg-gradient-to-br from-violet-50 via-white to-amber-50 dark:from-[#120b24] dark:via-[#17102e] dark:to-[#1e1238]">
       <PdfEditor />
+      <PettyService />
     </main>
   );
 }

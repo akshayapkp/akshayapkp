@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import shell from "./dashboard-shell.module.css";
+import PettyService from "./components/PettyService";
 import {
   clearLoginSession,
   getMillisecondsUntilNextMidnight,
@@ -913,6 +914,9 @@ export default function DashboardLayout({
           {children}
         </main>
       </div>
+      {/* Petty Service quick entry: floating round button on every staff
+          page (this layout never wraps the public homepage). */}
+      <PettyService />
     </>
   );
 }
