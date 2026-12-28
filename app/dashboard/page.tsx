@@ -1437,8 +1437,8 @@ export default function DashboardPage() {
 },
     {
       id: "income-affidavit",
-      name: "Income Affidavit",
-      url: "income-affidavit-modal",
+      name: "Customer Forms",
+      url: "/dashboard/customer-forms",
       bgColor: "from-violet-600 to-fuchsia-600",
       isInternal: true,
     },
@@ -2596,7 +2596,7 @@ setServiceDirectory(filteredWithUrls);
               const isImageToTextTool = isInternalTool && (tool.name.toLowerCase().includes("image") || tool.url === "image-to-text-modal");
               const isCalculatorTool = isInternalTool && (tool.name.toLowerCase().includes("calculator") || tool.url === "calculator-modal");
               const isResumeBuilderTool = isInternalTool && (tool.url === "resume-builder-modal");
-              const isIncomeAffidavitTool = isInternalTool && (tool.url === "income-affidavit-modal");
+              const isIncomeAffidavitTool = isInternalTool && (tool.url === "/dashboard/customer-forms");
               const isAadhaarGazetteTool = isInternalTool && (tool.url === "aadhaar-gazette-modal");
               const isServiceDocumentGeneratorTool = isInternalTool && (tool.url === "service-document-generator-modal");
               const isAadhaarNameCheckTool = isInternalTool && (tool.url === "aadhaar-name-check-modal");
@@ -2626,7 +2626,6 @@ setServiceDirectory(filteredWithUrls);
                       isImageToTextTool ||
                       isCalculatorTool ||
                       isResumeBuilderTool ||
-                      isIncomeAffidavitTool ||
                       isAadhaarGazetteTool ||
                       isServiceDocumentGeneratorTool ||
                       isAadhaarNameCheckTool
@@ -2669,8 +2668,7 @@ setServiceDirectory(filteredWithUrls);
                         e.preventDefault();
                         setShowResumeBuilderModal(true);
                       } else if (isIncomeAffidavitTool) {
-                        e.preventDefault();
-                        setShowIncomeAffidavitModal(true);
+                        // Customer Forms staff page (one-time links + Generated Forms)
                       } else if (isAadhaarGazetteTool) {
                         e.preventDefault();
                         setShowAadhaarGazetteModal(true);
