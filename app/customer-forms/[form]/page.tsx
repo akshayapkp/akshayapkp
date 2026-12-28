@@ -333,7 +333,13 @@ export default function CustomerFormWizard() {
       )}
 
       {current.type === "signature" && (
-        <SignaturePad value={data.signature || ""} onChange={v => set("signature", v)} />
+        <>
+          <SignaturePad value={data.signature || ""} onChange={v => set("signature", v)} />
+          <p className="mt-3 rounded-xl bg-violet-50 px-4 py-3 text-sm font-semibold text-violet-700">
+            ഒപ്പിടാൻ പറ്റില്ലെങ്കിൽ ഒഴിച്ചിട്ട് തുടരുക അമർത്താം — print എടുത്ത് കൈകൊണ്ട് ഒപ്പിട്ടാൽ മതി.
+            (Signature is optional — you can sign by hand on the printout.)
+          </p>
+        </>
       )}
 
       {current.type === "review" && (

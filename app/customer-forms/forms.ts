@@ -127,7 +127,7 @@ export const FORMS: Record<FormType, FormDef> = {
       t("district", "ജില്ല ഏതാണ്?", "District"),
       t("institution", "ജോലി ആവശ്യത്തിനായി സർട്ടിഫിക്കറ്റ് എവിടെയാണ് സമർപ്പിക്കേണ്ടത്?", "Institution / office to submit to"),
       t("mobile", "ഫോൺ നമ്പർ നൽകുക", "Phone number", { type: "tel", translit: false, inputMode: "tel", placeholder: "10 അക്ക മൊബൈൽ നമ്പർ" }),
-      { key: "signature", label: "ഒപ്പ് വരയ്ക്കുക", labelEn: "Signature", type: "signature" },
+      { key: "signature", label: "ഒപ്പ് വരയ്ക്കുക", labelEn: "Signature", type: "signature", optional: true },
       { key: "review", label: "വിവരങ്ങൾ പരിശോധിക്കുക", labelEn: "Review", type: "review" },
     ],
   },
@@ -166,7 +166,7 @@ export const FORMS: Record<FormType, FormDef> = {
       t("applicantOccupation", "സർട്ടിഫിക്കറ്റ് ആവശ്യമുള്ളയാളുടെ തൊഴിൽ എന്താണ്?", "Applicant occupation", { optional: true }),
       ...parentSteps("father", "പിതാവ്"),
       ...parentSteps("mother", "മാതാവ്"),
-      { key: "signature", label: "ഒപ്പ് വരയ്ക്കുക", labelEn: "Signature", type: "signature" },
+      { key: "signature", label: "ഒപ്പ് വരയ്ക്കുക", labelEn: "Signature", type: "signature", optional: true },
       { key: "review", label: "വിവരങ്ങൾ പരിശോധിക്കുക", labelEn: "Review", type: "review" },
     ],
   },
@@ -213,6 +213,7 @@ export function emptyData(form: FormDef): FormData {
 
 /** Human-readable value for Review / inbox. Never raw JSON. */
 export function displayValue(step: StepDef, value: any): string {
+  if (step.type === "signature") return value ? "ഒപ്പ് നൽകിയിട്ടുണ്ട് ✓" : "ഒപ്പില്ല — print എടുത്ത് കൈകൊണ്ട് ഒപ്പിടാം";
   if (value === undefined || value === null || value === "") return "—";
   if (step.type === "counts") {
     const parts = EARNING_CATEGORIES
@@ -239,7 +240,6 @@ export function displayValue(step: StepDef, value: any): string {
     if (total) parts.push(`ആകെ വാർഷിക കുടുംബ വരുമാനം: ₹ ${total.toLocaleString("en-IN")}/-`);
     return parts.length ? parts.join("; ") : "—";
   }
-  if (step.type === "signature") return value ? "ഒപ്പ് നൽകിയിട്ടുണ്ട് ✓" : "—";
   if (step.key === "annualIncome") {
     const n = Number(String(value).replace(/[^0-9]/g, ""));
     return n ? `₹ ${n.toLocaleString("en-IN")}/-` : String(value);
@@ -253,7 +253,7 @@ export function validateStep(step: StepDef, value: any, data?: FormData): string
   if (step.optional && (value === undefined || value === null || String(value).trim() === "")) return null;
   switch (step.type) {
     case "review": return null;
-    case "signature": return value ? null : "ദയവായി ഒപ്പ് വരയ്ക്കുക";
+    case "signature": return null; // optional: elderly customers may sign by hand on the printout
     case "counts": return null; // zero earners is a valid answer
     case "income": return null; // every §7 row may legitimately be zero/blank
     case "family": {

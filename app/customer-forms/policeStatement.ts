@@ -2,9 +2,10 @@
  * EXACT Police Clearance (job affidavit) format, reproduced from Irfan's
  * reference sample (reference-pcc-format.pdf, 2026-12-28): same wording,
  * dotted fill-in lines, line breaks, margins, font style/size and spacing.
- * Typed values sit clearly above the dotted lines (raised 6px, then
- * 3px more, Irfan 2026-12-28) so letter bottoms are not cut by the
- * dots; the dotted lines stay at the reference positions. Do not restyle.
+ * Typed values sit level with the printed text (Irfan 2026-12-28: raised
+ * values floated above the printed words; lowered back so only a small
+ * ~3px / 1-2pt gap remains above the dotted line, letter bottoms clear
+ * of the dots); dotted lines stay at reference positions. Do not restyle.
  */
 
 const esc = (v: any) =>
@@ -17,7 +18,7 @@ export const POLICE_STATEMENT_CSS = `
 .pcc-line>span:not(.pcc-fill){flex-shrink:0}
 .pcc-line{display:flex;align-items:center;gap:6px;height:47px;white-space:nowrap}
 .pcc-fill{flex:1 1 auto;min-width:36px;border-bottom:3px dotted #111;text-align:center;
-  line-height:1.25;padding-bottom:11px;margin-bottom:9px;white-space:nowrap;overflow:hidden}
+  line-height:1.25;padding-bottom:3px;margin-bottom:0;white-space:nowrap;overflow:hidden}
 .pcc-indent{padding-left:82px}
 .pcc-right{justify-content:flex-end}
 .pcc-decl{padding-left:246px}
@@ -30,7 +31,7 @@ export const POLICE_STATEMENT_CSS = `
 .pcc-place{width:262px}
 .pcc-justify>span{flex:1;white-space:normal;text-align:justify;text-align-last:justify;font-size:14.5px;letter-spacing:-0.4px}
 .pcc-sigwrap{position:relative}
-.pcc-sigimg{position:absolute;left:50%;transform:translateX(-50%);bottom:13px;height:46px;max-width:92%}
+.pcc-sigimg{position:absolute;left:50%;transform:translateX(-50%);bottom:4px;height:46px;max-width:92%}
 `;
 
 const fill = (v: any) => `<span class="pcc-fill">${esc(v) || "&nbsp;"}</span>`;

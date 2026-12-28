@@ -2,9 +2,10 @@
  * EXACT Ration Card Reduction format (സമ്മതപത്രം consent letter),
  * reproduced from Irfan's reference sample (reference-ration-format.pdf,
  * 2026-12-28): same wording, dotted fill-in lines, 5-row members table,
- * margins, font style/size and spacing. Typed values sit just above the
- * dotted lines (raised 6px, like Police) so letter bottoms are not cut
- * by the dots. Do not restyle.
+ * margins, font style/size and spacing. Typed values sit level with the printed text with only a small
+ * ~3px / 1-2pt gap above the dotted lines (lowered back 2026-12-28,
+ * like Police/NCL, so they do not float above the printed words and
+ * letter bottoms are not cut by the dots). Do not restyle.
  */
 
 const esc = (v: any) =>
@@ -20,7 +21,7 @@ export const RATION_STATEMENT_CSS = `
 .rc-line>span:not(.rc-fill){flex-shrink:0}
 .rc-line{display:flex;align-items:center;gap:5px;height:40px;white-space:nowrap}
 .rc-fill{flex:1 1 auto;min-width:36px;border-bottom:3px dotted #111;text-align:center;
-  line-height:1.3;padding-bottom:8px;margin-bottom:6px;white-space:nowrap;overflow:hidden}
+  line-height:1.3;padding-bottom:3px;margin-bottom:0;white-space:nowrap;overflow:hidden}
 .rc-gap{height:20px}
 .rc-indent{padding-left:40px}
 .rc-justify>span{flex:1;white-space:normal;text-align:justify;text-align-last:justify}
