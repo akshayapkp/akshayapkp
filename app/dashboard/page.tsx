@@ -1466,7 +1466,7 @@ export default function DashboardPage() {
     {
       id: "pdf-editor",
       name: "PDF Editor",
-      url: "/dashboard/pdf-editor",
+      url: "/pdf-editor",
       bgColor: "from-violet-600 to-fuchsia-600",
       isInternal: true,
     },
@@ -1544,6 +1544,11 @@ const loadDashboardData = () => {
                   });
                   photoStudioAdded = true;
                 }
+                continue;
+              }
+              // PDF Editor moved to the standalone full-page /pdf-editor route.
+              if (legacyUrl === "/dashboard/pdf-editor") {
+                normalizedOrder.push({ ...item, url: "/pdf-editor" });
                 continue;
               }
               normalizedOrder.push(item);
@@ -2584,7 +2589,7 @@ setServiceDirectory(filteredWithUrls);
               const isCropResize = isInternalTool && (tool.name.toLowerCase().includes("crop") || (tool.url && tool.url.toLowerCase().includes("crop")));
               const isPsc = isInternalTool && (tool.name.toLowerCase().includes("psc") || (tool.url && tool.url.toLowerCase().includes("psc")));
               const isPassport = isInternalTool && (tool.name.toLowerCase().includes("passport") || (tool.url && tool.url.toLowerCase().includes("passport")));
-              const isPdfEditor = isInternalTool && tool.url === "/dashboard/pdf-editor";
+              const isPdfEditor = isInternalTool && tool.url === "/pdf-editor";
               const isPdfTool = isInternalTool && !isPdfEditor && (tool.name.toLowerCase().includes("pdf") || tool.url === "pdf-toolkit-modal");
               const isTranslatorTool = isInternalTool && (tool.name.toLowerCase().includes("translator") || tool.url === "translator-modal");
               const isConverterTool = isInternalTool && (tool.name.toLowerCase().includes("converter") || tool.url === "converter-modal");

@@ -9,8 +9,9 @@ import {
   Upload, Type, Eraser, Image as ImageIcon, PenLine, Shapes, Highlighter,
   Undo2, Redo2, Download, Printer, ZoomIn, ZoomOut, Search, Replace,
   Plus, Trash2, ChevronUp, ChevronDown, RotateCw, Link2, FormInput,
-  MousePointer2, FileText, X, Check, ShieldCheck, Sparkles,
+  MousePointer2, FileText, X, Check, ShieldCheck, Sparkles, ArrowLeft,
 } from "lucide-react";
+import Link from "next/link";
 import { EditItem, EditorPage, ExistingField, uid } from "./types";
 
 type Tool = "select" | "text" | "whiteout" | "image" | "sign" | "shape" |
@@ -456,8 +457,11 @@ export default function PdfEditor() {
 
   if (!fileName) {
     return (
-      <div className="mx-auto max-w-4xl p-4 sm:p-6">
+      <div className="mx-auto flex min-h-[100dvh] w-full max-w-5xl flex-col justify-center p-4 sm:p-6">
         <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#17102e] via-[#2a1650] to-[#4c1d95] p-8 text-white shadow-2xl">
+          <Link href="/dashboard" className="mb-5 inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/20">
+            <ArrowLeft size={15} /> Back to Dashboard
+          </Link>
           <p className="text-xs font-bold uppercase tracking-[0.25em] text-amber-300">AKSHAYA POOKIPARAMB · Staff Tool</p>
           <h1 className="mt-2 text-3xl font-black">PDF Editor</h1>
           <p className="mt-2 max-w-xl text-sm text-violet-200">
@@ -490,9 +494,12 @@ export default function PdfEditor() {
   }
 
   return (
-    <div className="p-3 sm:p-4">
+    <div className="min-h-[100dvh] w-full p-3 sm:p-4">
       {/* header bar */}
       <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl bg-gradient-to-r from-[#17102e] via-[#2a1650] to-[#4c1d95] px-4 py-3 text-white shadow-xl">
+        <Link href="/dashboard" className={`${btn} bg-white/10 hover:bg-white/20`} title="Back to Dashboard">
+          <ArrowLeft size={15} /> Dashboard
+        </Link>
         <div className="min-w-0 flex-1">
           <h1 className="flex items-center gap-2 text-base font-black">
             <Sparkles size={18} className="text-amber-300" /> PDF Editor
