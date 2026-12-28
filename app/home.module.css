@@ -349,14 +349,8 @@
 }
 
 /* --- Reveal on scroll (sections, headings, cards) --- */
-:global([data-reveal]) {
-  opacity: 0;
-  transform: translateY(30px);
-  transition: opacity 0.65s ease var(--reveal-delay, 0ms),
-              transform 0.65s cubic-bezier(0.22, 0.9, 0.28, 1) var(--reveal-delay, 0ms);
-  will-change: transform, opacity;
-}
-:global([data-reveal]).revealVisible { opacity: 1; transform: translateY(0); }
+/* Reveal hidden state + transition live in globals.css (armed only
+   when JS/motion/animation allow); hover lift stays here. */
 .serviceCard:global([data-reveal]):hover { transform: translateY(-4px); transition-delay: 0ms; }
 .allServiceItem:global([data-reveal]):hover { transform: translateY(-3px); transition-delay: 0ms; }
 .serviceEmoji, .allServiceIcon { transition: transform 0.25s ease; }
@@ -601,8 +595,8 @@
   transform-origin: left;
   transition: transform 0.8s cubic-bezier(0.22, 0.9, 0.28, 1) 0.25s;
 }
-.sectionHeading:global([data-reveal]).revealVisible h2::after,
-.updatesHeading:global([data-reveal]).revealVisible h2::after { transform: scaleX(1); }
+.sectionHeading:global([data-reveal]):global(.reveal-in) h2::after,
+.updatesHeading:global([data-reveal]):global(.reveal-in) h2::after { transform: scaleX(1); }
 .sectionHeading h2::after { transform-origin: center; }
 
 /* --- Service cards: 3D tilt, glow sweep, icon bounce --- */
@@ -827,7 +821,7 @@
   transform: translateX(-22px);
   transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.22, 0.9, 0.28, 1);
 }
-.points:global([data-reveal]).revealVisible > div { opacity: 1; transform: none; }
+.points:global([data-reveal]):global(.reveal-in) > div { opacity: 1; transform: none; }
 .points > div:nth-child(2) { transition-delay: 0.08s; }
 .points > div:nth-child(3) { transition-delay: 0.16s; }
 .points > div:nth-child(4) { transition-delay: 0.24s; }
@@ -1158,7 +1152,7 @@
   clip-path: polygon(0 0, 0 0, 2% 18%, 0 38%, 3% 58%, 0 78%, 2% 100%, 0 100%);
   will-change: clip-path;
 }
-.posterViewport:global([data-reveal]).revealVisible .servicePoster {
+.posterViewport:global([data-reveal]):global(.reveal-in) .servicePoster {
   animation: brushReveal 1.05s cubic-bezier(0.22, 0.85, 0.24, 1) forwards;
 }
 @keyframes brushReveal {

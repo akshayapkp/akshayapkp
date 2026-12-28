@@ -1489,3 +1489,43 @@ html.dark .service-entry-shell[data-theme="royal"] {
   --service-copy: #f3efff;
   --service-muted-copy: #c9bdf5;
 }
+
+/* --- Site-wide scroll reveal (faceakshaya-style fade-up) ---
+   Elements are hidden ONLY when html.reveal-armed (set pre-paint by the
+   root layout when JS is on, motion is allowed and the visitor's
+   Animation toggle is ON). No JS / reduced motion / Animation OFF /
+   manager failure => content is simply visible. Once-only per view;
+   replays on refresh because the DOM starts unrevealed. */
+html.reveal-armed [data-reveal]:not(.reveal-in) {
+  opacity: 0;
+  transform: translateY(28px);
+}
+[data-reveal] {
+  transition: opacity 0.7s ease-out var(--reveal-delay, 0ms),
+    transform 0.7s cubic-bezier(0.22, 0.9, 0.28, 1) var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+[data-reveal].reveal-in {
+  opacity: 1;
+  transform: translateY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+/* Restrained full-page tool entrance: heading/content fade-up once on
+   open/refresh, never delays interactivity (transform/opacity only). */
+@keyframes toolPageRise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.tool-page-rise {
+  animation: toolPageRise 0.55s cubic-bezier(0.22, 0.9, 0.28, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tool-page-rise { animation: none; }
+}

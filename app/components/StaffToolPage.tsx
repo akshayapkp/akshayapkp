@@ -98,7 +98,7 @@ export default function StaffToolPage({
           AKSHAYA POOKIPARAMB
         </span>
       </header>
-      <div className="min-h-0 flex-1">{children(onBack)}</div>
+      <div className="tool-page-rise min-h-0 flex-1">{children(onBack)}</div>
       <PettyService />
     </main>
   );

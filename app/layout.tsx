@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Noto_Sans_Malayalam } from "next/font/google";
 import "./globals.css";
+import RevealManager from "./components/RevealManager";
 
 // Trust Blue pilot: Malayalam-first font stack, self-hosted by next/font.
 const notoSansMalayalam = Noto_Sans_Malayalam({
@@ -44,12 +45,14 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{if(localStorage.getItem('theme')==='dark'){document.documentElement.classList.add('dark')}}catch(e){}",
+              "try{if(localStorage.getItem('theme')==='dark'){document.documentElement.classList.add('dark')}}catch(e){}"+
+              "try{if(localStorage.getItem('akshaya-animation')!=='off'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('reveal-armed');window.__revealFailsafe=setTimeout(function(){document.querySelectorAll('[data-reveal]').forEach(function(n){n.classList.add('reveal-in')})},3000)}}catch(e){}",
           }}
         />
       </head>
       <body suppressHydrationWarning className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-300">
         {children}
+        <RevealManager />
       </body>
     </html>
   );

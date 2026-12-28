@@ -1,5 +1,6 @@
 "use client";
 
+import BackToTop from "./components/BackToTop";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Camera, CheckCircle2, ChevronLeft, ChevronRight, Copy, FileText, ListChecks, MapPin, MessageCircle, Phone, Search, ShieldCheck, X, Sparkles } from "lucide-react";
@@ -305,37 +306,14 @@ export default function HomePage() {
   }, []);
 
 
-  // Reveal-on-scroll: add the visible class as sections/cards enter view.
-  useEffect(() => {
-    const nodes = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]:not([data-revealed])"));
-    if (!("IntersectionObserver" in window)) {
-      nodes.forEach(node => { node.dataset.revealed = "true"; node.classList.add(styles.revealVisible); });
-      return;
-    }
-    const makeObserver = (options: IntersectionObserverInit) => {
-      const observer: IntersectionObserver = new IntersectionObserver(entries => {
-        entries.forEach(entry => {
-          if (entry.isIntersecting) {
-            const node = entry.target as HTMLElement;
-            node.dataset.revealed = "true";
-            node.classList.add(styles.revealVisible);
-            observer.unobserve(node);
-          }
-        });
-      }, options);
-      return observer;
-    };
-    const observer = makeObserver({ threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
-    // Poster brush-reveal starts as soon as it peeks into view.
-    const posterObserver = makeObserver({ threshold: 0.01 });
-    nodes.forEach(node => (node.className.includes("posterViewport") ? posterObserver : observer).observe(node));
-    return () => { observer.disconnect(); posterObserver.disconnect(); };
-  }, [loading, filtered.length, featuredServices.length, showAllServices, statusResult]);
+  // Reveal-on-scroll is handled site-wide by RevealManager
+  // (app/components/RevealManager.tsx): fade-up, once-only, replay
+  // on refresh, Animation OFF / reduced-motion safe.
 
   // Count-up for the verified catalogue size in the hero stats strip.
   useEffect(() => {
     const target = SERVICE_CATALOG.length;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || localStorage.getItem("akshaya-animation") === "off") {
       setServiceCount(target);
       return;
     }
@@ -805,7 +783,7 @@ export default function HomePage() {
           <span><CheckCircle2 size={15}/> രേഖകളുടെ ലിസ്റ്റ് ആദ്യം കാണാം</span>
           <span><Phone size={15}/> സംശയങ്ങൾക്ക് വിളിക്കാം</span>
         </div>
-        <div className={styles.heroStats} aria-label="സേവന വിവരങ്ങൾ">
+        <div className={styles.heroStats} aria-label="സേവന വിവരങ്ങൾ" data-reveal>
           <div><strong>{serviceCount}+</strong><span>സേവനങ്ങൾ</span></div>
           <div><strong>WhatsApp</strong><span>രേഖകൾ അയയ്ക്കാം</span></div>
           <div><strong>Online</strong><span>സ്റ്റാറ്റസ് അറിയാം</span></div>
@@ -837,6 +815,7 @@ export default function HomePage() {
         <div
           className={styles.posterViewport}
           data-reveal
+          data-reveal-threshold="early"
           ref={posterViewportRef}
           onMouseEnter={pausePosters}
           onMouseLeave={() => resumePosters()}
@@ -959,7 +938,7 @@ export default function HomePage() {
         {!loading && (selectedCategory || search) && (
           <div className={styles.serviceGrid}>
             {filtered.map((s, i) => (
-              <button key={String(s.id || i)} onClick={() => openService(s)} onMouseMove={handleCardSpotlight} className={styles.serviceCard} data-reveal style={{ "--reveal-delay": `${(i % 6) * 70}ms` } as React.CSSProperties}>
+              <button key={String(s.id || i)} onClick={() => openService(s)} onMouseMove={handleCardSpotlight} className={styles.serviceCard} data-reveal style={{ "--reveal-delay": `${(i % 6) * 110}ms` } as React.CSSProperties}>
                 <div className={styles.serviceEmoji}>{iconFor(serviceName(s))}</div>
                 <div className={styles.serviceText}>
                   <h3>{serviceName(s)}</h3>
@@ -1076,7 +1055,7 @@ export default function HomePage() {
                     className={styles.allServiceItem}
                     onMouseMove={handleCardSpotlight}
                     data-reveal
-                    style={{ "--reveal-delay": `${(i % 9) * 45}ms` } as React.CSSProperties}
+                    style={{ "--reveal-delay": `${(i % 6) * 110}ms` } as React.CSSProperties}
                     onClick={() => { setShowAllServices(false); setDocumentActionMessage(""); setDocumentListService(s); }}
                   >
                     <div className={styles.allServiceIcon}>{iconFor(serviceName(s))}</div>
@@ -1190,6 +1169,7 @@ export default function HomePage() {
       </div>
     </div>}
 
+    <BackToTop />
     <nav className={styles.mobileActionBar} aria-label="വേഗത്തിലുള്ള സേവനങ്ങൾ">
       <span className={styles.barIndicator} aria-hidden="true" style={{ transform: `translateX(calc(${activeBar} * (100% + 6px)))` }} />
       <a href="#services" data-active={activeBar === 0} onClick={() => setActiveBar(0)}><FileText size={20}/> സേവനങ്ങൾ</a>

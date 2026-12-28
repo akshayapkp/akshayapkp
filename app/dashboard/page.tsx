@@ -1453,7 +1453,7 @@ setServiceDirectory(filteredWithUrls);
           </div>
         )}
 
-        <div className={`${styles.panel} ${styles.rise} p-4 sm:p-5`} style={{ "--delay": "420ms" } as React.CSSProperties}>
+        <div className={`${styles.panel} p-4 sm:p-5`} data-reveal>
           <div className="flex items-center justify-between mb-2.5">
             <div className="flex items-center gap-3">
               <span className={styles.panelIcon} aria-hidden="true"><LayoutGrid size={20} /></span>
@@ -1539,7 +1539,7 @@ setServiceDirectory(filteredWithUrls);
           </div>
         </div>
 
-        <div className={`${styles.panel} ${styles.rise} p-4 sm:p-5`} style={{ "--delay": "560ms" } as React.CSSProperties}>
+        <div className={`${styles.panel} p-4 sm:p-5`} data-reveal>
           <div 
             onClick={() => setShowServiceDirectory(!showServiceDirectory)}
             className="flex items-center justify-between cursor-pointer select-none"
