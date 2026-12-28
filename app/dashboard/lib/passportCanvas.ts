@@ -82,7 +82,12 @@ export function createPassportCanvas(
 
   if (!ctx) return null;
 
-  ctx.fillStyle = options.backgroundColor;
+  /*
+   * Paper is always white. The chosen background colour applies
+   * only inside each photo frame (filled in drawPassportSheet),
+   * so Blue/Grey never tints the whole A4 / 6x4 sheet.
+   */
+  ctx.fillStyle = "#ffffff";
   ctx.fillRect(
     0,
     0,
