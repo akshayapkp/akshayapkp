@@ -5,7 +5,9 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { getResumeSession } from "@/lib/resume-auth";
-import { FORMS, isFormType, validateStep, type FormType } from "@/app/customer-forms/forms";
+import {
+  FORMS, INCOME_FIELDS, isFormType, isStepVisible, validateStep, type FormType,
+} from "@/app/customer-forms/forms";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -144,9 +146,14 @@ function sanitizeData(formType: FormType, raw: any) {
   for (const step of FORMS[formType].steps) {
     if (step.type === "review") continue;
     const v = raw[step.key];
-    if (step.type === "counts") {
+    if (!isStepVisible(step, raw)) {
+      out[step.key] = ""; // conditional step not asked: never store stale value
+    } else if (step.type === "counts") {
       out[step.key] = Object.fromEntries(["govt", "private", "business", "other"]
         .map(k => [k, String(v?.[k] ?? "").replace(/[^0-9]/g, "").slice(0, 3)]));
+    } else if (step.type === "income") {
+      out[step.key] = Object.fromEntries(INCOME_FIELDS
+        .map(([k]) => [k, String(v?.[k] ?? "").replace(/[^0-9]/g, "").slice(0, 9)]));
     } else if (step.type === "family" || step.type === "members") {
       if (!Array.isArray(v) || v.length > 20) return null;
       out[step.key] = v.map((m: any) => ({
@@ -162,7 +169,7 @@ function sanitizeData(formType: FormType, raw: any) {
     } else {
       out[step.key] = String(v ?? "").slice(0, 500);
     }
-    const err = validateStep(step, out[step.key]);
+    const err = validateStep(step, out[step.key], raw);
     if (err) return { error: `${step.labelEn}: ${err}` };
   }
   return out;

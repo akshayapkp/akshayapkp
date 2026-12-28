@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { CheckCircle2, ChevronLeft, Eye, LoaderCircle, Send, Trash2, Plus } from "lucide-react";
 import {
-  FORMS, RELATIONS, EARNING_CATEGORIES, emptyData, displayValue, validateStep,
+  FORMS, RELATIONS, EARNING_CATEGORIES, INCOME_FIELDS, emptyData, displayValue,
+  validateStep, visibleSteps,
   isFormType, type FormData, type StepDef,
 } from "../forms";
 import { buildCustomerFormPdf } from "../pdf";
@@ -171,18 +172,22 @@ export default function CustomerFormWizard() {
     </Shell>;
   }
 
-  const current: StepDef = form.steps[step];
-  const total = form.steps.length;
+  const steps = visibleSteps(form, data);
+  const current: StepDef = steps[Math.min(step, steps.length - 1)];
+  const total = steps.length;
   const set = (key: string, value: any) => { setData(d => ({ ...d, [key]: value })); setError(""); };
 
   const next = () => {
-    const err = validateStep(current, data[current.key]);
+    const err = validateStep(current, data[current.key], data);
     if (err) { setError(err); return; }
     setError("");
-    if (current.key === "name" && form.type === "income-affidavit") {
+    if (form.type === "income-affidavit" && (current.key === "name" || current.key === "fatherName")) {
       setData(d => {
-        const fam = [...(d.familyMembers || [])];
-        if (fam[0] && !fam[0].name) fam[0] = { ...fam[0], name: d.name };
+        let fam = [...(d.familyMembers || [])];
+        if (fam[0] && !fam[0].name) fam[0] = { ...fam[0], name: d.name, relation: RELATIONS[0] };
+        if (d.fatherName && !fam.some((m: any) => m.relation === "പിതാവ്")) {
+          fam = [...fam, { name: d.fatherName, age: "", relation: "പിതാവ്", occupation: "" }];
+        }
         return { ...d, familyMembers: fam };
       });
     }
@@ -235,7 +240,9 @@ export default function CustomerFormWizard() {
       </div>
 
       <h2 className="mb-1 text-2xl font-extrabold leading-snug text-slate-900">{current.label}</h2>
-      <p className="mb-5 text-sm text-slate-400">{current.labelEn}</p>
+      <p className="mb-5 text-sm text-slate-400">{current.labelEn}
+        {current.optional && <span className="ml-2 font-semibold text-violet-500">ഇല്ലെങ്കിൽ ഒഴിച്ചിടാം (optional)</span>}
+      </p>
 
       {(current.type === "text" || current.type === "tel" || current.type === "number") && (
         <TranslitInput value={data[current.key] || ""} onChange={v => set(current.key, v)}
@@ -282,6 +289,32 @@ export default function CustomerFormWizard() {
         </div>
       )}
 
+      {current.type === "income" && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border-2 border-violet-100 bg-violet-50 px-4 py-3">
+            <span className="font-bold text-slate-700">കുടുംബാംഗങ്ങളിൽ പ്രായപൂർത്തിയായവർ</span>
+            <b className="text-lg text-violet-800">
+              {(data.familyMembers || []).filter((m: any) => m?.name?.trim() && Number(m.age) >= 18).length}
+            </b>
+          </div>
+          {INCOME_FIELDS.map(([k, label, kind]) => (
+            <label key={k} className="block rounded-2xl border-2 border-violet-100 bg-white px-4 py-3">
+              <span className="mb-2 block font-bold leading-snug text-slate-700">{label}</span>
+              <input value={data.incomeDetails?.[k] || ""} inputMode="numeric" placeholder="0"
+                onChange={e => set("incomeDetails", { ...data.incomeDetails, [k]: e.target.value.replace(/[^0-9]/g, "") })}
+                className="w-full rounded-xl border-2 border-violet-200 px-3 py-2.5 text-lg font-bold outline-none focus:border-violet-500" />
+            </label>
+          ))}
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-emerald-50 px-4 py-3">
+            <span className="font-bold text-emerald-800">ആകെ വാർഷിക കുടുംബ വരുമാനം</span>
+            <b className="text-lg text-emerald-800">
+              ₹ {((Number(data.incomeDetails?.fixedIncome) || 0) + (Number(data.incomeDetails?.businessIncome) || 0)).toLocaleString("en-IN")}/-
+            </b>
+          </div>
+          <p className="text-sm text-slate-400">ഇല്ലാത്തവ ഒഴിച്ചിടാം.</p>
+        </div>
+      )}
+
       {(current.type === "family" || current.type === "members") && (
         <MemberEditor
           rows={data[current.key] || []}
@@ -297,7 +330,7 @@ export default function CustomerFormWizard() {
 
       {current.type === "review" && (
         <div className="overflow-hidden rounded-2xl border border-violet-100">
-          {form.steps.filter(s => s.type !== "review").map((s, i) => (
+          {steps.filter(s => s.type !== "review").map((s, i) => (
             <button key={s.key} type="button" onClick={() => setStep(i)}
               className="flex w-full items-start justify-between gap-3 border-b border-violet-50 bg-white px-4 py-3 text-left last:border-0">
               <span className="shrink-0 text-sm font-bold text-slate-500">{s.labelEn}</span>
