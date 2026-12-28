@@ -38,6 +38,9 @@ export function usePassportSize() {
   const previewContainerRef = useRef<HTMLDivElement | null>(null);
 
   const [image, setImageState] = useState<string | null>(null);
+  // Full uploaded photo before cropping: Face Centre / Perspective /
+  // Crop Again work from this so shoulders are never lost to an early crop.
+  const [originalImage, setOriginalImage] = useState<string | null>(null);
   const [cropImage, setCropImage] = useState<string | null>(null);
 
   // Background removal (same in-browser @imgly model as the Crop/Resize
@@ -121,9 +124,18 @@ export function usePassportSize() {
           "@imgly/background-removal"
         );
 
-        const sourceResponse = await fetch(image);
-        if (!sourceResponse.ok) throw new Error("Could not read photo.");
-        const sourceBlob = await sourceResponse.blob();
+        // Downscale before the model: full-size phone photos can fail
+        // or run out of memory silently (same fix as Photo Studio).
+        const sourceImg = new Image();
+        sourceImg.src = image;
+        await sourceImg.decode();
+        const scale = Math.min(1, 1280 / Math.max(sourceImg.naturalWidth, sourceImg.naturalHeight));
+        const srcCanvas = document.createElement("canvas");
+        srcCanvas.width = Math.max(1, Math.round(sourceImg.naturalWidth * scale));
+        srcCanvas.height = Math.max(1, Math.round(sourceImg.naturalHeight * scale));
+        srcCanvas.getContext("2d")?.drawImage(sourceImg, 0, 0, srcCanvas.width, srcCanvas.height);
+        const sourceBlob = await new Promise<Blob | null>((resolve) => srcCanvas.toBlob(resolve, "image/png"));
+        if (!sourceBlob) throw new Error("Could not read photo.");
 
         const resultBlob = await removeBg(sourceBlob, {
           output: { format: "image/png" },
@@ -153,7 +165,7 @@ export function usePassportSize() {
         if (cancelled || backgroundRequestRef.current !== requestId) return;
         console.error("Passport background removal failed:", error);
         setBackgroundError(
-          "Background remove ചെയ്യാൻ പറ്റിയില്ല. Internet check ചെയ്ത് വീണ്ടും try ചെയ്യൂ. Original photo തന്നെ preview-ൽ ഉണ്ട്."
+          "Background removal failed. Check the internet connection (the AI model downloads once) and try again. Your original photo is unchanged."
         );
       } finally {
         if (!cancelled && backgroundRequestRef.current === requestId) {
@@ -191,8 +203,7 @@ export function usePassportSize() {
   const [contrast, setContrast] = useState(100);
   const [saturation, setSaturation] = useState(100);
   const [hue, setHue] = useState(0);
-  const [zoom, setZoom] = useState(1); // സ്റ്റാൻഡേർഡ് സൂം 1 ആയി നിർത്തുക
-  const [rotation, setRotation] = useState(0);
+  const [zoom, setZoom] = useState(1);   const [rotation, setRotation] = useState(0);
   const [imagePosition, setImagePosition] = useState({
     x: 0,
     y: 0,
@@ -203,6 +214,7 @@ export function usePassportSize() {
 
   const resetAll = () => {
     setRemoveBackgroundState(false);
+    setOriginalImage(null);
     setImage(null);
     setImageName("");
     setPaperType("A4");
@@ -213,8 +225,7 @@ export function usePassportSize() {
     setContrast(100);
     setSaturation(100);
     setHue(0);
-    setZoom(1); // ഇവിടെയും 1 ആക്കി മാറ്റുക
-    setRotation(0);
+    setZoom(1);     setRotation(0);
     setImagePosition({ x: 0, y: 0 });
 
     if (fileInputRef.current) {
@@ -231,7 +242,8 @@ export function usePassportSize() {
 
     reader.onload = () => {
       const img = reader.result as string;
-      setZoom(1); // 0.65 ന് പകരം 1 വെക്കുക
+      setZoom(1);
+      setOriginalImage(img);
       setCropImage(img);
       setCropOpen(true);
     };
@@ -253,7 +265,8 @@ export function usePassportSize() {
 
     reader.onload = () => {
       const img = reader.result as string;
-      setZoom(1); // 0.65 ന് പകരം 1 വെക്കുക
+      setZoom(1);
+      setOriginalImage(img);
       setCropImage(img);
       setCropOpen(true);
     };
@@ -402,6 +415,9 @@ export function usePassportSize() {
     resetAll,
     removeBackground,
     setRemoveBackground,
+    processedImage: backgroundReady ? processedImage : null,
+    originalImage,
+    setOriginalImage,
     effectiveImage,
     backgroundReady,
     isProcessingBackground,

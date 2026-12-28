@@ -30,6 +30,9 @@ function loadMediaPipe() {
       );
       return vision.FaceDetector.createFromOptions(fileset, {
         baseOptions: {
+          // CPU delegate: GPU/WebGL is unavailable on some centre PCs and
+          // headless browsers, where detection would fail outright.
+          delegate: "CPU",
           modelAssetPath:
             "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite",
         },

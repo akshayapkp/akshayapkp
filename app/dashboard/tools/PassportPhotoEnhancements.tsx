@@ -2,9 +2,22 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { jsPDF } from "jspdf";
-import { Download, FileImage, FileText, Printer, RotateCcw } from "lucide-react";
+import { Download, FileImage, FileText, Printer } from "lucide-react";
 
-type Props = { image: string | null; onCropAgain: () => void; onChoosePhoto?: () => void };
+type Props = {
+  image: string | null;
+  onCropAgain: () => void;
+  onChoosePhoto?: () => void;
+  /** Frame background colour chosen in the enhancement panel. */
+  backgroundColor?: string;
+  /** Transparent background mode: single PNG keeps alpha; sheet prints on white. */
+  transparentBackground?: boolean;
+  sourceSize?: { w: number; h: number } | null;
+  upscaleOn?: boolean;
+  onEnableUpscale?: () => void;
+  /** Numbered enhancement sections rendered at the top of the control column. */
+  enhancePanel?: React.ReactNode;
+};
 type Size = { label: string; width: number; height: number };
 type Paper = "A4" | "6x4";
 type Orientation = "portrait" | "landscape" | "best";
@@ -98,7 +111,11 @@ function downloadBlob(blob: Blob, name: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
-export default function PassportPhotoEnhancements({ image, onCropAgain, onChoosePhoto = onCropAgain }: Props) {
+export default function PassportPhotoEnhancements({
+  image, onCropAgain, onChoosePhoto = onCropAgain,
+  backgroundColor = "#ffffff", transparentBackground = false,
+  sourceSize = null, upscaleOn = false, onEnableUpscale, enhancePanel,
+}: Props) {
   const previewRef = useRef<HTMLCanvasElement>(null);
   const [sizeIndex, setSizeIndex] = useState(0);
   const [customW, setCustomW] = useState("35");
@@ -109,55 +126,17 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
   const [orientation, setOrientation] = useState<Orientation>("landscape");
   const [copies, setCopies] = useState(1);
   const [fillSheet, setFillSheet] = useState(false);
-  const [placement, setPlacement] = useState<"top-left" | "center">("top-left");
+  const [placement, setPlacement] = useState<"top-left" | "top-right" | "center">("top-left");
   const [margin, setMargin] = useState(3);
   const [border, setBorder] = useState(2);
   const [guides, setGuides] = useState<Guides>("dashed");
   const [outline, setOutline] = useState(true);
-  const [brightness, setBrightness] = useState(100);
-  const [contrast, setContrast] = useState(100);
-  const [shadows, setShadows] = useState(0);
-  const [saturation, setSaturation] = useState(100);
-  const [warmth, setWarmth] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [offsetX, setOffsetX] = useState(0);
   const [offsetY, setOffsetY] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [autoAdjusted, setAutoAdjusted] = useState(false);
   const [activeTab, setActiveTab] = useState<"photo" | "sheet">("photo");
-  const [hasTransparentBackground, setHasTransparentBackground] = useState(false);
-  const [backgroundColor, setBackgroundColor] = useState("#ffffff");
-
-  useEffect(() => {
-    let cancelled = false;
-    setHasTransparentBackground(false);
-    setBackgroundColor("#ffffff");
-    if (!image) return;
-    const img = new Image();
-    img.onload = () => {
-      if (cancelled) return;
-      try {
-        const probe = document.createElement("canvas");
-        probe.width = 64; probe.height = 64;
-        const ctx = probe.getContext("2d", { willReadFrequently: true });
-        if (!ctx) return;
-        ctx.drawImage(img, 0, 0, 64, 64);
-        const pixels = ctx.getImageData(0, 0, 64, 64).data;
-        let transparent = false;
-        for (let i = 3; i < pixels.length; i += 4) {
-          if (pixels[i] < 255) { transparent = true; break; }
-        }
-        if (!cancelled) setHasTransparentBackground(transparent);
-      } catch {
-        if (!cancelled) setHasTransparentBackground(false);
-      }
-    };
-    img.onerror = () => { if (!cancelled) setHasTransparentBackground(false); };
-    img.src = image;
-    return () => { cancelled = true; };
-  }, [image]);
-
 
   const [printSettingsLoaded, setPrintSettingsLoaded] = useState(false);
 
@@ -182,7 +161,7 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
         if (value.orientation === "best" || value.orientation === "portrait" || value.orientation === "landscape") setOrientation(value.paper === "A4" ? "landscape" : value.orientation);
         if (typeof value.copies === "number" && Number.isFinite(value.copies)) setCopies(Math.max(1, Math.min(100, Math.floor(value.copies))));
         if (typeof value.fillSheet === "boolean") setFillSheet(value.fillSheet);
-        if (value.placement === "top-left" || value.placement === "center") setPlacement(value.placement);
+        if (value.placement === "top-left" || value.placement === "top-right" || value.placement === "center") setPlacement(value.placement);
         if (typeof value.margin === "number" && Number.isFinite(value.margin)) setMargin(Math.max(0, Math.min(30, value.margin)));
         if (typeof value.border === "number" && Number.isFinite(value.border)) setBorder(Math.max(0, Math.min(10, value.border)));
         if (value.guides === "dashed" || value.guides === "corners" || value.guides === "none") setGuides(value.guides);
@@ -230,19 +209,13 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
     if (canvas.width * canvas.height > 40000000) throw new Error("This export is too large. Choose 300 DPI or a smaller photo size.");
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Could not prepare the photo.");
-    ctx.fillStyle = hasTransparentBackground ? backgroundColor : "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.filter = `brightness(${Math.max(0, brightness + shadows / 3)}%) contrast(${contrast}%) saturate(${saturation}%)`;
-    fitDraw(ctx, img, 0, 0, canvas.width, canvas.height, zoom, offsetX, offsetY);
-    ctx.filter = "none";
-    if (warmth !== 0) {
-      ctx.globalCompositeOperation = "soft-light";
-      ctx.fillStyle = warmth > 0 ? `rgba(255,150,55,${Math.min(0.22, warmth / 500)})` : `rgba(60,130,255,${Math.min(0.22, Math.abs(warmth) / 500)})`;
+    if (!transparentBackground) {
+      ctx.fillStyle = backgroundColor;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.globalCompositeOperation = "source-over";
     }
+    fitDraw(ctx, img, 0, 0, canvas.width, canvas.height, zoom, offsetX, offsetY);
     return canvas;
-  }, [image, selectedSize.width, selectedSize.height, dpi, brightness, contrast, shadows, saturation, warmth, zoom, offsetX, offsetY, hasTransparentBackground, backgroundColor]);
+  }, [image, selectedSize.width, selectedSize.height, dpi, zoom, offsetX, offsetY, transparentBackground, backgroundColor]);
 
   const drawSheet = useCallback(async () => {
     const photo = await drawPhoto();
@@ -261,7 +234,11 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
     const usedCols = Math.max(1, Math.min(cols, Math.ceil(count / usedRows)));
     const totalW = usedCols * pw + Math.max(0, usedCols - 1) * gap;
     const totalH = usedRows * ph + Math.max(0, usedRows - 1) * gap;
-    const startX = placement === "center" ? Math.max(mx, Math.round((w - totalW) / 2)) : mx;
+    const startX = placement === "center"
+      ? Math.max(mx, Math.round((w - totalW) / 2))
+      : placement === "top-right"
+        ? Math.max(mx, w - mx - totalW)
+        : mx;
     const startY = placement === "center" ? Math.max(my, Math.round((h - totalH) / 2)) : my;
     for (let i = 0; i < count; i++) {
       const column = Math.floor(i / usedRows);
@@ -310,7 +287,7 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
       }
     }
     return canvas;
-  }, [drawPhoto, pageW, pageH, dpi, selectedSize.width, selectedSize.height, border, margin, actualCopies, maxCopies, cols, placement, outline, guides]);
+  }, [drawPhoto, pageW, pageH, dpi, selectedSize.width, selectedSize.height, border, margin, actualCopies, maxCopies, cols, rows, placement, outline, guides]);
 
   const makePortraitPrintSheet = useCallback(async () => {
     const landscapeSheet = await drawSheet();
@@ -385,17 +362,12 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
     finally { setBusy(false); }
   };
 
-  const resetAdjustments = () => {
-    setBrightness(100); setContrast(100); setShadows(0); setSaturation(100); setWarmth(0); setZoom(1); setOffsetX(0); setOffsetY(0); setAutoAdjusted(false);
-  };
-  const autoAdjust = () => { setBrightness(105); setContrast(108); setShadows(8); setSaturation(103); setWarmth(2); setAutoAdjusted(true); };
-
   return (
     <section className="rounded-3xl border border-indigo-100/80 bg-white/85/75 p-4 shadow-[0_22px_54px_rgba(79,70,229,0.12)] backdrop-blur-xl sm:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-black text-slate-900">Photo Studio – Photo Setter</h2>
-          <p className="mt-1 text-xs text-slate-500">Create passport photos and print-ready photo sheets</p>
+          <h2 className="text-lg font-black text-slate-900">Passport Photo Creator</h2>
+          <p className="mt-1 text-xs text-slate-500">Passport photos and print-ready photo sheets — photo stays on this computer</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={onChoosePhoto} className="rounded-xl bg-gradient-to-r from-indigo-600 to-teal-500 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-700">Upload / Change Photo</button>
@@ -430,12 +402,23 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
               </button>
             )}
             {image && <p className="mt-3 text-xs text-slate-500">{activeTab === "photo" ? "The preview updates when you change photo size, crop and light settings." : "The sheet preview updates automatically when you change paper, copies, margin or border."}</p>}
+            {image && sourceSize && !upscaleOn && sourceSize.w < mmPx(selectedSize.width, dpi) * 0.9 && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-800">
+                <span>The photo is small for this size ({sourceSize.w} × {sourceSize.h}px) — the result may look soft. Choose a larger photo, or use Upscale &amp; sharpen.</span>
+                {onEnableUpscale && (
+                  <button type="button" onClick={onEnableUpscale} className="rounded-lg bg-amber-600 px-3 py-1.5 text-[11px] font-black text-white hover:bg-amber-500">
+                    Upscale &amp; sharpen
+                  </button>
+                )}
+              </div>
+            )}
           </div>
           {busy && <p className="mt-3 rounded-lg bg-indigo-100/60 p-3 text-xs font-semibold text-slate-600">Preparing high-resolution output…</p>}
           {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-xs text-red-700">{error}</p>}
         </div>
 
         <aside className="min-w-0 space-y-3">
+          {enhancePanel}
           <details open className="group rounded-2xl border border-indigo-100 bg-white/85">
             <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3.5 text-sm font-black text-slate-900">Photo Size <span className="text-indigo-400 transition group-open:rotate-180">⌄</span></summary>
             <div className="space-y-3 border-t border-indigo-50 p-4">
@@ -469,23 +452,6 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
           </details>
 
           <details className="group rounded-2xl border border-indigo-100 bg-white/85">
-            <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3.5 text-sm font-black text-slate-900">Colour & Light <span className="text-indigo-400 transition group-open:rotate-180">⌄</span></summary>
-            <div className="space-y-3 border-t border-indigo-50 p-4">
-              {hasTransparentBackground && <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3">
-                <p className="text-xs font-black text-slate-800">Transparent PNG – Background Color</p>
-                <p className="mt-1 text-[11px] text-slate-600">Transparent background detected. Choose the background for preview, download and print.</p>
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  {[{ label: "White", value: "#ffffff" }, { label: "Light Blue", value: "#d9eaf7" }, { label: "Light Grey", value: "#eeeeee" }, { label: "Cream", value: "#f5f0e6" }].map(option => <button key={option.value} type="button" onClick={() => setBackgroundColor(option.value)} className={`flex items-center gap-2 rounded-lg border px-2 py-2 text-xs font-semibold ${backgroundColor === option.value ? "border-indigo-600 bg-white text-indigo-800" : "border-slate-200 bg-white text-slate-700"}`}><span className="h-5 w-5 rounded border border-slate-300" style={{ backgroundColor: option.value }}/>{option.label}</button>)}
-                </div>
-                <label className="mt-3 flex items-center justify-between gap-3 text-xs font-semibold text-slate-700">Custom color <input aria-label="Custom background color" type="color" value={backgroundColor} onChange={ev => setBackgroundColor(ev.target.value)} className="h-9 w-14 cursor-pointer rounded border border-slate-300 bg-white p-1"/></label>
-              </div>}
-              <div className="flex items-center justify-between"><span className="text-xs font-bold text-slate-700">Basic auto adjust</span><button type="button" onClick={autoAdjust} className="text-xs font-bold text-indigo-700">Auto Adjust</button></div>
-              {([[ "Brightness",brightness,setBrightness,0,200 ],[ "Contrast",contrast,setContrast,0,200 ],[ "Shadows",shadows,setShadows,-50,50 ],[ "Saturation",saturation,setSaturation,0,200 ],[ "Warmth",warmth,setWarmth,-100,100 ]] as const).map(([label,value,setter,min,max])=><label key={label} className="block text-xs text-slate-600">{label}<input type="range" min={min} max={max} value={value} onChange={e=>setter(Number(e.target.value))} className="mt-1.5 w-full accent-indigo-600"/><span className="float-right text-[10px]">{value}</span></label>)}
-              <button type="button" onClick={resetAdjustments} className="w-full rounded-lg border px-3 py-2 text-xs font-bold text-slate-700">Reset Colour & Light</button>
-            </div>
-          </details>
-
-          <details className="group rounded-2xl border border-indigo-100 bg-white/85">
             <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3.5 text-sm font-black text-slate-900">Download <span className="text-indigo-400 transition group-open:rotate-180">⌄</span></summary>
             <div className="grid grid-cols-2 gap-2 border-t border-indigo-50 p-4">
               <button disabled={!image||busy} onClick={() => runExport("photo-png")} className="rounded-lg bg-gradient-to-r from-indigo-600 to-teal-500 px-3 py-3 text-xs font-bold text-white disabled:opacity-40"><FileImage className="mx-auto mb-1" size={17}/>PNG Photo</button>
@@ -506,7 +472,7 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <label className="text-xs text-slate-600">Orientation<select value={orientation} onChange={e=>setOrientation(e.target.value as Orientation)} className="mt-1 h-9 w-full rounded-lg border px-2"><option value="best">Best Fit</option><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
-                <label className="text-xs text-slate-600">Placement<select value={placement} onChange={e=>setPlacement(e.target.value as "top-left"|"center")} className="mt-1 h-9 w-full rounded-lg border px-2"><option value="top-left">Top-left</option><option value="center">Centred</option></select></label>
+                <label className="text-xs text-slate-600">Placement<select value={placement} onChange={e=>setPlacement(e.target.value as "top-left"|"top-right"|"center")} className="mt-1 h-9 w-full rounded-lg border px-2"><option value="top-left">Top-left</option><option value="top-right">Top-right</option><option value="center">Centred</option></select></label>
               </div>
               <div className="space-y-2">
                 <span className="block text-xs font-semibold text-slate-600">Number of copies</span>
@@ -525,9 +491,12 @@ export default function PassportPhotoEnhancements({ image, onCropAgain, onChoose
                 <label className="block text-xs text-slate-600">Sheet margin (mm)<input type="number" min="0" max="30" value={margin} onChange={e=>setMargin(Math.max(0,Math.min(30,Number(e.target.value)||0)))} className="mt-1 h-10 w-full rounded-lg border px-3"/></label>
               </div>
               <label className="block text-xs text-slate-600">Cutting guidelines<select value={guides} onChange={e=>setGuides(e.target.value as Guides)} className="mt-1 h-10 w-full rounded-lg border px-2"><option value="dashed">Dashed outline</option><option value="corners">Corner crop marks</option><option value="none">None</option></select></label>
-              <p className="rounded-lg bg-indigo-50/70 p-2 text-xs text-slate-600">Fill sheet capacity: {maxCopies} photos</p>
+              <p className="rounded-lg bg-indigo-50/70 p-2 text-xs leading-5 text-slate-600">
+                {maxCopies} photos fit on one sheet ({cols} × {rows}, {isLandscape ? "landscape" : "portrait"}).
+                {" "}{actualCopies} {actualCopies === 1 ? "copy" : "copies"} = 1 sheet.
+                {transparentBackground ? " Transparent background prints on white paper." : ""}
+              </p>
               <label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={outline} onChange={e=>setOutline(e.target.checked)}/> Photo border outline</label>
-              <p className="rounded-lg bg-indigo-50/70 p-2 text-xs text-slate-600">Preview capacity: {maxCopies} photos · {cols} columns × {rows} rows</p>
               <div className="grid grid-cols-2 gap-2">
                 <button disabled={!image||busy} onClick={() => runExport("pdf")} className="rounded-lg bg-gradient-to-r from-indigo-600 to-teal-500 px-3 py-3 text-xs font-bold text-white disabled:opacity-40"><FileText className="mx-auto mb-1" size={17}/>Save PDF</button>
                 <button disabled={!image||busy} onClick={() => runExport("print")} className="rounded-lg bg-gradient-to-r from-indigo-600 to-teal-500 px-3 py-3 text-xs font-bold text-white disabled:opacity-40"><Printer className="mx-auto mb-1" size={17}/>Print</button>
