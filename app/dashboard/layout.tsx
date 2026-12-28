@@ -28,6 +28,7 @@ import {
   Moon,
   Home,
   ClipboardList,
+  Megaphone,
   Smartphone,
   Menu,
   ChevronRight,
@@ -90,6 +91,13 @@ const allMenuItems: MenuItem[] = [
     icon: FileText,
     section: "Main",
     permissionKey: "Application Forms",
+  },
+  {
+    name: "അറിയിപ്പുകൾ",
+    path: "/dashboard/notices",
+    icon: Megaphone,
+    section: "Main",
+    permissionKey: "Notices",
   },
   {
     name: "Service Entry",
@@ -378,7 +386,10 @@ export default function DashboardLayout({
           (p: any) => p.featureName === menu.permissionKey
         );
 
-        if (!permission) return false;
+        // Notices page is for every staff member; saved permission rows
+        // predate it, so allow until an admin explicitly restricts it
+        // in Feature Permissions.
+        if (!permission) return menu.permissionKey === "Notices";
 
         if (role === "accountant") {
           return Boolean(permission.accountantAccess);
