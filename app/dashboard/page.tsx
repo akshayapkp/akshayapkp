@@ -15,7 +15,6 @@ import PanStatusPage from "./tools/pan-status/page";
 import PassportStatusPage from "./tools/passport-status/page";
 import TranslatorTool from "./tools/TranslatorTool";
 import IncomeAffidavitTool from "./tools/IncomeAffidavitTool";
-import AadhaarEnrollmentTool from "./tools/AadhaarEnrollmentTool";
 import ServiceDocumentGeneratorTool from "./tools/ServiceDocumentGeneratorTool";
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -1180,7 +1179,7 @@ function toolIconFor(tool: QuickLinkItem) {
   if (url === "image-to-text-modal" || name.includes("image")) return ScanText;
   if (url === "resume-builder-modal" || name.includes("resume")) return FileUser;
   if (url === "income-affidavit-modal" || name.includes("affidavit")) return ScrollText;
-  if (url === "aadhaar-gazette-modal") return BadgeCheck;
+  if (url === "/aadhaar-enrollment") return BadgeCheck;
   if (url === "service-document-generator-modal" || name.includes("document generator")) return FileText;
   if (url === "aadhaar-name-check-modal" || name.includes("aadhaar")) return BadgeCheck;
   if (url === "status-center" || name === "status") return ClipboardCheck;
@@ -1325,8 +1324,7 @@ export default function DashboardPage() {
     };
   }, [showResumeBuilderModal]);
   const [showIncomeAffidavitModal, setShowIncomeAffidavitModal] = useState(false);
-  const [showAadhaarGazetteModal, setShowAadhaarGazetteModal] = useState(false);
-  const [showServiceDocumentGeneratorModal, setShowServiceDocumentGeneratorModal] = useState(false);
+    const [showServiceDocumentGeneratorModal, setShowServiceDocumentGeneratorModal] = useState(false);
   const [showServiceDirectory, setShowServiceDirectory] = useState(false);
   const [statusCenterView, setStatusCenterView] = useState<"center" | "edistrict" | "gazette" | "aadhaar" | "aadhaar-name" | "pan" | "passport" | null>(null);
   const [isCustomizing, setIsCustomizing] = useState(false);
@@ -1445,7 +1443,7 @@ export default function DashboardPage() {
     {
       id: "aadhaar-gazette",
       name: "Aadhaar Enrollment",
-      url: "aadhaar-gazette-modal",
+      url: "/aadhaar-enrollment",
       bgColor: "from-orange-500 to-red-600",
       isInternal: true,
     },
@@ -1546,9 +1544,11 @@ const loadDashboardData = () => {
                 }
                 continue;
               }
-              // Aadhaar Gazette tool was rebuilt/renamed to Aadhaar Enrollment.
+              // Aadhaar Gazette was rebuilt as Aadhaar Enrollment and
+              // moved to the standalone full-page /aadhaar-enrollment
+              // route (no popup/modal).
               if (legacyUrl === "aadhaar-gazette-modal") {
-                normalizedOrder.push({ ...item, name: "Aadhaar Enrollment" });
+                normalizedOrder.push({ ...item, name: "Aadhaar Enrollment", url: "/aadhaar-enrollment" });
                 continue;
               }
               // PDF Editor moved to the standalone full-page /pdf-editor route.
@@ -2187,8 +2187,7 @@ setServiceDirectory(filteredWithUrls);
           </div>
         )}
         {showIncomeAffidavitModal && <IncomeAffidavitTool onClose={() => setShowIncomeAffidavitModal(false)} />}
-        {showAadhaarGazetteModal && <AadhaarEnrollmentTool onClose={() => setShowAadhaarGazetteModal(false)} />}
-        {showServiceDocumentGeneratorModal && <ServiceDocumentGeneratorTool onClose={() => setShowServiceDocumentGeneratorModal(false)} />}
+                {showServiceDocumentGeneratorModal && <ServiceDocumentGeneratorTool onClose={() => setShowServiceDocumentGeneratorModal(false)} />}
         {showResumeBuilderModal && (
   <div
     className="fixed inset-0 z-[10000] flex items-stretch justify-stretch bg-slate-950/55 backdrop-blur-[6px]"
@@ -2602,7 +2601,7 @@ setServiceDirectory(filteredWithUrls);
               const isCalculatorTool = isInternalTool && (tool.name.toLowerCase().includes("calculator") || tool.url === "calculator-modal");
               const isResumeBuilderTool = isInternalTool && (tool.url === "resume-builder-modal");
               const isIncomeAffidavitTool = isInternalTool && (tool.url === "/dashboard/customer-forms");
-              const isAadhaarGazetteTool = isInternalTool && (tool.url === "aadhaar-gazette-modal");
+              const isAadhaarEnrollmentTool = isInternalTool && (tool.url === "/aadhaar-enrollment");
               const isServiceDocumentGeneratorTool = isInternalTool && (tool.url === "service-document-generator-modal");
               const isAadhaarNameCheckTool = isInternalTool && (tool.url === "aadhaar-name-check-modal");
               const isStatusCenter = isInternalTool && (tool.url === "status-center");
@@ -2631,7 +2630,6 @@ setServiceDirectory(filteredWithUrls);
                       isImageToTextTool ||
                       isCalculatorTool ||
                       isResumeBuilderTool ||
-                      isAadhaarGazetteTool ||
                       isServiceDocumentGeneratorTool ||
                       isAadhaarNameCheckTool
                         ? undefined
@@ -2674,9 +2672,8 @@ setServiceDirectory(filteredWithUrls);
                         setShowResumeBuilderModal(true);
                       } else if (isIncomeAffidavitTool) {
                         // Customer Forms staff page (one-time links + Generated Forms)
-                      } else if (isAadhaarGazetteTool) {
-                        e.preventDefault();
-                        setShowAadhaarGazetteModal(true);
+                      } else if (isAadhaarEnrollmentTool) {
+                        // Full-page /aadhaar-enrollment route — follow href.
                       } else if (isServiceDocumentGeneratorTool) {
                         e.preventDefault();
                         setShowServiceDocumentGeneratorModal(true);
@@ -2724,7 +2721,7 @@ setServiceDirectory(filteredWithUrls);
     isCalculatorTool ||
     isResumeBuilderTool ||
     isIncomeAffidavitTool ||
-    isAadhaarGazetteTool ||
+    isAadhaarEnrollmentTool ||
     isServiceDocumentGeneratorTool ||
     isAadhaarNameCheckTool
   )

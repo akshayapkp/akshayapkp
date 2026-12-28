@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  ArrowLeft,
   BadgeCheck,
   Download,
   FileText,
@@ -12,10 +13,20 @@ import {
   Printer,
   RotateCcw,
   Trash2,
-  X,
 } from "lucide-react";
 
 const TEMPLATE_URL = "/aadhaar-template.pdf";
+
+/**
+ * Filled-letter size measured from AkshayaHub's generated PDF
+ * (2026-12-28 dummy): Helvetica-Bold 12pt — glyph widths D=8.66pt,
+ * E=8.0pt, digit=6.67pt, cap height 11.1pt. The template fields ship
+ * with an auto-size DA ("/Helv 0 Tf", escaped as \\057Helv) which
+ * pdf-lib cannot parse, so it auto-fitted 16-19pt — too big/bold.
+ * Normalising the DA to 12pt before updateFieldAppearances makes our
+ * letters match AkshayaHub's exactly, one character centred per box.
+ */
+const FILLED_FONT_SIZE = 12;
 
 /**
  * Aadhaar Enrollment Certificate form-filling tool.
@@ -31,6 +42,9 @@ const TEMPLATE_URL = "/aadhaar-template.pdf";
  * Date, Resident/New-vs-Update ticks, certifier details/checklist/
  * signature-stamp and the individual signature box stay blank for hand
  * completion, exactly as on AkshayaHub.
+ *
+ * Rendered as a standalone FULL PAGE at /aadhaar-enrollment (no
+ * dashboard sidebar, no popup/modal), like /pdf-editor.
  */
 
 // Photo box measured on the template (PDF points, A4 595.276 x 841.89).
@@ -201,7 +215,7 @@ async function cropPhotoToBox(file: File): Promise<{ dataUrl: string; bytes: Uin
   return { dataUrl, bytes };
 }
 
-export default function AadhaarEnrollmentTool({ onClose }: { onClose?: () => void }) {
+export default function AadhaarEnrollmentTool({ onBack }: { onBack?: () => void }) {
   const [values, setValues] = useState<Record<FieldKey, string>>(emptyValues);
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({});
   const [limitWarn, setLimitWarn] = useState<Partial<Record<FieldKey, boolean>>>({});
@@ -340,7 +354,12 @@ export default function AadhaarEnrollmentTool({ onClose }: { onClose?: () => voi
         const v = values[def.key].trim().toUpperCase();
         if (!v) continue;
         try {
-          form.getTextField(def.pdfField).setText(v.slice(0, def.max));
+          const field = form.getTextField(def.pdfField);
+          // Match AkshayaHub's 12pt Helvetica-Bold filled letters (see
+          // FILLED_FONT_SIZE). The template DA is escaped/auto-size, so
+          // set a parseable DA first or pdf-lib auto-fits oversized text.
+          field.acroField.setDefaultAppearance(`/Helv ${FILLED_FONT_SIZE} Tf 0 g`);
+          field.setText(v.slice(0, def.max));
         } catch {
           /* field absent in a future template revision — skip */
         }
@@ -472,6 +491,7 @@ export default function AadhaarEnrollmentTool({ onClose }: { onClose?: () => voi
           value={values[def.key]}
           placeholder={def.placeholder || def.label.toUpperCase()}
           inputMode={def.digitsOnly ? "numeric" : undefined}
+          maxLength={def.max}
           autoComplete="off"
           onChange={(e) => setValue(def, e.target.value)}
         />
@@ -507,10 +527,14 @@ export default function AadhaarEnrollmentTool({ onClose }: { onClose?: () => voi
   const requiredCount = FIELDS.filter((f) => f.required).length;
 
   return (
-    <div className="fixed inset-0 z-[10001] flex items-center justify-center bg-slate-950/70 p-2 backdrop-blur-sm">
-      <div className="flex h-[96vh] w-full max-w-[1240px] flex-col overflow-hidden rounded-2xl bg-slate-100 shadow-2xl">
+    <div className="flex h-[100dvh] w-full flex-col bg-slate-100">
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2.5">
           <div className="flex items-center gap-2">
+            {onBack && (
+              <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200">
+                <ArrowLeft size={14} /> Dashboard
+              </button>
+            )}
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-red-600 text-white">
               <BadgeCheck size={18} />
             </div>
@@ -534,11 +558,6 @@ export default function AadhaarEnrollmentTool({ onClose }: { onClose?: () => voi
             <button type="button" onClick={printPdf} disabled={generating} className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50">
               <Printer size={14} /> Print
             </button>
-            {onClose && (
-              <button type="button" onClick={onClose} aria-label="Close" className="ml-1 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200">
-                <X size={17} />
-              </button>
-            )}
           </div>
         </div>
 
@@ -617,7 +636,6 @@ export default function AadhaarEnrollmentTool({ onClose }: { onClose?: () => voi
             )}
           </div>
         </div>
-      </div>
     </div>
   );
 }
