@@ -31,7 +31,6 @@ import {
   Ruler,
   ScanText,
   PenLine,
-  Files,
   UserCheck,
   GraduationCap,
   Banknote,
@@ -166,7 +165,6 @@ function toolIconFor(tool: QuickLinkItem) {
   if (url === "/dashboard/customer-forms" || name.includes("customer forms")) return ContactRound;
   if (url === "/affidavit-writer" || url === "/application-writer" || name.includes("affidavit") || name.includes("writer")) return PenLine;
   if (url === "/aadhaar-enrollment") return BadgeCheck;
-  if (url === "/service-document-generator" || name.includes("document generator")) return Files;
   if (url === "/aadhaar-name-check" || name.includes("name check")) return UserCheck;
   if (name.includes("aadhaar")) return BadgeCheck;
   if (url === "/status-center" || name === "status") return ClipboardCheck;
@@ -435,14 +433,6 @@ export default function DashboardPage() {
       addedOn: "2026-12-28",
     },
     {
-      id: "service-document-generator",
-      name: "Service Document Generator",
-      url: "/service-document-generator",
-      bgColor: "from-cyan-500 to-blue-700",
-      isInternal: true,
-      addedOn: "2026-11-25",
-    },
-    {
       id: "aadhaar-name-change-check",
       name: "Aadhaar Name Check",
       url: "/aadhaar-name-check",
@@ -538,14 +528,15 @@ const loadDashboardData = () => {
               "/income-affidavit": "/dashboard/customer-forms",
               "/income-update": "/dashboard/customer-forms",
               "customer-forms-modal": "/dashboard/customer-forms",
-              "service-document-generator-modal": "/service-document-generator",
+              "service-document-generator-modal": "/portal-websites",
+              "/service-document-generator": "/portal-websites",
               "aadhaar-name-check-modal": "/aadhaar-name-check",
               "status-center": "/status-center",
               "/tools/photo-studio": "/photo-studio",
               "/tools/passport-size": "/passport-size",
               "/tools/translator": "/translator",
               "/tools/image-to-text": "/image-to-text",
-              "/tools/service-document-generator": "/service-document-generator",
+              "/tools/service-document-generator": "/portal-websites",
               "/tools/aadhaar-name-change": "/aadhaar-name-check",
               "/tools/aadhaar-gazette": "/aadhaar-enrollment",
               "aadhaar-gazette-modal": "/aadhaar-enrollment",
@@ -612,6 +603,9 @@ const loadDashboardData = () => {
               if (legacyUrl === "/dashboard/affidavit-writer" || legacyUrl === "/affidavit-writer" || legacyName === "affidavit & form writer") {
                 pushMigrated("Affidavit & Form Writer", "/affidavit-writer"); continue;
               }
+              if (legacyUrl === "service-document-generator-modal" || legacyUrl === "/service-document-generator" || legacyUrl === "/tools/service-document-generator" || legacyUrl === "/portal-websites" || legacyName === "service document generator" || legacyName === "portal websites") {
+                pushMigrated("Portal Websites", "/portal-websites"); continue;
+              }
               if (legacyUrl === "/application-writer" || legacyName === "application writer") {
                 pushMigrated("Application Writer", "/application-writer"); continue;
               }
@@ -626,7 +620,7 @@ const loadDashboardData = () => {
                 "translator": "/translator",
                 "converter tool": "/converter",
                 "image to text": "/image-to-text",
-                "service document generator": "/service-document-generator",
+                "service document generator": "/portal-websites",
                 "aadhaar name check": "/aadhaar-name-check",
                 "status": "/status-center",
               };

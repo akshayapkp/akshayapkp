@@ -2,8 +2,10 @@
 
 /* Portal Websites — every essential centre website in one place.
    Portal -> its services -> document checklist -> Print / WhatsApp,
-   with the exact same output as the Service Document Generator
-   (shared serviceDocumentOutput module). Master mode edits portals,
+   with the exact same output as the retired Service Document
+   Generator (serviceDocumentOutput module; WhatsApp click copies
+   straight to the clipboard, no preview, just a green tick).
+   Master mode edits portals,
    links, services and documents; edits sync to all centre PCs via
    /api/portal-websites (akshaya_shared_records), with this PC's
    localStorage as an offline cache/fallback. */
@@ -41,6 +43,7 @@ export default function PortalWebsitesTool() {
   const [activeServiceId, setActiveServiceId] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [toast, setToast] = useState("");
+  const [waState, setWaState] = useState<"idle" | "copying" | "copied">("idle");
   const [masterMode, setMasterMode] = useState(false);
   const [favourites, setFavourites] = useState<string[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
@@ -561,12 +564,24 @@ export default function PortalWebsitesTool() {
                 <Printer size={14} /> Print A4
               </button>
               <button
-                onClick={() => copyDocumentImage(shareRef.current, drafts, toastMsg)}
+                onClick={async () => {
+                  if (waState === "copying") return;
+                  setWaState("copying");
+                  const ok = await copyDocumentImage(shareRef.current, drafts, toastMsg);
+                  setWaState(ok ? "copied" : "idle");
+                  if (ok) window.setTimeout(() => setWaState("idle"), 2600);
+                }}
                 disabled={!drafts.some((d) => d.service && d.documents.length)}
                 title="Copy image — paste into WhatsApp"
-                className="flex items-center gap-1 rounded-xl bg-violet-500 px-3 py-2 text-xs font-extrabold text-white disabled:opacity-40"
+                className={`flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-extrabold text-white transition disabled:opacity-40 ${waState === "copied" ? "bg-emerald-500" : "bg-violet-500"}`}
               >
-                <Share2 size={14} /> WhatsApp
+                {waState === "copied" ? (
+                  <><Check size={14} strokeWidth={3.5} /> Copied ✓</>
+                ) : waState === "copying" ? (
+                  <><Share2 size={14} className="animate-pulse" /> Copying…</>
+                ) : (
+                  <><Share2 size={14} /> WhatsApp</>
+                )}
               </button>
             </span>
           </div>
@@ -727,8 +742,11 @@ export default function PortalWebsitesTool() {
       )}
 
       {toast && (
-        <div className="fixed bottom-6 right-6 z-[10020] flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-extrabold text-white shadow-xl">
-          <Check size={15} />{toast}
+        <div className="fixed left-1/2 top-5 z-[10020] flex -translate-x-1/2 items-center gap-2 rounded-full bg-emerald-600 py-2.5 pl-3 pr-4 text-xs font-extrabold text-white shadow-xl">
+          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-emerald-600">
+            <Check size={13} strokeWidth={3.5} />
+          </span>
+          {toast}
         </div>
       )}
     </div>

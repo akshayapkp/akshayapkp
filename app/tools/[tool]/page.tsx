@@ -9,7 +9,6 @@ import LandAreaConverterTool from "@/app/dashboard/tools/ConverterTool";
 import ImageToTextTool from "@/app/dashboard/tools/ImageToText";
 import TranslatorTool from "@/app/dashboard/tools/TranslatorTool";
 import AadhaarGazetteTool from "@/app/dashboard/tools/AadhaarGazetteTool";
-import ServiceDocumentGeneratorTool from "@/app/dashboard/tools/ServiceDocumentGeneratorTool";
 import AadhaarNameChangePage from "@/app/dashboard/tools/aadhaar-name-change/page";
 import "./standalone-tools.css";
 
@@ -22,7 +21,6 @@ const TOOL_TITLES: Record<string, string> = {
   "land-area-converter": "Land Area Converter",
   "image-to-text": "Image & PDF To Text",
   "aadhaar-gazette": "Aadhaar Gazette",
-  "service-document-generator": "Service Document Generator",
   "aadhaar-name-check": "Aadhaar Name Change Check",
 };
 
@@ -33,6 +31,7 @@ export default function StandaloneDashboardToolPage() {
 
   useEffect(() => {
     if (tool === "pdf-toolkit") { router.replace("/pdf-editor"); return; }
+    if (tool === "service-document-generator") { router.replace("/portal-websites"); return; }
     try {
       const user = JSON.parse(localStorage.getItem("loggedInUser") || "{}");
       if (!user?.username) window.location.replace("/login");
@@ -53,7 +52,7 @@ export default function StandaloneDashboardToolPage() {
     case "land-area-converter": content = <LandAreaConverterTool onClose={close} />; break;
     case "image-to-text": content = <ImageToTextTool onClose={close} />; break;
     case "aadhaar-gazette": content = <AadhaarGazetteTool onClose={close} />; break;
-    case "service-document-generator": content = <ServiceDocumentGeneratorTool onClose={close} />; break;
+    case "service-document-generator": content = null; break; // retired -> /portal-websites (redirect above)
     case "aadhaar-name-check": content = <AadhaarNameChangePage />; break;
     default: content = <div className="flex h-full items-center justify-center text-sm text-slate-500">Tool not found.</div>;
   }

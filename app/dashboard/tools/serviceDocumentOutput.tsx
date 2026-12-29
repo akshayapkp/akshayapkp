@@ -1,9 +1,9 @@
 "use client";
 
-/* Shared document-list output for the Service Document Generator and
-   Portal Websites. Print (A4) and the WhatsApp clipboard image MUST
-   stay identical in both tools (Irfan's requirement), so both render
-   from this one module — change the design here only. */
+/* Document-list output for Portal Websites — the exact print (A4) and
+   WhatsApp clipboard-image facility of the retired Service Document
+   Generator, extracted unchanged (Irfan's requirement: same design,
+   same settings). Change the design here only. */
 
 import type { RefObject } from "react";
 import { Check, FileText } from "lucide-react";
@@ -36,28 +36,33 @@ export function escHtml(value: string) {
 }
 
 /* Copy the hidden share card as a PNG image to the clipboard so staff
-   can paste it straight into WhatsApp. Same flow + same confirmation
-   wording as the original Service Document Generator. */
+   can paste it straight into WhatsApp. No preview is shown (Irfan,
+   2026-12-29): click -> copied -> small green tick. The capture node
+   stays invisible (opacity 0) while html-to-image renders it; the
+   clone gets opacity 1 via the style option, so the PNG is unchanged.
+   Returns true when the image reached the clipboard. */
 export async function copyDocumentImage(
   node: HTMLDivElement | null,
   drafts: DocumentDraft[],
   toastMsg: (s: string) => void
-) {
-  if (!node || !drafts.some((d) => d.service)) return;
+): Promise<boolean> {
+  if (!node || !drafts.some((d) => d.service)) return false;
   const original = {
     position: node.style.position,
     left: node.style.left,
     top: node.style.top,
     zIndex: node.style.zIndex,
+    opacity: node.style.opacity,
   };
-  toastMsg("Preparing image...");
   try {
     // Keep the capture node inside the viewport while html-to-image measures it.
-    // Off-screen fixed elements can produce a blank PNG.
+    // Off-screen fixed elements can produce a blank PNG. Opacity 0 keeps
+    // it from flashing on screen as a preview.
     node.style.position = "absolute";
     node.style.left = "0px";
     node.style.top = "0px";
     node.style.zIndex = "-1";
+    node.style.opacity = "0";
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     const images = Array.from(node.querySelectorAll("img"));
     await Promise.all(
@@ -77,24 +82,28 @@ export async function copyDocumentImage(
       cacheBust: true,
       width: node.scrollWidth,
       height: node.scrollHeight,
+      style: { opacity: "1" },
     });
     const blob = await fetch(dataUrl).then((res) => res.blob());
     if (!navigator.clipboard?.write || !window.ClipboardItem)
       throw new Error("Image clipboard is not supported in this browser");
     await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
     toastMsg("Image copied to clipboard");
+    return true;
   } catch (error) {
     console.error("Document image copy failed", error);
     toastMsg("Image copy failed — allow clipboard permission and try again");
+    return false;
   } finally {
     node.style.position = original.position;
     node.style.left = original.left;
     node.style.top = original.top;
     node.style.zIndex = original.zIndex;
+    node.style.opacity = original.opacity;
   }
 }
 
-/* A4 print window — exact design from the Service Document Generator. */
+/* A4 print window — exact design from the retired Service Document Generator. */
 export function printDocumentList(
   drafts: DocumentDraft[],
   language: "en" | "ml",
@@ -155,8 +164,8 @@ export function printDocumentList(
   window.setTimeout(() => w.print(), 450);
 }
 
-/* Hidden WhatsApp share card — exact design from the Service
-   Document Generator. Render once per tool and pass its ref to
+/* Hidden WhatsApp share card (never shown as a preview) — exact design
+   from the retired Service Document Generator. Pass its ref to
    copyDocumentImage(). */
 export function DocumentShareCard({
   drafts,

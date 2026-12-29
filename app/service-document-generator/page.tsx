@@ -1,12 +1,8 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import StaffToolPage from "@/app/components/StaffToolPage";
-import ServiceDocumentGeneratorTool from "@/app/dashboard/tools/ServiceDocumentGeneratorTool";
-
+// Service Document Generator retired (2026-12-29): Portal Websites is
+// the one tool now, with the same services, documents, print and
+// WhatsApp facility. Old bookmarks land there.
 export default function Page() {
-  return (
-    <StaffToolPage title="Service Document Generator">
-      {(onBack) => <ServiceDocumentGeneratorTool standalone onClose={onBack} />}
-    </StaffToolPage>
-  );
+  redirect("/portal-websites");
 }
