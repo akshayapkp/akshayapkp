@@ -1155,14 +1155,6 @@ setServiceDirectory(filteredWithUrls);
     await refreshLatestEntry(staff);
   };
 
-  const handleClearAllNotifications = () => {
-    const username = currentUser.username;
-    const hiddenKey = `hidden_notifications_${username}`;
-    const hiddenIds = announcements.map((item) => item.id);
-    localStorage.setItem(hiddenKey, JSON.stringify(hiddenIds));
-    setAnnouncements([]);
-  };
-
   const handleDragSort = () => {
     if (draggedItemIndex.current !== null && draggedOverItemIndex.current !== null) {
       const newQuickLinks = [...quickLinks];
@@ -1417,14 +1409,6 @@ setServiceDirectory(filteredWithUrls);
                       {announcements.length > 0 ? ` · ${announcements.length} unread message(s)` : ""}
                     </p>
                   </div>
-                  {announcements.length > 0 && (
-                    <button
-                      onClick={handleClearAllNotifications}
-                      className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 flex items-center gap-1 bg-emerald-50 px-2.5 py-1 rounded-md transition"
-                    >
-                      Clear All
-                    </button>
-                  )}
                 </div>
                 <div className="max-h-[min(32rem,calc(100vh-10rem))] overflow-y-auto">
                   {activeNotices.length > 0 && (
