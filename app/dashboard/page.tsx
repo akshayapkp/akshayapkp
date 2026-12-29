@@ -43,6 +43,7 @@ import {
 } from "lucide-react";
 import styles from "./dashboard-home.module.css";
 import HairlineLines from "./components/HairlineLines";
+import MalayalamCalendar from "./components/MalayalamCalendar";
 import DraggableEmblem3D from "./components/DraggableEmblem3D";
 import { AnimationToggle, FestivalConfetti, FestivalGarland, FestivalDismissButton, FestivalThemeToggle, useFestivalState } from "../FestivalCelebration";
 import InteractiveFestivalParticles from "../InteractiveFestivalParticles";
@@ -1373,6 +1374,7 @@ setServiceDirectory(filteredWithUrls);
           </div>
 
           <div className="flex items-center gap-2" style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, position: "relative", zIndex: 50, visibility: "visible", opacity: 1 }}>
+            <MalayalamCalendar buttonClassName={styles.iconButton} />
             <div className="relative" ref={notificationRef}>
               <button
                 type="button"
