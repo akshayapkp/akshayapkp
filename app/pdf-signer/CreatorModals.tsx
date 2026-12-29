@@ -1,18 +1,20 @@
 "use client";
 
-/* Photo / Signature creator: upload + crop + adjust (reference form),
-   plus draw pad and typed signature (our improvements). */
+/* Photo / Signature creator: upload + crop + adjust, exactly the
+   reference form. Signature = customer WhatsApp photo, background
+   removed to black greyscale ink only. Photo background -> white
+   by default. */
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  X, Upload, PenLine, Type, RotateCw, FlipHorizontal2, FlipVertical2,
-  RefreshCcw, Check, Eraser, Undo2, ImagePlus, Loader2, Wand2,
+  X, RotateCw, FlipHorizontal2, FlipVertical2,
+  RefreshCcw, Check, ImagePlus, Loader2, Wand2,
 } from "lucide-react";
 import styles from "./pdf-signer.module.css";
 import {
   type PreparedItem, type CropState, type InkOptions, type PhotoAdjust,
   uid, loadImage, fileToDataUrl, transformedCanvas, cropToDataUrl,
-  processInk, adjustPhoto, typedSignature, trimTransparent, SIGN_FONTS,
+  processInkDetailed, adjustPhoto, whitenPhotoBackground, type InkBackground,
 } from "./signerCore";
 
 const SIGN_ASPECTS: { label: string; value: number | null }[] = [
@@ -49,7 +51,6 @@ export default function CreatorModal({
   onClose: () => void;
 }) {
   const isSign = kind === "sign";
-  const [method, setMethod] = useState<"upload" | "draw" | "type">("upload");
   const [step, setStep] = useState<"choose" | "crop" | "adjust">("choose");
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [displayUrl, setDisplayUrl] = useState("");
@@ -64,23 +65,15 @@ export default function CreatorModal({
   const stageRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ mode: string; startX: number; startY: number; orig: CropState } | null>(null);
 
-  const [ink, setInk] = useState<InkOptions>({ strength: 70, removeBg: 65, darken: 30, colour: "darkblue" });
-  const [adj, setAdj] = useState<PhotoAdjust>({ brightness: 0, contrast: 0, saturation: 0, bgColour: null });
+  const [ink, setInk] = useState<InkOptions>({ strength: 70, removeBg: 65, darken: 30 });
+  const [inkBg, setInkBg] = useState<InkBackground | null>(null);
+  const [adj, setAdj] = useState<PhotoAdjust>({ brightness: 0, contrast: 0, saturation: 0, bgColour: "#ffffff" });
+  const [whiteBg, setWhiteBg] = useState(true); // white background ON by default
+  const [bgNote, setBgNote] = useState("");
+  const autoWhiteTriedRef = useRef(false);
   const [bgStrength, setBgStrength] = useState(70);
   const [cutoutUrl, setCutoutUrl] = useState("");
 
-  // Draw pad
-  const drawRef = useRef<HTMLCanvasElement>(null);
-  const strokesRef = useRef<{ colour: string; width: number; points: { x: number; y: number }[] }[]>([]);
-  const drawingRef = useRef(false);
-  const [penColour, setPenColour] = useState("#0a1c6e");
-  const [penWidth, setPenWidth] = useState(3.5);
-  const [hasDrawing, setHasDrawing] = useState(false);
-
-  // Typed signature
-  const [typedText, setTypedText] = useState("");
-  const [typedFont, setTypedFont] = useState(0);
-  const [typedColour, setTypedColour] = useState("#0a1c6e");
 
   const transformedAspect = useCallback(() => {
     if (!img) return 1;
@@ -156,6 +149,7 @@ export default function CreatorModal({
     const { dataUrl } = cropToDataUrl(img, crop);
     setCroppedUrl(dataUrl);
     setCutoutUrl("");
+    autoWhiteTriedRef.current = false;
     setStep("adjust");
   };
 
@@ -165,18 +159,22 @@ export default function CreatorModal({
     let cancelled = false;
     const t = window.setTimeout(async () => {
       try {
-        const out = isSign
-          ? await processInk(croppedUrl, ink)
-          : await adjustPhoto(cutoutUrl || croppedUrl, adj);
-        if (!cancelled) setPreviewUrl(out);
+        if (isSign) {
+          const r = await processInkDetailed(croppedUrl, ink);
+          if (!cancelled) { setPreviewUrl(r.dataUrl); setInkBg(r.background); }
+        } else {
+          const out = await adjustPhoto(whiteBg && cutoutUrl ? cutoutUrl : croppedUrl, adj);
+          if (!cancelled) setPreviewUrl(out);
+        }
       } catch { /* keep previous preview */ }
     }, 120);
     return () => { cancelled = true; window.clearTimeout(t); };
-  }, [step, croppedUrl, cutoutUrl, ink, adj, isSign]);
+  }, [step, croppedUrl, cutoutUrl, ink, adj, isSign, whiteBg]);
 
-  const makeBgWhite = async () => {
+  const makeBgWhite = useCallback(async () => {
+    if (!croppedUrl) return;
     setBusy(true);
-    setError("");
+    setBgNote("");
     try {
       const { removeBackground } = await import("@imgly/background-removal");
       const blob = await (await fetch(croppedUrl)).blob();
@@ -194,12 +192,32 @@ export default function CreatorModal({
       ctx.drawImage(image, 0, 0);
       setCutoutUrl(c.toDataURL("image/png"));
       setAdj((a) => ({ ...a, bgColour: a.bgColour || "#ffffff" }));
+      setBgNote("AI background removal കഴിഞ്ഞു — background white ആക്കി.");
     } catch {
-      setError("Background removal ഇപ്പോൾ നടന്നില്ല. Internet ഉണ്ടോ എന്ന് നോക്കി വീണ്ടും ശ്രമിക്കൂ, അല്ലെങ്കിൽ അതില്ലാതെ തുടരാം.");
+      // AI model could not run (offline / download failed): fall
+      // back to simple uniform-background removal so a blue studio
+      // backdrop still becomes white.
+      try {
+        const out = await whitenPhotoBackground(croppedUrl, bgStrength);
+        setCutoutUrl(out);
+        setAdj((a) => ({ ...a, bgColour: "#ffffff" }));
+        setBgNote("AI model load ആയില്ല, simple background removal ഉപയോഗിച്ചു — background white ആക്കി. Result check ചെയ്യൂ.");
+      } catch {
+        setError("Background white ആക്കാൻ കഴിഞ്ഞില്ല. Internet ഉണ്ടോ എന്ന് നോക്കി വീണ്ടും ശ്രമിക്കൂ, അല്ലെങ്കിൽ toggle OFF ചെയ്ത് അതില്ലാതെ തുടരാം.");
+      }
     } finally {
       setBusy(false);
     }
-  };
+  }, [croppedUrl, bgStrength]);
+
+  // White background is ON by default: run it as soon as the photo
+  // adjust step opens (UTI especially needs a white background).
+  useEffect(() => {
+    if (!isSign && step === "adjust" && croppedUrl && whiteBg && !cutoutUrl && !autoWhiteTriedRef.current) {
+      autoWhiteTriedRef.current = true;
+      void makeBgWhite();
+    }
+  }, [isSign, step, croppedUrl, whiteBg, cutoutUrl, makeBgWhite]);
 
   const finishPrepared = async (dataUrl: string, label: string) => {
     const image = await loadImage(dataUrl);
@@ -210,40 +228,6 @@ export default function CreatorModal({
       dataUrl,
       aspect: image.naturalWidth / Math.max(image.naturalHeight, 1),
     });
-  };
-
-  /* ---- draw pad ---- */
-  const redrawPad = useCallback(() => {
-    const canvas = drawRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d")!;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    for (const s of strokesRef.current) {
-      ctx.strokeStyle = s.colour;
-      ctx.lineWidth = s.width;
-      ctx.beginPath();
-      s.points.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-      ctx.stroke();
-    }
-  }, []);
-
-  useEffect(() => {
-    if (method === "draw" && step === "choose") {
-      const canvas = drawRef.current;
-      if (canvas && canvas.width !== 900) { canvas.width = 900; canvas.height = 360; }
-      redrawPad();
-    }
-  }, [method, step, redrawPad]);
-
-  const padPoint = (e: React.PointerEvent) => {
-    const canvas = drawRef.current!;
-    const rect = canvas.getBoundingClientRect();
-    return {
-      x: ((e.clientX - rect.left) / rect.width) * canvas.width,
-      y: ((e.clientY - rect.top) / rect.height) * canvas.height,
-    };
   };
 
   const aspects = isSign ? SIGN_ASPECTS : PHOTO_ASPECTS;
@@ -258,22 +242,14 @@ export default function CreatorModal({
           <button type="button" className={styles.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
         </div>
 
-        {isSign && step === "choose" && (
-          <div className={styles.tabs} role="tablist" aria-label="Signature method">
-            <button type="button" className={method === "upload" ? styles.chipActive : styles.chip} onClick={() => setMethod("upload")}><Upload size={14} /> Upload image</button>
-            <button type="button" className={method === "draw" ? styles.chipActive : styles.chip} onClick={() => setMethod("draw")}><PenLine size={14} /> Draw</button>
-            <button type="button" className={method === "type" ? styles.chipActive : styles.chip} onClick={() => setMethod("type")}><Type size={14} /> Type name</button>
-          </div>
-        )}
-
         {error && <p className={styles.error}>{error}</p>}
 
-        {step === "choose" && method === "upload" && (
+        {step === "choose" && (
           <>
             <p className={styles.muted}>
               {isSign
-                ? "വെള്ള പേപ്പറിൽ ഒപ്പിട്ട photo/scan upload ചെയ്യൂ. Background നീക്കി മഷി മാത്രം എടുക്കും."
-                : "Customer-ന്റെ photo upload ചെയ്യൂ. Crop ചെയ്ത് background white ആക്കാം."}
+                ? "Customer WhatsApp-ൽ അയച്ച signature photo upload ചെയ്യൂ. Background (വെള്ള / grey / കറുപ്പ്) നീക്കി black ink മാത്രം എടുക്കും."
+                : "Customer-ന്റെ photo upload ചെയ്യൂ. Crop ചെയ്താൽ background white ആക്കും (blue background ആയാലും)."}
             </p>
             <div
               className={styles.dropzone}
@@ -284,98 +260,6 @@ export default function CreatorModal({
               <ImagePlus size={36} />
               <h3>{isSign ? "Signature image തിരഞ്ഞെടുക്കൂ" : "Photo തിരഞ്ഞെടുക്കൂ"}</h3>
               <p className={styles.muted}>Click ചെയ്യുക അല്ലെങ്കിൽ image ഇവിടെ drop ചെയ്യുക (JPG / PNG / WEBP)</p>
-            </div>
-          </>
-        )}
-
-        {step === "choose" && method === "draw" && (
-          <>
-            <p className={styles.muted}>താഴെയുള്ള box-ൽ mouse / വിരൽ കൊണ്ട് ഒപ്പിടൂ.</p>
-            <canvas
-              ref={drawRef}
-              className={styles.drawPad}
-              aria-label="Draw your signature"
-              onPointerDown={(e) => {
-                (e.target as HTMLElement).setPointerCapture(e.pointerId);
-                drawingRef.current = true;
-                strokesRef.current.push({ colour: penColour, width: penWidth * 2.2, points: [padPoint(e)] });
-                setHasDrawing(true);
-                redrawPad();
-              }}
-              onPointerMove={(e) => {
-                if (!drawingRef.current) return;
-                strokesRef.current[strokesRef.current.length - 1]?.points.push(padPoint(e));
-                redrawPad();
-              }}
-              onPointerUp={() => { drawingRef.current = false; }}
-            />
-            <div className={styles.rowFlex} style={{ marginTop: 12 }}>
-              <span className={styles.label} style={{ margin: 0 }}>Pen colour</span>
-              {[{ c: "#0a1c6e", l: "Dark blue" }, { c: "#111111", l: "Black" }].map(({ c, l }) => (
-                <button key={c} type="button" aria-label={l} title={l}
-                  className={`${styles.swatch} ${penColour === c ? styles.swatchActive : ""}`}
-                  style={{ background: c }} onClick={() => setPenColour(c)} />
-              ))}
-              <span className={styles.label} style={{ margin: 0 }}>Thickness</span>
-              <input type="range" min={1.5} max={7} step={0.5} value={penWidth}
-                onChange={(e) => setPenWidth(Number(e.target.value))} className={styles.range} style={{ width: 130 }} aria-label="Pen thickness" />
-              <button type="button" className={styles.btn} disabled={!hasDrawing}
-                onClick={() => { strokesRef.current.pop(); setHasDrawing(strokesRef.current.length > 0); redrawPad(); }}>
-                <Undo2 size={15} /> Undo stroke
-              </button>
-              <button type="button" className={styles.btn} disabled={!hasDrawing}
-                onClick={() => { strokesRef.current = []; setHasDrawing(false); redrawPad(); }}>
-                <Eraser size={15} /> Clear
-              </button>
-            </div>
-            <div className={styles.rowFlex} style={{ marginTop: 16, justifyContent: "flex-end" }}>
-              <button type="button" className={styles.btn} onClick={onClose}>Cancel</button>
-              <button type="button" className={styles.btnPrimary} disabled={!hasDrawing}
-                onClick={() => { if (drawRef.current) void finishPrepared(trimTransparent(drawRef.current), "Drawn signature"); }}>
-                <Check size={16} /> Use signature
-              </button>
-            </div>
-          </>
-        )}
-
-        {step === "choose" && method === "type" && (
-          <>
-            <label className={styles.label} htmlFor="typed-sign">Name type ചെയ്യൂ</label>
-            <input id="typed-sign" className={styles.input} style={{ width: "100%" }} value={typedText}
-              onChange={(e) => setTypedText(e.target.value)} placeholder="e.g. Abdul Rahman" />
-            <div className={styles.grid2} style={{ marginTop: 12 }}>
-              <div>
-                <label className={styles.label} htmlFor="typed-font">Handwriting style</label>
-                <select id="typed-font" className={styles.select} style={{ width: "100%" }} value={typedFont}
-                  onChange={(e) => setTypedFont(Number(e.target.value))}>
-                  {SIGN_FONTS.map((f, i) => <option key={f.label} value={i}>{f.label}</option>)}
-                </select>
-              </div>
-              <div>
-                <span className={styles.label}>Ink colour</span>
-                <div className={styles.swatchRow}>
-                  {[{ c: "#0a1c6e", l: "Dark blue" }, { c: "#111111", l: "Black" }].map(({ c, l }) => (
-                    <button key={c} type="button" aria-label={l} title={l}
-                      className={`${styles.swatch} ${typedColour === c ? styles.swatchActive : ""}`}
-                      style={{ background: c }} onClick={() => setTypedColour(c)} />
-                  ))}
-                </div>
-              </div>
-            </div>
-            <div className={styles.previewBox} style={{ marginTop: 14 }}>
-              {typedText.trim()
-                ? <img src={typedSignature(typedText.trim(), SIGN_FONTS[typedFont].stack, typedColour).dataUrl} alt="Typed signature preview" />
-                : <p className={styles.muted}>Preview ഇവിടെ കാണും</p>}
-            </div>
-            <div className={styles.rowFlex} style={{ marginTop: 16, justifyContent: "flex-end" }}>
-              <button type="button" className={styles.btn} onClick={onClose}>Cancel</button>
-              <button type="button" className={styles.btnPrimary} disabled={!typedText.trim()}
-                onClick={() => void finishPrepared(
-                  typedSignature(typedText.trim(), SIGN_FONTS[typedFont].stack, typedColour).dataUrl,
-                  `Typed: ${typedText.trim()}`
-                )}>
-                <Check size={16} /> Use signature
-              </button>
             </div>
           </>
         )}
@@ -438,10 +322,24 @@ export default function CreatorModal({
         {step === "adjust" && (
           <div className={styles.grid2}>
             <div>
-              <span className={styles.label}>Preview</span>
-              <div className={styles.previewBox}>
-                {previewUrl ? <img src={previewUrl} alt="Adjusted preview" /> : <p className={styles.muted}>Preparing…</p>}
+              <span className={styles.label}>Before (original)</span>
+              <div className={styles.previewBox} style={{ background: "#fff" }}>
+                {croppedUrl ? <img src={croppedUrl} alt="Original before background removal" /> : <p className={styles.muted}>…</p>}
               </div>
+              <span className={styles.label} style={{ marginTop: 12 }}>After {isSign ? "(black ink only)" : "(white background)"}</span>
+              <div className={styles.previewBox} style={{ background: "#fff" }}>
+                {previewUrl ? <img src={previewUrl} alt="After background removal preview" /> : <p className={styles.muted}>Preparing…</p>}
+              </div>
+              {isSign && inkBg && (
+                <p className={styles.muted} style={{ marginTop: 8 }}>
+                  {inkBg === "dark"
+                    ? "⚫ Dark/black background കണ്ടു — background നീക്കി ink മാത്രം black ആക്കി."
+                    : inkBg === "shadow"
+                      ? "🌗 Shadow/grey background കണ്ടു — background നീക്കി ink മാത്രം black ആക്കി."
+                      : "⚪ Light background — background നീക്കി ink മാത്രം black ആക്കി."}
+                </p>
+              )}
+              {!isSign && bgNote && <p className={styles.muted} style={{ marginTop: 8 }}>{bgNote}</p>}
             </div>
             <div>
               {isSign ? (
@@ -449,22 +347,27 @@ export default function CreatorModal({
                   <div className={styles.sliderRow}><span>Ink strength</span>
                     <input type="range" min={0} max={100} value={ink.strength} className={styles.range} aria-label="Ink strength"
                       onChange={(e) => setInk({ ...ink, strength: Number(e.target.value) })} /><output>{ink.strength}</output></div>
-                  <div className={styles.sliderRow}><span>Remove light background</span>
-                    <input type="range" min={0} max={100} value={ink.removeBg} className={styles.range} aria-label="Remove light background"
+                  <div className={styles.sliderRow}><span>Remove background</span>
+                    <input type="range" min={0} max={100} value={ink.removeBg} className={styles.range} aria-label="Remove background"
                       onChange={(e) => setInk({ ...ink, removeBg: Number(e.target.value) })} /><output>{ink.removeBg}</output></div>
                   <div className={styles.sliderRow}><span>Darken ink</span>
                     <input type="range" min={0} max={100} value={ink.darken} className={styles.range} aria-label="Darken ink"
                       onChange={(e) => setInk({ ...ink, darken: Number(e.target.value) })} /><output>{ink.darken}</output></div>
-                  <span className={styles.label}>Ink colour</span>
-                  <div className={styles.chips}>
-                    {([["black", "Black"], ["darkblue", "Dark blue"], ["original", "Original"]] as const).map(([v, l]) => (
-                      <button key={v} type="button" className={ink.colour === v ? styles.chipActive : styles.chip}
-                        onClick={() => setInk({ ...ink, colour: v })}>{l}</button>
-                    ))}
-                  </div>
+                  <p className={styles.muted}>Signature എപ്പോഴും <strong>black</strong> ആയിട്ടാണ് വരിക — blue pen കൊണ്ട് ഒപ്പിട്ടാലും black greyscale ആകും. Background മുഴുവൻ transparent ആകും, ink lines മാത്രം നിലനിൽക്കും.</p>
                 </>
               ) : (
                 <>
+                  <button type="button" role="switch" aria-checked={whiteBg}
+                    className={whiteBg ? styles.chipActive : styles.chip}
+                    style={{ width: "100%", padding: "13px 16px", fontSize: 14.5, marginBottom: 12 }}
+                    onClick={() => {
+                      const next = !whiteBg;
+                      setWhiteBg(next);
+                      if (next && !cutoutUrl) { autoWhiteTriedRef.current = false; }
+                    }}>
+                    <Wand2 size={16} style={{ verticalAlign: -3 }} /> Make background white: {whiteBg ? "ON" : "OFF"}
+                  </button>
+                  <p className={styles.muted} style={{ marginTop: 0 }}>Blue / മറ്റ് colour background ഉള്ള photo ആയാലും white background ആക്കും. വേണ്ടെങ്കിൽ OFF ചെയ്യൂ.</p>
                   <div className={styles.sliderRow}><span>Brightness</span>
                     <input type="range" min={-50} max={50} value={adj.brightness} className={styles.range} aria-label="Brightness"
                       onChange={(e) => setAdj({ ...adj, brightness: Number(e.target.value) })} /><output>{adj.brightness}</output></div>
@@ -476,11 +379,12 @@ export default function CreatorModal({
                       onChange={(e) => setAdj({ ...adj, saturation: Number(e.target.value) })} /><output>{adj.saturation}</output></div>
                   <button type="button" className={styles.btn} disabled={busy} onClick={() => void makeBgWhite()}>
                     {busy ? <Loader2 size={15} /> : <Wand2 size={15} />}
-                    {busy ? "Background നീക്കുന്നു… (ആദ്യതവണ model download ~95 MB)" : "Make background white"}
+                    {busy ? "Background നീക്കുന്നു… (ആദ്യതവണ model download ~95 MB)" : cutoutUrl ? "Background വീണ്ടും white ആക്കൂ" : "Make background white"}
                   </button>
                   <div className={styles.sliderRow} style={{ marginTop: 10 }}><span>Background strength</span>
                     <input type="range" min={0} max={100} value={bgStrength} className={styles.range} aria-label="Background strength"
-                      onChange={(e) => setBgStrength(Number(e.target.value))} /><output>{bgStrength}</output></div>
+                      onChange={(e) => setBgStrength(Number(e.target.value))}
+                      onPointerUp={() => { if (whiteBg && bgNote.includes("simple")) void makeBgWhite(); }} /><output>{bgStrength}</output></div>
                   <span className={styles.label}>Background colour</span>
                   <div className={styles.swatchRow}>
                     {BG_SWATCHES.map((c) => (
@@ -495,7 +399,7 @@ export default function CreatorModal({
               )}
               <div className={styles.rowFlex} style={{ marginTop: 18, justifyContent: "flex-end" }}>
                 <button type="button" className={styles.btn} onClick={() => setStep("crop")}>Back</button>
-                <button type="button" className={styles.btnPrimary} disabled={!previewUrl}
+                <button type="button" className={styles.btnPrimary} disabled={!previewUrl || busy}
                   onClick={() => void finishPrepared(previewUrl, isSign ? "Uploaded signature" : "Photo")}>
                   <Check size={16} /> {isSign ? "Use signature" : "Use photo"}
                 </button>

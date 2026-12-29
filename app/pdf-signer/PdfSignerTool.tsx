@@ -2,12 +2,12 @@
 
 /* PDF Signer — place photo & signature on PDF pages (UTI PAN form
    preset or any PDF), fully in-browser. Reference form:
-   akshayaapp.com/pdf_signer, plus draw/type signature, text/date
-   stamps, zoom, print and share. */
+   akshayaapp.com/pdf_signer (upload photo/sign only), plus zoom,
+   print and share. */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  FileSignature, Upload, ImagePlus, PenLine, Type, CalendarDays,
+  FileSignature, Upload, ImagePlus, PenLine,
   Undo2, Redo2, Copy, ClipboardPaste, Trash2, Download, Printer,
   Share2, ZoomIn, ZoomOut, Maximize, ChevronLeft, ChevronRight,
   ShieldCheck, Loader2, X, Check,
@@ -17,13 +17,13 @@ import CreatorModal from "./CreatorModals";
 import {
   type SignerMode, type SignerPage, type PlacedElement, type PreparedItem,
   type ElementKind, SIZE_TARGETS, uid, sortImageFiles, isPdfFile, isImageFile,
-  imagePageSize, todayStamp, defaultPlacement, utiPreset, clampElement,
+  imagePageSize, defaultPlacement, utiPreset, clampElement, snapToUtiSlot,
   elementOrder, loadImage, fileToDataUrl, exportOriginalPdf, exportRasterPdf,
   signedFileName,
 } from "./signerCore";
 
 const KIND_LABEL: Record<ElementKind, string> = {
-  photo: "Photo", sign: "Signature", text: "Text", date: "Date",
+  photo: "Photo", sign: "Signature",
 };
 
 export default function PdfSignerTool() {
@@ -43,6 +43,7 @@ export default function PdfSignerTool() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [dragOver, setDragOver] = useState(false);
+  const [guides, setGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
   const fileRef = useRef<HTMLInputElement>(null);
   const canvasWrapRef = useRef<HTMLDivElement>(null);
   const clipboardRef = useRef<PlacedElement | null>(null);
@@ -212,19 +213,6 @@ export default function PdfSignerTool() {
     }
   };
 
-  const addText = (kind: "text" | "date") => {
-    if (!page) return;
-    const pos = defaultPlacement(kind, 4, page);
-    const el: PlacedElement = {
-      id: uid(kind), pageId: page.id, kind, ...pos,
-      w: kind === "date" ? 120 : 220, h: 30, rotation: 0,
-      text: kind === "date" ? todayStamp() : "Text ഇവിടെ എഴുതൂ",
-      fontSize: 14, color: "#111827", bold: kind === "date", z: Date.now(),
-    };
-    commit([...elements, el]);
-    setSelectedId(el.id);
-  };
-
   const updateElement = (id: string, patch: Partial<PlacedElement>, record = true) => {
     const next = elements.map((e) => (e.id === id ? clampElement({ ...e, ...patch }, page || e as never) : e));
     if (record) commit(next); else setElements(next);
@@ -322,6 +310,12 @@ export default function PdfSignerTool() {
     let patch: Partial<PlacedElement> = {};
     if (drag.mode === "move") {
       patch = { x: o.x + dx, y: o.y + dy };
+      if (mode === "uti") {
+        const snapped = snapToUtiSlot(
+          { kind: o.kind, x: patch.x!, y: patch.y!, w: o.w, h: o.h }, pageIdx, page);
+        patch = { x: snapped.x, y: snapped.y };
+        setGuides({ x: snapped.guideX, y: snapped.guideY });
+      }
     } else if (drag.mode === "rotate") {
       const ang = Math.atan2(e.clientY - drag.centreY, e.clientX - drag.centreX) * 180 / Math.PI + 90;
       let rot = ((ang % 360) + 360) % 360;
@@ -344,7 +338,7 @@ export default function PdfSignerTool() {
     setElements((prev) => prev.map((el) => (el.id === drag.id ? clampElement({ ...el, ...patch }, page) : el)));
   };
 
-  const endDrag = () => { dragRef.current = null; setHistTick((t) => t + 1); };
+  const endDrag = () => { dragRef.current = null; setGuides({ x: null, y: null }); setHistTick((t) => t + 1); };
 
   /* ---------- UTI badges ---------- */
   const utiNeeds = useMemo(() => {
@@ -546,8 +540,6 @@ export default function PdfSignerTool() {
                 <button type="button" className={`${styles.toolBtn} ${styles.toolBtnPrimary}`} onClick={() => setCreator("sign")}>
                   <PenLine size={16} /> Sign
                 </button>
-                <button type="button" className={styles.toolBtn} onClick={() => addText("text")}><Type size={16} /> Text</button>
-                <button type="button" className={styles.toolBtn} onClick={() => addText("date")}><CalendarDays size={16} /> Date</button>
                 <span className={styles.toolSep} />
                 <button type="button" className={styles.toolBtn} disabled={!historyRef.current.past.length} onClick={undo} title="Undo (Ctrl+Z)"><Undo2 size={16} /></button>
                 <button type="button" className={styles.toolBtn} disabled={!historyRef.current.future.length} onClick={redo} title="Redo (Ctrl+Y)"><Redo2 size={16} /></button>
@@ -582,6 +574,12 @@ export default function PdfSignerTool() {
                   onPointerDown={() => setSelectedId(null)}
                 >
                   <img className={styles.pageImg} src={page.renderDataUrl} alt={`Page ${pageIdx + 1}`} draggable={false} />
+                  {guides.x !== null && (
+                    <div aria-hidden style={{ position: "absolute", left: guides.x * scale, top: 0, bottom: 0, width: 0, borderLeft: "2px dashed #c026d3", zIndex: 40, pointerEvents: "none" }} />
+                  )}
+                  {guides.y !== null && (
+                    <div aria-hidden style={{ position: "absolute", top: guides.y * scale, left: 0, right: 0, height: 0, borderTop: "2px dashed #c026d3", zIndex: 40, pointerEvents: "none" }} />
+                  )}
                   {pageElements.map((el) => {
                     const isSel = el.id === selectedId;
                     return (
@@ -592,21 +590,13 @@ export default function PdfSignerTool() {
                           left: el.x * scale, top: el.y * scale,
                           width: el.w * scale, height: el.h * scale,
                           transform: `rotate(${el.rotation}deg)`,
-                          zIndex: el.kind === "sign" ? 30 : el.kind === "photo" ? 10 : 20,
+                          zIndex: el.kind === "sign" ? 30 : 10,
                         }}
                         onPointerDown={startDrag("move", el)}
                         role="button"
                         aria-label={`${KIND_LABEL[el.kind]} on page ${pageIdx + 1}`}
                       >
-                        {el.dataUrl
-                          ? <img src={el.dataUrl} alt={KIND_LABEL[el.kind]} draggable={false} />
-                          : (
-                            <div className={styles.elText} style={{
-                              fontSize: (el.fontSize || 14) * scale,
-                              color: el.color || "#111827",
-                              fontWeight: el.bold ? 800 : 500,
-                            }}>{el.text}</div>
-                          )}
+                        <img src={el.dataUrl} alt={KIND_LABEL[el.kind]} draggable={false} />
                         {isSel && (
                           <>
                             <div className={styles.rotateStem} style={{ left: "50%", top: -26, height: 26 }} />
@@ -648,34 +638,6 @@ export default function PdfSignerTool() {
                       ))}
                     </div>
                   )}
-                {selected && (selected.kind === "text" || selected.kind === "date") && (
-                  <div style={{ marginTop: 12, display: "grid", gap: 9 }}>
-                    <label className={styles.label} htmlFor="el-text" style={{ margin: 0 }}>
-                      {selected.kind === "date" ? "Date" : "Text"}
-                    </label>
-                    <textarea id="el-text" className={styles.textarea} rows={2} value={selected.text || ""}
-                      onChange={(e) => updateElement(selected.id, { text: e.target.value }, false)}
-                      onBlur={() => commit(elements)} />
-                    <div className={styles.sliderRow}>
-                      <span>Font size</span>
-                      <input type="range" min={8} max={42} value={selected.fontSize || 14} className={styles.range}
-                        aria-label="Font size"
-                        onChange={(e) => updateElement(selected.id, { fontSize: Number(e.target.value) }, false)}
-                        onPointerUp={() => commit(elements)} />
-                      <output>{selected.fontSize || 14}</output>
-                    </div>
-                    <div className={styles.rowFlex}>
-                      <span className={styles.label} style={{ margin: 0 }}>Colour</span>
-                      {["#111827", "#0a1c6e", "#b91c1c"].map((c) => (
-                        <button key={c} type="button" aria-label={`Text colour ${c}`}
-                          className={`${styles.swatch} ${selected.color === c ? styles.swatchActive : ""}`}
-                          style={{ background: c }} onClick={() => updateElement(selected.id, { color: c })} />
-                      ))}
-                      <button type="button" className={selected.bold ? styles.chipActive : styles.chip}
-                        onClick={() => updateElement(selected.id, { bold: !selected.bold })}>Bold</button>
-                    </div>
-                  </div>
-                )}
                 {selected && (
                   <div style={{ marginTop: 12 }}>
                     <div className={styles.sliderRow}>
@@ -723,6 +685,7 @@ export default function PdfSignerTool() {
                 <h4>Tips</h4>
                 <ul className={styles.tips}>
                   <li>Drag ചെയ്ത് നീക്കാം, മൂലകൾ വലിച്ച് size മാറ്റാം</li>
+                  <li>UTI box-ന് അടുത്ത് drag ചെയ്താൽ guide line കാണിച്ച് exact സ്ഥാനത്ത് snap ആകും</li>
                   <li>മുകളിലെ round handle വലിച്ചാൽ rotate (Shift = 15°)</li>
                   <li>Shift + resize = stretch</li>
                   <li>Ctrl+C / Ctrl+V — മറ്റൊരു page-ലേക്ക് copy</li>

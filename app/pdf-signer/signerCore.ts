@@ -1,12 +1,13 @@
-/* PDF Signer core — place photo & signature (plus text/date) on PDF
-   pages, entirely in the browser. Nothing is uploaded anywhere.
+/* PDF Signer core — place photo & signature on PDF pages, entirely
+   in the browser (reference form: akshayaapp.com/pdf_signer).
+   Nothing is uploaded anywhere.
    Coordinates are PDF points, top-left origin (screen-like); the
    export flips Y for pdf-lib's bottom-left origin. */
 
-import { PDFDocument, StandardFonts, rgb, degrees, type PDFFont } from "pdf-lib";
+import { PDFDocument, degrees } from "pdf-lib";
 
 export type SignerMode = "uti" | "others";
-export type ElementKind = "photo" | "sign" | "text" | "date";
+export type ElementKind = "photo" | "sign";
 
 export interface SignerPage {
   id: string;
@@ -31,11 +32,7 @@ export interface PlacedElement {
   w: number;
   h: number;
   rotation: number; // degrees, clockwise on screen
-  dataUrl?: string;
-  text?: string;
-  fontSize?: number;
-  color?: string;
-  bold?: boolean;
+  dataUrl: string;
   z: number;
 }
 
@@ -86,23 +83,14 @@ export function imagePageSize(imgW: number, imgH: number): { width: number; heig
   return { width: Math.round(imgW * scale), height: Math.round(imgH * scale) };
 }
 
-export function todayStamp(d = new Date()): string {
-  const dd = String(d.getDate()).padStart(2, "0");
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  return `${dd}-${mm}-${d.getFullYear()}`;
-}
-
 /** Default placement size for a prepared item on a page (points). */
 export function defaultPlacement(
   kind: ElementKind,
   aspect: number,
   page: { width: number; height: number }
 ): { x: number; y: number; w: number; h: number } {
-  let w: number;
-  if (kind === "photo") w = Math.min(110, page.width * 0.28);
-  else if (kind === "sign") w = Math.min(180, page.width * 0.42);
-  else w = Math.min(200, page.width * 0.5);
-  const h = kind === "text" || kind === "date" ? 28 : w / Math.max(aspect, 0.05);
+  const w = kind === "photo" ? Math.min(110, page.width * 0.28) : Math.min(180, page.width * 0.42);
+  const h = w / Math.max(aspect, 0.05);
   return {
     x: Math.max(8, (page.width - w) / 2),
     y: Math.max(8, page.height * 0.62),
@@ -151,9 +139,46 @@ export function clampElement(el: PlacedElement, page: { width: number; height: n
   };
 }
 
+/** Snap a dragged element to its UTI box position when close (points).
+    Returns snapped x/y plus guide lines to draw (null when no snap). */
+export function snapToUtiSlot(
+  el: { kind: ElementKind; x: number; y: number; w: number; h: number },
+  pageIndex: number,
+  page: { width: number; height: number },
+  threshold = 9
+): { x: number; y: number; guideX: number | null; guideY: number | null } {
+  let { x, y } = el;
+  let guideX: number | null = null;
+  let guideY: number | null = null;
+  let bestDx = threshold + 1;
+  let bestDy = threshold + 1;
+  for (const slot of utiPreset(page)) {
+    if (slot.pageIndex !== pageIndex || slot.kind !== el.kind) continue;
+    // Left/top edge to box left/top, right/bottom edge to box right/bottom;
+    // closest candidate wins per axis.
+    const candX: [number, number][] = [
+      [slot.x, slot.x],
+      [slot.x + slot.w - el.w, slot.x + slot.w],
+    ];
+    for (const [nx, guide] of candX) {
+      const d = Math.abs(el.x - nx);
+      if (d <= threshold && d < bestDx) { bestDx = d; x = nx; guideX = guide; }
+    }
+    const candY: [number, number][] = [
+      [slot.y, slot.y],
+      [slot.y + slot.h - el.h, slot.y + slot.h],
+    ];
+    for (const [ny, guide] of candY) {
+      const d = Math.abs(el.y - ny);
+      if (d <= threshold && d < bestDy) { bestDy = d; y = ny; guideY = guide; }
+    }
+  }
+  return { x, y, guideX, guideY };
+}
+
 /** Signature always renders above photo (reference behaviour). */
 export function elementOrder(a: PlacedElement, b: PlacedElement): number {
-  const rank = (k: ElementKind) => (k === "photo" ? 0 : k === "sign" ? 3 : k === "text" ? 1 : 2);
+  const rank = (k: ElementKind) => (k === "photo" ? 0 : 1);
   return rank(a.kind) - rank(b.kind) || a.z - b.z;
 }
 
@@ -218,13 +243,114 @@ export function cropToDataUrl(
 
 export interface InkOptions {
   strength: number; // 0..100 ink strength
-  removeBg: number; // 0..100 light-background removal threshold
+  removeBg: number; // 0..100 background removal strength
   darken: number; // 0..100
-  colour: "black" | "darkblue" | "original";
 }
 
-/** Turn a signature photo/scan into transparent ink. */
-export async function processInk(dataUrl: string, opts: InkOptions): Promise<string> {
+export type InkBackground = "light" | "dark" | "shadow";
+export interface InkStats { background: InkBackground; inkPixels: number; totalPixels: number }
+
+const lumOf = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / Math.max(b - a, 1e-6)));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * Turn a signature photo (WhatsApp photo of ink on paper) into
+ * transparent BLACK greyscale ink — blue pen becomes black too.
+ * Handles white paper, grey/shadow/uneven lighting (local
+ * background estimate) and black/dark backgrounds (ink lighter
+ * than the background, logic inverts). Pure pixel function so it
+ * can be unit-tested without a canvas. Mutates `d` in place.
+ */
+export function processInkPixels(
+  d: Uint8ClampedArray, width: number, height: number, opts: InkOptions
+): InkStats {
+  const n = width * height;
+  const lum = new Float32Array(n);
+  const sat = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
+    lum[i] = lumOf(r, g, b);
+    sat[i] = Math.max(r, g, b) - Math.min(r, g, b);
+  }
+  // Background estimate from the border (paper around the signature).
+  const borderLum: number[] = [];
+  const borderSat: number[] = [];
+  const step = Math.max(1, Math.floor(Math.max(width, height) / 400));
+  for (let x = 0; x < width; x += step) {
+    borderLum.push(lum[x], lum[(height - 1) * width + x]);
+    borderSat.push(sat[x], sat[(height - 1) * width + x]);
+  }
+  for (let y = 0; y < height; y += step) {
+    borderLum.push(lum[y * width], lum[y * width + width - 1]);
+    borderSat.push(sat[y * width], sat[y * width + width - 1]);
+  }
+  const bgLum = median(borderLum);
+  const bgSat = median(borderSat);
+  const sortedBorder = [...borderLum].sort((a, b) => a - b);
+  const borderSpread = sortedBorder[Math.floor(sortedBorder.length * 0.9)] - sortedBorder[Math.floor(sortedBorder.length * 0.1)];
+  const dark = bgLum < 95;
+  const background: InkBackground = dark ? "dark" : borderSpread > 55 ? "shadow" : "light";
+
+  // Local background luminance via box blur (integral image) so
+  // shadows / uneven lighting flatten out.
+  const radius = Math.max(9, Math.min(55, Math.round(Math.min(width, height) / 9)));
+  const integral = new Float64Array((width + 1) * (height + 1));
+  for (let y = 0; y < height; y++) {
+    let rowSum = 0;
+    for (let x = 0; x < width; x++) {
+      rowSum += lum[y * width + x];
+      integral[(y + 1) * (width + 1) + x + 1] = integral[y * (width + 1) + x + 1] + rowSum;
+    }
+  }
+  const localBg = (x: number, y: number) => {
+    const x0 = Math.max(0, x - radius), x1 = Math.min(width, x + radius + 1);
+    const y0 = Math.max(0, y - radius), y1 = Math.min(height, y + radius + 1);
+    const sum = integral[y1 * (width + 1) + x1] - integral[y0 * (width + 1) + x1]
+      - integral[y1 * (width + 1) + x0] + integral[y0 * (width + 1) + x0];
+    return sum / ((x1 - x0) * (y1 - y0));
+  };
+
+  const threshold = 0.035 + (opts.removeBg / 100) * 0.2; // stronger removal -> higher bar
+  const strengthFactor = 0.45 + (opts.strength / 100) * 1.1;
+  const darken = opts.darken / 100;
+  let inkPixels = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      const bg = localBg(x, y);
+      // Ink contrast against the local background. On a dark
+      // background the ink is the lighter part, so invert.
+      const contrast = dark
+        ? (lum[i] - bg) / Math.max(55, 255 - bg)
+        : (bg - lum[i]) / Math.max(45, bg);
+      // Coloured ink (blue pen) also counts via saturation excess,
+      // even where its luminance is close to a grey background.
+      const satExcess = Math.max(0, sat[i] - bgSat - 18) / 230;
+      const raw = Math.max(contrast, satExcess * (dark ? 1 : 0.9)) + Math.min(contrast, satExcess) * 0.35;
+      let alpha = smoothstep(threshold, threshold + 0.34, raw) * strengthFactor;
+      alpha = Math.min(1, Math.max(0, alpha)) * (d[i * 4 + 3] / 255);
+      // Always black greyscale: core strokes near-black, faint
+      // edges lighter grey (shading preserved, not harsh binary).
+      const grey = Math.round(Math.min(165, Math.max(4,
+        150 - smoothstep(threshold, threshold + 0.55, raw) * 145 - darken * 55)));
+      d[i * 4] = grey;
+      d[i * 4 + 1] = grey;
+      d[i * 4 + 2] = grey;
+      d[i * 4 + 3] = Math.round(alpha * 255);
+      if (alpha > 0.35) inkPixels++;
+    }
+  }
+  return { background, inkPixels, totalPixels: n };
+}
+
+/** Signature image -> transparent black ink PNG + detected background. */
+export async function processInkDetailed(
+  dataUrl: string, opts: InkOptions
+): Promise<{ dataUrl: string; background: InkBackground }> {
   const img = await loadImage(dataUrl);
   const c = document.createElement("canvas");
   c.width = img.naturalWidth;
@@ -232,26 +358,13 @@ export async function processInk(dataUrl: string, opts: InkOptions): Promise<str
   const ctx = c.getContext("2d")!;
   ctx.drawImage(img, 0, 0);
   const imageData = ctx.getImageData(0, 0, c.width, c.height);
-  const d = imageData.data;
-  const threshold = 140 + (opts.removeBg / 100) * 110; // 140..250
-  const strength = 0.35 + (opts.strength / 100) * 1.15;
-  const darkenFactor = 1 - (opts.darken / 100) * 0.75;
-  const ink = opts.colour === "black" ? [8, 8, 12] : opts.colour === "darkblue" ? [10, 28, 110] : null;
-  for (let i = 0; i < d.length; i += 4) {
-    const lum = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
-    let alpha = ((threshold - lum) / Math.max(threshold, 1)) * 255 * strength;
-    alpha = Math.max(0, Math.min(255, alpha));
-    if (ink) {
-      d[i] = ink[0]; d[i + 1] = ink[1]; d[i + 2] = ink[2];
-    } else {
-      d[i] = Math.round(d[i] * darkenFactor);
-      d[i + 1] = Math.round(d[i + 1] * darkenFactor);
-      d[i + 2] = Math.round(d[i + 2] * darkenFactor);
-    }
-    d[i + 3] = Math.round(alpha);
-  }
+  const stats = processInkPixels(imageData.data, c.width, c.height, opts);
   ctx.putImageData(imageData, 0, 0);
-  return trimTransparent(c);
+  return { dataUrl: trimTransparent(c), background: stats.background };
+}
+
+export async function processInk(dataUrl: string, opts: InkOptions): Promise<string> {
+  return (await processInkDetailed(dataUrl, opts)).dataUrl;
 }
 
 /** Trim fully-transparent borders, return PNG data URL. */
@@ -303,60 +416,72 @@ export async function adjustPhoto(dataUrl: string, adj: PhotoAdjust): Promise<st
   return c.toDataURL("image/png");
 }
 
-/** Typed signature rendered to transparent PNG. */
-export function typedSignature(text: string, fontStack: string, colour: string): { dataUrl: string; aspect: number } {
-  const c = document.createElement("canvas");
-  c.width = 900;
-  c.height = 300;
-  const ctx = c.getContext("2d")!;
-  ctx.clearRect(0, 0, c.width, c.height);
-  ctx.fillStyle = colour;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  let size = 120;
-  const setFont = () => { ctx.font = `${size}px ${fontStack}`; };
-  setFont();
-  while (ctx.measureText(text).width > c.width - 60 && size > 28) {
-    size -= 6;
-    setFont();
+/**
+ * Simple background -> white for a photo with a fairly uniform
+ * background (e.g. blue studio backdrop): flood-fills the
+ * background connected to the borders by colour similarity and
+ * composites the person over white. Used when the AI background
+ * removal model cannot run. Pure pixel function; mutates `d`.
+ * Returns the fraction of pixels treated as background.
+ */
+export function whitenBackgroundPixels(
+  d: Uint8ClampedArray, width: number, height: number, strength = 70
+): number {
+  const n = width * height;
+  const border: number[][] = [[], [], []];
+  const step = Math.max(1, Math.floor(Math.max(width, height) / 300));
+  const push = (i: number) => { border[0].push(d[i * 4]); border[1].push(d[i * 4 + 1]); border[2].push(d[i * 4 + 2]); };
+  for (let x = 0; x < width; x += step) { push(x); push((height - 1) * width + x); }
+  for (let y = 0; y < height; y += step) { push(y * width); push(y * width + width - 1); }
+  const bg = [median(border[0]), median(border[1]), median(border[2])];
+  const tol = 34 + (strength / 100) * 95; // colour distance allowed
+  const dist = (i: number) => Math.hypot(d[i * 4] - bg[0], d[i * 4 + 1] - bg[1], d[i * 4 + 2] - bg[2]);
+  const isBg = new Uint8Array(n);
+  const queue: number[] = [];
+  const seed = (i: number) => { if (!isBg[i] && dist(i) <= tol) { isBg[i] = 1; queue.push(i); } };
+  for (let x = 0; x < width; x++) { seed(x); seed((height - 1) * width + x); }
+  for (let y = 0; y < height; y++) { seed(y * width); seed(y * width + width - 1); }
+  while (queue.length) {
+    const i = queue.pop()!;
+    const x = i % width, y = Math.floor(i / width);
+    if (x > 0) seed(i - 1);
+    if (x < width - 1) seed(i + 1);
+    if (y > 0) seed(i - width);
+    if (y < height - 1) seed(i + width);
   }
-  ctx.fillText(text, c.width / 2, c.height / 2);
-  const trimmed = trimTransparent(c);
-  return { dataUrl: trimmed, aspect: 3 };
+  let count = 0;
+  for (let i = 0; i < n; i++) {
+    if (isBg[i]) {
+      count++;
+      // Feather: pixels near the tolerance edge blend to white.
+      const t = Math.min(1, Math.max(0, 1 - dist(i) / Math.max(tol, 1)));
+      const a = 0.35 + t * 0.65;
+      d[i * 4] = Math.round(d[i * 4] * (1 - a) + 255 * a);
+      d[i * 4 + 1] = Math.round(d[i * 4 + 1] * (1 - a) + 255 * a);
+      d[i * 4 + 2] = Math.round(d[i * 4 + 2] * (1 - a) + 255 * a);
+      d[i * 4 + 3] = 255;
+    }
+  }
+  return count / Math.max(n, 1);
 }
 
-export const SIGN_FONTS: { label: string; stack: string }[] = [
-  { label: "Handwriting 1", stack: "'Segoe Script','Brush Script MT','Apple Chancery',cursive" },
-  { label: "Handwriting 2", stack: "'Comic Sans MS','Segoe Print',cursive" },
-  { label: "Handwriting 3", stack: "'Lucida Handwriting','Brush Script MT',cursive" },
-  { label: "Classic italic", stack: "italic 'Times New Roman',serif" },
-];
+export async function whitenPhotoBackground(dataUrl: string, strength = 70): Promise<string> {
+  const img = await loadImage(dataUrl);
+  const c = document.createElement("canvas");
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  const ctx = c.getContext("2d")!;
+  ctx.drawImage(img, 0, 0);
+  const imageData = ctx.getImageData(0, 0, c.width, c.height);
+  whitenBackgroundPixels(imageData.data, c.width, c.height, strength);
+  ctx.putImageData(imageData, 0, 0);
+  return c.toDataURL("image/png");
+}
 
 /* ---------------- PDF export ---------------- */
 
-const hexRgb = (hex: string) => {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return rgb(0, 0, 0);
-  const n = parseInt(m[1], 16);
-  return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
-};
-
 const dataUrlBytes = (dataUrl: string) =>
   Uint8Array.from(atob(dataUrl.split(",")[1] || ""), (ch) => ch.charCodeAt(0));
-
-const hasMalayalam = (s: string) => /[\u0D00-\u0D7F]/.test(s);
-
-async function malayalamFont(doc: PDFDocument, bold: boolean): Promise<PDFFont | null> {
-  try {
-    const fontkit = (await import("@pdf-lib/fontkit")).default;
-    doc.registerFontkit(fontkit);
-    const res = await fetch(bold ? "/fonts/NotoSansMalayalam-Bold.ttf" : "/fonts/NotoSansMalayalam-Regular.ttf");
-    if (!res.ok) return null;
-    return await doc.embedFont(await res.arrayBuffer(), { subset: true });
-  } catch {
-    return null;
-  }
-}
 
 /** Rotate a local offset (screen coords, y down) clockwise by deg. */
 export function rotateOffset(x: number, y: number, deg: number): { x: number; y: number } {
@@ -374,10 +499,6 @@ export async function exportOriginalPdf(
 ): Promise<Uint8Array> {
   const out = await PDFDocument.create();
   const srcDocs = new Map<ArrayBuffer, PDFDocument>();
-  const helvetica = await out.embedFont(StandardFonts.Helvetica);
-  const helveticaBold = await out.embedFont(StandardFonts.HelveticaBold);
-  let mlFont: PDFFont | null | undefined;
-  let mlBold: PDFFont | null | undefined;
   const imgCache = new Map<string, Awaited<ReturnType<typeof out.embedPng>>>();
 
   for (const page of pages) {
@@ -403,7 +524,7 @@ export async function exportOriginalPdf(
     for (const el of pageEls) {
       const cx = el.x + el.w / 2;
       const cyTop = el.y + el.h / 2;
-      if ((el.kind === "photo" || el.kind === "sign") && el.dataUrl) {
+      if (el.dataUrl) {
         let img = imgCache.get(el.dataUrl);
         if (!img) {
           const bytes = dataUrlBytes(el.dataUrl);
@@ -419,26 +540,6 @@ export async function exportOriginalPdf(
           width: el.w,
           height: el.h,
           rotate: degrees(-el.rotation),
-        });
-      } else if ((el.kind === "text" || el.kind === "date") && el.text) {
-        const size = el.fontSize || 14;
-        let font: PDFFont = el.bold ? helveticaBold : helvetica;
-        if (hasMalayalam(el.text)) {
-          if (el.bold) { if (mlBold === undefined) mlBold = await malayalamFont(out, true); if (mlBold) font = mlBold; }
-          else { if (mlFont === undefined) mlFont = await malayalamFont(out, false); if (mlFont) font = mlFont; }
-        }
-        const lines = el.text.split("\n");
-        lines.forEach((line, i) => {
-          if (!line) return;
-          const off = rotateOffset(-el.w / 2, -el.h / 2 + size * 0.85 + i * size * 1.25, el.rotation);
-          pdfPage.drawText(line, {
-            x: cx + off.x,
-            y: page.height - (cyTop + off.y),
-            size,
-            font,
-            color: hexRgb(el.color || "#111827"),
-            rotate: degrees(-el.rotation),
-          });
         });
       }
     }
@@ -473,17 +574,9 @@ export async function exportRasterPdf(
       ctx.save();
       ctx.translate((el.x + el.w / 2) * scale, (el.y + el.h / 2) * scale);
       ctx.rotate((el.rotation * Math.PI) / 180);
-      if ((el.kind === "photo" || el.kind === "sign") && el.dataUrl) {
+      if (el.dataUrl) {
         const img = await loadImage(el.dataUrl);
         ctx.drawImage(img, (-el.w / 2) * scale, (-el.h / 2) * scale, el.w * scale, el.h * scale);
-      } else if (el.text) {
-        const size = (el.fontSize || 14) * scale;
-        ctx.font = `${el.bold ? "bold " : ""}${size}px 'Noto Sans Malayalam',Arial,sans-serif`;
-        ctx.fillStyle = el.color || "#111827";
-        ctx.textBaseline = "top";
-        el.text.split("\n").forEach((line, i) => {
-          ctx.fillText(line, (-el.w / 2) * scale, (-el.h / 2) * scale + i * size * 1.25);
-        });
       }
       ctx.restore();
     }

@@ -157,10 +157,6 @@
   position: absolute; cursor: move; touch-action: none;
 }
 .el img { width: 100%; height: 100%; display: block; pointer-events: none; }
-.elText {
-  width: 100%; height: 100%; overflow: hidden; white-space: pre-wrap;
-  line-height: 1.25; pointer-events: none; word-break: break-word;
-}
 .elSelected { outline: 2px solid var(--staff-primary, #6d28d9); outline-offset: 1px; }
 .handle {
   position: absolute; width: 15px; height: 15px; border-radius: 50%;
@@ -221,7 +217,6 @@
   width: 36px; height: 36px; border-radius: 11px; border: 1px solid var(--staff-border, #e4d9fb);
   background: var(--staff-surface, #faf8ff); color: var(--staff-ink, #241a45);
 }
-.tabs { display: flex; gap: 7px; flex-wrap: wrap; margin: 12px 0; }
 
 .cropStage {
   position: relative; margin: 0 auto; overflow: hidden; border-radius: 14px;
@@ -244,11 +239,6 @@
   border: 1px solid var(--staff-border, #e4d9fb);
 }
 .previewBox img { max-width: 100%; max-height: 190px; object-fit: contain; }
-.drawPad {
-  width: 100%; height: 240px; border-radius: 14px; display: block;
-  background: #fff; border: 1.5px dashed var(--staff-border, #cdbcf5);
-  touch-action: none; cursor: crosshair;
-}
 .swatchRow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .swatch {
   width: 34px; height: 34px; border-radius: 10px; cursor: pointer;
