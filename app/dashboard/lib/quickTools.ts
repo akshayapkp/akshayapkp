@@ -44,6 +44,7 @@ const TOOL_DESCRIPTIONS: Record<string, string> = {
   "/pdf-editor": "Edit PDF text and pages in the browser",
   "/document-auto-crop": "Auto-crop scanned documents neatly",
   "/status-center": "Check application and certificate status",
+  "/dp-creator": "Make the centre WhatsApp/Facebook DP",
 };
 
 export function toolDescriptionFor(tool: QuickLinkItem): string {
@@ -168,6 +169,18 @@ export const DEFAULT_QUICK_LINKS: QuickLinkItem[] = [
     url: "/document-auto-crop",
     bgColor: "from-indigo-600 to-fuchsia-600",
     isInternal: true,
+  },
+  // Status keeps its existing position (16th); DP Creator (added
+  // 2026-12-29) joins as the 17th tool. Saved layouts merge both
+  // in via the newly-added-tools path below, with no dupes/loss.
+  STATUS_QUICK_LINK,
+  {
+    id: "dp-creator",
+    name: "DP Creator",
+    url: "/dp-creator",
+    bgColor: "from-fuchsia-600 to-pink-600",
+    isInternal: true,
+    addedOn: "2026-12-29",
   },
 ];
 

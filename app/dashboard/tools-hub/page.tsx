@@ -16,6 +16,7 @@ import {
   Banknote,
   Calculator,
   Camera,
+  CircleUserRound,
   ClipboardCheck,
   ContactRound,
   Crop,
@@ -69,6 +70,7 @@ function toolIconFor(tool: QuickLinkItem) {
   if (url === "/aadhaar-name-check" || name.includes("name check")) return UserCheck;
   if (name.includes("aadhaar")) return BadgeCheck;
   if (url === "/status-center" || name === "status") return ClipboardCheck;
+  if (url === "/dp-creator" || name.includes("dp creator")) return CircleUserRound;
   return Globe;
 }
 

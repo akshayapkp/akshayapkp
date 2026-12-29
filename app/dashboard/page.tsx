@@ -1041,7 +1041,7 @@ setServiceDirectory(filteredWithUrls);
   const quickActions = [
     { label: "New Service Entry", sub: "Bill a customer", href: "/dashboard/service-entry", icon: Plus },
     { label: "Billed Services", sub: "Today's bills", href: "/dashboard/billed-services", icon: ClipboardList },
-    { label: "Tools", sub: "All 16 tools", href: "/dashboard/tools-hub", icon: LayoutGrid },
+    { label: "Tools", sub: "All 17 tools", href: "/dashboard/tools-hub", icon: LayoutGrid },
     { label: "Print Station", sub: "Print jobs", href: "/print-station-admin", icon: Printer },
     { label: "Portal Websites", sub: "Govt portals", href: "/portal-websites", icon: Globe },
   ];
