@@ -219,10 +219,12 @@
     if (!img || !isVisible($('wrap-photo'))) return null;
     let src = img.getAttribute('src') || '';
     if (!src.startsWith('data:image/')) return null;
-    // Selected shape wins (Box/Passport is the new-resume default;
-    // saved resumes restore their saved shape into the select).
-    const shapeValue = document.getElementById('profilePhotoShape')?.value ||
-      document.getElementById('resumePreview')?.dataset.photoShape || 'square';
+    // Selected shape wins (Rounded Box is the new-resume default;
+    // saved resumes restore their saved shape into the select;
+    // old 'square' = sharp corners, old 'circle' = round).
+    const rawShape = document.getElementById('profilePhotoShape')?.value ||
+      document.getElementById('resumePreview')?.dataset.photoShape || 'rounded';
+    const shapeValue = ['rounded', 'square', 'circle'].includes(rawShape) ? rawShape : 'rounded';
     const round = shapeValue === 'circle';
     let mime = (src.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/) || [])[1] || '';
     // Re-encode through canvas: always for round (circle crop), and
@@ -248,17 +250,18 @@
           ctx.strokeStyle = '#FFFFFF';
           ctx.stroke();
         } else {
-          // Box / Passport: centre-crop to 3:4 with rounded corners
-          // baked into alpha (preview radius), white ring drawn in.
-          const W = 450, H = 600, R = 38;
+          // Rounded Box (default): 3:4, all four corners clearly
+          // curved, baked into alpha. Square/Box: 3:4 sharp corners,
+          // no alpha corners. White ring drawn in for both.
+          const W = 450, H = 600, R = shapeValue === 'rounded' ? 85 : 0;
           c.width = W; c.height = H;
           const cropW = Math.min(nw, nh * 0.75), cropH = cropW / 0.75;
           ctx.beginPath();
-          ctx.roundRect(0, 0, W, H, R);
+          if (R > 0) ctx.roundRect(0, 0, W, H, R); else ctx.rect(0, 0, W, H);
           ctx.clip();
           ctx.drawImage(img, (nw - cropW) / 2, (nh - cropH) / 2, cropW, cropH, 0, 0, W, H);
           ctx.beginPath();
-          ctx.roundRect(3, 3, W - 6, H - 6, R - 3);
+          if (R > 0) ctx.roundRect(3, 3, W - 6, H - 6, R - 3); else ctx.rect(3, 3, W - 6, H - 6);
           ctx.lineWidth = 6;
           ctx.strokeStyle = '#FFFFFF';
           ctx.stroke();

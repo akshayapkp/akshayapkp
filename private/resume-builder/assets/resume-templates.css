@@ -197,10 +197,11 @@
     background:var(--rb-sidebar-colour)!important;color:var(--rb-sidebar-text)!important}
 }
 
-/* ---------- Profile photo: fit per template layout (Round / Box-Passport) ----------
+/* ---------- Profile photo: fit per template layout ----------
    Shape chosen in editor sets data-photo-shape on #resumePreview.
-   Round = 1:1 circle. Box = 3:4 passport rectangle. object-fit:cover
-   always (never stretched); size scales with one-page auto-fit. */
+   Rounded Box (default) = 3:4 passport box, all four corners clearly
+   curved. Square/Box = 3:4 sharp corners. Round = 1:1 circle.
+   object-fit:cover always (never stretched); size scales with fit. */
 #resumePreview .profile-pic-container{
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   width:100%;box-sizing:border-box;margin:0 0 calc(1.35rem*var(--rb-fit-space))}
@@ -210,9 +211,13 @@
 /* Sidebar layouts (most templates): centred in the side box */
 #resumePreview[data-photo-shape="circle"] .profile-pic-container img{
   width:min(calc(132px*var(--rb-fit-scale)),72%);aspect-ratio:1/1;height:auto;border-radius:50%}
-#resumePreview[data-photo-shape="square"] .profile-pic-container img,
+#resumePreview[data-photo-shape="rounded"] .profile-pic-container img,
 #resumePreview:not([data-photo-shape]) .profile-pic-container img{
-  width:min(calc(116px*var(--rb-fit-scale)),64%);aspect-ratio:3/4;height:auto;border-radius:10px}
+  width:min(calc(116px*var(--rb-fit-scale)),64%);aspect-ratio:3/4;height:auto;
+  border-radius:calc(22px*var(--rb-fit-scale));border:3px solid #fff}
+#resumePreview[data-photo-shape="square"] .profile-pic-container img{
+  width:min(calc(116px*var(--rb-fit-scale)),64%);aspect-ratio:3/4;height:auto;
+  border-radius:0;border:3px solid #fff}
 /* Top-header layouts (3,4,14,17): smaller photo at left of the header band,
    contact details take the remaining width */
 #resumePreview.template-3 .profile-pic-container,
@@ -225,15 +230,21 @@
 #resumePreview.template-14[data-photo-shape="circle"] .profile-pic-container img,
 #resumePreview.template-17[data-photo-shape="circle"] .profile-pic-container img{
   width:calc(108px*var(--rb-fit-scale));aspect-ratio:1/1;border-radius:50%}
-#resumePreview.template-3[data-photo-shape="square"] .profile-pic-container img,
-#resumePreview.template-4[data-photo-shape="square"] .profile-pic-container img,
-#resumePreview.template-14[data-photo-shape="square"] .profile-pic-container img,
-#resumePreview.template-17[data-photo-shape="square"] .profile-pic-container img,
+#resumePreview.template-3[data-photo-shape="rounded"] .profile-pic-container img,
+#resumePreview.template-4[data-photo-shape="rounded"] .profile-pic-container img,
+#resumePreview.template-14[data-photo-shape="rounded"] .profile-pic-container img,
+#resumePreview.template-17[data-photo-shape="rounded"] .profile-pic-container img,
 #resumePreview.template-3:not([data-photo-shape]) .profile-pic-container img,
 #resumePreview.template-4:not([data-photo-shape]) .profile-pic-container img,
 #resumePreview.template-14:not([data-photo-shape]) .profile-pic-container img,
 #resumePreview.template-17:not([data-photo-shape]) .profile-pic-container img{
-  width:calc(96px*var(--rb-fit-scale));aspect-ratio:3/4;border-radius:10px}
+  width:calc(96px*var(--rb-fit-scale));aspect-ratio:3/4;
+  border-radius:calc(19px*var(--rb-fit-scale));border:3px solid #fff}
+#resumePreview.template-3[data-photo-shape="square"] .profile-pic-container img,
+#resumePreview.template-4[data-photo-shape="square"] .profile-pic-container img,
+#resumePreview.template-14[data-photo-shape="square"] .profile-pic-container img,
+#resumePreview.template-17[data-photo-shape="square"] .profile-pic-container img{
+  width:calc(96px*var(--rb-fit-scale));aspect-ratio:3/4;border-radius:0;border:3px solid #fff}
 /* Template 3/17 are white headers: photo needs a visible edge */
 #resumePreview.template-3 .profile-pic-container img{border:2px solid #111827;box-shadow:0 4px 12px rgba(15,23,42,.14)}
 /* No photo = no empty box or space (wrap is display:none from JS) */
@@ -247,3 +258,24 @@
 #resumePreview .declaration-section .dec-footer{display:flex;justify-content:space-between;align-items:flex-end;gap:1rem}
 #resumePreview .dec-place-date p{margin:0 0 .25rem}
 #resumePreview #resume-name-box{margin-left:auto}
+
+/* ---------- Print/PDF: exact A4 page, edge to edge ----------
+   Screen layout (editor + JS preview zoom wrapper with inline
+   transform/width/height, panel padding/centering) must not leak
+   into print: it offset the sheet, clipped the right edge and left
+   a white band on top. Reset every ancestor of the sheet. */
+@media print{
+  @page{size:A4;margin:0}
+  html,body{width:210mm!important;margin:0!important;padding:0!important;
+    background:#ffffff!important;-webkit-print-color-adjust:exact!important;
+    print-color-adjust:exact!important}
+  .header,.editor-panel,.toast,.modal,#rbZoomBar,#rbFitBar,#rbPageStatus,
+  #rbSectionToolbar,#rbSectionLabel{display:none!important}
+  html body .app-container,html body .preview-panel-wrap,html body .preview-panel,html body .preview-scale-wrapper{
+    display:block!important;width:210mm!important;max-width:210mm!important;
+    height:auto!important;min-height:0!important;margin:0!important;
+    padding:0!important;overflow:visible!important;transform:none!important;
+    background:#ffffff!important;flex:none!important}
+  #resumePreview{width:210mm!important;min-height:297mm!important;
+    margin:0!important;box-shadow:none!important}
+}

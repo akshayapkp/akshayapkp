@@ -577,7 +577,7 @@
     const applyShape = () => {
       // Shape/size/placement are CSS-driven per template layout
       // (resume-templates.css); JS only records the chosen shape.
-      if (preview) preview.dataset.photoShape = shape.value === 'square' ? 'square' : 'circle';
+      if (preview) preview.dataset.photoShape = ['rounded','square','circle'].includes(shape.value) ? shape.value : 'rounded';
       photo.style.width = ''; photo.style.height = ''; photo.style.aspectRatio = '';
       photo.style.borderRadius = ''; photo.style.marginLeft = ''; photo.style.marginRight = '';
       photo.style.objectFit = 'cover';

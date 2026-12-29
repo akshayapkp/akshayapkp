@@ -1923,7 +1923,7 @@ document.addEventListener('DOMContentLoaded', () => {
             category: document.getElementById('resumeCategory')?.value || 'general',
             language: 'en',
             design: (window.__rbDesign && window.__rbDesign.get) ? window.__rbDesign.get() : null,
-            photoShape: document.getElementById('profilePhotoShape')?.value || 'square',
+            photoShape: document.getElementById('profilePhotoShape')?.value || 'rounded',
             sectionOrder: Array.from(document.querySelectorAll('#resumePreview .content-section, #resumePreview .sidebar-section')).map(el => el.id).filter(Boolean),
             headings: Object.fromEntries(Array.from(document.querySelectorAll('#resumePreview .content-section, #resumePreview .sidebar-section'))
                 .filter(el => el.id && el.querySelector('h4'))
@@ -2133,7 +2133,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const prevPhoto = document.getElementById('prev-photo');
         const wrapPhoto = document.getElementById('wrap-photo');
         const shapeSelect = document.getElementById('profilePhotoShape');
-        if (shapeSelect && data.photoShape) { shapeSelect.value = data.photoShape; shapeSelect.dispatchEvent(new Event('change')); }
+        if (shapeSelect) { shapeSelect.value = ['rounded','square','circle'].includes(data.photoShape) ? data.photoShape : 'rounded'; shapeSelect.dispatchEvent(new Event('change')); }
         if (prevPhoto && data.photoPosition) {
             prevPhoto.dataset.position = data.photoPosition;
             prevPhoto.style.objectPosition = data.photoPosition;
