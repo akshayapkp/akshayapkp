@@ -20,7 +20,24 @@ import {
   Rocket,
   CheckCircle2,
   Sparkles,
+  LayoutGrid,
+  Printer,
+  ClipboardList,
+  Clock,
+  CalendarDays,
+  RefreshCw,
+  IndianRupee,
+  ShieldCheck,
+  Plus,
 } from "lucide-react";
+import { fullMalayalamDateLabel } from "@/lib/malayalam-calendar";
+import {
+  staffTotals,
+  attendanceDays,
+  todayKey,
+  normStaff,
+  isWorkingDay,
+} from "./staff-performance/reporting";
 import styles from "./dashboard-home.module.css";
 import HairlineLines from "./components/HairlineLines";
 import MalayalamCalendar from "./components/MalayalamCalendar";
@@ -199,6 +216,36 @@ export default function DashboardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [greetingWords.length]);
   const [todayDate, setTodayDate] = useState("");
+  const [clockTime, setClockTime] = useState("");
+  const [malayalamDate, setMalayalamDate] = useState("");
+
+  /* Malayalam (Kollavarsham) date for the hero chip — same converter the
+     MalayalamCalendar popup uses, dynamically imported so it never weighs
+     down dashboard load; failure simply hides the chip. */
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const mod = await import("kollavarsham");
+        const kv = new mod.Kollavarsham({
+          system: "SuryaSiddhanta",
+          latitude: 10.0,
+          longitude: 76.3,
+        });
+        const [y, m, d] = todayInKerala().split("-").map(Number);
+        const r = kv.fromGregorianDate(new Date(Date.UTC(y, m - 1, d, 6, 0)));
+        const masaMl = String(r.mlMasaName || "").trim();
+        if (!cancelled && masaMl && r.date) {
+          setMalayalamDate(
+            fullMalayalamDateLabel({ year: r.year, masaMl, day: r.date })
+          );
+        }
+      } catch {
+        /* chip stays hidden */
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
   const [showUpdateBubble, setShowUpdateBubble] = useState(false);
   useEffect(() => {
     let active = true;
@@ -374,6 +421,9 @@ setServiceDirectory(filteredWithUrls);
       const now = new Date();
       setTodayDate(
         now.toLocaleDateString([], { weekday: "long", year: "numeric", month: "long", day: "numeric" })
+      );
+      setClockTime(
+        now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true })
       );
     };
 
@@ -878,6 +928,123 @@ setServiceDirectory(filteredWithUrls);
     }
   };
   const areStaffCreditsVerified = pendingCreditBills.length > 0 && pendingCreditBills.every((bill: any) => bill?.creditVerified === true);
+
+  /* Dashboard rework (2026-12-29): Latest Billed Entry is also a panel on
+     the home now, so load it once on mount through the exact same
+     read-only path the header popup uses. */
+  useEffect(() => {
+    void refreshLatestEntry("ALL");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const pendingCreditTotal = pendingCreditBills.reduce(
+    (sum: number, bill: any) => sum + (Number(bill?.owedAmount) || 0),
+    0
+  );
+
+  /* Today's Staff Performance + attendance + analysis (2026-12-29).
+     Same data sources and shared math as the Staff Performance page:
+     performanceRecords + staff_attendance_logs merged with the shared
+     QR attendance from /api/attendance (cloud first), staffTotals /
+     attendanceDays from staff-performance/reporting. Permission model
+     matches that page: admin sees every staff member, a staff login
+     sees only their own row. No bonus/salary figures here. */
+  const [perfRecords, setPerfRecords] = useState<any[]>([]);
+  const [attendanceLogs, setAttendanceLogs] = useState<any[]>([]);
+  const [staffUniverse, setStaffUniverse] = useState<string[]>([]);
+  const [holidayList, setHolidayList] = useState<{ date: string }[]>([]);
+
+  useEffect(() => {
+    const records = readLocalArray("performanceRecords");
+    const localLogs = readLocalArray("staff_attendance_logs");
+    setPerfRecords(records);
+    setAttendanceLogs(localLogs);
+    try {
+      const holidays = JSON.parse(localStorage.getItem("holidays") || "[]");
+      setHolidayList(Array.isArray(holidays) ? holidays : []);
+    } catch { setHolidayList([]); }
+
+    const names = new Map<string, string>();
+    const addName = (raw: unknown) => {
+      const name = String(raw ?? "").trim().replace(/\s+/g, " ");
+      if (name && normStaff(name) !== "all") names.set(normStaff(name), name);
+    };
+    for (const key of ["staff_members", "users", "akshaya_staffs", "smart_akshaya_staff"]) {
+      for (const staff of readLocalArray(key)) addName(staff?.name || staff?.staffName || staff?.username);
+    }
+    for (const r of records) addName(r?.staffName || r?.staff);
+    for (const l of localLogs) addName(l?.staffName || l?.staff);
+    setStaffUniverse([...names.values()].sort((a, b) => a.localeCompare(b)));
+
+    let cancelled = false;
+    fetch("/api/attendance", { cache: "no-store" })
+      .then(async (response) => (response.ok ? response.json() : null))
+      .then((payload) => {
+        if (cancelled || !Array.isArray(payload?.attendance)) return;
+        setAttendanceLogs([...payload.attendance, ...localLogs]);
+        setStaffUniverse((prev) => {
+          const merged = new Map(prev.map((n) => [normStaff(n), n]));
+          for (const l of payload.attendance) {
+            const name = String(l?.staffName || l?.staff || "").trim().replace(/\s+/g, " ");
+            if (name && !merged.has(normStaff(name))) merged.set(normStaff(name), name);
+          }
+          return [...merged.values()].sort((a, b) => a.localeCompare(b));
+        });
+      })
+      .catch(() => { /* local logs remain, same fallback as Staff Performance page */ });
+    return () => { cancelled = true; };
+  }, []);
+
+  const perfToday = todayKey();
+  const perfYesterday = todayKey(new Date(Date.now() - 86400000));
+  const perfMonthStart = `${perfToday.slice(0, 7)}-01`;
+  const visibleStaffNames = isAdmin
+    ? staffUniverse
+    : staffUniverse.filter((n) => normStaff(n) === normStaff(currentUser.username));
+  const ownDisplayName =
+    visibleStaffNames[0] || currentUser.username;
+  const scopedStaffNames = isAdmin ? visibleStaffNames : [ownDisplayName];
+
+  const todayByStaff = new Map(
+    staffTotals(perfRecords, perfToday, perfToday).map((t) => [normStaff(t.staffName), t])
+  );
+  const attendanceToday = new Map(
+    attendanceDays(attendanceLogs, perfToday, perfToday, holidayList).map((d) => [normStaff(d.staffName), d])
+  );
+  const todayIsWorkingDay = isWorkingDay(perfToday, holidayList);
+
+  const scopedTotals = (from: string, to: string) => {
+    const rows = staffTotals(perfRecords, from, to).filter(
+      (t) => isAdmin || normStaff(t.staffName) === normStaff(currentUser.username)
+    );
+    return {
+      bills: rows.reduce((sum, t) => sum + t.bills, 0),
+      services: rows.reduce((sum, t) => sum + t.services, 0),
+      serviceCharge: rows.reduce((sum, t) => sum + t.serviceCharge, 0),
+      totalAmount: rows.reduce((sum, t) => sum + t.totalAmount, 0),
+      rows,
+    };
+  };
+  const analysisToday = scopedTotals(perfToday, perfToday);
+  const analysisYesterday = scopedTotals(perfYesterday, perfYesterday);
+  const analysisMonth = scopedTotals(perfMonthStart, perfToday);
+  const topStaffToday = [...analysisToday.rows].sort(
+    (a, b) => b.serviceCharge - a.serviceCharge || b.totalAmount - a.totalAmount
+  )[0];
+  const changeLabel = (today: number, yesterday: number) => {
+    if (yesterday === 0) return today > 0 ? "▲ new" : "—";
+    const pct = ((today - yesterday) / Math.abs(yesterday)) * 100;
+    if (Math.abs(pct) < 0.05) return "■ 0%";
+    return `${pct > 0 ? "▲" : "▼"} ${Math.abs(pct).toFixed(0)}%`;
+  };
+
+  const quickActions = [
+    { label: "New Service Entry", sub: "Bill a customer", href: "/dashboard/service-entry", icon: Plus },
+    { label: "Billed Services", sub: "Today's bills", href: "/dashboard/billed-services", icon: ClipboardList },
+    { label: "Tools", sub: "All 16 tools", href: "/dashboard/tools-hub", icon: LayoutGrid },
+    { label: "Print Station", sub: "Print jobs", href: "/print-station-admin", icon: Printer },
+    { label: "Portal Websites", sub: "Govt portals", href: "/portal-websites", icon: Globe },
+  ];
   return (
     <div className={`${styles.root} relative min-h-full overflow-x-hidden bg-transparent p-2 sm:p-3 lg:p-4 xl:p-5`}>
       {showCreditVerificationPopup && pendingCreditBills.length > 0 && (
@@ -1154,10 +1321,26 @@ setServiceDirectory(filteredWithUrls);
           <DraggableEmblem3D />
           <div className="relative z-10 pr-2 sm:pr-52">
             <p className="mb-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-blue-200">{todayDate}</p>
-            <h3 className={`${styles.welcomeTitle} text-xl font-black tracking-tight sm:text-2xl`}>Welcome back, {currentUser.username}!</h3>
+            <h3 className={`${styles.welcomeTitle} text-2xl font-black tracking-tight sm:text-[2rem] sm:leading-tight`}>Welcome back, {currentUser.username}!</h3>
             <p className={styles.greetingLine} aria-hidden="true">
               <span key={greetingIndex} className={styles.greetingWord}>{greetingWords[greetingIndex % greetingWords.length]}</span>
             </p>
+            <div className={styles.heroChips}>
+              {clockTime && (
+                <span className={styles.heroChip}><Clock size={13} aria-hidden="true" /> {clockTime}</span>
+              )}
+              {malayalamDate && (
+                <span className={styles.heroChip}><CalendarDays size={13} aria-hidden="true" /> {malayalamDate}</span>
+              )}
+              {activeFestival && (
+                <span className={styles.heroChip}>
+                  {activeFestival.festival.icon} {activeFestival.festival.greetingEn}
+                </span>
+              )}
+              <span className={styles.heroChip}>
+                <FileText size={13} aria-hidden="true" /> {todayEntriesCount} entries · ₹{totalCashCollection.toFixed(2)} collected
+              </span>
+            </div>
           </div>
           <div className="absolute bottom-3 right-4 z-10 hidden min-w-[150px] rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-right backdrop-blur-xl sm:block">
             <p className="text-[10px] opacity-80 uppercase font-semibold">Logged in as</p>
@@ -1165,31 +1348,49 @@ setServiceDirectory(filteredWithUrls);
           </div>
         </div>
 
+        {/* Quick actions — shortcuts only; the full tools list lives on
+            the Tools page (sidebar "Tools"). */}
+        <nav aria-label="Quick actions" className={`${styles.quickStrip} ${styles.rise}`} style={{ "--delay": "110ms" } as React.CSSProperties}>
+          {quickActions.map((action) => (
+            <a key={action.href} href={action.href} className={styles.quickAction}>
+              <span className={styles.quickIcon} aria-hidden="true"><action.icon size={19} /></span>
+              <span className="min-w-0">
+                <span className={styles.quickLabel}>{action.label}</span>
+                <span className={styles.quickSub}>{action.sub}</span>
+              </span>
+              <ArrowUpRight size={15} className={styles.quickArrow} aria-hidden="true" />
+            </a>
+          ))}
+        </nav>
+
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className={`${styles.statCard} ${styles.rise} group flex h-[78px] items-center justify-between gap-2 p-3`} style={{ "--delay": "140ms" } as React.CSSProperties}>
+          <div className={`${styles.statCard} ${styles.rise} group flex min-h-[104px] items-center justify-between gap-2 p-3`} style={{ "--delay": "140ms" } as React.CSSProperties}>
             <div>
               <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">Today's Entries</p>
-              <p className="mt-0.5 text-lg font-bold leading-none"><CountUpValue value={todayEntriesCount} /></p>
+              <p className="mt-1 text-[26px] font-black leading-none"><CountUpValue value={todayEntriesCount} /></p>
+              <p className={styles.statSub}>Bills recorded</p>
             </div>
             <div className={`${styles.statIcon} bg-emerald-50 p-2 text-emerald-600`}>
               <FileText size={19} />
             </div>
           </div>
 
-          <div className={`${styles.statCard} ${styles.rise} group flex h-[78px] items-center justify-between gap-2 p-3`} style={{ "--delay": "210ms" } as React.CSSProperties}>
+          <div className={`${styles.statCard} ${styles.rise} group flex min-h-[104px] items-center justify-between gap-2 p-3`} style={{ "--delay": "210ms" } as React.CSSProperties}>
             <div>
               <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">Completed Today</p>
-              <p className="mt-0.5 text-lg font-bold leading-none"><CountUpValue value={completedTodayCount} /></p>
+              <p className="mt-1 text-[26px] font-black leading-none"><CountUpValue value={completedTodayCount} /></p>
+              <p className={styles.statSub}>Finished &amp; billed</p>
             </div>
             <div className={`${styles.statIcon} bg-blue-50 p-2 text-blue-600`}>
               <Wallet size={22} />
             </div>
           </div>
 
-          <div className={`${styles.statCard} ${styles.rise} group flex h-[78px] items-center justify-between gap-2 p-3`} style={{ "--delay": "280ms" } as React.CSSProperties}>
+          <div className={`${styles.statCard} ${styles.rise} group flex min-h-[104px] items-center justify-between gap-2 p-3`} style={{ "--delay": "280ms" } as React.CSSProperties}>
             <div>
               <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">Total Cash Collection</p>
-              <p className="mt-0.5 text-lg font-bold leading-none"><CountUpValue value={totalCashCollection} decimals={2} prefix="₹" /></p>
+              <p className="mt-1 text-[26px] font-black leading-none"><CountUpValue value={totalCashCollection} decimals={2} prefix="₹" /></p>
+              <p className={styles.statSub}>Collection so far</p>
             </div>
             <div className={`${styles.statIcon} bg-rose-50 p-2 text-rose-600`}>
               <DollarSign size={22} />
@@ -1200,16 +1401,17 @@ setServiceDirectory(filteredWithUrls);
             type="button"
             aria-expanded={showWalletDetails}
             onClick={() => setShowWalletDetails(!showWalletDetails)}
-            className={`${styles.statCard} ${styles.rise} group flex h-[78px] w-full cursor-pointer items-center justify-between gap-2 p-3 text-left`}
+            className={`${styles.statCard} ${styles.rise} group flex min-h-[104px] w-full cursor-pointer items-center justify-between gap-2 p-3 text-left`}
             style={{ "--delay": "350ms" } as React.CSSProperties}
           >
             <div>
               <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500 flex items-center gap-1">
                 Net Wallet Balance {showWalletDetails ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
               </p>
-              <p className={`mt-0.5 text-lg font-bold leading-none ${netWalletBalance < 0 ? "text-rose-600" : "text-emerald-600"}`}>
+              <p className={`mt-1 text-[26px] font-black leading-none ${netWalletBalance < 0 ? "text-rose-600" : "text-emerald-600"}`}>
                 <CountUpValue value={netWalletBalance} decimals={2} prefix="₹" />
               </p>
+              <p className={styles.statSub}>{wallets.length} wallet{wallets.length === 1 ? "" : "s"} · tap for details</p>
             </div>
             <div className={`${styles.statIcon} bg-fuchsia-50 p-2 text-fuchsia-600`}>
               <Wallet size={22} />
@@ -1217,23 +1419,350 @@ setServiceDirectory(filteredWithUrls);
           </button>
         </div>
 
-        {showWalletDetails && (
-          <div className={`${styles.panel} ${styles.rise} p-5`}>
-            <h4 className="font-bold text-slate-800 text-sm mb-4 flex items-center gap-2">
-              <Wallet size={16} className="text-fuchsia-600" /> Individual Wallet Balances
-            </h4>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              {wallets.map((w) => (
-                <div key={w.id} className="bg-white p-4 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-between">
-                  <span className="text-xs font-bold text-slate-500 uppercase">{w.name}</span>
-                  <span className={`text-lg font-black mt-2 ${w.currentBalance < 0 ? "text-rose-500" : "text-emerald-600"}`}>
-                    ₹{w.currentBalance.toFixed(2)}
-                  </span>
+        {/* ===== Today's Staff Performance + attendance + analysis =====
+            Same records/math as the Staff Performance page; admin sees
+            every staff member, staff login sees only their own row. */}
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+          <section className={`${styles.panel} ${styles.bentoPanel} lg:col-span-7`} data-reveal aria-label="Today's staff performance">
+            <div className={styles.panelHead}>
+              <span className={styles.panelIcon} aria-hidden="true"><ClipboardList size={19} /></span>
+              <div className="min-w-0 flex-1">
+                <h4 className={styles.panelTitle}>{isAdmin ? "Today's Staff Performance" : "Your Performance Today"}</h4>
+                <p className={styles.panelSub}>Entries, service charge, received &amp; attendance</p>
+              </div>
+              <a href="/dashboard/staff-performance" className={styles.openLink}>Open <ArrowUpRight size={14} /></a>
+            </div>
+            {scopedStaffNames.length === 0 ? (
+              <div className={styles.emptyState}>
+                <ClipboardList size={22} aria-hidden="true" />
+                <p>No staff records yet today.</p>
+                <a href="/dashboard/staff-performance" className={styles.emptyLink}>Open Staff Performance</a>
+              </div>
+            ) : (
+              <ul className={styles.staffList}>
+                {scopedStaffNames.map((name) => {
+                  const t = todayByStaff.get(normStaff(name));
+                  const att = attendanceToday.get(normStaff(name));
+                  return (
+                    <li key={name}>
+                      <a href="/dashboard/staff-performance" className={styles.staffRow}>
+                        <span className={styles.staffAvatar} aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className={styles.staffName}>{name}</span>
+                          <span className={styles.staffMeta}>
+                            {t ? `${t.bills} bill${t.bills === 1 ? "" : "s"} · ${t.services} service${t.services === 1 ? "" : "s"}` : "No entries today"}
+                          </span>
+                        </span>
+                        <span className={styles.staffFigure}>
+                          <span className={styles.miniLabel}>Service Charge</span>
+                          <span className={styles.staffMoney}>₹{(t?.serviceCharge || 0).toFixed(2)}</span>
+                        </span>
+                        <span className={styles.staffFigure}>
+                          <span className={styles.miniLabel}>Received</span>
+                          <span className={styles.staffMoney}>₹{((t?.cash || 0) + (t?.upi || 0)).toFixed(2)}</span>
+                          <span className={styles.staffMeta}>Total ₹{(t?.totalAmount || 0).toFixed(2)}</span>
+                        </span>
+                        {att ? (
+                          att.lateMinutes > 0 ? (
+                            <span className={`${styles.attChip} ${styles.attLate}`}>Late {att.lateMinutes} min<span className={styles.attSub}>in {att.loginTime}</span></span>
+                          ) : (
+                            <span className={`${styles.attChip} ${styles.attPresent}`}>Present<span className={styles.attSub}>in {att.loginTime}</span></span>
+                          )
+                        ) : todayIsWorkingDay ? (
+                          <span className={`${styles.attChip} ${styles.attAbsent}`}>Absent</span>
+                        ) : (
+                          <span className={`${styles.attChip} ${styles.attOff}`}>Not marked</span>
+                        )}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          <section className={`${styles.panel} ${styles.bentoPanel} lg:col-span-5`} data-reveal aria-label="Performance analysis">
+            <div className={styles.panelHead}>
+              <span className={styles.panelIcon} aria-hidden="true"><Sparkles size={19} /></span>
+              <div className="min-w-0 flex-1">
+                <h4 className={styles.panelTitle}>Performance Analysis</h4>
+                <p className={styles.panelSub}>{isAdmin ? "Centre" : "Your work"} · today vs yesterday</p>
+              </div>
+              <a href="/dashboard/staff-performance" className={styles.openLink}>Open <ArrowUpRight size={14} /></a>
+            </div>
+            <div className={styles.analysisGrid}>
+              {[
+                { label: "Entries (bills)", today: analysisToday.bills, yesterday: analysisYesterday.bills, money: false },
+                { label: "Service Charge", today: analysisToday.serviceCharge, yesterday: analysisYesterday.serviceCharge, money: true },
+                { label: "Total Amount", today: analysisToday.totalAmount, yesterday: analysisYesterday.totalAmount, money: true },
+              ].map((row) => (
+                <div key={row.label} className={styles.analysisCard}>
+                  <p className={styles.miniLabel}>{row.label}</p>
+                  <p className={styles.analysisValue}>{row.money ? `₹${row.today.toFixed(2)}` : row.today}</p>
+                  <p className={styles.analysisMeta}>
+                    Yesterday {row.money ? `₹${row.yesterday.toFixed(2)}` : row.yesterday}
+                    <span className={row.today >= row.yesterday ? styles.changeUp : styles.changeDown}>
+                      {changeLabel(row.today, row.yesterday)}
+                    </span>
+                  </p>
                 </div>
               ))}
             </div>
-          </div>
-        )}
+            <ul className={styles.rowList}>
+              <li className={styles.rowItem}>
+                <span className={styles.summaryLabel}>Month to date · entries</span>
+                <span className={styles.summaryValue}>{analysisMonth.bills} bills · {analysisMonth.services} services</span>
+              </li>
+              <li className={styles.rowItem}>
+                <span className={styles.summaryLabel}>Month to date · service charge</span>
+                <span className={styles.summaryValue}>₹{analysisMonth.serviceCharge.toFixed(2)}</span>
+              </li>
+              <li className={styles.rowItem}>
+                <span className={styles.summaryLabel}>Month to date · total amount</span>
+                <span className={styles.summaryValue}>₹{analysisMonth.totalAmount.toFixed(2)}</span>
+              </li>
+              <li className={styles.rowItem}>
+                <span className={styles.summaryLabel}>{isAdmin ? "Top staff today" : "Your service charge today"}</span>
+                <span className={styles.summaryValue}>
+                  {topStaffToday
+                    ? isAdmin
+                      ? `${topStaffToday.staffName} · ₹${topStaffToday.serviceCharge.toFixed(2)}`
+                      : `₹${topStaffToday.serviceCharge.toFixed(2)}`
+                    : "No entries yet"}
+                </span>
+              </li>
+            </ul>
+          </section>
+        </div>
+
+        {/* ===== Bento panels (dashboard rework 2026-12-29) =====
+            Every figure below is the same state/calculation the dashboard
+            already used — presentation only, no new data sources. */}
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+          {/* Latest Billed Entry — same data + staff filter as the header popup */}
+          <section className={`${styles.panel} ${styles.bentoPanel} lg:col-span-5`} data-reveal aria-label="Latest billed entry">
+            <div className={styles.panelHead}>
+              <span className={styles.panelIcon} aria-hidden="true"><History size={19} /></span>
+              <div className="min-w-0 flex-1">
+                <h4 className={styles.panelTitle}>Latest Billed Entry</h4>
+                <p className={styles.panelSub}>Most recent bill{latestEntryStaff === "ALL" ? " from all staff" : ` by ${latestEntryStaff}`}</p>
+              </div>
+              <button type="button" onClick={() => void refreshLatestEntry(latestEntryStaff)} className={styles.ghostButton} aria-label="Refresh latest entry" title="Refresh">
+                <RefreshCw size={14} className={latestEntryLoading ? styles.spinning : undefined} />
+              </button>
+            </div>
+            <select
+              value={latestEntryStaff}
+              onChange={(e) => void handleLatestEntryStaffChange(e.target.value)}
+              className={styles.selectInput}
+              aria-label="Filter latest entry by staff"
+            >
+              <option value="ALL">All Staff — Latest Entry</option>
+              {latestEntryStaffList.map((staff) => (
+                <option key={staff} value={staff}>{staff}</option>
+              ))}
+            </select>
+            {latestEntryLoading && !latestEntry ? (
+              <div className={styles.emptyState}>Loading latest entry…</div>
+            ) : latestEntry ? (
+              <div className={styles.innerCard}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className={styles.miniLabel}>Staff</p>
+                    <p className="truncate text-sm font-bold">{latestEntry.staffName}</p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className={styles.miniLabel}>Total</p>
+                    <p className={styles.bigMoney}>₹{latestEntry.totalAmount.toFixed(2)}</p>
+                  </div>
+                </div>
+                <div className="mt-3">
+                  <p className={styles.miniLabel}>Service</p>
+                  <p className="text-sm font-semibold">{latestEntry.serviceName}</p>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <div className="min-w-0">
+                    <p className={styles.miniLabel}>Customer</p>
+                    <p className="truncate text-xs font-semibold">{latestEntry.customerName}</p>
+                  </div>
+                  <div className="min-w-0">
+                    <p className={styles.miniLabel}>Mobile</p>
+                    <p className="truncate text-xs font-semibold">{latestEntry.phone}</p>
+                  </div>
+                  <div className={styles.miniBox}>
+                    <p className={styles.miniLabel}>Paid</p>
+                    <p className="text-sm font-bold text-emerald-600">₹{latestEntry.totalPaid.toFixed(2)}</p>
+                  </div>
+                  <div className={styles.miniBox}>
+                    <p className={styles.miniLabel}>Balance</p>
+                    <p className={`text-sm font-bold ${latestEntry.balance > 0 ? "text-rose-600" : "text-emerald-600"}`}>₹{latestEntry.balance.toFixed(2)}</p>
+                  </div>
+                </div>
+                <p className={`${styles.mutedText} mt-3 text-[11px]`}>{latestEntry.dateTime}</p>
+              </div>
+            ) : (
+              <div className={styles.emptyState}>
+                <History size={22} aria-hidden="true" />
+                <p>No billed entries yet.</p>
+                <a href="/dashboard/service-entry" className={styles.emptyLink}>Create the first entry</a>
+              </div>
+            )}
+          </section>
+
+          {/* Notices — same active notices + staff announcements as the bell */}
+          <section className={`${styles.panel} ${styles.bentoPanel} lg:col-span-4`} data-reveal aria-label="Notices">
+            <div className={styles.panelHead}>
+              <span className={styles.panelIcon} aria-hidden="true"><Megaphone size={19} /></span>
+              <div className="min-w-0 flex-1">
+                <h4 className={styles.panelTitle}>അറിയിപ്പുകൾ</h4>
+                <p className={styles.panelSub}>{activeNotices.length} active{announcements.length > 0 ? ` · ${announcements.length} staff message${announcements.length === 1 ? "" : "s"}` : ""}</p>
+              </div>
+              {bellCount > 0 && <span className={styles.countBadge}>{bellCount > 99 ? "99+" : bellCount}</span>}
+            </div>
+            {activeNotices.length === 0 && announcements.length === 0 ? (
+              <div className={styles.emptyState}>
+                <CheckCircle2 size={22} aria-hidden="true" />
+                <p>No new notifications. All clear!</p>
+              </div>
+            ) : (
+              <ul className={styles.rowList}>
+                {activeNotices.slice(0, 4).map((notice, index) => {
+                  const left = bellDaysLeft(notice, bellToday);
+                  return (
+                    <li key={`${notice.title}-${index}`} className={styles.rowItem}>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13px] font-bold leading-snug">{notice.title}</p>
+                        <p className={`mt-0.5 text-[11px] font-semibold ${left !== null && left <= 1 ? "text-rose-600" : styles.mutedText}`}>
+                          {bellDateLabel(notice, bellToday)}
+                        </p>
+                      </div>
+                      {notice.link && (
+                        <a href={notice.link} target="_blank" rel="noopener noreferrer" className={styles.ghostButton} aria-label={`Open official website for ${notice.title}`} title="ഔദ്യോഗിക വെബ്സൈറ്റ് തുറക്കുക">
+                          <ExternalLink size={14} />
+                        </a>
+                      )}
+                    </li>
+                  );
+                })}
+                {announcements.slice(0, 3).map((item) => (
+                  <li key={item.id} className={styles.rowItem}>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] font-bold">{item.title}</p>
+                      {item.content && <p className={`${styles.mutedText} mt-0.5 line-clamp-2 text-[11px]`}>{item.content}</p>}
+                    </div>
+                    <span className={`${styles.mutedText} shrink-0 text-[10px]`}>{item.date}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <button type="button" onClick={() => router.push("/dashboard/notices")} className={styles.panelFooterButton}>
+              എല്ലാ അറിയിപ്പുകളും കാണൂ
+            </button>
+          </section>
+
+          {/* Pending credit — same list + verify flow as the credit popup */}
+          <section className={`${styles.panel} ${styles.bentoPanel} lg:col-span-3`} data-reveal aria-label="Pending credit">
+            <div className={styles.panelHead}>
+              <span className={styles.panelIcon} aria-hidden="true"><ShieldCheck size={19} /></span>
+              <div className="min-w-0 flex-1">
+                <h4 className={styles.panelTitle}>{isAdmin ? "All Staff Credit" : "Your Credit"}</h4>
+                <p className={styles.panelSub}>{pendingCreditBills.length} pending bill{pendingCreditBills.length === 1 ? "" : "s"}</p>
+              </div>
+            </div>
+            {pendingCreditBills.length === 0 ? (
+              <div className={styles.emptyState}>
+                <CheckCircle2 size={22} aria-hidden="true" />
+                <p>No pending credits. Clean book!</p>
+              </div>
+            ) : (
+              <>
+                <p className={`${styles.bigMoney} ${styles.creditTotal}`}>₹{pendingCreditTotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                <ul className={styles.rowList}>
+                  {pendingCreditBills.slice(0, showAllCreditBills ? pendingCreditBills.length : 3).map((bill: any, index: number) => (
+                    <li key={creditBillRef(bill) || index} className={styles.rowItem}>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13px] font-bold">{creditCustomerName(bill) || "Customer"}</p>
+                        {isAdmin && <p className={`${styles.mutedText} truncate text-[11px]`}>Staff: {creditStaffDisplayName(bill) || "Not recorded"}</p>}
+                      </div>
+                      <span className="shrink-0 text-[13px] font-black text-rose-600">
+                        ₹{Number(bill?.owedAmount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {pendingCreditBills.length > 3 && (
+                  <button type="button" onClick={() => setShowAllCreditBills((v) => !v)} aria-expanded={showAllCreditBills} className={styles.textButton}>
+                    {showAllCreditBills ? "Show less" : `Show all ${pendingCreditBills.length} credits`}
+                  </button>
+                )}
+                {creditVerifyMessage && <p role="status" className="mt-2 rounded-xl bg-amber-50 p-2.5 text-[11px] font-semibold text-amber-800">{creditVerifyMessage}</p>}
+                {areStaffCreditsVerified ? (
+                  <div role="status" className={styles.verifiedBox}><CheckCircle2 size={18} /> Credit Verified</div>
+                ) : (
+                  <button type="button" onClick={() => void verifyTodaysCredits()} className={styles.primaryButton}>Verify All Credits</button>
+                )}
+              </>
+            )}
+          </section>
+
+          {/* Wallets — always visible now; the Net Wallet stat card and
+              this header toggle the opening-balance detail. */}
+          <section className={`${styles.panel} ${styles.bentoPanel} lg:col-span-7`} data-reveal aria-label="Wallet balances">
+            <div className={styles.panelHead}>
+              <span className={styles.panelIcon} aria-hidden="true"><Wallet size={19} /></span>
+              <div className="min-w-0 flex-1">
+                <h4 className={styles.panelTitle}>Wallet Balances</h4>
+                <p className={styles.panelSub}>Net <span className={netWalletBalance < 0 ? "font-black text-rose-600" : "font-black text-emerald-600"}>₹{netWalletBalance.toFixed(2)}</span> across {wallets.length} wallet{wallets.length === 1 ? "" : "s"}</p>
+              </div>
+              <button type="button" onClick={() => setShowWalletDetails(!showWalletDetails)} aria-expanded={showWalletDetails} className={styles.ghostButton} title={showWalletDetails ? "Hide opening balances" : "Show opening balances"}>
+                {showWalletDetails ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              </button>
+            </div>
+            {wallets.length === 0 ? (
+              <div className={styles.emptyState}>
+                <Wallet size={22} aria-hidden="true" />
+                <p>No wallets set up yet.</p>
+                <a href="/dashboard/wallet-management" className={styles.emptyLink}>Open Wallet Management</a>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                {wallets.map((w) => (
+                  <div key={w.id} className={styles.walletCard}>
+                    <span className={styles.miniLabel}>{w.name}</span>
+                    <span className={`mt-1 block text-lg font-black ${w.currentBalance < 0 ? "text-rose-500" : "text-emerald-600"}`}>
+                      ₹{w.currentBalance.toFixed(2)}
+                    </span>
+                    {showWalletDetails && (
+                      <span className={`${styles.mutedText} mt-1 block text-[11px]`}>
+                        Opening ₹{w.openingBalance.toFixed(2)}
+                        {w.lastUpdated ? <><br />Updated {String(w.lastUpdated).slice(0, 10)}</> : null}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Centre pulse — the same headline figures, one glance */}
+          <section className={`${styles.panel} ${styles.bentoPanel} lg:col-span-5`} data-reveal aria-label="Centre summary">
+            <div className={styles.panelHead}>
+              <span className={styles.panelIcon} aria-hidden="true"><IndianRupee size={19} /></span>
+              <div className="min-w-0 flex-1">
+                <h4 className={styles.panelTitle}>Centre at a Glance</h4>
+                <p className={styles.panelSub}>{todayDate}</p>
+              </div>
+            </div>
+            <ul className={styles.rowList}>
+              <li className={styles.rowItem}><span className={styles.summaryLabel}>Entries recorded</span><span className={styles.summaryValue}>{todayEntriesCount}</span></li>
+              <li className={styles.rowItem}><span className={styles.summaryLabel}>Completed</span><span className={styles.summaryValue}>{completedTodayCount}</span></li>
+              <li className={styles.rowItem}><span className={styles.summaryLabel}>Cash collection</span><span className={styles.summaryValue}>₹{totalCashCollection.toFixed(2)}</span></li>
+              <li className={styles.rowItem}><span className={styles.summaryLabel}>Net wallet balance</span><span className={`${styles.summaryValue} ${netWalletBalance < 0 ? "text-rose-600" : "text-emerald-600"}`}>₹{netWalletBalance.toFixed(2)}</span></li>
+              <li className={styles.rowItem}><span className={styles.summaryLabel}>Pending credit</span><span className={`${styles.summaryValue} ${pendingCreditTotal > 0 ? "text-rose-600" : ""}`}>₹{pendingCreditTotal.toFixed(2)}</span></li>
+              <li className={styles.rowItem}><span className={styles.summaryLabel}>Active notices</span><span className={styles.summaryValue}>{activeNotices.length}</span></li>
+            </ul>
+          </section>
+        </div>
 
         {/* Quick Launch Tools moved to their own Tools page
             (/dashboard/tools-hub, sidebar "Tools") on 2026-12-29. */}
@@ -1246,7 +1775,7 @@ setServiceDirectory(filteredWithUrls);
               <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-widest bg-indigo-50 px-3 py-1 rounded-full">
                 Service Directory
               </span>
-              <h4 className="text-base font-bold text-slate-800">Quickly Access Any Service</h4>
+              <h4 className={styles.panelTitle}>Quickly Access Any Service</h4>
             </div>
             <button className="p-2 bg-slate-50 hover:bg-slate-100 rounded-full text-slate-600 transition">
               {showServiceDirectory ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
@@ -1260,7 +1789,7 @@ setServiceDirectory(filteredWithUrls);
                 <input
                   type="text"
                   placeholder="Search for a service..."
-                  className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-full focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm transition"
+                  className={styles.searchInput}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
@@ -1268,7 +1797,7 @@ setServiceDirectory(filteredWithUrls);
 
               <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {filteredServices.length === 0 ? (
-                  <div className="col-span-full py-8 text-slate-400 text-sm">No services with URLs found matching your search.</div>
+                  <div className={`${styles.emptyState} col-span-full`}>No services with URLs found matching your search.</div>
                 ) : (
                   filteredServices.map((service, index) => (
                     <a
@@ -1280,8 +1809,8 @@ setServiceDirectory(filteredWithUrls);
                     >
                       <span className={styles.serviceIcon} aria-hidden="true"><Globe size={18} /></span>
                       <div className="min-w-0 flex-1 pr-2">
-                        <p className="text-sm font-semibold text-slate-700 truncate group-hover:text-blue-600 transition">{service.title}</p>
-                        <p className="text-[10px] text-slate-400 mt-0.5 truncate">{service.note}</p>
+                        <p className="text-sm font-semibold truncate">{service.title}</p>
+                        <p className={`${styles.mutedText} text-[10px] mt-0.5 truncate`}>{service.note}</p>
                       </div>
                       <ArrowUpRight size={16} className="text-slate-400 shrink-0 group-hover:text-indigo-600 transition" />
                     </a>
@@ -1291,6 +1820,14 @@ setServiceDirectory(filteredWithUrls);
             </div>
           )}
         </div>
+
+        <footer className={styles.dashFooter}>
+          <span>AKSHAYA POOKIPARAMB · Staff Dashboard</span>
+          <span aria-hidden="true">✦</span>
+          <a href="/dashboard/tools-hub">Tools</a>
+          <a href="/dashboard/service-entry">Service Entry</a>
+          <a href="/dashboard/notices">അറിയിപ്പുകൾ</a>
+        </footer>
 
       {canViewLatestEntry && isLatestEntryOpen && typeof document !== "undefined" &&
         createPortal(
