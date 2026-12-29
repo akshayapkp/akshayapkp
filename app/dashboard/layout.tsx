@@ -23,7 +23,6 @@ import {
   Sun,
   Moon,
   ClipboardList,
-  Megaphone,
   Smartphone,
   Menu,
   ChevronRight,
@@ -88,13 +87,8 @@ const allMenuItems: MenuItem[] = [
     section: "Main",
     permissionKey: "Application Forms",
   },
-  {
-    name: "അറിയിപ്പുകൾ",
-    path: "/dashboard/notices",
-    icon: Megaphone,
-    section: "Main",
-    permissionKey: "Notices",
-  },
+  // അറിയിപ്പുകൾ (notices) has no sidebar entry: staff reach it from the
+  // dashboard Bell popup, which links to the full /dashboard/notices page.
   {
     name: "Service Entry",
     path: "/dashboard/service-entry",
@@ -412,10 +406,7 @@ export default function DashboardLayout({
           (p: any) => p.featureName === menu.permissionKey
         );
 
-        // Notices page is for every staff member; saved permission rows
-        // predate it, so allow until an admin explicitly restricts it
-        // in Feature Permissions.
-        if (!permission) return menu.permissionKey === "Notices";
+        if (!permission) return false;
 
         if (role === "accountant") {
           return Boolean(permission.accountantAccess);
@@ -435,6 +426,9 @@ export default function DashboardLayout({
         pathname === "/dashboard/affidavit-writer" ||
         pathname === "/dashboard/pdf-editor" ||
         pathname === "/dashboard/customer-forms" ||
+        // Notices page is opened from the Bell popup, not the sidebar,
+        // and is for every logged-in staff member.
+        pathname === "/dashboard/notices" ||
         filteredMenus.some((m) => m.path === pathname);
 
       if (!allowed) {

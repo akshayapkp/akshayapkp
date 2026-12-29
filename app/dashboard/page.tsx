@@ -46,6 +46,16 @@ import HairlineLines from "./components/HairlineLines";
 import DraggableEmblem3D from "./components/DraggableEmblem3D";
 import { AnimationToggle, FestivalConfetti, FestivalGarland, FestivalDismissButton, FestivalThemeToggle, useFestivalState } from "../FestivalCelebration";
 import InteractiveFestivalParticles from "../InteractiveFestivalParticles";
+import {
+  activeBellNotices,
+  bellBadgeCount,
+  bellDateLabel,
+  bellDaysLeft,
+  bellNoticesFromResponse,
+  todayInKerala,
+  BELL_NOTICE_CAP,
+  type BellNotice,
+} from "@/lib/notices-bell";
 
 interface WalletItem {
   id: string;
@@ -457,6 +467,28 @@ export default function DashboardPage() {
   ]);
 
   const [announcements, setAnnouncements] = useState<any[]>([]);
+
+  // Bell popup: homepage notices (Instinct daily list) for staff, each with
+  // its official-website link (staff dashboard only; homepage never shows
+  // links). A failed/401 fetch leaves this empty and the popup still shows
+  // staff announcements.
+  const [bellNotices, setBellNotices] = useState<BellNotice[]>([]);
+  const refreshBellNotices = async () => {
+    try {
+      const res = await fetch("/api/notices/staff", { cache: "no-store" });
+      const data = res.ok ? await res.json().catch(() => null) : null;
+      setBellNotices(bellNoticesFromResponse(res.ok, data));
+    } catch {
+      setBellNotices([]);
+    }
+  };
+  useEffect(() => {
+    refreshBellNotices();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const bellToday = todayInKerala();
+  const activeNotices = activeBellNotices(bellNotices, bellToday);
+  const bellCount = bellBadgeCount(activeNotices.length, announcements.length);
   const [serviceDirectory, setServiceDirectory] = useState<ServiceItem[]>([]);
 
   const router = useRouter();
@@ -1353,14 +1385,20 @@ setServiceDirectory(filteredWithUrls);
               <button
                 type="button"
                 ref={notificationButtonRef}
-                onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
+                onClick={() => {
+                  const nextOpen = !isNotificationsOpen;
+                  setIsNotificationsOpen(nextOpen);
+                  if (nextOpen) refreshBellNotices();
+                }}
                 className={`${styles.iconButton} relative shrink-0`}
-                aria-label="Notifications"
-                title="Notifications"
+                aria-label={bellCount > 0 ? `അറിയിപ്പുകൾ (${bellCount})` : "അറിയിപ്പുകൾ"}
+                title="അറിയിപ്പുകൾ"
               >
                 <Bell size={19} aria-hidden="true" />
-                {announcements.length > 0 && (
-                  <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-rose-500 rounded-full ring-2 ring-white"></span>
+                {bellCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[1.15rem] h-[1.15rem] px-1 flex items-center justify-center bg-rose-500 text-white text-[10px] font-extrabold leading-none rounded-full ring-2 ring-white">
+                    {bellCount > 99 ? "99+" : bellCount}
+                  </span>
                 )}
               </button>
 
@@ -1373,8 +1411,11 @@ setServiceDirectory(filteredWithUrls);
               >
                 <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-white">
                   <div>
-                    <h4 className="font-bold text-slate-800 text-sm">Notifications</h4>
-                    <p className="text-xs text-slate-500">{announcements.length} unread message(s)</p>
+                    <h4 className="font-bold text-slate-800 text-sm">അറിയിപ്പുകൾ</h4>
+                    <p className="text-xs text-slate-500">
+                      {activeNotices.length} സജീവ അറിയിപ്പുകൾ
+                      {announcements.length > 0 ? ` · ${announcements.length} unread message(s)` : ""}
+                    </p>
                   </div>
                   {announcements.length > 0 && (
                     <button
@@ -1385,26 +1426,94 @@ setServiceDirectory(filteredWithUrls);
                     </button>
                   )}
                 </div>
-                <div className="max-h-80 overflow-y-auto divide-y divide-slate-50">
-                  {announcements.length === 0 ? (                    <div className="p-8 text-center text-slate-400 text-sm">No new notifications.</div>
-                  ) : (
-                    announcements.map((item) => (
-                      <div key={item.id} className="p-4 hover:bg-slate-50/80 transition flex items-start gap-3 relative">
-                        <span className="absolute top-4 left-3 w-2 h-2 bg-emerald-500 rounded-full mt-1"></span>
-                        <div className="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl shrink-0 ml-2">
-                          <Megaphone size={18} />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex justify-between items-baseline">
-                            <p className="text-sm font-bold text-slate-800 truncate">{item.title}</p>
-                            <span className="text-[10px] text-slate-400 shrink-0">{item.date}</span>
+                <div className="max-h-[min(32rem,calc(100vh-10rem))] overflow-y-auto">
+                  {activeNotices.length > 0 && (
+                    <div className="divide-y divide-slate-50">
+                      {activeNotices.slice(0, BELL_NOTICE_CAP).map((notice, index) => {
+                        const left = bellDaysLeft(notice, bellToday);
+                        const urgency =
+                          left !== null && left <= 1
+                            ? "bg-rose-50 text-rose-600"
+                            : left !== null && left <= 7
+                              ? "bg-amber-50 text-amber-700"
+                              : "bg-violet-50 text-violet-700";
+                        return (
+                          <div key={`${notice.title}-${index}`} className="p-4 hover:bg-slate-50/80 transition flex items-start gap-3">
+                            <div className={`p-2.5 rounded-xl shrink-0 ${urgency}`}>
+                              <Megaphone size={18} />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-start justify-between gap-2">
+                                <p className="text-sm font-bold text-slate-800 leading-snug">{notice.title}</p>
+                                {notice.tag && (
+                                  <span className="shrink-0 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700">
+                                    {notice.tag}
+                                  </span>
+                                )}
+                              </div>
+                              <p className={`text-xs font-semibold mt-1 ${left !== null && left <= 1 ? "text-rose-600" : "text-slate-500"}`}>
+                                {bellDateLabel(notice, bellToday)}
+                              </p>
+                              {notice.link && (
+                                <a
+                                  href={notice.link}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-violet-50 px-2.5 py-1.5 text-[11px] font-extrabold text-violet-700 transition hover:bg-violet-100"
+                                >
+                                  ഔദ്യോഗിക വെബ്സൈറ്റ് തുറക്കുക
+                                  <ExternalLink size={12} aria-hidden="true" />
+                                </a>
+                              )}
+                            </div>
                           </div>
-                          {item.subtitle && <p className="text-xs font-semibold text-slate-600 mt-0.5">{item.subtitle}</p>}
-                          <p className="text-xs text-slate-500 mt-1">{item.content}</p>
-                        </div>
-                      </div>
-                    ))
+                        );
+                      })}
+                      {activeNotices.length > BELL_NOTICE_CAP && (
+                        <p className="px-4 py-2 text-center text-[11px] font-semibold text-slate-400">
+                          +{activeNotices.length - BELL_NOTICE_CAP} അറിയിപ്പുകൾ കൂടി
+                        </p>
+                      )}
+                    </div>
                   )}
+                  {announcements.length > 0 && (
+                    <div className="divide-y divide-slate-50 border-t border-slate-100">
+                      <p className="px-4 pt-3 pb-1 text-[11px] font-extrabold uppercase tracking-wide text-slate-400">
+                        Staff messages
+                      </p>
+                      {announcements.map((item) => (
+                        <div key={item.id} className="p-4 hover:bg-slate-50/80 transition flex items-start gap-3 relative">
+                          <span className="absolute top-4 left-3 w-2 h-2 bg-emerald-500 rounded-full mt-1"></span>
+                          <div className="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl shrink-0 ml-2">
+                            <Megaphone size={18} />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex justify-between items-baseline">
+                              <p className="text-sm font-bold text-slate-800 truncate">{item.title}</p>
+                              <span className="text-[10px] text-slate-400 shrink-0">{item.date}</span>
+                            </div>
+                            {item.subtitle && <p className="text-xs font-semibold text-slate-600 mt-0.5">{item.subtitle}</p>}
+                            <p className="text-xs text-slate-500 mt-1">{item.content}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {activeNotices.length === 0 && announcements.length === 0 && (
+                    <div className="p-8 text-center text-slate-400 text-sm">No new notifications.</div>
+                  )}
+                </div>
+                <div className="p-3 border-t border-slate-100 bg-white">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsNotificationsOpen(false);
+                      router.push("/dashboard/notices");
+                    }}
+                    className="w-full rounded-xl bg-gradient-to-br from-violet-600 to-fuchsia-600 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:brightness-110"
+                  >
+                    എല്ലാ അറിയിപ്പുകളും കാണൂ
+                  </button>
                 </div>
               </div>,
               document.body
