@@ -5,6 +5,9 @@
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import {
+  customAiEndpoint,
+  isPrivateIpAddress,
+  validateCustomAiConfig,
   DRIVE_LEGACY_CHANGE_ACCOUNT_PATH,
   DRIVE_MAIN_CHANGE_ACCOUNT_PATH,
   decryptConnectionSecret,
@@ -27,6 +30,13 @@ const check = (name, fn) => { const r = fn(); if (r?.then) return r.then(() => {
 const DUMMY_GEMINI = "AIzaDummyKeyForTestsOnly1234567890abcd";
 const DUMMY_OPENAI = "sk-dummykeyfortestsonly1234567890";
 const DUMMY_CLAUDE = "sk-ant-DummyClaudeKeyForTestsOnly1234567890";
+const DUMMY_GROQ = "gsk_DummyGroqKeyForTestsOnly1234567890";
+const DUMMY_CUSTOM = "dummy-custom-key-for-tests-1234567890";
+const DUMMY_CUSTOM_CONFIG = {
+  name: "Instinct AI (dummy)",
+  baseUrl: "https://api.example.com/v1",
+  model: "dummy-model-1",
+};
 const SECRET = "dummy-encryption-secret-for-tests-0123456789";
 
 check("key format validation", () => {
@@ -40,6 +50,11 @@ check("key format validation", () => {
   assert.equal(validateApiKeyFormat("claude", DUMMY_CLAUDE), DUMMY_CLAUDE);
   assert.equal(validateApiKeyFormat("claude", DUMMY_OPENAI), null);
   assert.equal(validateApiKeyFormat("claude", DUMMY_GEMINI), null);
+  assert.equal(validateApiKeyFormat("groq", DUMMY_GROQ), DUMMY_GROQ);
+  assert.equal(validateApiKeyFormat("groq", DUMMY_OPENAI), null);
+  assert.equal(validateApiKeyFormat("custom", DUMMY_CUSTOM), DUMMY_CUSTOM);
+  assert.equal(validateApiKeyFormat("custom", "short"), null);
+  assert.equal(validateApiKeyFormat("custom", "has spaces in key"), null);
 });
 
 check("mask shows last 4 only", () => {
@@ -222,15 +237,15 @@ check("claude per-tool: text tool own Claude key, image never Claude", () => {
     { provider: "claude", apiKey: "tool-c", source: "tool" });
   // Server guard + UI honesty are in code: image tool rejects Claude.
   const server = readFileSync("lib/connections-server.ts", "utf8");
-  assert.match(server, /Claude cannot draw pictures/);
-  assert.match(server, /kind === "image" && row\?\.config\?\.provider === "claude"/);
+  assert.match(server, /This AI cannot draw pictures/);
+  assert.match(server, /kind === "image" &&/);
   const page = readFileSync("app/dashboard/settings/connections/page.tsx", "utf8");
   assert.match(page, /How to get the key/);
   assert.match(page, /aistudio\.google\.com\/apikey/);
   assert.match(page, /platform\.openai\.com\/api-keys/);
   assert.match(page, /platform\.claude\.com\/settings\/keys/);
   assert.match(page, /never share it or send it in chat/);
-  assert.match(page, /no AI API key to get from Instinct/);
+  assert.match(page, /Custom AI/);
   assert.match(readFileSync("lib/site-features.ts", "utf8"), /Staff AI Chatbot \(Ask AI\)/);
   const textServer = readFileSync("lib/ai-text-server.ts", "utf8");
   assert.match(textServer, /api\.anthropic\.com\/v1\/messages/);
@@ -275,6 +290,109 @@ check("guard: every AI call site tool id is registered with a Connections row", 
   }
   for (const id of used) assert.ok(ids.includes(id), "unregistered AI tool id: " + id);
   for (const id of ids) assert.ok(used.has(id), "registered AI row with no call site: " + id);
+});
+
+
+check("groq + custom main resolution", () => {
+  assert.deepEqual(
+    resolveTextAi({ preference: "groq", geminiServer: "server-g", groqStored: "stored-gr" }),
+    { provider: "groq", apiKey: "stored-gr", source: "stored" });
+  // Groq chosen but no Groq key -> Gemini fallback, tools never break.
+  assert.deepEqual(
+    resolveTextAi({ preference: "groq", geminiServer: "server-g" }),
+    { provider: "gemini", apiKey: "server-g", source: "server" });
+  assert.deepEqual(
+    resolveTextAi({
+      preference: "custom",
+      geminiServer: "server-g",
+      customStored: "stored-cu",
+      customConfig: DUMMY_CUSTOM_CONFIG,
+    }),
+    { provider: "custom", apiKey: "stored-cu", source: "stored", custom: DUMMY_CUSTOM_CONFIG });
+  // Custom key without config never resolves.
+  assert.deepEqual(
+    resolveTextAi({ preference: "custom", geminiServer: "server-g", customStored: "stored-cu" }),
+    { provider: "gemini", apiKey: "server-g", source: "server" });
+});
+
+check("groq + custom per-tool resolution; poster picture rejects them", () => {
+  const main = { provider: "gemini", apiKey: "main-g", source: "stored" };
+  assert.deepEqual(
+    resolveToolAi({ toolMode: "own", toolProvider: "groq", toolKey: "tool-gr", main }),
+    { provider: "groq", apiKey: "tool-gr", source: "tool" });
+  assert.deepEqual(
+    resolveToolAi({
+      toolMode: "own", toolProvider: "custom", toolKey: "tool-cu",
+      toolCustom: DUMMY_CUSTOM_CONFIG, main,
+    }),
+    { provider: "custom", apiKey: "tool-cu", source: "tool", custom: DUMMY_CUSTOM_CONFIG });
+  // Custom without config falls back to main.
+  assert.deepEqual(
+    resolveToolAi({ toolMode: "own", toolProvider: "custom", toolKey: "tool-cu", main }),
+    main);
+  // Server + UI guards: image tool never Groq/Custom/Claude.
+  const server = readFileSync("lib/connections-server.ts", "utf8");
+  assert.match(server, /kind === "image" && provider !== "gemini" && provider !== "openai"/);
+  assert.match(server, /Poster picture stays on Gemini or ChatGPT/);
+  const poster = readFileSync("lib/ai-poster-server.ts", "utf8");
+  assert.match(poster, /provider !== "gemini" && provider !== "openai"/);
+  const page = readFileSync("app/dashboard/settings/connections/page.tsx", "utf8");
+  assert.match(page, /Claude, Groq and Custom AI cannot draw pictures/);
+  assert.match(page, /console\.groq\.com\/keys/);
+  assert.match(page, /100 requests a day per model/);
+  assert.match(page, /Custom AI — other company/);
+  assert.match(page, /ask them for the base URL \(https\), model name/);
+});
+
+check("custom base URL validation + SSRF blocks", () => {
+  assert.deepEqual(validateCustomAiConfig(DUMMY_CUSTOM_CONFIG), DUMMY_CUSTOM_CONFIG);
+  assert.deepEqual(
+    validateCustomAiConfig({ name: "X", baseUrl: "https://api.example.com", model: "m1" }),
+    { name: "X", baseUrl: "https://api.example.com", model: "m1" });
+  assert.equal(validateCustomAiConfig({ ...DUMMY_CUSTOM_CONFIG, baseUrl: "http://api.example.com/v1" }), null);
+  assert.equal(validateCustomAiConfig({ ...DUMMY_CUSTOM_CONFIG, baseUrl: "https://localhost/v1" }), null);
+  assert.equal(validateCustomAiConfig({ ...DUMMY_CUSTOM_CONFIG, baseUrl: "https://127.0.0.1/v1" }), null);
+  assert.equal(validateCustomAiConfig({ ...DUMMY_CUSTOM_CONFIG, baseUrl: "https://192.168.1.10/v1" }), null);
+  assert.equal(validateCustomAiConfig({ ...DUMMY_CUSTOM_CONFIG, baseUrl: "https://10.0.0.5/v1" }), null);
+  assert.equal(validateCustomAiConfig({ ...DUMMY_CUSTOM_CONFIG, baseUrl: "https://169.254.169.254/latest" }), null);
+  assert.equal(validateCustomAiConfig({ ...DUMMY_CUSTOM_CONFIG, baseUrl: "https://metadata.google.internal/v1" }), null);
+  assert.equal(validateCustomAiConfig({ ...DUMMY_CUSTOM_CONFIG, baseUrl: "https://intranet/v1" }), null);
+  assert.equal(validateCustomAiConfig({ ...DUMMY_CUSTOM_CONFIG, baseUrl: "https://user:pass@api.example.com/v1" }), null);
+  assert.equal(validateCustomAiConfig({ ...DUMMY_CUSTOM_CONFIG, baseUrl: "https://api.example.com/v1?x=1" }), null);
+  assert.equal(validateCustomAiConfig({ ...DUMMY_CUSTOM_CONFIG, model: "bad model!" }), null);
+  assert.equal(validateCustomAiConfig({ name: "", baseUrl: "https://api.example.com", model: "m" }), null);
+  assert.equal(isPrivateIpAddress("8.8.8.8"), false);
+  assert.equal(isPrivateIpAddress("172.16.0.1"), true);
+  assert.equal(isPrivateIpAddress("::1"), true);
+  assert.equal(isPrivateIpAddress("fe80::1"), true);
+  assert.equal(customAiEndpoint("https://api.example.com/v1", "chat"), "https://api.example.com/v1/chat/completions");
+  assert.equal(customAiEndpoint("https://api.example.com", "chat"), "https://api.example.com/v1/chat/completions");
+  assert.equal(customAiEndpoint("https://api.example.com/v1/chat/completions", "models"), "https://api.example.com/v1/models");
+  // Server DNS guard + redirect refusal are wired in.
+  const server = readFileSync("lib/connections-server.ts", "utf8");
+  assert.match(server, /assertPublicCustomHost/);
+  assert.match(server, /lookup\(host, \{ all: true \}\)/);
+  const text = readFileSync("lib/ai-text-server.ts", "utf8");
+  assert.match(text, /api\.groq\.com\/openai\/v1\/chat\/completions/);
+  assert.match(text, /assertPublicCustomHost\(resolved\.custom\)/);
+  assert.match(text, /redirect: "error"/);
+});
+
+await check("groq + custom test connection (mock)", async () => {
+  const seen = [];
+  const mockOk = async (url, init) => { seen.push({ url, init }); return { ok: true, status: 200, json: async () => ({}) }; };
+  const g = await testAiConnection("groq", DUMMY_GROQ, mockOk);
+  assert.equal(g.ok, true);
+  assert.match(seen[0].url, /api\.groq\.com\/openai\/v1\/models/);
+  assert.equal(seen[0].init.headers.Authorization, "Bearer " + DUMMY_GROQ);
+  assert.ok(!JSON.stringify(g).includes(DUMMY_GROQ));
+  const c = await testAiConnection("custom", DUMMY_CUSTOM, mockOk, DUMMY_CUSTOM_CONFIG);
+  assert.equal(c.ok, true);
+  assert.equal(seen[1].url, "https://api.example.com/v1/models");
+  assert.equal(seen[1].init.redirect, "error");
+  assert.ok(!JSON.stringify(c).includes(DUMMY_CUSTOM));
+  const missing = await testAiConnection("custom", DUMMY_CUSTOM, mockOk, null);
+  assert.equal(missing.ok, false);
 });
 
 console.log(`\n${passed} checks passed`);

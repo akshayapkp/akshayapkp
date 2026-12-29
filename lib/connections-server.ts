@@ -22,14 +22,18 @@ import { aiConnectionFeatures } from "@/lib/site-features";
 import {
   decryptConnectionSecret,
   encryptConnectionSecret,
+  isPrivateIpAddress,
   maskApiKey,
   resolveGeminiKey,
   resolveTextAi,
   resolveToolAi,
+  validateCustomAiConfig,
+  type CustomAiConfig,
   type ToolAiResolution,
   type AiProviderId,
   type ResolvedAiKey,
 } from "@/lib/connections-core";
+import { lookup } from "node:dns/promises";
 
 export async function requireConnectionsAdmin() {
   const session = await getResumeSession();
@@ -97,7 +101,7 @@ export async function loadStoredConnections(): Promise<
 
 function decryptedKey(
   rows: Map<string, StoredConnection> | null,
-  id: AiProviderId,
+  id: string,
 ): string | null {
   const ciphertext = rows?.get(id)?.secret_ciphertext;
   if (!ciphertext) return null;
@@ -119,6 +123,40 @@ const envKey = (name: string) => {
   return value && value.trim() ? value.trim() : null;
 };
 
+/** Stored Custom AI config (name/base URL/model), validated again on
+ *  read so a tampered/old row can never point at an internal host. */
+export function storedCustomConfig(
+  rows: Map<string, StoredConnection> | null,
+  rowId = "custom",
+): CustomAiConfig | null {
+  return validateCustomAiConfig(rows?.get(rowId)?.config?.custom);
+}
+
+/** SSRF guard for Custom AI: the hostname must resolve only to
+ *  public addresses. Checked right before every custom call/test;
+ *  redirects are also refused at fetch time. */
+export async function assertPublicCustomHost(
+  config: CustomAiConfig,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  let host: string;
+  try {
+    host = new URL(config.baseUrl).hostname;
+  } catch {
+    return { ok: false, message: "Custom AI base URL is invalid." };
+  }
+  try {
+    const addresses = await lookup(host, { all: true });
+    if (!addresses.length || addresses.some((a) => isPrivateIpAddress(a.address)))
+      return {
+        ok: false,
+        message: "Custom AI address points to a private/internal host and was blocked.",
+      };
+    return { ok: true };
+  } catch {
+    return { ok: false, message: "Custom AI address could not be found. Check the base URL." };
+  }
+}
+
 /** Key for text AI tools, honouring the provider choice in Settings. */
 export async function resolveTextAiKey(): Promise<ResolvedAiKey | null> {
   const rows = await loadStoredConnections();
@@ -133,6 +171,10 @@ export async function resolveTextAiKey(): Promise<ResolvedAiKey | null> {
     openaiServer: envKey("OPENAI_API_KEY"),
     claudeStored: decryptedKey(rows, "claude"),
     claudeServer: envKey("ANTHROPIC_API_KEY"),
+    groqStored: decryptedKey(rows, "groq"),
+    groqServer: envKey("GROQ_API_KEY"),
+    customStored: decryptedKey(rows, "custom"),
+    customConfig: storedCustomConfig(rows),
   });
 }
 
@@ -151,8 +193,17 @@ export async function resolveAiProviderKey(
 ): Promise<ResolvedAiKey | null> {
   const rows = await loadStoredConnections();
   const stored = decryptedKey(rows, provider);
-  if (stored) return { provider, apiKey: stored, source: "stored" };
-  const server = envKey(providerEnvName(provider));
+  if (stored)
+    return {
+      provider,
+      apiKey: stored,
+      source: "stored",
+      ...(provider === "custom"
+        ? { custom: storedCustomConfig(rows) ?? undefined }
+        : {}),
+    };
+  const envName = providerEnvName(provider);
+  const server = envName ? envKey(envName) : null;
   return server ? { provider, apiKey: server, source: "server" } : null;
 }
 
@@ -161,7 +212,18 @@ export function providerEnvName(provider: AiProviderId): string {
     ? "GEMINI_API_KEY"
     : provider === "claude"
       ? "ANTHROPIC_API_KEY"
-      : "OPENAI_API_KEY";
+      : provider === "groq"
+        ? "GROQ_API_KEY"
+        : provider === "custom"
+          ? "" // Custom AI lives only in Settings (name + URL + model + key)
+          : "OPENAI_API_KEY";
+}
+
+export async function groqTextModel(): Promise<string> {
+  const rows = await loadStoredConnections();
+  const stored = rows?.get("groq")?.config?.model;
+  if (typeof stored === "string" && stored.trim()) return stored.trim().slice(0, 120);
+  return envKey("GROQ_MODEL")?.slice(0, 120) || "openai/gpt-oss-120b";
 }
 
 export function geminiTextModel(): string {
@@ -258,6 +320,63 @@ export async function saveConnectionKey(
   return { ok: true, maskedHint };
 }
 
+/** Save main Custom AI: config (name/base URL/model, non-secret)
+ *  plus optionally a new key. Blank key keeps the stored key. */
+export async function saveCustomConnection(
+  config: CustomAiConfig,
+  apiKey: string | null,
+  actor: string,
+): Promise<SaveResult> {
+  const client = db();
+  if (!client)
+    return { ok: false, status: 503, message: "Settings database is not configured." };
+  const existing = await loadStoredConnections();
+  if (existing === null)
+    return {
+      ok: false,
+      status: 503,
+      message:
+        "Setup needed: run the site_connections migration in Supabase first (Jan 1 manual step), then save again.",
+    };
+  const row = existing.get("custom");
+  if (!apiKey && !row?.secret_ciphertext)
+    return { ok: false, status: 400, message: "Paste the Custom AI API key first." };
+  let ciphertext = row?.secret_ciphertext ?? null;
+  let maskedHint = row?.masked_hint ?? "";
+  if (apiKey) {
+    const secret = connectionsEncryptionSecret();
+    if (!secret)
+      return {
+        ok: false,
+        status: 503,
+        message:
+          "Setup needed: set CONNECTIONS_ENCRYPTION_SECRET (or RESUME_SESSION_SECRET) in Vercel before saving keys. Keys are never stored unencrypted.",
+      };
+    ciphertext = encryptConnectionSecret(apiKey, secret);
+    maskedHint = maskApiKey(apiKey);
+  }
+  const { error } = await client.from("site_connections").upsert(
+    {
+      id: "custom",
+      secret_ciphertext: ciphertext,
+      masked_hint: maskedHint || null,
+      config: { ...(row?.config ?? {}), custom: config },
+      updated_by: actor,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "id" },
+  );
+  if (error)
+    return { ok: false, status: 500, message: "Could not save Custom AI. Try again." };
+  await audit(client, "custom", "custom_saved", actor, {
+    name: config.name,
+    baseUrl: config.baseUrl,
+    model: config.model,
+    maskedHint,
+  });
+  return { ok: true, maskedHint };
+}
+
 export async function removeConnectionKey(
   provider: AiProviderId,
   actor: string,
@@ -344,7 +463,8 @@ export function aiStatus(
       updatedBy: row.updated_by,
       updatedAt: row.updated_at,
     };
-  const server = envKey(providerEnvName(provider));
+  const envName = providerEnvName(provider);
+  const server = envName ? envKey(envName) : null;
   if (server)
     return {
       connected: true,
@@ -412,15 +532,27 @@ export async function resolveToolAiKey(
           openaiServer: envKey("OPENAI_API_KEY"),
           claudeStored: decryptedKey(rows, "claude"),
           claudeServer: envKey("ANTHROPIC_API_KEY"),
+          groqStored: decryptedKey(rows, "groq"),
+          groqServer: envKey("GROQ_API_KEY"),
+          customStored: decryptedKey(rows, "custom"),
+          customConfig: storedCustomConfig(rows),
         });
-  // Claude cannot draw pictures: an image tool never resolves to
-  // Claude, even if an old saved row says so — main Gemini is used.
-  if (kind === "image" && row?.config?.provider === "claude") return main;
+  // Only Gemini/ChatGPT can draw the poster picture: an image tool
+  // never resolves to Claude/Groq/Custom, even if an old saved row
+  // says so — main Gemini is used.
+  if (
+    kind === "image" &&
+    row?.config?.provider !== undefined &&
+    row.config.provider !== "gemini" &&
+    row.config.provider !== "openai"
+  )
+    return main;
   return resolveToolAi({
     toolMode: typeof row?.config?.mode === "string" ? row.config.mode : null,
     toolProvider:
       typeof row?.config?.provider === "string" ? row.config.provider : null,
     toolKey: decryptedToolKey(rows, toolId),
+    toolCustom: storedCustomConfig(rows, "ai:" + toolId),
     main,
   });
 }
@@ -430,15 +562,23 @@ export async function saveToolConnectionKey(
   provider: AiProviderId,
   apiKey: string,
   actor: string,
+  custom?: CustomAiConfig | null,
 ): Promise<SaveResult> {
   if (!isRegisteredAiTool(toolId))
     return { ok: false, status: 400, message: "Unknown AI tool." };
   const kind = aiConnectionFeatures().find((ai) => ai.toolId === toolId)?.kind;
-  if (kind === "image" && provider === "claude")
+  if (kind === "image" && provider !== "gemini" && provider !== "openai")
     return {
       ok: false,
       status: 400,
-      message: "Claude cannot draw pictures. Poster picture stays on Gemini or ChatGPT.",
+      message:
+        "This AI cannot draw pictures. Poster picture stays on Gemini or ChatGPT.",
+    };
+  if (provider === "custom" && !custom)
+    return {
+      ok: false,
+      status: 400,
+      message: "Fill Custom AI name, base URL (https) and model name first.",
     };
   const secret = connectionsEncryptionSecret();
   if (!secret)
@@ -464,7 +604,11 @@ export async function saveToolConnectionKey(
       id: "ai:" + toolId,
       secret_ciphertext: encryptConnectionSecret(apiKey, secret),
       masked_hint: maskedHint,
-      config: { mode: "own", provider },
+      config: {
+        mode: "own",
+        provider,
+        ...(provider === "custom" ? { custom } : {}),
+      },
       updated_by: actor,
       updated_at: new Date().toISOString(),
     },
@@ -472,7 +616,13 @@ export async function saveToolConnectionKey(
   );
   if (error)
     return { ok: false, status: 500, message: "Could not save the key. Try again." };
-  await audit(client, "ai:" + toolId, "tool_key_saved", actor, { provider, maskedHint });
+  await audit(client, "ai:" + toolId, "tool_key_saved", actor, {
+    provider,
+    maskedHint,
+    ...(provider === "custom" && custom
+      ? { name: custom.name, baseUrl: custom.baseUrl, model: custom.model }
+      : {}),
+  });
   return { ok: true, maskedHint };
 }
 
@@ -517,6 +667,8 @@ export interface ToolAiStatus {
   updatedAt: string | null;
   /** What will actually be used right now, in plain terms. */
   effective: { provider: AiProviderId; source: string } | null;
+  /** Non-secret Custom AI details when this tool's own AI is Custom. */
+  custom: CustomAiConfig | null;
 }
 
 export async function toolAiStatuses(
@@ -534,9 +686,13 @@ export async function toolAiStatuses(
       help: ai.help,
       mode: own ? "own" : "main",
       provider:
-        own && (row?.config?.provider === "gemini" || row?.config?.provider === "openai" || row?.config?.provider === "claude")
-          ? (row.config.provider as AiProviderId)
+        own &&
+        ["gemini", "openai", "claude", "groq", "custom"].includes(
+          String(row?.config?.provider),
+        )
+          ? (row!.config.provider as AiProviderId)
           : null,
+      custom: own ? storedCustomConfig(rows, "ai:" + ai.toolId) : null,
       maskedHint: own ? row?.masked_hint ?? null : null,
       updatedBy: own ? row?.updated_by ?? null : null,
       updatedAt: own ? row?.updated_at ?? null : null,

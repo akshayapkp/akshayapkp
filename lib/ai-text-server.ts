@@ -11,11 +11,14 @@ import "server-only";
  * Never returns or logs a key value. */
 
 import {
+  assertPublicCustomHost,
   claudeTextModel,
   geminiTextModel,
+  groqTextModel,
   openaiTextModel,
   resolveToolAiKey,
 } from "@/lib/connections-server";
+import { customAiEndpoint } from "@/lib/connections-core";
 import type { AiProviderId } from "@/lib/connections-core";
 
 export type TextAiResult =
@@ -100,9 +103,43 @@ export async function generateTextAi(
     };
   }
 
-  if (resolved.provider === "openai") {
-    const model = await openaiTextModel();
-    const upstream = await fetch("https://api.openai.com/v1/chat/completions", {
+  if (
+    resolved.provider === "openai" ||
+    resolved.provider === "groq" ||
+    resolved.provider === "custom"
+  ) {
+    // OpenAI-compatible chat completions: ChatGPT, Groq and any
+    // admin-defined Custom AI (e.g. an Instinct-given endpoint).
+    const provider = resolved.provider;
+    let endpoint = "https://api.openai.com/v1/chat/completions";
+    let model = await openaiTextModel();
+    if (provider === "groq") {
+      endpoint = "https://api.groq.com/openai/v1/chat/completions";
+      model = await groqTextModel();
+    } else if (provider === "custom") {
+      if (!resolved.custom)
+        return {
+          ok: false,
+          provider,
+          model: "",
+          status: 503,
+          notConfigured: true,
+          providerMessage: "",
+        };
+      const guard = await assertPublicCustomHost(resolved.custom);
+      if (!guard.ok)
+        return {
+          ok: false,
+          provider,
+          model: resolved.custom.model,
+          status: 400,
+          notConfigured: false,
+          providerMessage: guard.message,
+        };
+      endpoint = customAiEndpoint(resolved.custom.baseUrl, "chat");
+      model = resolved.custom.model;
+    }
+    const upstream = await fetch(endpoint, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -120,12 +157,13 @@ export async function generateTextAi(
       }),
       signal: AbortSignal.timeout(timeoutMs),
       cache: "no-store",
+      redirect: "error",
     });
     const data = await upstream.json().catch(() => ({}));
     if (!upstream.ok)
       return {
         ok: false,
-        provider: "openai",
+        provider,
         model,
         status: upstream.status,
         notConfigured: false,
@@ -139,7 +177,7 @@ export async function generateTextAi(
     return {
       ok: true,
       text,
-      provider: "openai",
+      provider,
       model,
       truncated: data?.choices?.[0]?.finish_reason === "length",
     };

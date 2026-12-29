@@ -6,7 +6,8 @@
 import { NextResponse } from "next/server";
 import { getResumeSession } from "@/lib/resume-auth";
 import { AI_UNAVAILABLE_MESSAGE, mapAiError } from "@/app/ai-poster/posterCore";
-import { claudeTextModel, openaiTextModel, resolveToolAiKey } from "@/lib/connections-server";
+import { resolveToolAiKey } from "@/lib/connections-server";
+import { generateTextAi } from "@/lib/ai-text-server";
 import {
   openAiImageSize,
   parseOpenAiImage,
@@ -155,112 +156,33 @@ export const isTimeout = (e: unknown) =>
   e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
 
 /** Text generation for poster heading/content. Provider + key come
- *  from the AI Poster text row in Settings → Connections. */
+ *  from the AI Poster text row in Settings → Connections, via the
+ *  shared text-AI helper (Gemini / ChatGPT / Claude / Groq / Custom). */
 export async function generatePosterText(
-  provider: AiProviderId,
-  apiKey: string,
+  _provider: AiProviderId,
+  _apiKey: string,
   prompt: string,
 ) {
-  if (provider === "claude") {
-    const model = await claudeTextModel();
-    const upstream = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model,
-        max_tokens: 2048,
-        temperature: 0.4,
-        messages: [{ role: "user", content: prompt }],
-      }),
-      signal: AbortSignal.timeout(45000),
-      cache: "no-store",
-    });
-    const data = await upstream.json().catch(() => ({}));
-    if (!upstream.ok)
-      return {
-        ok: false as const,
-        response: errorResponse(
-          "content",
-          model,
-          {
-            ok: false,
-            status: upstream.status,
-            data,
-            providerMessage:
-              typeof data?.error?.message === "string" ? data.error.message : "",
-          },
-          "claude",
-        ),
-      };
-    const text = (Array.isArray(data?.content) ? data.content : [])
-      .filter((part: { type?: unknown }) => part?.type === "text")
-      .map((part: { text?: unknown }) =>
-        typeof part?.text === "string" ? part.text : "",
-      )
-      .join("\n")
-      .trim();
-    return { ok: true as const, text };
-  }
-  if (provider === "openai") {
-    const model = await openaiTextModel();
-    const upstream = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + apiKey,
-      },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: "user", content: prompt }],
-        temperature: 0.4,
-        max_tokens: 2048,
-      }),
-      signal: AbortSignal.timeout(45000),
-      cache: "no-store",
-    });
-    const data = await upstream.json().catch(() => ({}));
-    if (!upstream.ok)
-      return {
-        ok: false as const,
-        response: errorResponse(
-          "content",
-          model,
-          {
-            ok: false,
-            status: upstream.status,
-            data,
-            providerMessage:
-              typeof data?.error?.message === "string" ? data.error.message : "",
-          },
-          "openai",
-        ),
-      };
-    const text =
-      typeof data?.choices?.[0]?.message?.content === "string"
-        ? data.choices[0].message.content.trim()
-        : "";
-    return { ok: true as const, text };
-  }
-  const model = clean(process.env.GEMINI_MODEL, 100) || "gemini-3.5-flash-lite";
-  const r = await callGemini(
-    apiKey,
-    model,
-    {
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.4, maxOutputTokens: 2048 },
-    },
-    45000
-  );
-  if (!r.ok) return { ok: false as const, response: errorResponse("content", model, r) };
-  const text = (r.data?.candidates?.[0]?.content?.parts ?? [])
-    .map((part: { text?: string }) => (typeof part?.text === "string" ? part.text : ""))
-    .join("\n")
-    .trim();
-  return { ok: true as const, text };
+  const result = await generateTextAi("ai-poster-text", prompt, {
+    temperature: 0.4,
+    maxOutputTokens: 2048,
+  });
+  if (!result.ok)
+    return {
+      ok: false as const,
+      response: errorResponse(
+        "content",
+        result.model,
+        {
+          ok: false,
+          status: result.status,
+          data: {},
+          providerMessage: result.providerMessage,
+        },
+        result.provider ?? "gemini",
+      ),
+    };
+  return { ok: true as const, text: result.text.trim() };
 }
 
 export interface ReferenceImage {
@@ -280,16 +202,16 @@ export async function generatePosterImage(
   aspect: string,
   reference?: ReferenceImage
 ) {
-  if (provider === "claude") {
-    // Claude cannot draw pictures — resolution should never send
-    // the image tool here; say so honestly instead of faking.
+  if (provider !== "gemini" && provider !== "openai") {
+    // Claude/Groq/Custom cannot draw pictures here — resolution
+    // should never send the image tool here; say so honestly.
     return {
       ok: false as const,
       response: NextResponse.json(
         {
           success: false,
           message:
-            "Claude cannot draw pictures. Poster picture stays on Gemini or ChatGPT — change it in Settings → Connections.",
+            "This AI cannot draw pictures. Poster picture stays on Gemini or ChatGPT — change it in Settings → Connections.",
         },
         { status: 400 },
       ),

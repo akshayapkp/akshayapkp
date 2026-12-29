@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import {
   aiStatus,
+  assertPublicCustomHost,
   claudeTextModel,
   connectionsEncryptionSecret,
   geminiTextModel,
+  groqTextModel,
   loadStoredConnections,
   openaiTextModel,
   removeConnectionKey,
@@ -14,6 +16,8 @@ import {
   resolveToolAiKey,
   saveConnectionConfig,
   saveConnectionKey,
+  saveCustomConnection,
+  storedCustomConfig,
   saveToolConnectionKey,
   toolAiStatuses,
 } from "@/lib/connections-server";
@@ -24,10 +28,13 @@ import {
   DRIVE_MAIN_CHANGE_ACCOUNT_PATH,
   DRIVE_MAIN_USED_IN,
   CLAUDE_USED_IN,
+  CUSTOM_USED_IN,
   GEMINI_USED_IN,
+  GROQ_USED_IN,
   OPENAI_USED_IN,
   testAiConnection,
   validateApiKeyFormat,
+  validateCustomAiConfig,
   type AiProviderId,
 } from "@/lib/connections-core";
 import { getDriveConnection } from "@/lib/print-station-drive";
@@ -54,7 +61,10 @@ function rateLimited(username: string) {
 async function statusPayload() {
   const rows = await loadStoredConnections();
   const pref = rows?.get("preferences")?.config?.textAiProvider;
-  const preference = pref === "openai" || pref === "claude" ? pref : "gemini";
+  const preference =
+    pref === "openai" || pref === "claude" || pref === "groq" || pref === "custom"
+      ? pref
+      : "gemini";
 
   let driveMain: Record<string, unknown> = {
     connected: false,
@@ -102,6 +112,17 @@ async function statusPayload() {
       model: await claudeTextModel(),
       usedIn: CLAUDE_USED_IN,
     },
+    groq: {
+      ...aiStatus(rows, "groq"),
+      model: await groqTextModel(),
+      usedIn: GROQ_USED_IN,
+    },
+    custom: {
+      ...aiStatus(rows, "custom"),
+      model: storedCustomConfig(rows)?.model || "",
+      custom: storedCustomConfig(rows),
+      usedIn: CUSTOM_USED_IN,
+    },
     driveMain,
     driveLegacy: {
       connectedInThisBrowser: legacyCookie,
@@ -141,7 +162,7 @@ export async function GET() {
 }
 
 const isProvider = (v: unknown): v is AiProviderId =>
-  v === "gemini" || v === "openai" || v === "claude";
+  v === "gemini" || v === "openai" || v === "claude" || v === "groq" || v === "custom";
 
 export async function POST(request: Request) {
   const session = await requireConnectionsAdmin();
@@ -172,16 +193,64 @@ export async function POST(request: Request) {
           },
           { status: 400, ...noStore },
         );
+      const customConfig =
+        provider === "custom"
+          ? validateCustomAiConfig(body?.custom) ??
+            storedCustomConfig(await loadStoredConnections())
+          : null;
+      if (provider === "custom" && body?.custom && !validateCustomAiConfig(body.custom))
+        return NextResponse.json(
+          {
+            error:
+              "Custom AI details look invalid. Name, an https base URL (public address only) and a model name are needed.",
+          },
+          { status: 400, ...noStore },
+        );
       if (action === "test-key") {
-        const key =
-          provided ?? (await resolveAiProviderKey(provider))?.apiKey ?? null;
+        const resolved = await resolveAiProviderKey(provider);
+        const key = provided ?? resolved?.apiKey ?? null;
         if (!key)
           return NextResponse.json(
             { ok: false, message: "No " + AI_PROVIDER_LABEL[provider] + " key is connected yet. Paste a key first." },
             noStore,
           );
-        const result = await testAiConnection(provider, key);
+        if (provider === "custom") {
+          if (!customConfig)
+            return NextResponse.json(
+              { ok: false, message: "Fill Custom AI name, base URL (https) and model name first." },
+              noStore,
+            );
+          const guard = await assertPublicCustomHost(customConfig);
+          if (!guard.ok) return NextResponse.json({ ok: false, message: guard.message }, noStore);
+        }
+        const result = await testAiConnection(provider, key, undefined, customConfig);
         return NextResponse.json(result, noStore);
+      }
+      if (provider === "custom") {
+        if (!customConfig)
+          return NextResponse.json(
+            { error: "Fill Custom AI name, base URL (https) and model name first." },
+            { status: 400, ...noStore },
+          );
+        const savedCustom = await saveCustomConnection(
+          customConfig,
+          provided,
+          session.username,
+        );
+        if (!savedCustom.ok)
+          return NextResponse.json({ error: savedCustom.message }, { status: savedCustom.status, ...noStore });
+        return NextResponse.json(
+          {
+            success: true,
+            message:
+              customConfig.name +
+              " saved (" +
+              savedCustom.maskedHint +
+              "). Choose Custom AI below or give it to one tool only.",
+            status: await statusPayload(),
+          },
+          noStore,
+        );
       }
       if (!provided)
         return NextResponse.json({ error: "Paste the new API key first." }, { status: 400, ...noStore });
@@ -238,18 +307,27 @@ export async function POST(request: Request) {
           message:
             "Text AI tools now use " +
             AI_PROVIDER_LABEL[body.provider as AiProviderId] +
-            ". Poster picture stays on Gemini/ChatGPT (Claude cannot draw pictures).",
+            ". Poster picture stays on Gemini/ChatGPT only.",
           status: await statusPayload(),
         },
         noStore,
       );
     }
 
-    if (action === "set-openai-model" || action === "set-claude-model") {
-      const modelProvider = action === "set-claude-model" ? "claude" : "openai";
+    if (
+      action === "set-openai-model" ||
+      action === "set-claude-model" ||
+      action === "set-groq-model"
+    ) {
+      const modelProvider =
+        action === "set-claude-model"
+          ? "claude"
+          : action === "set-groq-model"
+            ? "groq"
+            : "openai";
       const model =
-        typeof body?.model === "string" ? body.model.trim().slice(0, 100) : "";
-      if (model && !/^[A-Za-z0-9._-]+$/.test(model))
+        typeof body?.model === "string" ? body.model.trim().slice(0, 120) : "";
+      if (model && !/^[A-Za-z0-9._\/-]+$/.test(model))
         return NextResponse.json({ error: "Model name looks invalid." }, { status: 400, ...noStore });
       const saved = await saveConnectionConfig(
         modelProvider,
@@ -304,7 +382,7 @@ export async function POST(request: Request) {
         );
       }
       if (!isProvider(body?.provider))
-        return NextResponse.json({ error: "Choose Gemini, ChatGPT or Claude first." }, { status: 400, ...noStore });
+        return NextResponse.json({ error: "Choose an AI first (Gemini, ChatGPT, Claude, Groq or Custom AI)." }, { status: 400, ...noStore });
       const provider: AiProviderId = body.provider;
       const provided = validateApiKeyFormat(provider, body?.apiKey);
       if (body?.apiKey && !provided)
@@ -312,20 +390,50 @@ export async function POST(request: Request) {
           { error: "That does not look like a complete " + AI_PROVIDER_LABEL[provider] + " API key. Paste the full key, with no spaces." },
           { status: 400, ...noStore },
         );
+      const toolCustom =
+        provider === "custom" ? validateCustomAiConfig(body?.custom) : null;
+      if (provider === "custom" && !toolCustom)
+        return NextResponse.json(
+          {
+            error:
+              "Custom AI details look invalid. Name, an https base URL (public address only) and a model name are needed.",
+          },
+          { status: 400, ...noStore },
+        );
       if (action === "test-tool-key") {
-        const key = provided ?? (await resolveToolAiKey(toolId))?.apiKey ?? null;
+        const resolvedTool = await resolveToolAiKey(toolId);
+        const key = provided ?? resolvedTool?.apiKey ?? null;
         if (!key)
           return NextResponse.json(
             { ok: false, message: "No key is connected for this tool yet. Paste a key first." },
             noStore,
           );
         // Test with the provider that owns the key being tested.
-        const testProvider = provided ? provider : (await resolveToolAiKey(toolId))!.provider;
-        return NextResponse.json(await testAiConnection(testProvider, key), noStore);
+        const testProvider = provided ? provider : resolvedTool!.provider;
+        const testCustom = provided ? toolCustom : resolvedTool?.custom ?? null;
+        if (testProvider === "custom") {
+          if (!testCustom)
+            return NextResponse.json(
+              { ok: false, message: "Fill Custom AI name, base URL (https) and model name first." },
+              noStore,
+            );
+          const guard = await assertPublicCustomHost(testCustom);
+          if (!guard.ok) return NextResponse.json({ ok: false, message: guard.message }, noStore);
+        }
+        return NextResponse.json(
+          await testAiConnection(testProvider, key, undefined, testCustom),
+          noStore,
+        );
       }
       if (!provided)
         return NextResponse.json({ error: "Paste the new API key first." }, { status: 400, ...noStore });
-      const saved = await saveToolConnectionKey(toolId, provider, provided, session.username);
+      const saved = await saveToolConnectionKey(
+        toolId,
+        provider,
+        provided,
+        session.username,
+        toolCustom,
+      );
       if (!saved.ok)
         return NextResponse.json({ error: saved.message }, { status: saved.status, ...noStore });
       return NextResponse.json(

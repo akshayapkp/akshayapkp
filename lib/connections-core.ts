@@ -7,12 +7,22 @@
 
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 
-export type AiProviderId = "gemini" | "openai" | "claude";
+export type AiProviderId = "gemini" | "openai" | "claude" | "groq" | "custom";
+
+/** Admin-defined OpenAI-compatible provider (e.g. an Instinct-given
+ *  endpoint). Non-secret: safe to show in Settings status. */
+export interface CustomAiConfig {
+  name: string;
+  baseUrl: string;
+  model: string;
+}
 
 export const AI_PROVIDER_LABEL: Record<AiProviderId, string> = {
   gemini: "Gemini",
   openai: "ChatGPT (OpenAI)",
   claude: "Claude (Anthropic)",
+  groq: "Groq",
+  custom: "Custom AI",
 };
 
 /** Where each connection is used, shown on its Settings card. */
@@ -31,6 +41,14 @@ export const CLAUDE_USED_IN = [
   "Text tools when Claude is chosen as main AI",
   "Any single text tool set to Claude below (poster picture cannot use Claude)",
 ];
+export const GROQ_USED_IN = [
+  "Free backup / fast text AI when Groq is chosen as main AI",
+  "Any single text tool set to Groq below (poster picture cannot use Groq)",
+];
+export const CUSTOM_USED_IN = [
+  "Text tools when Custom AI is chosen as main AI",
+  "Any single text tool set to Custom AI below (poster picture cannot use it)",
+];
 export const DRIVE_MAIN_USED_IN = [
   "Print Station customer uploads",
   "Resume Builder Drive Templates",
@@ -46,8 +64,20 @@ export const DRIVE_LEGACY_USED_IN = [
 export function validateApiKeyFormat(provider: AiProviderId, raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const key = raw.trim();
-  if (key.length < 20 || key.length > 300) return null;
+  if (key.length > 300) return null;
   if (/\s/.test(key)) return null;
+  if (provider === "custom") {
+    // Unknown provider: accept any plausible secret token.
+    if (key.length < 8) return null;
+    if (!/^[A-Za-z0-9._~+\/=:-]+$/.test(key)) return null;
+    return key;
+  }
+  if (key.length < 20) return null;
+  if (provider === "groq") {
+    if (!key.startsWith("gsk_")) return null;
+    if (!/^[A-Za-z0-9._-]+$/.test(key)) return null;
+    return key;
+  }
   if (provider === "claude") {
     if (!key.startsWith("sk-ant-")) return null;
     if (!/^[A-Za-z0-9._-]+$/.test(key)) return null;
@@ -65,6 +95,75 @@ export function validateApiKeyFormat(provider: AiProviderId, raw: unknown): stri
 export function maskApiKey(key: string): string {
   const clean = String(key || "").trim();
   return clean.length >= 4 ? "••••" + clean.slice(-4) : "••••";
+}
+
+
+/** True for loopback / private / link-local / reserved IPs (v4+v6).
+ *  Used to keep a Custom AI base URL from reaching internal hosts. */
+export function isPrivateIpAddress(raw: string): boolean {
+  const ip = String(raw || "").trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (ip.includes(":")) {
+    if (ip === "::1" || ip === "::") return true;
+    if (ip.startsWith("fe8") || ip.startsWith("fe9") || ip.startsWith("fea") || ip.startsWith("feb")) return true; // fe80::/10
+    if (ip.startsWith("fc") || ip.startsWith("fd")) return true; // fc00::/7
+    if (ip.startsWith("::ffff:")) return isPrivateIpAddress(ip.slice(7));
+    return false;
+  }
+  const parts = ip.split(".");
+  if (parts.length !== 4 || parts.some((x) => !/^\d{1,3}$/.test(x) || Number(x) > 255))
+    return true; // not a clean IPv4 literal: treat as unsafe
+  const [a, b] = parts.map(Number);
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+  if (a >= 224) return true; // multicast / reserved
+  return false;
+}
+
+const BLOCKED_HOST_SUFFIXES = [".local", ".internal", ".lan", ".home", ".intranet", ".corp"];
+
+/** Validate an admin-entered Custom AI config. HTTPS public host
+ *  only: no credentials/query/fragment, no localhost/internal
+ *  names, no private IP literals. Returns null when invalid.
+ *  (Server also DNS-checks the host before calling it.) */
+export function validateCustomAiConfig(raw: unknown): CustomAiConfig | null {
+  if (!raw || typeof raw !== "object") return null;
+  const name = typeof (raw as any).name === "string" ? (raw as any).name.trim().slice(0, 60) : "";
+  const model = typeof (raw as any).model === "string" ? (raw as any).model.trim().slice(0, 120) : "";
+  const baseRaw = typeof (raw as any).baseUrl === "string" ? (raw as any).baseUrl.trim() : "";
+  if (!name || !model || !baseRaw) return null;
+  if (!/^[A-Za-z0-9._\-/:]+$/.test(model)) return null;
+  let url: URL;
+  try { url = new URL(baseRaw); } catch { return null; }
+  if (url.protocol !== "https:") return null;
+  if (url.username || url.password || url.search || url.hash) return null;
+  const host = url.hostname.toLowerCase();
+  if (!host || host === "localhost" || host.endsWith(".localhost")) return null;
+  if (BLOCKED_HOST_SUFFIXES.some((sfx) => host.endsWith(sfx))) return null;
+  const isIpLiteral = /^[\d.]+$/.test(host) || host.includes(":");
+  if (isIpLiteral) {
+    if (isPrivateIpAddress(host)) return null;
+  } else {
+    // Public FQDN only: labels + an alphabetic TLD, no bare intranet name.
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host)) return null;
+    if (!/\.[a-z]{2,}$/.test(host)) return null;
+  }
+  const path = url.pathname.replace(/\/+$/, "");
+  return { name, model, baseUrl: "https://" + url.host + path };
+}
+
+/** OpenAI-compatible endpoint for a custom base URL. Accepts a base
+ *  like https://api.example.com, .../v1, or a full .../chat/completions. */
+export function customAiEndpoint(baseUrl: string, kind: "chat" | "models"): string {
+  const base = baseUrl.replace(/\/+$/, "");
+  if (kind === "chat") {
+    if (base.endsWith("/chat/completions")) return base;
+    return base + (base.endsWith("/v1") ? "/chat/completions" : "/v1/chat/completions");
+  }
+  if (base.endsWith("/chat/completions")) return base.slice(0, -"/chat/completions".length) + "/models";
+  return base + (base.endsWith("/v1") ? "/models" : "/v1/models");
 }
 
 function derivedKey(secret: string): Buffer {
@@ -108,6 +207,8 @@ export type ResolvedAiKey = {
   apiKey: string;
   /** stored = saved in Settings → Connections; server = env default. */
   source: "stored" | "server";
+  /** Present only when provider is "custom". */
+  custom?: CustomAiConfig;
 };
 
 /** Text-AI provider resolution. Stored Settings key beats the server
@@ -122,6 +223,10 @@ export function resolveTextAi(input: {
   openaiServer?: string | null;
   claudeStored?: string | null;
   claudeServer?: string | null;
+  groqStored?: string | null;
+  groqServer?: string | null;
+  customStored?: string | null;
+  customConfig?: CustomAiConfig | null;
 }): ResolvedAiKey | null {
   const gemini = input.geminiStored
     ? { provider: "gemini" as const, apiKey: input.geminiStored, source: "stored" as const }
@@ -138,9 +243,25 @@ export function resolveTextAi(input: {
     : input.claudeServer
       ? { provider: "claude" as const, apiKey: input.claudeServer, source: "server" as const }
       : null;
+  const groq = input.groqStored
+    ? { provider: "groq" as const, apiKey: input.groqStored, source: "stored" as const }
+    : input.groqServer
+      ? { provider: "groq" as const, apiKey: input.groqServer, source: "server" as const }
+      : null;
+  const custom =
+    input.customStored && input.customConfig
+      ? {
+          provider: "custom" as const,
+          apiKey: input.customStored,
+          source: "stored" as const,
+          custom: input.customConfig,
+        }
+      : null;
   if (input.preference === "openai" && openai) return openai;
   if (input.preference === "claude" && claude) return claude;
-  return gemini ?? openai ?? claude;
+  if (input.preference === "groq" && groq) return groq;
+  if (input.preference === "custom" && custom) return custom;
+  return gemini ?? openai ?? claude ?? groq ?? custom;
 }
 
 /** Gemini-only resolution (AI Poster text + image). */
@@ -166,8 +287,11 @@ export async function testAiConnection(
   provider: AiProviderId,
   apiKey: string,
   fetchFn: FetchLike = fetch as unknown as FetchLike,
+  custom?: CustomAiConfig | null,
 ): Promise<{ ok: boolean; status: number; message: string }> {
-  const label = AI_PROVIDER_LABEL[provider];
+  const label = provider === "custom" && custom?.name ? custom.name : AI_PROVIDER_LABEL[provider];
+  if (provider === "custom" && !custom)
+    return { ok: false, status: 0, message: "Custom AI details (name, base URL, model) are missing. Fill them first." };
   try {
     const response =
       provider === "gemini"
@@ -177,7 +301,23 @@ export async function testAiConnection(
             cache: "no-store",
             signal: AbortSignal.timeout(20000),
           })
-        : provider === "claude"
+        : provider === "groq"
+          ? await fetchFn("https://api.groq.com/openai/v1/models", {
+              method: "GET",
+              headers: { Authorization: "Bearer " + apiKey },
+              cache: "no-store",
+              redirect: "error",
+              signal: AbortSignal.timeout(20000),
+            })
+          : provider === "custom"
+            ? await fetchFn(customAiEndpoint(custom!.baseUrl, "models"), {
+                method: "GET",
+                headers: { Authorization: "Bearer " + apiKey },
+                cache: "no-store",
+                redirect: "error",
+                signal: AbortSignal.timeout(20000),
+              })
+            : provider === "claude"
           ? await fetchFn("https://api.anthropic.com/v1/models", {
               method: "GET",
               headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
@@ -229,20 +369,29 @@ export type ToolAiResolution = {
   provider: AiProviderId;
   apiKey: string;
   source: "tool" | "stored" | "server";
+  custom?: CustomAiConfig;
 };
 
 export function resolveToolAi(input: {
   toolMode?: string | null;
   toolProvider?: string | null;
   toolKey?: string | null;
+  toolCustom?: CustomAiConfig | null;
   main: ResolvedAiKey | null;
 }): ToolAiResolution | null {
+  const providers: AiProviderId[] = ["gemini", "openai", "claude", "groq", "custom"];
   if (
     input.toolMode === "own" &&
     input.toolKey &&
-    (input.toolProvider === "gemini" || input.toolProvider === "openai" || input.toolProvider === "claude")
+    providers.includes(input.toolProvider as AiProviderId) &&
+    (input.toolProvider !== "custom" || input.toolCustom)
   )
-    return { provider: input.toolProvider, apiKey: input.toolKey, source: "tool" };
+    return {
+      provider: input.toolProvider as AiProviderId,
+      apiKey: input.toolKey,
+      source: "tool",
+      ...(input.toolProvider === "custom" ? { custom: input.toolCustom! } : {}),
+    };
   return input.main;
 }
 

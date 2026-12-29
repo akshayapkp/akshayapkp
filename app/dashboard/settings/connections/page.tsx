@@ -2,8 +2,8 @@
 
 /* Settings → Connections (2026-12-30, admin only).
  * One place to see and change every external connection:
- * Gemini, ChatGPT (OpenAI) and Claude (Anthropic) keys + text-AI
- * choice, Google Drive
+ * Gemini, ChatGPT (OpenAI), Claude (Anthropic), Groq and Custom AI
+ * (OpenAI-compatible) keys + text-AI choice, Google Drive
  * accounts. Keys are pasted into a password field, sent once to the
  * admin server API, stored encrypted, and only ever shown back as a
  * masked last-4 hint. Instinct token + database stay server-only. */
@@ -25,14 +25,17 @@ type AiStatus = {
   imageModel?: string;
   usedIn: string[];
 };
-type Provider = "gemini" | "openai" | "claude";
+type Provider = "gemini" | "openai" | "claude" | "groq" | "custom";
+type CustomConfig = { name: string; baseUrl: string; model: string };
 const PROVIDER_LABEL: Record<Provider, string> = {
   gemini: "Gemini",
   openai: "ChatGPT",
   claude: "Claude",
+  groq: "Groq",
+  custom: "Custom AI",
 };
 /** Simple "how to get the key" steps, shown on each main key card. */
-const KEY_HELP: Record<Provider, { url: string; linkLabel: string; steps: string[]; ml: string }> = {
+const KEY_HELP: Record<Provider, { url?: string; linkLabel?: string; steps: string[]; ml: string }> = {
   gemini: {
     url: "https://aistudio.google.com/apikey",
     linkLabel: "aistudio.google.com/apikey",
@@ -65,6 +68,26 @@ const KEY_HELP: Record<Provider, { url: string; linkLabel: string; steps: string
     ],
     ml: "Claude chat subscription വേറെ, API credit വേറെ. Claude-ന് picture വരയ്ക്കാൻ പറ്റില്ല — text tool-കൾക്ക് മാത്രം.",
   },
+  groq: {
+    url: "https://console.groq.com/keys",
+    linkLabel: "console.groq.com/keys",
+    steps: [
+      "Open the link and sign in (free account, no card needed).",
+      "API Keys → Create API Key, copy it (starts with gsk_).",
+      "Paste it here, press Test key — check it works, then Save.",
+      "Free limit: 100 requests a day per model, 10 a minute, for the whole account — extra keys do not raise it.",
+    ],
+    ml: "Groq free ആണ്, വേഗവും കൂടുതലാണ് — പക്ഷേ ദിവസം 100 request മാത്രം. Backup ആയി നല്ലതാണ്; Malayalam quality Gemini-യെക്കാൾ കുറയാം, customer-ന്റെ private വിവരങ്ങൾ free AI-ക്ക് കൊടുക്കരുത്.",
+  },
+  custom: {
+    steps: [
+      "Use this only if a company (for example Instinct) gives you an AI API.",
+      "Ask them for 4 things: endpoint base URL (https), model name, API key, and limit/cost + privacy details.",
+      "Fill name, base URL and model below, paste the key, press Test key — check it works, then Save.",
+      "It must be OpenAI-compatible (chat completions). If they cannot give a base URL + model, it cannot be added here.",
+    ],
+    ml: "Instinct API key തന്നാൽ ഇവിടെ add ചെയ്യാം — പക്ഷേ key മാത്രം പോരാ, base URL-ഉം model name-ഉം കൂടി ചോദിക്കണം. Key chat-ൽ അയക്കരുത്, ഇവിടെ മാത്രം paste ചെയ്യൂ.",
+  },
 };
 
 type Status = {
@@ -74,6 +97,8 @@ type Status = {
   gemini: AiStatus;
   openai: AiStatus;
   claude: AiStatus;
+  groq: AiStatus;
+  custom: AiStatus & { custom: CustomConfig | null };
   driveMain: {
     connected: boolean;
     email: string | null;
@@ -105,6 +130,7 @@ type ToolStatus = {
   updatedBy: string | null;
   updatedAt: string | null;
   effective: { provider: Provider; source: string } | null;
+  custom: CustomConfig | null;
 };
 
 const card =
@@ -153,11 +179,18 @@ export default function ConnectionsPage() {
   const [geminiKey, setGeminiKey] = useState("");
   const [openaiKey, setOpenaiKey] = useState("");
   const [claudeKey, setClaudeKey] = useState("");
+  const [groqKey, setGroqKey] = useState("");
+  const [customKey, setCustomKey] = useState("");
+  const [customName, setCustomName] = useState("");
+  const [customBaseUrl, setCustomBaseUrl] = useState("");
+  const [customModel, setCustomModel] = useState("");
   const [openaiModel, setOpenaiModel] = useState("");
   const [claudeModel, setClaudeModel] = useState("");
+  const [groqModel, setGroqModel] = useState("");
   const [allowedEmail, setAllowedEmail] = useState("");
   const [toolKeys, setToolKeys] = useState<Record<string, string>>({});
   const [toolProviders, setToolProviders] = useState<Record<string, Provider>>({});
+  const [toolCustom, setToolCustom] = useState<Record<string, CustomConfig>>({});
   const [openTool, setOpenTool] = useState<string>("");
 
   const load = useCallback(async () => {
@@ -171,6 +204,12 @@ export default function ConnectionsPage() {
       setStatus(data);
       setOpenaiModel(data.openai?.model || "");
       setClaudeModel(data.claude?.model || "");
+      setGroqModel(data.groq?.model || "");
+      if (data.custom?.custom) {
+        setCustomName(data.custom.custom.name || "");
+        setCustomBaseUrl(data.custom.custom.baseUrl || "");
+        setCustomModel(data.custom.custom.model || "");
+      }
       setAllowedEmail(data.driveLegacy?.allowedEmail || "");
     }
   }, []);
@@ -304,20 +343,22 @@ export default function ConnectionsPage() {
             <li key={step}>{step}</li>
           ))}
         </ol>
-        <a
-          href={KEY_HELP[provider].url}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-2 inline-block text-xs font-extrabold text-teal-700 underline dark:text-teal-300"
-        >
-          Open {KEY_HELP[provider].linkLabel} ↗
-        </a>
+        {KEY_HELP[provider].url && (
+          <a
+            href={KEY_HELP[provider].url}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-2 inline-block text-xs font-extrabold text-teal-700 underline dark:text-teal-300"
+          >
+            Open {KEY_HELP[provider].linkLabel} ↗
+          </a>
+        )}
         <p className="mt-1.5 text-xs font-bold leading-5 text-teal-700 dark:text-teal-300">
           {KEY_HELP[provider].ml}
         </p>
         <p className="mt-1 text-[11px] font-bold leading-5 text-rose-600 dark:text-rose-300">
           Key is like a password — never share it or send it in chat. Paste it only here.
-          App subscription (ChatGPT Plus / Gemini app / Claude chat) is separate from API billing.
+          App subscription (ChatGPT Plus / Gemini app / Claude chat) is separate from API billing. Do not send customer private details to free AI tiers.
         </p>
       </div>
 
@@ -448,6 +489,136 @@ export default function ConnectionsPage() {
           setClaudeKey,
           "Optional main Claude key for text tools (Resume, Application Writer, Translator, Chatbot, Poster text). Claude cannot draw pictures, so poster picture stays on Gemini/ChatGPT.",
         )}
+        {aiCard(
+          "groq",
+          "Main Groq key — free backup AI (shared default)",
+          <Bot size={22} />,
+          status?.groq,
+          groqKey,
+          setGroqKey,
+          "Free, very fast text AI — good as a backup when Gemini limit ends. Free limit is small (100 requests a day per model, 10 a minute, whole account; extra keys do not raise it) and Malayalam quality may be weaker than Gemini. Do not send customer private details to free AI tiers. Poster picture cannot use Groq.",
+        )}
+        <section className={card}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="rounded-2xl bg-gradient-to-br from-violet-500 to-purple-600 p-3 text-white shadow-lg">
+                <PlugZap size={22} />
+              </div>
+              <div>
+                <h2 className="text-lg font-black text-slate-900 dark:text-white">
+                  Custom AI — other company&apos;s AI (shared default)
+                </h2>
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  {status?.custom?.custom
+                    ? status.custom.custom.name + " · Model: " + status.custom.custom.model
+                    : "Not set up — for an API given by Instinct or another company"}
+                </p>
+              </div>
+            </div>
+            <StatusChip
+              connected={!!status?.custom?.connected}
+              label={status?.custom?.connected ? "Connected — key saved here" : "Not connected"}
+            />
+          </div>
+          {status?.custom?.connected && (
+            <p className="mt-3 text-xs font-bold text-slate-500 dark:text-slate-400">
+              Current key: {status.custom.maskedHint || "••••"}
+            </p>
+          )}
+          <UsedIn items={status?.custom?.usedIn || []} />
+          <div className="mt-3 rounded-2xl bg-teal-50 p-3.5 dark:bg-teal-950/60">
+            <p className="text-[11px] font-black uppercase tracking-wide text-teal-700 dark:text-teal-300">
+              How to get the key — key എങ്ങനെ കിട്ടും
+            </p>
+            <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-xs font-semibold leading-5 text-slate-600 dark:text-slate-300">
+              {KEY_HELP.custom.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+            <p className="mt-1.5 text-xs font-bold leading-5 text-teal-700 dark:text-teal-300">
+              {KEY_HELP.custom.ml}
+            </p>
+            <p className="mt-1 text-[11px] font-bold leading-5 text-rose-600 dark:text-rose-300">
+              Key is like a password — never share it or send it in chat. Paste it only here.
+            </p>
+          </div>
+          <label className="mt-4 block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            AI name (example: Instinct AI)
+          </label>
+          <input value={customName} onChange={(e) => setCustomName(e.target.value)} placeholder="Instinct AI" className={input + " mt-1.5"} />
+          <label className="mt-3 block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            Base URL (https, example: https://api.example.com/v1)
+          </label>
+          <input value={customBaseUrl} onChange={(e) => setCustomBaseUrl(e.target.value)} placeholder="https://api.example.com/v1" className={input + " mt-1.5"} />
+          <label className="mt-3 block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            Model name
+          </label>
+          <input value={customModel} onChange={(e) => setCustomModel(e.target.value)} placeholder="model-name" className={input + " mt-1.5"} />
+          <label className="mt-3 block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            API key
+          </label>
+          <input
+            type="password"
+            autoComplete="off"
+            value={customKey}
+            onChange={(e) => setCustomKey(e.target.value)}
+            placeholder={status?.custom?.connected ? "Paste a new key, or leave blank to keep saved key" : "Paste the key here"}
+            className={input + " mt-1.5"}
+          />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              className={btn + " bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"}
+              disabled={busy !== ""}
+              onClick={() =>
+                act(
+                  "test-key",
+                  {
+                    provider: "custom",
+                    apiKey: customKey || undefined,
+                    custom: { name: customName, baseUrl: customBaseUrl, model: customModel },
+                  },
+                  "custom-test",
+                )
+              }
+            >
+              <RefreshCw size={14} /> {busy === "custom-test" ? "Checking…" : "Test key — check it works"}
+            </button>
+            <button
+              className={btn + " bg-teal-600 text-white hover:bg-teal-500"}
+              disabled={busy !== "" || !customName.trim() || !customBaseUrl.trim() || !customModel.trim()}
+              onClick={async () => {
+                const data = await act(
+                  "save-key",
+                  {
+                    provider: "custom",
+                    apiKey: customKey || undefined,
+                    custom: { name: customName, baseUrl: customBaseUrl, model: customModel },
+                  },
+                  "custom-save",
+                );
+                if (data?.success) setCustomKey("");
+              }}
+            >
+              <KeyRound size={14} /> {busy === "custom-save" ? "Saving…" : "Save Custom AI"}
+            </button>
+            {status?.custom?.source === "stored" && (
+              <button
+                className={btn + " bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950 dark:text-rose-300"}
+                disabled={busy !== ""}
+                onClick={() => {
+                  if (window.confirm("Remove the saved Custom AI key? Tools using it will fall back to Gemini."))
+                    act("remove-key", { provider: "custom" }, "custom-remove");
+                }}
+              >
+                <Trash2 size={14} /> Remove saved key
+              </button>
+            )}
+          </div>
+          <p className="mt-3 text-[11px] font-semibold leading-5 text-slate-400">
+            <strong>Test</strong> only checks the key works — nothing changes until you press{" "}
+            <strong>Save</strong>. The key is stored encrypted; only the last 4 characters are ever shown.
+          </p>
+        </section>
       </div>
 
       <section className={card + " mt-5"}>
@@ -455,10 +626,11 @@ export default function ConnectionsPage() {
         <p className="mt-1 text-xs font-semibold leading-5 text-slate-500 dark:text-slate-400">
           Resume Builder, Application Writer, Translator, Staff Chatbot and AI Poster text
           follow this choice. If the chosen AI has no key connected, Gemini is used so tools
-          never break. Poster picture is never Claude — Claude cannot draw pictures.
+          never break. Poster picture stays on Gemini/ChatGPT only — Claude, Groq and
+          Custom AI cannot draw pictures here.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
-          {(["gemini", "openai", "claude"] as const).map((provider) => (
+          {(["gemini", "openai", "claude", "groq", "custom"] as const).map((provider) => (
             <button
               key={provider}
               disabled={busy !== ""}
@@ -474,7 +646,11 @@ export default function ConnectionsPage() {
                 ? "Gemini (default)"
                 : provider === "openai"
                   ? "ChatGPT (OpenAI)"
-                  : "Claude (Anthropic)"}
+                  : provider === "claude"
+                    ? "Claude (Anthropic)"
+                    : provider === "groq"
+                      ? "Groq (free)"
+                      : "Custom AI"}
               {status?.textAiProvider === provider ? " ✓" : ""}
             </button>
           ))}
@@ -516,6 +692,24 @@ export default function ConnectionsPage() {
           >
             Save model
           </button>
+          <div className="min-w-56 flex-1">
+            <label className="block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Groq model name
+            </label>
+            <input
+              value={groqModel}
+              onChange={(e) => setGroqModel(e.target.value)}
+              placeholder="openai/gpt-oss-120b"
+              className={input + " mt-1.5"}
+            />
+          </div>
+          <button
+            className={btn + " bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"}
+            disabled={busy !== ""}
+            onClick={() => act("set-groq-model", { model: groqModel }, "groq-model")}
+          >
+            Save model
+          </button>
         </div>
       </section>
 
@@ -540,11 +734,21 @@ export default function ConnectionsPage() {
           {(status?.tools || []).map((tool) => {
             const provider = toolProviders[tool.toolId] || tool.provider || "gemini";
             const keyValue = toolKeys[tool.toolId] || "";
+            const ownCustom: CustomConfig =
+              toolCustom[tool.toolId] ||
+              tool.custom || { name: "", baseUrl: "", model: "" };
+            const setOwnCustom = (patch: Partial<CustomConfig>) =>
+              setToolCustom({ ...toolCustom, [tool.toolId]: { ...ownCustom, ...patch } });
             const open = openTool === tool.toolId;
             const nowUsing = !tool.effective
               ? "No AI key connected yet"
               : tool.mode === "own"
-                ? "Own " + PROVIDER_LABEL[tool.provider || "gemini"] + " key " + (tool.maskedHint || "")
+                ? "Own " +
+                  (tool.provider === "custom" && tool.custom?.name
+                    ? tool.custom.name
+                    : PROVIDER_LABEL[tool.provider || "gemini"]) +
+                  " key " +
+                  (tool.maskedHint || "")
                 : "Main " + PROVIDER_LABEL[tool.effective.provider] + " key (shared)";
             return (
               <section key={tool.toolId} className={card}>
@@ -582,7 +786,7 @@ export default function ConnectionsPage() {
                     <div className="mt-2 flex flex-wrap gap-2">
                       {(tool.kind === "image"
                         ? (["gemini", "openai"] as const)
-                        : (["gemini", "openai", "claude"] as const)
+                        : (["gemini", "openai", "claude", "groq", "custom"] as const)
                       ).map((p) => (
                         <button
                           key={p}
@@ -598,16 +802,48 @@ export default function ConnectionsPage() {
                             ? "Gemini"
                             : p === "openai"
                               ? "ChatGPT (OpenAI)"
-                              : "Claude (Anthropic)"}
+                              : p === "claude"
+                                ? "Claude (Anthropic)"
+                                : p === "groq"
+                                  ? "Groq (free)"
+                                  : "Custom AI"}
                           {provider === p ? " ✓" : ""}
                         </button>
                       ))}
                     </div>
                     {tool.kind === "image" && (
                       <p className="mt-2 text-[11px] font-bold leading-5 text-amber-700 dark:text-amber-300">
-                        Claude cannot draw pictures, so poster picture stays on Gemini or
-                        ChatGPT. Claude-ന് picture വരയ്ക്കാൻ പറ്റില്ല.
+                        Claude, Groq and Custom AI cannot draw pictures here, so poster
+                        picture stays on Gemini or ChatGPT. ഇവയ്ക്ക് picture വരയ്ക്കാൻ പറ്റില്ല.
                       </p>
+                    )}
+                    {provider === "groq" && (
+                      <p className="mt-2 text-[11px] font-bold leading-5 text-amber-700 dark:text-amber-300">
+                        Groq is free and fast, but only 100 requests a day per model
+                        (10 a minute). Malayalam quality may be weaker than Gemini —
+                        good as a backup. Key: console.groq.com/keys → Create API Key.
+                      </p>
+                    )}
+                    {provider === "custom" && (
+                      <div className="mt-3">
+                        <p className="text-[11px] font-bold leading-5 text-amber-700 dark:text-amber-300">
+                          For an AI given by Instinct or another company: ask them for
+                          base URL (https), model name, API key, limit/cost and privacy
+                          details. It must be OpenAI-compatible.
+                        </p>
+                        <label className="mt-3 block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                          AI name (example: Instinct AI)
+                        </label>
+                        <input value={ownCustom.name} onChange={(e) => setOwnCustom({ name: e.target.value })} placeholder="Instinct AI" className={input + " mt-1.5"} />
+                        <label className="mt-3 block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                          Base URL (https)
+                        </label>
+                        <input value={ownCustom.baseUrl} onChange={(e) => setOwnCustom({ baseUrl: e.target.value })} placeholder="https://api.example.com/v1" className={input + " mt-1.5"} />
+                        <label className="mt-3 block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                          Model name
+                        </label>
+                        <input value={ownCustom.model} onChange={(e) => setOwnCustom({ model: e.target.value })} placeholder="model-name" className={input + " mt-1.5"} />
+                      </div>
                     )}
                     <p className="mt-4 text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
                       Step 2 — Paste that account&apos;s API key
@@ -632,7 +868,16 @@ export default function ConnectionsPage() {
                         className={btn + " bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700"}
                         disabled={busy !== ""}
                         onClick={() =>
-                          act("test-tool-key", { toolId: tool.toolId, provider, apiKey: keyValue || undefined }, tool.toolId + "-test")
+                          act(
+                            "test-tool-key",
+                            {
+                              toolId: tool.toolId,
+                              provider,
+                              apiKey: keyValue || undefined,
+                              ...(provider === "custom" ? { custom: ownCustom } : {}),
+                            },
+                            tool.toolId + "-test",
+                          )
                         }
                       >
                         <RefreshCw size={14} /> {busy === tool.toolId + "-test" ? "Checking…" : "Test key — check it works"}
@@ -643,7 +888,12 @@ export default function ConnectionsPage() {
                         onClick={async () => {
                           const data = await act(
                             "save-tool-key",
-                            { toolId: tool.toolId, provider, apiKey: keyValue },
+                            {
+                              toolId: tool.toolId,
+                              provider,
+                              apiKey: keyValue,
+                              ...(provider === "custom" ? { custom: ownCustom } : {}),
+                            },
                             tool.toolId + "-save",
                           );
                           if (data?.success) {
@@ -782,9 +1032,12 @@ export default function ConnectionsPage() {
             />
           </div>
           <p className="mt-2 text-xs font-semibold leading-5 text-slate-500 dark:text-slate-400">
-            Status only. There is no AI API key to get from Instinct for tools — Instinct
-            only updates the notices list with a token that stays in Vercel + Instinct&apos;s
-            Vault by design, never shown or typed on this site.
+            Status only for notices: Instinct updates the notices list with a token that
+            stays in Vercel + Instinct&apos;s Vault, never shown or typed on this site.
+            If Instinct gives you an AI API key, add it above under{" "}
+            <strong>Custom AI</strong> — ask them for the base URL (https), model name,
+            limit/cost and privacy details too; key alone is not enough. Never paste
+            that key in chat.
           </p>
         </section>
         <section className={card}>

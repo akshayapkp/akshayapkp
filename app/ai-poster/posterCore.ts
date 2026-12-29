@@ -179,7 +179,7 @@ export function buildImagePrompt(req: ImageRequest): string {
 
 /** Friendly staff-facing message for an upstream AI failure.
     Never exposes raw provider errors, keys or model internals. */
-export function mapAiError(status: number, providerMessage = "", provider: "gemini" | "openai" | "claude" = "gemini"): string {
+export function mapAiError(status: number, providerMessage = "", provider: string = "gemini"): string {
   const m = providerMessage.toLowerCase();
   if (
     status === 402 ||
@@ -192,7 +192,9 @@ export function mapAiError(status: number, providerMessage = "", provider: "gemi
       ? "AI poster service-inu billing enable cheyyanam. ChatGPT (OpenAI) account-il billing on aakkiyittu veendum try cheyyu. (AI image generation needs billing enabled on the OpenAI account.)"
       : provider === "claude"
         ? "AI service-inu credits venam. Claude account-il credits vaangiyittu veendum try cheyyu. (AI needs credits on the Claude account.)"
-        : "AI poster service-inu billing enable cheyyanam. Gemini account-il billing on aakkiyittu veendum try cheyyu. (AI image generation needs billing enabled on the Gemini account.)";
+        : provider === "groq" || provider === "custom"
+          ? "AI service-inu billing/credits venam. Aa AI account-il billing check cheythittu veendum try cheyyu. (AI needs billing/credits on that account.)"
+          : "AI poster service-inu billing enable cheyyanam. Gemini account-il billing on aakkiyittu veendum try cheyyu. (AI image generation needs billing enabled on the Gemini account.)";
   }
   if (status === 429 || m.includes("quota") || m.includes("rate limit") || m.includes("resource_exhausted")) {
     return "AI-yude innathe upayoga paridhi kazhinju. Kurachu kazhinju veendum try cheyyu. (AI quota reached — please try again later.)";
