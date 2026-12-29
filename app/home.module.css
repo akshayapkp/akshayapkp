@@ -1556,3 +1556,30 @@
   /* Artwork title is already on the poster; keep mobile overlay minimal. */
   .servicePoster[data-official="true"] .posterOverlay h3 { display: none; }
 }
+
+/* Contact + map (2026-12-29) */
+.contactGrid{display:grid;grid-template-columns:.9fr 1.1fr;gap:22px;margin-top:28px;align-items:stretch}
+.contactInfoCard{padding:28px;border-radius:24px;background:var(--home-card);border:1px solid var(--home-border);box-shadow:0 16px 42px color-mix(in srgb,var(--home-deep) 8%,transparent)}
+.contactInfoCard .points{margin-top:0}
+.contactInfoCard .points a{color:inherit;text-decoration:none;font-weight:800}
+.contactInfoCard .points a:hover{color:var(--home-primary)}
+.contactActions{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.bookingOffNote{margin:16px 0 0;padding:12px 14px;border-radius:13px;background:#fff7df;color:#7a5600;font-size:13px;font-weight:700;line-height:1.55}
+.mapCard{position:relative;min-height:360px;border-radius:24px;overflow:hidden;border:1px solid var(--home-border);box-shadow:0 16px 42px color-mix(in srgb,var(--home-deep) 10%,transparent);background:#e8f0e9}
+.mapCard iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.mapOverlay{position:absolute;left:14px;right:14px;bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;border-radius:17px;background:color-mix(in srgb,var(--home-card) 94%,transparent);backdrop-filter:blur(10px);color:var(--home-ink);text-decoration:none;box-shadow:0 12px 30px rgba(16,33,63,.18)}
+.mapOverlay span{display:flex;align-items:flex-start;gap:9px;min-width:0}
+.mapOverlay svg{color:#dc2626;flex:none;margin-top:2px}
+.mapOverlay strong{display:block;font-size:14px;letter-spacing:.02em}
+.mapOverlay small{display:block;margin-top:3px;color:var(--home-muted);font-size:12px;line-height:1.45}
+.mapOverlay em{display:inline-flex;align-items:center;gap:6px;flex:none;padding:10px 13px;border-radius:12px;background:var(--home-primary);color:#fff;font-size:12px;font-style:normal;font-weight:900}
+.mapOverlay em svg{color:#fff;margin:0}
+.footer p a{color:inherit;font-weight:800;text-decoration:none}
+@media(max-width:900px){.contactGrid{grid-template-columns:1fr}.mapCard{min-height:320px}}
+@media(max-width:620px){.contactInfoCard{padding:22px}.contactActions a{flex:1}.mapCard{min-height:300px}.mapOverlay{left:10px;right:10px;bottom:10px;padding:12px}.mapOverlay em{padding:9px 10px}}
+.contactInfoCard .points>div{opacity:1!important;transform:none!important}
+.mapOverlay span{display:block}
+.mapOverlay strong{display:inline}
+.mapOverlay small{margin-left:27px}
+.mapCard{background:linear-gradient(35deg,transparent 46%,#fff 47%,#fff 53%,transparent 54%),linear-gradient(115deg,transparent 44%,#f7e7a1 45%,#f7e7a1 52%,transparent 53%),linear-gradient(160deg,#dff3df,#eaf4ff)}
+.mapCard::before{content:"📍";position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);font-size:54px;filter:drop-shadow(0 10px 14px rgba(220,38,38,.35))}

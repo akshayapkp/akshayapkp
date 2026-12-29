@@ -5,6 +5,7 @@ import { deleteHomepagePoster, uploadHomepagePoster } from "@/lib/homepage-poste
 import { ArrowLeft, ImagePlus, Palette, Save, Settings2, Trash2, Upload, X, UsersRound, ShieldCheck, Home, LayoutGrid, FileCog, MonitorPlay, ScanLine } from "lucide-react";
 import { useRouter } from "next/navigation";
 import AppearanceStudio from "./AppearanceStudio";
+import { CENTRE_CONTACT_DEFAULTS, BOOKING_DEFAULTS, mergeContact, mergeBooking } from "@/app/lib/homepage-contact";
 import {
   DEFAULT_APPEARANCE,
   HOME_DEFAULT_TEMPLATE,
@@ -30,7 +31,8 @@ const FIELD_OPTIONS = [
 ] as const;
 
 const DEFAULT_SETTINGS = {
-  contact: { email: "", mobile: "", mobile2: "", whatsapp: "", address: "" },
+  contact: { ...CENTRE_CONTACT_DEFAULTS },
+  booking: { ...BOOKING_DEFAULTS },
   theme: { primary: "#155eef", accent: "#06b6d4", background: "#f7fbff" },
   appearance: DEFAULT_APPEARANCE as AppearanceSettings,
   posters: [] as Poster[],
@@ -83,7 +85,8 @@ export default function SettingsPage() {
         setSettings({
           ...DEFAULT_SETTINGS,
           ...saved,
-          contact: { ...DEFAULT_SETTINGS.contact, ...(saved.contact || {}) },
+          contact: mergeContact(saved.contact),
+          booking: mergeBooking(saved.booking),
           theme: { ...DEFAULT_SETTINGS.theme, ...(saved.theme || {}) },
           appearance,
           posters: Array.isArray(saved.posters) ? saved.posters : [],
@@ -429,13 +432,36 @@ export default function SettingsPage() {
                 <p className="mt-1 text-sm text-slate-500">Homepage-ൽ കാണിക്കേണ്ട contact details ഇവിടെ update ചെയ്യാം.</p>
                 <div className="mt-6 grid gap-4 md:grid-cols-2">
                   {[
-                    ["email","Email ID","example@email.com"],["mobile","Mobile Number 1","+91 98XXXXXXXX"],["mobile2","Mobile Number 2","+91 98XXXXXXXX"],["whatsapp","WhatsApp Number","+91 98XXXXXXXX"],["address","Address","Akshaya Centre, Pookiparamba"]
+                    ["mobile","Mobile Number (വിളിക്കാൻ)","9447906582"],["whatsapp","Enquiry WhatsApp Number (ചോദ്യങ്ങൾക്ക്)","9037296582"],["mobile2","Mobile Number 2 (optional)","+91 98XXXXXXXX"],["email","Email ID","example@email.com"],["address","Address","അക്ഷയ സെന്റർ, പൂക്കിപ്പറമ്പ്"],["hours","Working Hours","തിങ്കൾ – ശനി: 9:30 AM – 6:30 PM"],["mapQuery","Map Search / Place Name","Akshaya Centre Pookiparamb"],["mapUrl","Google Maps Link (optional)","https://maps.app.goo.gl/..."],["latitude","Latitude (optional)","10.xxxxxx"],["longitude","Longitude (optional)","76.xxxxxx"]
                   ].map(([key,label,placeholder]) => (
                     <label key={key} className="block">
                       <span className="mb-2 block text-xs font-black uppercase tracking-wider text-slate-500">{label}</span>
                       <input value={(settings.contact as any)[key] || ""} onChange={e => updateContact(key as any,e.target.value)} placeholder={placeholder} className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm font-semibold outline-none focus:border-cyan-400 focus:bg-white"/>
                     </label>
                   ))}
+                </div>
+                <p className="mt-3 text-xs leading-5 text-slate-500">Mobile/WhatsApp number homepage-ലെ call button, WhatsApp icon, contact, footer എന്നിവിടങ്ങളിലെല്ലാം ഉപയോഗിക്കും. Map-ന് Google Maps link അല്ലെങ്കിൽ latitude/longitude കൊടുത്താൽ exact pin കിട്ടും; ഇല്ലെങ്കിൽ place name search ഉപയോഗിക്കും.</p>
+                <div className="mt-7 rounded-3xl border border-slate-200 bg-slate-50 p-5">
+                  <label className="flex cursor-pointer items-center justify-between gap-4">
+                    <span><b className="block text-sm text-slate-900">Online Booking / Application</b><small className="text-xs text-slate-500">Off ആക്കിയാൽ customer-ന് homepage-ൽ നിന്ന് അപേക്ഷ submit ചെയ്യാൻ പറ്റില്ല.</small></span>
+                    <input type="checkbox" checked={settings.booking.enabled} onChange={e=>setSettings(s=>({...s,booking:{...s.booking,enabled:e.target.checked}}))} className="h-5 w-5"/>
+                  </label>
+                  <label className="mt-5 flex cursor-pointer items-center justify-between gap-4">
+                    <span><b className="block text-sm text-slate-900">Booking-ഉം Enquiry-യും ഒരേ WhatsApp number</b><small className="text-xs text-slate-500">On ആണെങ്കിൽ മുകളിലെ Enquiry WhatsApp number-ലേക്ക് തന്നെ booking message വരും.</small></span>
+                    <input type="checkbox" checked={settings.booking.sameAsEnquiry} onChange={e=>setSettings(s=>({...s,booking:{...s.booking,sameAsEnquiry:e.target.checked}}))} className="h-5 w-5"/>
+                  </label>
+                  {!settings.booking.sameAsEnquiry && (
+                    <label className="mt-4 block">
+                      <span className="mb-2 block text-xs font-black uppercase tracking-wider text-slate-500">Booking WhatsApp Number (അപേക്ഷകൾ വരേണ്ട നമ്പർ)</span>
+                      <input value={settings.booking.whatsapp} onChange={e=>setSettings(s=>({...s,booking:{...s.booking,whatsapp:e.target.value}}))} placeholder="9037296582" className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-sm font-semibold outline-none focus:border-cyan-400"/>
+                      <small className="mt-2 block text-xs text-slate-500">Customer service book ചെയ്ത് submit ചെയ്യുമ്പോൾ വിവരങ്ങൾ ഈ number-ലേക്ക് WhatsApp message ആയി പോകും. Floating WhatsApp icon Enquiry number-ലേക്ക് തന്നെ പോകും.</small>
+                    </label>
+                  )}
+                  <label className="mt-5 block">
+                    <span className="mb-2 block text-xs font-black uppercase tracking-wider text-slate-500">WhatsApp Booking Message Template</span>
+                    <textarea value={settings.booking.whatsappTemplate} onChange={e=>setSettings(s=>({...s,booking:{...s.booking,whatsappTemplate:e.target.value}}))} rows={7} className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-sm font-semibold outline-none focus:border-cyan-400"/>
+                    <small className="mt-2 block text-xs text-slate-500">{"{applicationNumber} {service} {name} {mobile} {date}"} എന്നിവ automatic ആയി നിറയും. രേഖകളുടെ list താഴെ ചേരും.</small>
+                  </label>
                 </div>
               </div>
             )}

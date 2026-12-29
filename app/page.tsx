@@ -3,7 +3,8 @@
 import BackToTop from "./components/BackToTop";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Camera, CheckCircle2, ChevronLeft, ChevronRight, Copy, FileText, ListChecks, MapPin, MessageCircle, Phone, Search, ShieldCheck, X, Sparkles } from "lucide-react";
+import { ArrowRight, Camera, CheckCircle2, ChevronLeft, ChevronRight, Clock, Copy, FileText, ListChecks, Mail, MapPin, MessageCircle, Navigation, Phone, Search, ShieldCheck, X, Sparkles } from "lucide-react";
+import { CENTRE_CONTACT_DEFAULTS, BOOKING_DEFAULTS, mergeContact, mergeBooking, telHref, whatsappHref, mapLinks, fillTemplate, type CentreContact, type BookingSettings } from "./lib/homepage-contact";
 import Tesseract from "tesseract.js";
 import { supabase } from "@/lib/supabase";
 import { SERVICE_CATALOG } from "@/app/dashboard/tools/serviceDocumentCatalog";
@@ -30,7 +31,8 @@ type FieldKey = "name" | "mobile" | "address" | "dob" | "aadhaar" | "parentName"
 type CustomerApplication = { applicationNumber: string; service: string; audience: string; customer: Record<string, string>; documentNames: string[]; submittedAt: string; status: string; note?: string; updatedAt?: string; };
 type HomepagePoster = { id: string; title: string; subtitle: string; image: string; serviceName: string; apply: boolean; official?: boolean };
 type HomepageSettings = {
-  contact: { email: string; mobile: string; mobile2: string; whatsapp: string; address: string };
+  contact: CentreContact;
+  booking: BookingSettings;
   theme: { primary: string; accent: string; background: string };
   posters: HomepagePoster[];
   serviceConfigs: Record<string, { fields: string[]; documents: string[] }>;
@@ -169,7 +171,8 @@ export default function HomePage() {
   const [receiptBusy, setReceiptBusy] = useState(false);
   const [receiptMessage, setReceiptMessage] = useState("");
   const [homepageSettings, setHomepageSettings] = useState<HomepageSettings>({
-    contact: { email: "", mobile: "", mobile2: "", whatsapp: "", address: "" },
+    contact: { ...CENTRE_CONTACT_DEFAULTS },
+    booking: { ...BOOKING_DEFAULTS },
     theme: { primary: "#0b4fd6", accent: "#06b6d4", background: "#f7faff" },
     posters: [],
     serviceConfigs: {},
@@ -206,13 +209,12 @@ export default function HomePage() {
     }
   }
 
-  const normalizeWhatsAppNumber = (value: string) => {
-    let digits = String(value || "").replace(/\D/g, "");
-    if (digits.length === 10) digits = "91" + digits;
-    else if (digits.length === 11 && digits.startsWith("0")) digits = "91" + digits.slice(1);
-    return digits;
-  };
-  const whatsappNumber = normalizeWhatsAppNumber(homepageSettings.contact.whatsapp) || normalizeWhatsAppNumber(homepageSettings.contact.mobile) || normalizeWhatsAppNumber(process.env.NEXT_PUBLIC_AKSHAYA_WHATSAPP || "");
+  const contact = mergeContact(homepageSettings.contact);
+  const booking = mergeBooking(homepageSettings.booking);
+  const enquiryMessage = "അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ്, എനിക്ക് ഒരു സേവനത്തെക്കുറിച്ച് അറിയണം.";
+  const whatsappLink = whatsappHref(contact.whatsapp || contact.mobile, enquiryMessage);
+  const callLink = telHref(contact.mobile);
+  const maps = mapLinks(contact);
   // Poster precedence: staff-set posters first (centre's own notices), then TV ads,
   // then the official Akshaya Kerala service posters fetched server-side
   // via /api/official-posters. With no staff posters the official set
@@ -260,7 +262,8 @@ export default function HomePage() {
           setHomepageSettings(prev => ({
             ...prev,
             ...savedSettings,
-            contact: { ...prev.contact, ...(savedSettings.contact || {}) },
+            contact: mergeContact(savedSettings.contact),
+            booking: mergeBooking(savedSettings.booking),
             theme: { ...prev.theme, ...(savedSettings.theme || {}) },
             posters: Array.isArray(savedSettings.posters) ? savedSettings.posters : [],
             serviceConfigs: savedSettings.serviceConfigs || {},
@@ -666,6 +669,7 @@ export default function HomePage() {
 
   async function submitApplication() {
     if (!selected || !flow) return;
+    if (!booking.enabled) { setSubmitError("ഓൺലൈൻ അപേക്ഷ ഇപ്പോൾ ലഭ്യമല്ല. ദയവായി WhatsApp-ലോ ഫോണിലോ ബന്ധപ്പെടുക."); return; }
     setSubmitError("");
     if (!audience) {
       setSubmitError("ദയവായി ആർക്കാണ് സേവനം എന്ന് തിരഞ്ഞെടുക്കുക.");
@@ -722,26 +726,17 @@ export default function HomePage() {
 
   function openApplicationWhatsApp() {
     if (!selected || !flow || !applicationNumber) return;
-    const lines = [
-      "അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ്",
-      "പുതിയ സേവന അപേക്ഷ",
-      "--------------------",
-      "അപേക്ഷ നമ്പർ: " + applicationNumber,
-      "സേവനം: " + serviceName(selected),
-      "ആർക്കായി: " + audience,
-      form.name && "പേര്: " + form.name,
-      form.mobile && "മൊബൈൽ: " + form.mobile,
-      form.address && "വിലാസം: " + form.address,
-      form.dob && "ജനന തീയതി: " + form.dob,
-      form.aadhaar && "ആധാർ: " + form.aadhaar,
-      form.parentName && "രക്ഷിതാവിന്റെ പേര്: " + form.parentName,
-      "",
-      "Upload ചെയ്യേണ്ട രേഖകൾ:",
+    const head = fillTemplate(booking.whatsappTemplate, {
+      applicationNumber,
+      service: serviceName(selected),
+      name: form.name || "",
+      mobile: form.mobile || "",
+      date: new Date().toLocaleDateString("en-IN"),
+    });
+    const lines = [head, "", "Upload ചെയ്യേണ്ട രേഖകൾ:",
       ...(flow.docs.length ? flow.docs.map(doc => "• " + doc) : ["ആവശ്യമായ രേഖകൾ കേന്ദ്രം സ്ഥിരീകരിക്കും"]),
-      "",
-      "മുകളിൽ പറഞ്ഞ ആവശ്യമായ രേഖകൾ WhatsApp-ൽ attach ചെയ്ത് അയയ്ക്കുക.",
-    ].filter(Boolean).join("\n");
-    window.open("https://wa.me/" + whatsappNumber + "?text=" + encodeURIComponent(lines), "_blank", "noopener,noreferrer");
+      "", "മുകളിൽ പറഞ്ഞ ആവശ്യമായ രേഖകൾ WhatsApp-ൽ attach ചെയ്ത് അയയ്ക്കുക."].join("\n");
+    window.open(whatsappHref(booking.sameAsEnquiry ? (contact.whatsapp || contact.mobile) : (booking.whatsapp || contact.whatsapp || contact.mobile), lines), "_blank", "noopener,noreferrer");
   }
 
   // Trust Blue pilot: map staff status text to the 3-step timeline.
@@ -805,7 +800,7 @@ export default function HomePage() {
         <div className={styles.heroActions}>
           <a href="#services" className={styles.primaryButton + " " + styles.magneticCta} onMouseMove={handleMagneticMove} onMouseLeave={handleMagneticLeave}><FileText size={19}/> സേവനത്തിന് അപേക്ഷിക്കൂ</a>
           <a href="#status" className={styles.secondaryButton}><ListChecks size={19}/> അപേക്ഷാ സ്റ്റാറ്റസ് അറിയൂ</a>
-          {whatsappNumber && <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" className={styles.whatsappButton}><MessageCircle size={19}/> WhatsApp ബന്ധപ്പെടുക</a>}
+          <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className={styles.whatsappButton}><MessageCircle size={19}/> WhatsApp ബന്ധപ്പെടുക</a>
         </div>
         <div className={styles.trustRow}>
           <span><ShieldCheck size={15}/> വിശ്വസ്തമായ സേവനം</span>
@@ -1127,66 +1122,50 @@ export default function HomePage() {
     )}
 
     <section id="contact" className={styles.infoSection}>
-      <div className={styles.container + " " + styles.infoGrid}>
-        <div>
-          <div className={styles.sectionHeading} data-reveal>
-            <span>Contact · ബന്ധപ്പെടുക</span>
-            <h2>അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ്</h2>
-            <p>സേവനം സംബന്ധിച്ച സംശയങ്ങൾക്കായി ഞങ്ങളെ ബന്ധപ്പെടാം.</p>
-          </div>
-          <div className={styles.points} data-reveal>
-            {homepageSettings.contact.whatsapp && (
-              <div>
-                <MessageCircle/>
-                <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer">WhatsApp: {homepageSettings.contact.whatsapp}</a>
-              </div>
-            )}
-            {homepageSettings.contact.mobile && (
-              <div>
-                <Phone/>
-                <a href={"tel:" + homepageSettings.contact.mobile.replace(/\D/g, "")}>Mobile: {homepageSettings.contact.mobile}</a>
-              </div>
-            )}
-            {homepageSettings.contact.mobile2 && (
-              <div>
-                <Phone/>
-                <a href={"tel:" + homepageSettings.contact.mobile2.replace(/\D/g, "")}>Mobile 2: {homepageSettings.contact.mobile2}</a>
-              </div>
-            )}
-            {homepageSettings.contact.email && (
-              <div>
-                <FileText/>
-                <a href={"mailto:" + homepageSettings.contact.email}>Email: {homepageSettings.contact.email}</a>
-              </div>
-            )}
-            <div>
-              <MapPin/>
-              <span>{homepageSettings.contact.address || "പൂക്കിപ്പറമ്പ്, കേരളം"}</span>
-            </div>
-            <div>
-              <FileText/>
-              <span>ആവശ്യമായ രേഖകൾ സേവനം അനുസരിച്ച് മാറാം.</span>
-            </div>
-          </div>
+      <div className={styles.container}>
+        <div className={styles.sectionHeading} data-reveal>
+          <span>Contact · ബന്ധപ്പെടുക</span>
+          <h2>അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ്</h2>
+          <p>വിളിക്കാം, WhatsApp ചെയ്യാം, അല്ലെങ്കിൽ നേരിട്ട് വരാം — location താഴെ map-ൽ കാണാം.</p>
         </div>
-        <div className={styles.contactCard} data-reveal>
-          <h2>നേരിട്ട് സഹായം വേണോ?</h2>
-          <p>നിങ്ങളുടെ സേവനം തിരഞ്ഞെടുക്കൂ, വിവരങ്ങൾ നൽകൂ, തുടർന്ന് WhatsApp വഴി ഞങ്ങളുമായി ബന്ധപ്പെടൂ.</p>
-          {whatsappNumber && <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" className={styles.whatsappButton}><MessageCircle size={20}/> WhatsApp ബന്ധപ്പെടുക</a>}
+        <div className={styles.contactGrid}>
+          <div className={styles.contactInfoCard} data-reveal>
+            <div className={styles.points}>
+              <div><Phone/><a href={callLink}>Mobile: {contact.mobile}</a></div>
+              {contact.mobile2 && <div><Phone/><a href={telHref(contact.mobile2)}>Mobile 2: {contact.mobile2}</a></div>}
+              <div><MessageCircle/><a href={whatsappLink} target="_blank" rel="noopener noreferrer">WhatsApp: {contact.whatsapp}</a></div>
+              {contact.email && <div><Mail/><a href={"mailto:" + contact.email}>Email: {contact.email}</a></div>}
+              <div><MapPin/><span>{contact.address}</span></div>
+              <div><Clock/><span>{contact.hours}</span></div>
+            </div>
+            <div className={styles.contactActions}>
+              <a href={callLink} className={styles.primaryButton}><Phone size={18}/> വിളിക്കുക</a>
+              <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className={styles.whatsappButton}><MessageCircle size={18}/> WhatsApp</a>
+              <a href={maps.directions} target="_blank" rel="noopener noreferrer" className={styles.secondaryButton}><Navigation size={18}/> Location തുറക്കുക</a>
+            </div>
+            {!booking.enabled && <p className={styles.bookingOffNote}>ഓൺലൈൻ അപേക്ഷ ഇപ്പോൾ ലഭ്യമല്ല — WhatsApp-ലോ ഫോണിലോ ബന്ധപ്പെടുക.</p>}
+          </div>
+          <div className={styles.mapCard} data-reveal>
+            <iframe title="AKSHAYA POOKIPARAMB location map" src={maps.embed} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen />
+            <a className={styles.mapOverlay} href={maps.directions} target="_blank" rel="noopener noreferrer" aria-label="Google Maps-ൽ location തുറക്കുക">
+              <span><MapPin size={18}/> <strong>AKSHAYA POOKIPARAMB</strong><small>{contact.address}</small></span>
+              <em><Navigation size={15}/> Directions</em>
+            </a>
+          </div>
         </div>
       </div>
     </section>
 
     <footer className={styles.footer}>
       <div className={styles.container + " " + styles.footerInner}>
-        <p>© {new Date().getFullYear()} അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ് · എല്ലാ അവകാശങ്ങളും സംരക്ഷിതം</p>
-        <div className={styles.footerLinks}><a href="#services">സേവനങ്ങൾ</a><a href="/smart-scan">Smart Scan</a><a href="/smart-contacts">Smart Contacts</a><a href="#status">അപേക്ഷാ സ്റ്റാറ്റസ്</a></div>
+        <p>© {new Date().getFullYear()} അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ് · <a href={callLink}>{contact.mobile}</a> · WhatsApp <a href={whatsappLink} target="_blank" rel="noopener noreferrer">{contact.whatsapp}</a></p>
+        <div className={styles.footerLinks}><a href="#services">സേവനങ്ങൾ</a><a href="/smart-scan">Smart Scan</a><a href="/smart-contacts">Smart Contacts</a><a href="#status">അപേക്ഷാ സ്റ്റാറ്റസ്</a><a href={maps.directions} target="_blank" rel="noopener noreferrer">Location</a></div>
       </div>
     </footer>
 
-    {whatsappNumber && <a href={"https://wa.me/" + whatsappNumber} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp ൽ ബന്ധപ്പെടുക" style={{position:"fixed",right:18,bottom:96,zIndex:90,width:56,height:56,borderRadius:"50%",display:"grid",placeItems:"center",background:"#22c55e",color:"#fff",boxShadow:"0 14px 34px rgba(34,197,94,.4)"}}>
+    <a href={whatsappLink} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp ൽ ബന്ധപ്പെടുക" style={{position:"fixed",right:18,bottom:96,zIndex:90,width:56,height:56,borderRadius:"50%",display:"grid",placeItems:"center",background:"#22c55e",color:"#fff",boxShadow:"0 14px 34px rgba(34,197,94,.4)"}}>
       <MessageCircle size={26}/>
-    </a>}
+    </a>
 
     {receiptMessage && <div role="status" aria-live="polite" style={{position:"fixed",right:14,bottom:96,zIndex:100,background:"#10213f",color:"#fff",padding:"11px 14px",borderRadius:12,maxWidth:320,fontSize:13,boxShadow:"0 10px 30px #10213f33"}}>{receiptBusy ? "ഫോട്ടോ പ്രോസസ് ചെയ്യുന്നു..." : receiptMessage}<button type="button" onClick={()=>setReceiptMessage("")} aria-label="Close" style={{marginLeft:10,color:"#fff",fontWeight:800}}>×</button></div>}
     {selected && flow && <div className={styles.modalOverlay} onMouseDown={e => { if (e.target === e.currentTarget) closeService(); }}>
@@ -1236,8 +1215,8 @@ export default function HomePage() {
       <span className={styles.barIndicator} aria-hidden="true" style={{ transform: `translateX(calc(${activeBar} * (100% + 6px)))` }} />
       <a href="#services" data-active={activeBar === 0} onClick={() => setActiveBar(0)}><FileText size={20}/> സേവനങ്ങൾ</a>
       <a href="#status" data-active={activeBar === 1} onClick={() => setActiveBar(1)}><ListChecks size={20}/> സ്റ്റാറ്റസ്</a>
-      <a href={whatsappNumber ? "https://wa.me/" + whatsappNumber : "#contact"} target="_blank" rel="noopener noreferrer" data-whatsapp="true" data-active={activeBar === 2} onClick={() => setActiveBar(2)}><MessageCircle size={20}/> WhatsApp</a>
-      <a href={"tel:+" + (homepageSettings.contact.mobile.replace(/\D/g, "") || whatsappNumber)} data-active={activeBar === 3} onClick={() => setActiveBar(3)}><Phone size={20}/> വിളിക്കുക</a>
+      <a href={whatsappLink} target="_blank" rel="noopener noreferrer" data-whatsapp="true" data-active={activeBar === 2} onClick={() => setActiveBar(2)}><MessageCircle size={20}/> WhatsApp</a>
+      <a href={callLink} data-active={activeBar === 3} onClick={() => setActiveBar(3)}><Phone size={20}/> വിളിക്കുക</a>
     </nav>
   </main>;
 }
