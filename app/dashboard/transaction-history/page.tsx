@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { Search, RotateCcw, ArrowUpRight, ArrowDownLeft, Calendar, RefreshCw, Trash2 } from 'lucide-react';
+import { billNumberMapFromStorage } from '@/app/dashboard/lib/billNumber';
 
 interface TransactionItem {
   id: string;
@@ -13,6 +14,7 @@ interface TransactionItem {
   description: string;
   staffName: string;
   billId?: string;
+  displayBillNumber?: string;
 }
 
 const transactionDateKey = (value: unknown): string => {
@@ -64,6 +66,9 @@ const transactionDateKey = (value: unknown): string => {
 
 function TransactionHistoryContent() {
   const [transactions, setTransactions] = useState<TransactionItem[]>([]);
+  const billNumberById = useMemo(() => {
+    try { return billNumberMapFromStorage(); } catch { return new Map<string, string>(); }
+  }, [transactions]);
   const getToday = () => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -289,7 +294,8 @@ function TransactionHistoryContent() {
       (tx.walletName || '').toLowerCase().includes(query) ||
       (tx.description || '').toLowerCase().includes(query) ||
       (tx.staffName || '').toLowerCase().includes(query) ||
-      (tx.billId || '').toLowerCase().includes(query);
+      (tx.billId || '').toLowerCase().includes(query) ||
+      (billNumberById.get(tx.billId || '') || '').toLowerCase().includes(query);
 
     let matchesDate = true;
 
@@ -473,7 +479,7 @@ function TransactionHistoryContent() {
 
                       <td className="py-4 px-6 text-xs">
                         <div className="font-bold text-slate-700">{tx.staffName || '-'}</div>
-                        <div className="text-slate-400 mt-0.5">{tx.billId || '-'}</div>
+                        <div className="text-slate-400 mt-0.5" title={tx.billId || ''}>{billNumberById.get(tx.billId || '') || tx.billId || '-'}</div>
                       </td>
                     </tr>
                   );

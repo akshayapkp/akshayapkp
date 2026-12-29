@@ -202,6 +202,7 @@ const escapeHtml = (value: unknown): string =>
     .replace(/"/g, '&quot;');
 
 export interface PrintBill {
+  displayBillNumber?: unknown;
   billId?: unknown;
   id?: unknown;
   dateTime?: unknown;
@@ -277,7 +278,7 @@ export const buildBillPrintHtml = (bill: PrintBill, printedBy: string): string =
             <div class="center">
               <div class="title">INVOICE</div>
               <div style="text-align:left">
-                <b>Bill # :</b> ${escapeHtml(bill?.billId || bill?.id || 'Not saved')}<br>
+                <b>Bill No :</b> ${escapeHtml(bill?.displayBillNumber || bill?.billId || bill?.id || 'Not saved')}<br>
                 <b>Date :</b> ${escapeHtml(bill?.dateTime || '')}<br>
                 <b>Created By :</b> ${escapeHtml(bill?.staffName || printedBy || '')}
               </div>

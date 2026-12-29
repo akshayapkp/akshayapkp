@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { deleteBillEverywhere } from '@/app/dashboard/lib/billingLedger';
+import { ensureBillNumbersInStorage } from '@/app/dashboard/lib/billNumber';
 import {
   Search, Download, ChevronDown, ChevronUp, ChevronLeft, ChevronRight,
   Pencil, Trash2, Calendar, RefreshCw, Phone, Printer, Lock, ReceiptText,
@@ -28,6 +29,7 @@ const SHARED_STORAGE_KEYS = [
   "performanceRecords",
   "billedServicesData",
   "deletedBillIds",
+  "billNumberRegistry",
 ] as const;
 
 type SharedStorageKey = (typeof SHARED_STORAGE_KEYS)[number];
@@ -174,6 +176,7 @@ interface BilledServiceItem {
   status: 'completed' | 'pending' | 'credit' | 'paid';
   originalData?: any[];
   billId?: string;
+  displayBillNumber?: string;
   serviceCount?: number;
   createdAt?: string;
   businessDate?: string;
@@ -237,6 +240,10 @@ export default function BilledServicesPage() {
 
     try {
       await refreshBilledServicesFromCentral();
+      // Every bill gets a human Bill Number (AKS-MMYY-#####); old bills
+      // are backfilled chronologically, idempotently. Display only —
+      // internal billId and money fields are never touched.
+      const billNumberById = ensureBillNumbersInStorage();
 
       // Billed Services can receive the same completed bill through more than
       // one shared storage key depending on which version of Service Entry
@@ -614,6 +621,7 @@ export default function BilledServicesPage() {
           return {
             id: billKey || firstItem.id || `bill-${index}-${Date.now()}`,
             billId: billKey,
+            displayBillNumber: billNumberById.get(billKey) || firstItem.displayBillNumber || savedBill?.displayBillNumber || '',
             dateTime:
               savedBill?.dateTime ||
               firstItem.dateTime ||
@@ -994,6 +1002,7 @@ export default function BilledServicesPage() {
 
   const handleExportExcel = () => {
     const rows = filteredServices.map((item) => ({
+      'Bill Number': item.displayBillNumber || '',
       'Bill ID': item.billId || item.id,
       'Date / Time': item.dateTime,
       Customer: item.customerName,
@@ -1012,6 +1021,7 @@ export default function BilledServicesPage() {
     }));
 
     const headers = Object.keys(rows[0] || {
+      'Bill Number': '',
       'Bill ID': '',
       'Date / Time': '',
       Customer: '',
@@ -1185,6 +1195,7 @@ export default function BilledServicesPage() {
       customerPhone.includes(search) ||
       serviceName.includes(search) ||
       String(s.billId || s.id || '').toLowerCase().includes(search) ||
+      String(s.displayBillNumber || '').toLowerCase().includes(search) ||
       String(s.staffName || '').toLowerCase().includes(search) ||
       matchesOriginalService
     );
@@ -1355,7 +1366,7 @@ export default function BilledServicesPage() {
             <thead>
               <tr className="bg-slate-50/80 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-[10px] font-black text-slate-400 uppercase tracking-wider">
                 <th className="py-3 px-2 text-left">#</th>
-                <th className="py-3 px-2 text-left">Bill ID</th>
+                <th className="py-3 px-2 text-left">Bill Number</th>
                 <th className="py-3 px-2 text-left">Customer</th>
                 <th className="py-3 px-2 text-left">Staff</th>
                 <th className="py-3 px-2 text-right">Dept Fee</th>
@@ -1395,7 +1406,7 @@ export default function BilledServicesPage() {
                           {pageSlice.from + rowIndex}
                         </span>
                       </td>
-                      <td className="py-3 px-2 font-bold text-slate-800 dark:text-white whitespace-nowrap">{item.billId || item.id}</td>
+                      <td className="py-3 px-2 font-bold text-slate-800 dark:text-white whitespace-nowrap" title={item.billId || item.id}>{item.displayBillNumber || item.billId || item.id}</td>
                       <td className="py-3 px-2 min-w-[120px]">
                         <p className="font-bold text-slate-800 dark:text-white">{item.customerName}</p>
                         <p className="flex items-center gap-1 text-[11px] text-slate-400">
@@ -1439,21 +1450,21 @@ export default function BilledServicesPage() {
                             type="button"
                             disabled={!editWin.allowed}
                             onClick={() => handleOpenEdit(item)}
-                            title={editWin.allowed ? `Edit (${editWin.label})` : isAdmin ? 'Edit locked — 3-day admin window expired' : 'Edit locked — 5 minutes over, Admin only (within 3 days)'}
+                            title={editWin.allowed ? 'Edit this bill' : isAdmin ? 'Edit locked — admin edit window expired' : 'Edit locked — 5 minutes over, Admin only'}
                             className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] whitespace-nowrap font-bold transition border ${editWin.allowed ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-300 hover:bg-blue-100 border-blue-100 dark:border-blue-400/20' : 'bg-slate-50 dark:bg-white/5 text-slate-300 dark:text-slate-600 border-slate-100 dark:border-white/5 cursor-not-allowed'}`}
                           >
                             {editWin.allowed ? <Pencil size={13} /> : <Lock size={13} />}
-                            Edit{editWin.allowed ? ` (${editWin.label})` : ''}
+                            Edit
                           </button>
                           <button
                             type="button"
                             disabled={!deleteWin.allowed}
                             onClick={() => handleDelete(item.id)}
-                            title={deleteWin.allowed ? `Delete (${deleteWin.label})` : isAdmin ? 'Delete locked — 7-day admin window expired' : 'Delete locked — 5 minutes over, Admin only (within 7 days)'}
+                            title={deleteWin.allowed ? 'Delete this bill' : isAdmin ? 'Delete locked — admin delete window expired' : 'Delete locked — 5 minutes over, Admin only'}
                             className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] whitespace-nowrap font-bold transition border ${deleteWin.allowed ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-300 hover:bg-rose-100 border-rose-100 dark:border-rose-400/20' : 'bg-slate-50 dark:bg-white/5 text-slate-300 dark:text-slate-600 border-slate-100 dark:border-white/5 cursor-not-allowed'}`}
                           >
                             {deleteWin.allowed ? <Trash2 size={13} /> : <Lock size={13} />}
-                            Delete{deleteWin.allowed ? ` (${deleteWin.label})` : ''}
+                            Delete
                           </button>
                         </div>
                       </td>
@@ -1462,15 +1473,6 @@ export default function BilledServicesPage() {
                       <tr className="bg-slate-50/70 dark:bg-white/[0.03]">
                         <td colSpan={13} className="px-4 py-4">
                           <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 overflow-hidden">
-                            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-100 dark:border-white/10">
-                              <p className="text-[10px] font-black uppercase tracking-wider text-violet-600 dark:text-violet-300">
-                                Bill {item.billId || item.id} · {item.customerName} · {item.staffName}
-                              </p>
-                              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                                Dept {money(totals.deptFee)} · Service {money(totals.serviceCharge)} · Total {money(item.totalAmount)}
-                                {isDue ? ` · Due ${money(item.pendingAmount)}` : ''}
-                              </p>
-                            </div>
                             <div className="overflow-x-auto">
                               <table className="w-full min-w-[900px] text-[11px]">
                                 <thead>

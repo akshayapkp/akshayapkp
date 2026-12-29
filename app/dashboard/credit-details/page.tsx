@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { deleteBillEverywhere } from '@/app/dashboard/lib/billingLedger';
+import { billNumberMapFromStorage } from '@/app/dashboard/lib/billNumber';
 import { normalizeLocalDateKey } from '@/app/dashboard/staff-performance/utils';
 import {
   creditBillRef,
@@ -24,6 +25,7 @@ const CREDIT_ACCESS_KEY = 'credit_details_access_settings';
 interface CreditBill {
   id: string;
   billNumber?: string;
+  displayBillNumber?: string;
   customerName: string;
   mobileNumber: string;
   date: string;
@@ -139,6 +141,7 @@ export default function CreditDetailsPage() {
       // field-name variant). Empty-shell phantom records never list
       // here either; real credits are normalised so variant field
       // names display and total exactly as before.
+      const billNumberById = billNumberMapFromStorage();
       const creditOnly: CreditBill[] = Array.isArray(parsed)
         ? parsed
             .filter(
@@ -151,6 +154,7 @@ export default function CreditDetailsPage() {
             .map((b: any) => ({
               id: creditBillRef(b),
               billNumber: creditBillRef(b) || undefined,
+              displayBillNumber: b?.displayBillNumber || billNumberById.get(creditBillRef(b)) || undefined,
               customerName: creditCustomerName(b) || 'Customer',
               mobileNumber: creditMobile(b),
               date: b?.date || b?.dateTime || b?.createdAt || '',
@@ -241,7 +245,8 @@ export default function CreditDetailsPage() {
     const matchesSearch = 
       bill.customerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       bill.mobileNumber.includes(searchQuery) ||
-      bill.staffName.toLowerCase().includes(searchQuery.toLowerCase());
+      bill.staffName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (bill.displayBillNumber || '').toLowerCase().includes(searchQuery.toLowerCase());
 
     const billDateKey = normalizeLocalDateKey(bill.date);
     const matchesDate =
@@ -493,6 +498,7 @@ export default function CreditDetailsPage() {
                       <span>{bill.date}</span>
                       <span className="bg-slate-200 text-slate-700 px-2 py-0.5 rounded text-[10px] font-bold uppercase">{bill.staffName}</span>
                       <span className="bg-red-100 text-red-600 px-2 py-0.5 rounded text-[10px] font-bold">{bill.status}</span>
+                      {bill.displayBillNumber && <span className="bg-violet-100 text-violet-700 px-2 py-0.5 rounded text-[10px] font-bold" title={bill.id}>Bill {bill.displayBillNumber}</span>}
                     </div>
                   </div>
                 </div>

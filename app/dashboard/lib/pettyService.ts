@@ -22,6 +22,7 @@
 
 import { supabase } from "@/lib/supabase";
 import { applyWalletEffects, round2, walletEffectsForBill } from "./billingLedger";
+import { allocateBillNumber } from "./billNumber";
 
 export const PETTY_SERVICES = ["Photostat", "Print"] as const;
 export type PettyServiceName = (typeof PETTY_SERVICES)[number];
@@ -33,6 +34,7 @@ export const PETTY_MAX_AMOUNT = 10000;
 
 export interface PettyEntryResult {
   billId: string;
+  displayBillNumber: string;
   service: PettyServiceName;
   amount: number;
   payment: PettyPayment;
@@ -158,12 +160,14 @@ export function createPettyEntry(input: {
     );
   }
 
+  const displayBillNumber = allocateBillNumber(billId, now.getTime());
   const entries = readArray("serviceEntries").filter(
     (e: any) => String(e.billId || "") !== billId,
   );
   entries.unshift({
     id: "SE-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
     billId,
+    displayBillNumber,
     createdAt: now.toISOString(),
     dateTime: billTimestamp,
     customerName: "Walk-in",
@@ -192,6 +196,7 @@ export function createPettyEntry(input: {
   records.unshift({
     id: "PERF-" + billId,
     billId,
+    displayBillNumber,
     date: billDate,
     timestamp: now.toISOString(),
     staffName,
@@ -214,7 +219,7 @@ export function createPettyEntry(input: {
   });
   localStorage.setItem("performanceRecords", JSON.stringify(records));
 
-  return { billId, service, amount, payment: input.payment, staffName, walletName };
+  return { billId, displayBillNumber, service, amount, payment: input.payment, staffName, walletName };
 }
 
 /* ------------------------------------------------------------------ */
@@ -237,6 +242,7 @@ const SHARED_STORAGE_KEYS = [
   "performanceRecords",
   "billedServicesData",
   "deletedBillIds",
+  "billNumberRegistry",
 ] as const;
 
 const recordIdentity = (item: any, key: string): string => {

@@ -6,9 +6,11 @@ import {
   Search, RefreshCw, ChevronDown, 
   User, Clock, Smartphone, Calendar 
 } from 'lucide-react';
+import { billNumberMapFromStorage } from '@/app/dashboard/lib/billNumber';
 
 interface SavedBill {
   id: string;
+  displayBillNumber?: string;
   customerName: string;
   mobile: string;
   date: string;
@@ -53,6 +55,7 @@ export default function SavedBillsPage() {
         try {
           const parsed = JSON.parse(data);
           if (Array.isArray(parsed)) {
+            const billNumberById = billNumberMapFromStorage();
             let billsList = parsed.map((item: any, index: number) => {
               const totalAmount = Number(
                 item.totalAmount ??
@@ -70,6 +73,7 @@ export default function SavedBillsPage() {
 
               return {
                 id: item.id || item.billId || `bill-${index}-${Date.now()}`,
+                displayBillNumber: item.displayBillNumber || billNumberById.get(String(item.id || item.billId || '')) || '',
                 customerName: item.customerName || item.name || 'Customer',
                 mobile: item.mobile || item.customerPhone || item.mobileNumber || 'N/A',
                 date: item.date || item.dateTime || item.createdAt || new Date().toLocaleDateString(),
@@ -119,7 +123,8 @@ export default function SavedBillsPage() {
     const matchesSearch =
       bill.customerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       bill.mobile.includes(searchQuery) ||
-      bill.staffName.toLowerCase().includes(searchQuery.toLowerCase());
+      bill.staffName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (bill.displayBillNumber || '').toLowerCase().includes(searchQuery.toLowerCase());
     return matchesSearch && (!selectedDate || dateKey(bill.date) === selectedDate);
   });
 
@@ -192,6 +197,11 @@ export default function SavedBillsPage() {
                     <span className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-[10px] font-bold uppercase tracking-wide">
                       {bill.staffName}
                     </span>
+                    {bill.displayBillNumber && (
+                      <span className="px-2 py-0.5 bg-violet-100 text-violet-700 rounded text-[10px] font-bold tracking-wide" title={bill.id}>
+                        Bill {bill.displayBillNumber}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>

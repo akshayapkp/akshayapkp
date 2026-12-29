@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import QuickReceiptScan from "./components/QuickReceiptScan";
 import { supabase } from '@/lib/supabase';
 import { allocateShares, applyWalletEffects, adjustCustomerTotals, billStateFromEntries, round2, walletEffectsForBill } from '@/app/dashboard/lib/billingLedger';
+import { allocateBillNumber, billCreatedMs } from '@/app/dashboard/lib/billNumber';
 import { 
   User, Phone, Search, Plus, Trash2, 
   ReceiptText, CreditCard, Calculator, Printer, Share2, QrCode, Lock, ShieldCheck, X, Palette
@@ -77,6 +78,7 @@ const SHARED_STORAGE_KEYS = [
   "performanceRecords",
   "billedServicesData",
   "deletedBillIds",
+  "billNumberRegistry",
 ] as const;
 
 type SharedStorageKey = (typeof SHARED_STORAGE_KEYS)[number];
@@ -420,6 +422,7 @@ function ServiceEntryForm() {
 
   const [lastCompletedBill, setLastCompletedBill] = useState<any>(null);
   const [showSuccessToast, setShowSuccessToast] = useState(false);
+  const [lastBillNumber, setLastBillNumber] = useState('');
   const [showShareToast, setShowShareToast] = useState(false);
   const [showCopyQrToast, setShowCopyQrToast] = useState(false);
 
@@ -1003,7 +1006,7 @@ function ServiceEntryForm() {
             <div class="center">
               <div class="title">INVOICE</div>
               <div style="text-align:left">
-                <b>Bill # :</b> ${targetBill.billId || "Not saved"}<br>
+                <b>Bill No :</b> ${targetBill.displayBillNumber || targetBill.billId || "Not saved"}<br>
                 <b>Date :</b> ${targetBill.date}<br>
                 <b>Created By :</b> ${currentStaff}
               </div>
@@ -1122,6 +1125,7 @@ function ServiceEntryForm() {
         </div>
         <p><b>Customer :</b> ${targetBill.customerName || "Walk-in"}</p>
         <p><b>Phone :</b> ${targetBill.mobile || "-"}</p>
+        ${targetBill.displayBillNumber ? `<p><b>Bill No :</b> ${targetBill.displayBillNumber}</p>` : ""}
         <p><b>Date :</b> ${targetBill.date}</p>
         <table style="width:100%;border-collapse:collapse;margin-top:15px;">
           <tr style="background:#7e9cff;color:white;">
@@ -1250,9 +1254,11 @@ function ServiceEntryForm() {
     const billTimestamp = new Date().toLocaleString();
     const savedBillsList = JSON.parse(localStorage.getItem('savedBillsList') || '[]');
 
+    const displayBillNumber = allocateBillNumber(billId, billCreatedMs({ billId }) || Date.now());
     const savedBill = {
       id: billId,
       billId,
+      displayBillNumber,
       customerName: customerName || 'Walk-in',
       mobile,
       items: items.map(item => ({ ...item })),
@@ -1274,6 +1280,7 @@ function ServiceEntryForm() {
         )
       : [];
 
+    setLastBillNumber(displayBillNumber);
     withoutCurrent.unshift(savedBill);
     localStorage.setItem('savedBillsList', JSON.stringify(withoutCurrent));
     await pushCurrentLocalStorageToCentral();
@@ -1333,6 +1340,7 @@ function ServiceEntryForm() {
     try {
     registerNewServicesIfNeeded();
     const billId = editId || resumeId || createUniqueBillId("BILL");
+    const displayBillNumber = allocateBillNumber(billId, billCreatedMs({ billId }) || Date.now());
     // Edit and credit-settle resume start from an already-counted bill:
     // reverse its old wallet/customer effects, then apply the new state,
     // so only the difference moves money (no double-count on settle).
@@ -1393,6 +1401,7 @@ function ServiceEntryForm() {
       entriesWithoutThisBill.unshift({
         id: "SE-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
         billId,
+        displayBillNumber,
         createdAt: billCreatedAt,
         dateTime: billTimestamp,
         customerName: customerName || 'Walk-in',
@@ -1428,6 +1437,7 @@ function ServiceEntryForm() {
         id: billId,
         billId,
         billNumber: billId,
+        displayBillNumber,
         customerName: customerName || 'Walk-in',
         mobileNumber: mobile,
         date: billDate,
@@ -1465,6 +1475,7 @@ function ServiceEntryForm() {
     existingRecords.unshift({
       id: "PERF-" + billId,
       billId,
+      displayBillNumber,
       date: billDate,
       timestamp: new Date().toISOString(),
       staffName: editId && existingEditData?.staffName ? existingEditData.staffName : currentStaff,
@@ -1507,8 +1518,10 @@ function ServiceEntryForm() {
 
     await pushCurrentLocalStorageToCentral();
 
+    setLastBillNumber(displayBillNumber);
     setLastCompletedBill({
       billId,
+      displayBillNumber,
       customerName,
       mobile,
       items: [...items],
@@ -1651,7 +1664,7 @@ function ServiceEntryForm() {
     <>
       {showSuccessToast && (
         <div className="fixed right-5 top-5 z-[9999] rounded-2xl border border-emerald-400/20 bg-emerald-500 px-6 py-3 font-black text-white shadow-[0_15px_40px_rgba(16,185,129,0.25)]">
-          ✅ Bill Saved Successfully
+          ✅ Bill Saved Successfully{lastBillNumber ? ` · Bill ${lastBillNumber}` : ''}
         </div>
       )}
       {showShareToast && (
