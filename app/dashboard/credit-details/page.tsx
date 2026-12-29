@@ -9,6 +9,14 @@ import {
 import { supabase } from '@/lib/supabase';
 import { deleteBillEverywhere } from '@/app/dashboard/lib/billingLedger';
 import { normalizeLocalDateKey } from '@/app/dashboard/staff-performance/utils';
+import {
+  creditBillRef,
+  creditCustomerName,
+  creditMobile,
+  creditStaffDisplayName,
+  creditStaffValues,
+  isOutstandingCreditBill,
+} from '@/lib/credit-bills';
 
 const CREDIT_ACCESS_ROW_ID = 999997;
 const CREDIT_ACCESS_KEY = 'credit_details_access_settings';
@@ -126,12 +134,37 @@ export default function CreditDetailsPage() {
       // Only staff that currently exist in Staff Management are allowed to
       // appear in Credit Details. Old/deleted staff such as demo names are
       // therefore hidden from both the dropdown and the bill list.
-      const creditOnly = Array.isArray(parsed)
-        ? parsed.filter(
-            (b: any) =>
-              Number(b?.owedAmount || 0) > 0 &&
-              registeredStaffSet.has(normalizeStaffName(b?.staffName))
-          )
+      // Same rule as the dashboard credit popup: owed money AND
+      // identifiable details (customer/mobile/bill number under any
+      // field-name variant). Empty-shell phantom records never list
+      // here either; real credits are normalised so variant field
+      // names display and total exactly as before.
+      const creditOnly: CreditBill[] = Array.isArray(parsed)
+        ? parsed
+            .filter(
+              (b: any) =>
+                isOutstandingCreditBill(b) &&
+                creditStaffValues(b).some((value) =>
+                  registeredStaffSet.has(normalizeStaffName(value))
+                )
+            )
+            .map((b: any) => ({
+              id: creditBillRef(b),
+              billNumber: creditBillRef(b) || undefined,
+              customerName: creditCustomerName(b) || 'Customer',
+              mobileNumber: creditMobile(b),
+              date: b?.date || b?.dateTime || b?.createdAt || '',
+              staffName:
+                registeredStaffNames.find((name) =>
+                  creditStaffValues(b).some(
+                    (value) => normalizeStaffName(value) === normalizeStaffName(name)
+                  )
+                ) || creditStaffDisplayName(b),
+              status: b?.status || 'Credit',
+              totalAmount: Number(b?.totalAmount ?? b?.total ?? 0) || 0,
+              paidAmount: Number(b?.paidAmount ?? b?.receivedAmount ?? 0) || 0,
+              owedAmount: Number(b?.owedAmount || 0),
+            }))
         : [];
 
       const allStaff = registeredStaffNames

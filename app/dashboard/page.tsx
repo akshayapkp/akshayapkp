@@ -57,6 +57,15 @@ import {
   BELL_NOTICE_CAP,
   type BellNotice,
 } from "@/lib/notices-bell";
+import {
+  creditBillRef,
+  creditCustomerName,
+  creditMobile,
+  creditStaffDisplayName,
+  creditStaffValues,
+  isEmptyShellCreditBill,
+  isOutstandingCreditBill,
+} from "@/lib/credit-bills";
 
 interface WalletItem {
   id: string;
@@ -764,8 +773,12 @@ setServiceDirectory(filteredWithUrls);
             localStorage.getItem("smart_akshaya_bills") || "[]"
           );
 
-          // Remove the three old demo credit bills from this browser and
-          // the shared Supabase store so they do not return after refresh.
+          // Remove the three old demo credit bills and any empty-shell
+          // phantom records (owedAmount only, no customer/mobile/bill
+          // number/service/staff details) from this browser and the
+          // shared Supabase store so they do not return after refresh.
+          // The phantom showed only in the admin popup, because admin
+          // sees all staff credits while staff see only their own.
           const isOldDemoCreditBill = (bill: any) => {
             const name = String(bill?.customerName ?? "").trim().toLowerCase();
             const mobile = String(bill?.mobileNumber ?? "").replace(/\D/g, "");
@@ -816,7 +829,7 @@ setServiceDirectory(filteredWithUrls);
 
           if (Array.isArray(savedCreditBills)) {
             const cleanedLocalCreditBills = savedCreditBills.filter(
-              (bill: any) => !isOldDemoCreditBill(bill)
+              (bill: any) => !isOldDemoCreditBill(bill) && !isEmptyShellCreditBill(bill)
             );
 
             if (cleanedLocalCreditBills.length !== savedCreditBills.length) {
@@ -840,7 +853,7 @@ setServiceDirectory(filteredWithUrls);
 
                 if (!centralReadError && Array.isArray(remoteBills)) {
                   const cleanedRemoteBills = remoteBills.filter(
-                    (bill: any) => !isOldDemoCreditBill(bill)
+                    (bill: any) => !isOldDemoCreditBill(bill) && !isEmptyShellCreditBill(bill)
                   );
 
                   if (cleanedRemoteBills.length !== remoteBills.length) {
@@ -882,19 +895,11 @@ setServiceDirectory(filteredWithUrls);
 
           if (Array.isArray(savedCreditBills)) {
             const outstandingCredits = savedCreditBills
-              .filter((bill: any) => Number(bill?.owedAmount || 0) > 0)
+              .filter((bill: any) => isOutstandingCreditBill(bill))
               .filter((bill: any) => {
                 if (isAdminUser) return true;
-                const billStaffValues = [
-                  bill?.staffName, bill?.staff, bill?.staffUsername,
-                  bill?.username, bill?.createdBy, bill?.employeeName,
-                ].flatMap((value) => {
-                  if (value && typeof value === "object") {
-                    return [value.username, value.name, value.fullName, value.displayName, value.staffName]
-                      .map(normalizeStaffValue).filter(Boolean);
-                  }
-                  return [normalizeStaffValue(value)].filter(Boolean);
-                });
+                const billStaffValues = creditStaffValues(bill)
+                  .map(normalizeStaffValue).filter(Boolean);
                 return billStaffValues.some((billStaff: string) => loggedInUserValues.includes(billStaff));
               })
               .sort((a: any, b: any) => {
@@ -1240,7 +1245,7 @@ setServiceDirectory(filteredWithUrls);
   );
 
   const verifyTodaysCredits = async () => {
-    const identity = (item: any) => String(item?.id || item?.billNumber || [item?.customerName, item?.mobileNumber, item?.date, item?.staffName].join('|'));
+    const identity = (item: any) => creditBillRef(item) || [creditCustomerName(item), creditMobile(item), item?.date || item?.dateTime || '', creditStaffDisplayName(item)].join('|');
     const creditIdsToVerify = new Set(pendingCreditBills.map(identity));
     const verifiedAt = new Date().toISOString();
     try {
@@ -1249,13 +1254,13 @@ setServiceDirectory(filteredWithUrls);
       const centralPermissions = (centralRow?.permissions || {}) as any;
       const remoteBills = centralPermissions?.data?.smart_akshaya_bills;
       if (Array.isArray(remoteBills)) {
-        const updatedRemoteBills = remoteBills.map((item: any) => creditIdsToVerify.has(identity(item)) ? { ...item, creditVerified: true, creditVerifiedAt: verifiedAt, creditVerifiedBy: currentUser.username } : item);
+        const updatedRemoteBills = remoteBills.filter((item: any) => !isEmptyShellCreditBill(item)).map((item: any) => creditIdsToVerify.has(identity(item)) ? { ...item, creditVerified: true, creditVerifiedAt: verifiedAt, creditVerifiedBy: currentUser.username } : item);
         const { error: writeError } = await supabase.from('feature_permissions').update({ permissions: { ...centralPermissions, data: { ...(centralPermissions.data || {}), smart_akshaya_bills: updatedRemoteBills } }, updated_at: verifiedAt }).eq('id', CENTRAL_STORAGE_ROW_ID);
         if (writeError) throw writeError;
       }
       const localBills = JSON.parse(localStorage.getItem('smart_akshaya_bills') || '[]');
       if (Array.isArray(localBills)) {
-        const updatedLocalBills = localBills.map((item: any) => creditIdsToVerify.has(identity(item)) ? { ...item, creditVerified: true, creditVerifiedAt: verifiedAt, creditVerifiedBy: currentUser.username } : item);
+        const updatedLocalBills = localBills.filter((item: any) => !isEmptyShellCreditBill(item)).map((item: any) => creditIdsToVerify.has(identity(item)) ? { ...item, creditVerified: true, creditVerifiedAt: verifiedAt, creditVerifiedBy: currentUser.username } : item);
         localStorage.setItem('smart_akshaya_bills', JSON.stringify(updatedLocalBills));
       }
       setPendingCreditBills((items) => items.map((item: any) => ({ ...item, creditVerified: true, creditVerifiedAt: verifiedAt, creditVerifiedBy: currentUser.username })));
@@ -1279,18 +1284,22 @@ setServiceDirectory(filteredWithUrls);
             </header>
             <div className='max-h-[58vh] space-y-3 overflow-y-auto p-4 sm:p-5'>
               {pendingCreditBills.slice(0, showAllCreditBills ? pendingCreditBills.length : 3).map((bill: any, index: number) => {
-                const billKey = String(bill?.id || bill?.billNumber || [bill?.customerName, bill?.mobileNumber, bill?.date, index].join('|'));
+                const billKey = creditBillRef(bill) || [creditCustomerName(bill), creditMobile(bill), bill?.date || bill?.dateTime || '', index].join('|');
+                const isAdminView = String(currentUser.role).toLowerCase() === 'admin';
+                const staffName = creditStaffDisplayName(bill);
+                const billDate = bill?.date || (bill?.dateTime ? String(bill.dateTime).slice(0, 10) : '') || (bill?.createdAt ? String(bill.createdAt).slice(0, 10) : '');
                 return (
                   <article key={billKey} className='rounded-2xl border border-slate-200 bg-white p-4 shadow-sm'>
                     <div className='flex items-start justify-between gap-3'>
                       <div className='min-w-0'>
-                        <h3 className='truncate text-sm font-black text-slate-800'>{bill?.customerName || 'Customer'}</h3>
-                        <p className='mt-1 text-xs text-slate-500'>{bill?.mobileNumber || bill?.customerPhone || 'No mobile number'}</p>
-                        {bill?.billNumber && <p className='mt-1 text-[11px] text-slate-400'>Bill: {bill.billNumber}</p>}
+                        <h3 className='truncate text-sm font-black text-slate-800'>{creditCustomerName(bill) || 'Customer'}</h3>
+                        <p className='mt-1 text-xs text-slate-500'>{creditMobile(bill) || 'No mobile number'}</p>
+                        {creditBillRef(bill) && <p className='mt-1 text-[11px] text-slate-400'>Bill: {creditBillRef(bill)}</p>}
+                        {isAdminView && <p className='mt-1 text-[11px] font-bold text-indigo-600'>Staff: {staffName || 'Not recorded'}</p>}
                       </div>
                       <p className='shrink-0 text-base font-black text-rose-600'>₹{Number(bill?.owedAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                     </div>
-                    <p className='mt-2 border-t border-slate-100 pt-2 text-[11px] font-semibold text-slate-500'>{bill?.date || 'Today'}</p>
+                    {billDate && <p className='mt-2 border-t border-slate-100 pt-2 text-[11px] font-semibold text-slate-500'>{billDate}</p>}
                   </article>
                 );
               })}
