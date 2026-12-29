@@ -1,9 +1,13 @@
 /* DP Creator template engine — original canvas artwork drawn with
-   shapes/gradients (no copied template images). Design space is
-   1600x1600; every text slot sits inside the circular DP safe area
-   (radius ~740 from centre) so WhatsApp's circle crop never clips
-   the words. Each template declares the fields it actually shows,
-   and the editor only offers those fields/sliders. */
+   shapes/gradients (no copied template images), carrying the
+   OFFICIAL Akshaya house logo (public/logo.png, transparent PNG
+   with the Malayalam wordmark + tagline) in every template. The
+   website's violet tick logo is deliberately NOT used here.
+   Design space is 1600x1600; every text slot sits inside the
+   circular DP safe area (radius ~740 from centre) so WhatsApp's
+   circle crop never clips the words. Each template declares the
+   fields it actually shows, and the editor only offers those
+   fields/sliders. */
 
 export type DpField = "name" | "address" | "phone" | "email";
 
@@ -192,14 +196,45 @@ function snow(c: CanvasRenderingContext2D, seed: number, count: number) {
   c.restore();
 }
 
-function drawLogo(c: CanvasRenderingContext2D, logo: HTMLImageElement | null, cx: number, cy: number, size: number) {
+/* Official Akshaya logo: 528x472 transparent PNG. Its Malayalam
+   wordmark is black, so on coloured/dark templates it sits on a
+   white/light disc badge (no white rectangle edges, wordmark stays
+   legible); on white templates it can sit directly. Aspect ratio
+   is always preserved exactly — never stretched or cropped. */
+const LOGO_RATIO = 472 / 528;
+
+function drawLogo(
+  c: CanvasRenderingContext2D,
+  logo: HTMLImageElement | null,
+  cx: number,
+  cy: number,
+  width: number,
+  badge: { fill?: string; ring?: string } | false = {}
+) {
   if (!logo) return;
-  c.save();
-  c.shadowColor = "rgba(0,0,0,0.35)";
-  c.shadowBlur = 40;
-  c.shadowOffsetY = 14;
-  c.drawImage(logo, cx - size / 2, cy - size / 2, size, size);
-  c.restore();
+  const height = width * LOGO_RATIO;
+  if (badge !== false) {
+    const r = width * 0.62;
+    c.save();
+    c.shadowColor = "rgba(0,0,0,0.30)";
+    c.shadowBlur = 42;
+    c.shadowOffsetY = 14;
+    c.fillStyle = badge.fill ?? "#ffffff";
+    c.beginPath();
+    c.arc(cx, cy, r, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+    if (badge.ring) {
+      c.save();
+      c.strokeStyle = badge.ring;
+      c.lineWidth = 6;
+      c.beginPath();
+      c.arc(cx, cy, r - 3, 0, Math.PI * 2);
+      c.stroke();
+      c.restore();
+    }
+  }
+  c.drawImage(logo, cx - width / 2, cy - height / 2, width, height);
 }
 
 function arcText(
@@ -249,7 +284,7 @@ export const DP_TEMPLATES: DpTemplate[] = [
   {
     id: "royal-violet",
     label: "Royal Violet",
-    tagline: "Our brand colours with gold ring",
+    tagline: "Official logo on royal violet & gold",
     fields: ["name", "address", "phone"],
     defaultColor: "#ffffff",
     bg: (c, logo) => {
@@ -260,16 +295,16 @@ export const DP_TEMPLATES: DpTemplate[] = [
       ring(c, 712, "rgba(255,255,255,0.35)", 2.5);
       dots(c, 727, 72, 4, "rgba(246,217,138,0.8)");
       sparkles(c, 42, 26, "rgba(255,255,255,0.5)", 11);
-      drawLogo(c, logo, 800, 430, 310);
+      drawLogo(c, logo, 800, 425, 430, { ring: "rgba(246,217,138,0.95)" });
     },
     fixed: [
-      { text: "AKSHAYA", x: 800, y: 705, size: 96, color: "#f6d98a", weight: 800, letterSpacing: 26 },
+      { text: "AKSHAYA", x: 800, y: 758, size: 88, color: "#f6d98a", weight: 800, letterSpacing: 26 },
     ],
     slots: [
-      { field: "name", x: 800, y: 842, size: 152, maxWidth: 1180, weight: 900, uppercase: true, shadow: true },
-      { field: "address", x: 800, y: 962, size: 47, maxWidth: 1050, weight: 600 },
+      { field: "name", x: 800, y: 882, size: 140, maxWidth: 1180, weight: 900, uppercase: true, shadow: true },
+      { field: "address", x: 800, y: 992, size: 47, maxWidth: 1050, weight: 600 },
       {
-        field: "phone", x: 800, y: 1092, size: 56, maxWidth: 760, weight: 800,
+        field: "phone", x: 800, y: 1112, size: 56, maxWidth: 760, weight: 800,
         prefix: "☎  ", fixedColor: "#2a1458",
         pill: { w: 820, h: 118, fill: "#f6d98a" },
       },
@@ -278,7 +313,7 @@ export const DP_TEMPLATES: DpTemplate[] = [
   {
     id: "minimal-blue",
     label: "Minimal Blue",
-    tagline: "Clean white with all contact details",
+    tagline: "Official Akshaya look, all contact details",
     fields: ["name", "address", "phone", "email"],
     defaultColor: "#0b3d91",
     bg: (c, logo) => {
@@ -295,16 +330,17 @@ export const DP_TEMPLATES: DpTemplate[] = [
       c.restore();
       ring(c, 742, "rgba(11,94,215,0.5)", 6);
       ring(c, 712, "rgba(14,165,233,0.35)", 2.5);
-      drawLogo(c, logo, 800, 395, 290);
+      drawLogo(c, logo, 800, 355, 410, false);
     },
     fixed: [
-      { text: "AKSHAYA", x: 800, y: 655, size: 88, color: "#0b5ed7", weight: 800, letterSpacing: 24 },
+      { text: "അക്ഷയ ഇ കേന്ദ്രം", x: 800, y: 618, size: 104, color: "#14226b", weight: 800, maxWidth: 1150 },
+      { text: "AKSHAYA e-CENTRE", x: 800, y: 712, size: 62, color: "#0b5ed7", weight: 800, letterSpacing: 14 },
     ],
     slots: [
-      { field: "name", x: 800, y: 782, size: 142, maxWidth: 1180, weight: 900, uppercase: true },
-      { field: "address", x: 800, y: 902, size: 47, maxWidth: 1080, weight: 600, fixedColor: "#475569" },
-      { field: "phone", x: 800, y: 1006, size: 58, maxWidth: 900, weight: 800, prefix: "☎  " },
-      { field: "email", x: 800, y: 1104, size: 46, maxWidth: 1050, weight: 600, prefix: "✉  ", fixedColor: "#475569" },
+      { field: "name", x: 800, y: 832, size: 134, maxWidth: 1180, weight: 900, uppercase: true },
+      { field: "address", x: 800, y: 948, size: 47, maxWidth: 1080, weight: 600, fixedColor: "#475569" },
+      { field: "phone", x: 800, y: 1048, size: 58, maxWidth: 900, weight: 800, prefix: "☎  " },
+      { field: "email", x: 800, y: 1142, size: 46, maxWidth: 1050, weight: 600, prefix: "✉  ", fixedColor: "#475569" },
     ],
   },
   {
@@ -320,17 +356,17 @@ export const DP_TEMPLATES: DpTemplate[] = [
       ring(c, 706, "rgba(255,255,255,0.8)", 3);
       dots(c, 724, 60, 4.5, "rgba(71,85,105,0.65)");
       sparkles(c, 7, 30, "rgba(255,255,255,0.9)", 13);
-      drawLogo(c, logo, 800, 318, 190);
+      drawLogo(c, logo, 800, 325, 300, { ring: "rgba(100,116,139,0.55)" });
     },
     fixed: [
-      { text: "@25", x: 800, y: 590, size: 330, color: "#334155", weight: 900, maxWidth: 900 },
-      { text: "SILVER JUBILEE", x: 800, y: 800, size: 82, color: "#475569", weight: 800, letterSpacing: 14 },
-      { text: "2002 – 2027", x: 800, y: 892, size: 58, color: "#64748b", weight: 700, letterSpacing: 8 },
+      { text: "@25", x: 800, y: 645, size: 300, color: "#334155", weight: 900, maxWidth: 900 },
+      { text: "SILVER JUBILEE", x: 800, y: 838, size: 80, color: "#475569", weight: 800, letterSpacing: 14 },
+      { text: "2002 – 2027", x: 800, y: 925, size: 56, color: "#64748b", weight: 700, letterSpacing: 8 },
     ],
     slots: [
-      { field: "name", x: 800, y: 1032, size: 104, maxWidth: 1180, weight: 900, uppercase: true, prefix: "AKSHAYA " },
+      { field: "name", x: 800, y: 1052, size: 100, maxWidth: 1180, weight: 900, uppercase: true, prefix: "AKSHAYA " },
       {
-        field: "phone", x: 800, y: 1162, size: 54, maxWidth: 760, weight: 800,
+        field: "phone", x: 800, y: 1172, size: 54, maxWidth: 760, weight: 800,
         prefix: "☎  ", fixedColor: "#ffffff",
         pill: { w: 800, h: 112, fill: "#334155" },
       },
@@ -349,14 +385,14 @@ export const DP_TEMPLATES: DpTemplate[] = [
       ring(c, 560, "rgba(255,255,255,0.28)", 2.5, [10, 14]);
       arcText(c, "AADHAAR • PAN • PASSPORT • CERTIFICATES •", 648, -Math.PI * 0.96, -Math.PI * 0.04, 47, "#99f6e4");
       arcText(c, "• RATION CARD • LICENCE • BILLS • PSC •", 648, Math.PI * 0.96, Math.PI * 0.04, 47, "#99f6e4", true);
-      drawLogo(c, logo, 800, 625, 285);
+      drawLogo(c, logo, 800, 605, 365, { ring: "rgba(94,234,212,0.9)" });
     },
     fixed: [
-      { text: "AKSHAYA", x: 800, y: 888, size: 84, color: "#5eead4", weight: 800, letterSpacing: 22 },
+      { text: "AKSHAYA", x: 800, y: 902, size: 82, color: "#5eead4", weight: 800, letterSpacing: 22 },
     ],
     slots: [
-      { field: "name", x: 800, y: 1012, size: 128, maxWidth: 1120, weight: 900, uppercase: true, shadow: true },
-      { field: "phone", x: 800, y: 1142, size: 56, maxWidth: 900, weight: 800, prefix: "☎  " },
+      { field: "name", x: 800, y: 1022, size: 124, maxWidth: 1120, weight: 900, uppercase: true, shadow: true },
+      { field: "phone", x: 800, y: 1148, size: 56, maxWidth: 900, weight: 800, prefix: "☎  " },
     ],
   },
   {
@@ -372,14 +408,14 @@ export const DP_TEMPLATES: DpTemplate[] = [
       circle(c, 1330, 260, 150, "rgba(246,217,138,0.22)");
       ring(c, 742, "rgba(255,255,255,0.75)", 6);
       sparkles(c, 99, 34, "rgba(255,255,255,0.55)", 12);
-      drawLogo(c, logo, 800, 405, 250);
+      drawLogo(c, logo, 800, 400, 345, { ring: "rgba(246,217,138,0.9)" });
     },
     fixed: [
-      { text: "AKSHAYA", x: 800, y: 752, size: 196, color: "#ffffff", weight: 900, letterSpacing: 10, maxWidth: 1250 },
+      { text: "AKSHAYA", x: 800, y: 748, size: 184, color: "#ffffff", weight: 900, letterSpacing: 10, maxWidth: 1250 },
       { text: "e-Centre  •  Govt Services", x: 800, y: 1148, size: 54, color: "#fde68a", weight: 700, letterSpacing: 4 },
     ],
     slots: [
-      { field: "name", x: 800, y: 958, size: 176, maxWidth: 1240, weight: 900, uppercase: true, shadow: true },
+      { field: "name", x: 800, y: 950, size: 168, maxWidth: 1240, weight: 900, uppercase: true, shadow: true },
     ],
   },
   {
@@ -393,14 +429,14 @@ export const DP_TEMPLATES: DpTemplate[] = [
       radialGlow(c, 800, 300, 560, "rgba(245,158,11,0.22)");
       ring(c, 742, "rgba(217,119,6,0.65)", 6);
       ring(c, 712, "rgba(124,58,237,0.30)", 2.5);
-      drawLogo(c, logo, 800, 345, 215);
+      drawLogo(c, logo, 800, 335, 285, { ring: "rgba(217,119,6,0.6)" });
     },
     fixed: [
-      { text: "AKSHAYA", x: 800, y: 552, size: 80, color: "#7c3aed", weight: 800, letterSpacing: 22 },
+      { text: "AKSHAYA", x: 800, y: 572, size: 78, color: "#7c3aed", weight: 800, letterSpacing: 22 },
     ],
     slots: [
       {
-        field: "name", x: 800, y: 700, size: 92, maxWidth: 980, weight: 900, uppercase: true,
+        field: "name", x: 800, y: 712, size: 92, maxWidth: 980, weight: 900, uppercase: true,
         pill: { w: 1080, h: 138, fill: "#ede9fe", stroke: "#c4b5fd" },
       },
       {
@@ -439,27 +475,27 @@ export const DP_TEMPLATES: DpTemplate[] = [
         c.closePath();
         c.fill();
       };
-      tree(645, 430, 360, "#16a34a");
-      tree(775, 560, 400, "#15803d");
-      tree(912, 680, 430, "#166534");
+      tree(682, 430, 350, "#16a34a");
+      tree(808, 560, 390, "#15803d");
+      tree(938, 680, 420, "#166534");
       c.fillStyle = "#92400e";
-      c.fillRect(768, 1105, 64, 70);
+      c.fillRect(768, 1128, 64, 66);
       const baubles: [number, number, string][] = [
-        [760, 605, "#ef4444"], [845, 685, "#facc15"], [720, 775, "#38bdf8"],
-        [880, 825, "#ef4444"], [800, 905, "#facc15"], [680, 965, "#f472b6"],
-        [920, 985, "#38bdf8"], [790, 1035, "#ef4444"],
+        [760, 642, "#ef4444"], [845, 718, "#facc15"], [720, 808, "#38bdf8"],
+        [880, 855, "#ef4444"], [800, 932, "#facc15"], [680, 988, "#f472b6"],
+        [920, 1008, "#38bdf8"], [790, 1058, "#ef4444"],
       ];
       for (const [x, y, col] of baubles) circle(c, x, y, 21, col);
       c.restore();
-      star(c, 800, 462, 48, "#facc15");
-      drawLogo(c, logo, 800, 238, 118);
+      star(c, 800, 500, 46, "#facc15");
+      drawLogo(c, logo, 800, 232, 215, { ring: "rgba(250,204,21,0.9)" });
     },
     fixed: [
-      { text: "Merry Christmas", x: 800, y: 378, size: 98, color: "#fde68a", weight: 800, maxWidth: 1050 },
+      { text: "Merry Christmas", x: 800, y: 412, size: 92, color: "#fde68a", weight: 800, maxWidth: 1050 },
     ],
     slots: [
-      { field: "name", x: 800, y: 1248, size: 96, maxWidth: 1100, weight: 900, uppercase: true, prefix: "AKSHAYA ", shadow: true },
-      { field: "phone", x: 800, y: 1360, size: 52, maxWidth: 900, weight: 800, prefix: "☎  " },
+      { field: "name", x: 800, y: 1262, size: 94, maxWidth: 1100, weight: 900, uppercase: true, prefix: "AKSHAYA ", shadow: true },
+      { field: "phone", x: 800, y: 1368, size: 52, maxWidth: 900, weight: 800, prefix: "☎  " },
     ],
   },
   {
@@ -476,15 +512,14 @@ export const DP_TEMPLATES: DpTemplate[] = [
       const petalRing = (r: number, count: number, petalR: number, colors: string[], phase = 0) => {
         for (let i = 0; i < count; i++) {
           const a = phase + (i / count) * Math.PI * 2;
-          circle(c, 800 + Math.cos(a) * r, 500 + Math.sin(a) * r, petalR, colors[i % colors.length]);
+          circle(c, 800 + Math.cos(a) * r, 475 + Math.sin(a) * r, petalR, colors[i % colors.length]);
         }
       };
-      circle(c, 800, 500, 268, "#fef3c7");
-      petalRing(238, 36, 34, ["#dc2626", "#f59e0b"]);
-      petalRing(182, 28, 30, ["#facc15", "#ffffff"], 0.11);
-      petalRing(128, 20, 26, ["#db2777", "#f97316"], 0.2);
-      circle(c, 800, 500, 92, "#fef9c3");
-      drawLogo(c, logo, 800, 500, 150);
+      circle(c, 800, 475, 322, "#fef3c7");
+      petalRing(292, 40, 36, ["#dc2626", "#f59e0b"]);
+      petalRing(240, 32, 32, ["#facc15", "#ffffff"], 0.11);
+      petalRing(196, 24, 28, ["#db2777", "#f97316"], 0.2);
+      drawLogo(c, logo, 800, 475, 255, { ring: "rgba(185,28,28,0.65)" });
     },
     fixed: [
       { text: "ഓണം ആശംസകൾ", x: 800, y: 905, size: 104, color: "#b91c1c", weight: 800, maxWidth: 1100 },
@@ -502,18 +537,18 @@ export const DP_TEMPLATES: DpTemplate[] = [
     defaultColor: "#ffffff",
     bg: (c, logo) => {
       grad(c, [[0, "#082f49"], [0.6, "#0c4a6e"], [1, "#134e4a"]], 0, 0, 0, 1600);
-      radialGlow(c, 800, 430, 560, "rgba(250,204,21,0.20)");
+      radialGlow(c, 800, 520, 560, "rgba(250,204,21,0.20)");
       ring(c, 742, "rgba(250,204,21,0.8)", 6);
       sparkles(c, 555, 44, "rgba(254,240,138,0.8)", 13);
       // Crescent
       c.save();
       c.fillStyle = "#facc15";
       c.beginPath();
-      c.arc(800, 440, 175, 0, Math.PI * 2);
+      c.arc(800, 545, 158, 0, Math.PI * 2);
       c.fill();
       c.globalCompositeOperation = "destination-out";
       c.beginPath();
-      c.arc(872, 392, 152, 0, Math.PI * 2);
+      c.arc(866, 500, 138, 0, Math.PI * 2);
       c.fill();
       c.restore();
       // repaint sky inside the cut so it matches the gradient roughly
@@ -521,16 +556,16 @@ export const DP_TEMPLATES: DpTemplate[] = [
       c.globalCompositeOperation = "destination-over";
       grad(c, [[0, "#082f49"], [0.6, "#0c4a6e"], [1, "#134e4a"]], 0, 0, 0, 1600);
       c.restore();
-      star(c, 955, 330, 40, "#fde68a");
-      drawLogo(c, logo, 800, 252, 120);
+      star(c, 945, 448, 38, "#fde68a");
+      drawLogo(c, logo, 800, 235, 220, { ring: "rgba(250,204,21,0.9)" });
     },
     fixed: [
-      { text: "Eid Mubarak", x: 800, y: 772, size: 128, color: "#fde68a", weight: 800, maxWidth: 1100 },
+      { text: "Eid Mubarak", x: 800, y: 800, size: 122, color: "#fde68a", weight: 800, maxWidth: 1100 },
     ],
     slots: [
-      { field: "name", x: 800, y: 948, size: 112, maxWidth: 1160, weight: 900, uppercase: true, prefix: "AKSHAYA ", shadow: true },
+      { field: "name", x: 800, y: 962, size: 108, maxWidth: 1160, weight: 900, uppercase: true, prefix: "AKSHAYA ", shadow: true },
       {
-        field: "phone", x: 800, y: 1082, size: 56, maxWidth: 760, weight: 800,
+        field: "phone", x: 800, y: 1092, size: 56, maxWidth: 760, weight: 800,
         prefix: "☎  ", fixedColor: "#082f49",
         pill: { w: 820, h: 118, fill: "#facc15" },
       },
@@ -565,11 +600,11 @@ export const DP_TEMPLATES: DpTemplate[] = [
       firework(1260, 1300, "#facc15", 0.1);
       firework(330, 1320, "#a78bfa", 0.35);
       sparkles(c, 2027, 36, "rgba(255,255,255,0.6)", 11);
-      drawLogo(c, logo, 800, 330, 190);
+      drawLogo(c, logo, 800, 325, 285, { ring: "rgba(246,217,138,0.9)" });
     },
     fixed: [
-      { text: "Happy New Year", x: 800, y: 548, size: 104, color: "#ffffff", weight: 800, maxWidth: 1150 },
-      { text: "2027", x: 800, y: 738, size: 250, color: "#f6d98a", weight: 900, letterSpacing: 16, maxWidth: 1000 },
+      { text: "Happy New Year", x: 800, y: 572, size: 100, color: "#ffffff", weight: 800, maxWidth: 1150 },
+      { text: "2027", x: 800, y: 752, size: 238, color: "#f6d98a", weight: 900, letterSpacing: 16, maxWidth: 1000 },
     ],
     slots: [
       { field: "name", x: 800, y: 950, size: 104, maxWidth: 1160, weight: 900, uppercase: true, prefix: "AKSHAYA ", shadow: true },

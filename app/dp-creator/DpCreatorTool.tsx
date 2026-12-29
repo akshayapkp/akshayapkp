@@ -168,7 +168,9 @@ export default function DpCreatorTool() {
         /* system Malayalam font still renders */
       }
       const img = new Image();
-      img.src = "/akshaya-pookiparamb-icon-violet.svg";
+      /* Official Akshaya house logo (transparent PNG) — DP
+         artwork never uses the website tick logo. */
+      img.src = "/logo.png";
       try {
         await img.decode();
         logoRef.current = img;
