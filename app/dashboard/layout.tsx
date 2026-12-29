@@ -198,7 +198,7 @@ const allMenuItems: MenuItem[] = [
   },
   {
     name: "Print Station",
-    path: "/dashboard/print-station",
+    path: "/print-station-admin",
     icon: Printer,
     section: "System",
     permissionKey: "Print Station",

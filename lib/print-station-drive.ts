@@ -1,6 +1,11 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
-import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHmac,
+  randomBytes,
+} from "node:crypto";
 import { getResumeSession } from "@/lib/resume-auth";
 
 const SCHEMA = "public";
@@ -13,51 +18,91 @@ export async function requirePrintStationAdmin() {
 }
 
 function db() {
-  const url = process.env.PRINT_STATION_SUPABASE_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
-  if (!url || !key) throw new Error("Supabase server URL and service role key are required.");
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }).schema(SCHEMA);
+  const url =
+    process.env.PRINT_STATION_SUPABASE_URL ||
+    process.env.SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key =
+    process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key)
+    throw new Error("Supabase server URL and service role key are required.");
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  }).schema(SCHEMA);
 }
 
 function encryptionKey() {
   const sessionSecret = process.env.RESUME_SESSION_SECRET;
-  if (!sessionSecret || sessionSecret.length < 32) throw new Error("RESUME_SESSION_SECRET must be configured before connecting Google Drive.");
-  return createHmac("sha256", sessionSecret).update("akshaya-print-station-drive-token-v1").digest();
+  if (!sessionSecret || sessionSecret.length < 32)
+    throw new Error(
+      "RESUME_SESSION_SECRET must be configured before connecting Google Drive.",
+    );
+  return createHmac("sha256", sessionSecret)
+    .update("akshaya-print-station-drive-token-v1")
+    .digest();
 }
 
 export function encryptDriveToken(value: string) {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", encryptionKey(), iv);
-  const encrypted = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
-  return [iv.toString("base64url"), cipher.getAuthTag().toString("base64url"), encrypted.toString("base64url")].join(".");
+  const encrypted = Buffer.concat([
+    cipher.update(value, "utf8"),
+    cipher.final(),
+  ]);
+  return [
+    iv.toString("base64url"),
+    cipher.getAuthTag().toString("base64url"),
+    encrypted.toString("base64url"),
+  ].join(".");
 }
 
 export function decryptDriveToken(value: string) {
   const [iv, tag, ciphertext] = value.split(".");
-  if (!iv || !tag || !ciphertext) throw new Error("Stored Google Drive token is invalid.");
-  const decipher = createDecipheriv("aes-256-gcm", encryptionKey(), Buffer.from(iv, "base64url"));
+  if (!iv || !tag || !ciphertext)
+    throw new Error("Stored Google Drive token is invalid.");
+  const decipher = createDecipheriv(
+    "aes-256-gcm",
+    encryptionKey(),
+    Buffer.from(iv, "base64url"),
+  );
   decipher.setAuthTag(Buffer.from(tag, "base64url"));
-  return Buffer.concat([decipher.update(Buffer.from(ciphertext, "base64url")), decipher.final()]).toString("utf8");
+  return Buffer.concat([
+    decipher.update(Buffer.from(ciphertext, "base64url")),
+    decipher.final(),
+  ]).toString("utf8");
 }
 
 export async function getDriveConnection() {
-  const { data, error } = await db().from(TABLE).select("*").eq("id", "akshaya-pkp").maybeSingle();
+  const { data, error } = await db()
+    .from(TABLE)
+    .select("*")
+    .eq("id", "akshaya-pkp")
+    .maybeSingle();
   if (error) throw error;
   return data;
 }
 
 export async function saveDriveConnection(input: {
-  email: string; accountId?: string; refreshToken: string; folderId: string; folderName: string;
+  email: string;
+  accountId?: string;
+  refreshToken: string;
+  folderId: string;
+  folderName: string;
 }) {
-  const { error } = await db().from(TABLE).upsert({
-    id: "akshaya-pkp",
-    google_email: input.email,
-    google_account_id: input.accountId || null,
-    refresh_token_ciphertext: encryptDriveToken(input.refreshToken),
-    drive_folder_id: input.folderId,
-    drive_folder_name: input.folderName,
-    updated_at: new Date().toISOString(),
-  }, { onConflict: "id" });
+  const { error } = await db()
+    .from(TABLE)
+    .upsert(
+      {
+        id: "akshaya-pkp",
+        google_email: input.email,
+        google_account_id: input.accountId || null,
+        refresh_token_ciphertext: encryptDriveToken(input.refreshToken),
+        drive_folder_id: input.folderId,
+        drive_folder_name: input.folderName,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "id" },
+    );
   if (error) throw error;
 }
 
@@ -72,14 +117,71 @@ export async function getDriveAccessToken() {
   const refreshToken = decryptDriveToken(connection.refresh_token_ciphertext);
   const clientId = process.env.GOOGLE_DRIVE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_DRIVE_CLIENT_SECRET;
-  if (!clientId || !clientSecret) throw new Error("Google Drive OAuth client settings are missing.");
+  if (!clientId || !clientSecret)
+    throw new Error("Google Drive OAuth client settings are missing.");
   const response = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: refreshToken, grant_type: "refresh_token" }),
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: refreshToken,
+      grant_type: "refresh_token",
+    }),
     cache: "no-store",
   });
   const payload = await response.json();
-  if (!response.ok || !payload.access_token) throw new Error("Google Drive authorization expired. Reconnect Google Drive.");
+  if (!response.ok || !payload.access_token)
+    throw new Error(
+      "Google Drive authorization expired. Reconnect Google Drive.",
+    );
   return { accessToken: payload.access_token as string, connection };
+}
+
+/** Live Jobs access: admin always; other staff roles need the
+ *  "Print Station" feature permission (same table the dashboard sidebar
+ *  reads). Settings/Drive stay admin-only via requirePrintStationAdmin. */
+export async function requirePrintStationStaff() {
+  const session = await getResumeSession();
+  if (!session) return null;
+  const role = session.role.toLowerCase();
+  if (role === "admin") return session;
+  try {
+    const url =
+      process.env.NEXT_PUBLIC_SUPABASE_URL ||
+      process.env.PRINT_STATION_SUPABASE_URL ||
+      process.env.SUPABASE_URL;
+    const key =
+      process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+    if (!url || !key) return null;
+    const { data } = await createClient(url, key, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    })
+      .from("feature_permissions")
+      .select("permissions")
+      .eq("id", 1)
+      .maybeSingle();
+    const permissions = Array.isArray(data?.permissions)
+      ? data.permissions
+      : [];
+    const permission = permissions.find(
+      (p: { featureName?: string }) => p?.featureName === "Print Station",
+    ) as
+      | {
+          staffAccess?: boolean;
+          accountantAccess?: boolean;
+          onlineStaffAccess?: boolean;
+        }
+      | undefined;
+    if (!permission) return null;
+    const allowed =
+      role === "accountant"
+        ? permission.accountantAccess
+        : role.includes("online")
+          ? permission.onlineStaffAccess
+          : permission.staffAccess;
+    return allowed ? session : null;
+  } catch {
+    return null;
+  }
 }

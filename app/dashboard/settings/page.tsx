@@ -255,7 +255,7 @@ export default function SettingsPage() {
                   key={String(key)}
                   type="button"
                   onClick={() => {
-                    if (key === "smartscan") router.push("/dashboard/print-station");
+                    if (key === "smartscan") router.push("/print-station-admin");
                     else if (key === "tv") router.push("/dashboard/settings/tv-management");
                     else if (key === "staff") router.push("/dashboard/staff-management");
                     else if (key === "permissions") router.push("/dashboard/feature-permissions");
