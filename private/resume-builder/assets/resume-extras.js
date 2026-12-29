@@ -39,7 +39,7 @@
     .rb-line.dark{background:#64748b}.rb-line.short{width:55%}
     .rb-thumb-name{font-size:.72rem;font-weight:700;color:#334155;line-height:1.25}
     .rb-move-btns{display:inline-flex;gap:2px;margin-left:8px;vertical-align:middle}
-    .rb-move-btns button{border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;border-radius:6px;width:24px;height:24px;cursor:pointer;font-size:.75rem;line-height:1}
+    .rb-move-btns button{border:1px solid #bfdbfe;background:linear-gradient(180deg,#fff,#eff6ff);color:#1d4ed8;border-radius:8px;width:26px;height:26px;cursor:pointer;font-size:.75rem;line-height:1;transition:all .15s}.rb-move-btns button:hover{background:#2563eb;color:#fff;transform:translateY(-1px)}
     #rbUndoBar{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:4000;background:#1e293b;color:#fff;border-radius:12px;padding:.7rem 1rem;display:none;gap:.8rem;align-items:center;box-shadow:0 14px 34px rgba(0,0,0,.3);font-size:.85rem}
     #rbUndoBar button{background:#2563eb;color:#fff;border:none;border-radius:8px;padding:.35rem .8rem;cursor:pointer;font-weight:700}
     .template-1 .sidebar-section h4,.template-7 .sidebar-section h4,.template-8 .sidebar-section h4,.template-9 .sidebar-section h4,.template-10 .sidebar-section h4,.template-12 .sidebar-section h4{color:#fff!important;border-color:rgba(255,255,255,.4)!important}
@@ -240,9 +240,9 @@
       const containerId = match[1];
       const btns = document.createElement('span');
       btns.className = 'rb-move-btns';
-      btns.innerHTML = '<button type="button" title="Move section up" data-move="-1">↑</button>' +
-        '<button type="button" title="Move section down" data-move="1">↓</button>' +
-        '<button type="button" title="Rename heading in resume" data-rename="1">✎</button>';
+      btns.innerHTML = '<button type="button" title="Move section up" aria-label="Move section up" data-move="-1">↑</button>' +
+        '<button type="button" title="Move section down" aria-label="Move section down" data-move="1">↓</button>' +
+        '<button type="button" title="Rename heading in resume" aria-label="Rename heading in resume" data-rename="1">✎</button>';
       heading.appendChild(btns);
       btns.addEventListener('click', (e) => {
         e.preventDefault(); e.stopPropagation();

@@ -1475,10 +1475,11 @@ window.applyResumeCategory = function() {
     setValue('#strengths', strengthsByCategory[category] || (EXTRA_CATEGORIES[category] && EXTRA_CATEGORIES[category].strengths) || strengthsByCategory.general);
     if (!fillEmptyOnly || !hasLanguages) window.fillResumeLanguages();
     applyCategoryDetailPreset(category, fillEmptyOnly);
-    ['prev-summary-container', 'prev-skills-container', 'prev-hobbies-container', 'prev-strengths-container', 'prev-languages-container', 'prev-education-container', 'prev-experience-container', 'prev-projects-container'].forEach((id) => {
+    ['prev-summary-container', 'prev-skills-container', 'prev-hobbies-container', 'prev-strengths-container', 'prev-languages-container', 'prev-education-container', 'prev-experience-container'].forEach((id) => {
         const toggle = document.querySelector(`[data-toggle="${id}"]`);
         if (toggle && !toggle.checked) { toggle.checked = true; toggle.dispatchEvent(new Event('change', { bubbles: true })); }
     });
+    if (typeof window.__rbUpdateProjectsHint === 'function') window.__rbUpdateProjectsHint();
     if (typeof window.__rbMarkUnsaved === 'function') window.__rbMarkUnsaved();
 };
 
@@ -1592,6 +1593,12 @@ document.addEventListener('DOMContentLoaded', () => {
             renderTagSection(e.target.id);
         }
 
+        if (e.target.id === 'summaryInput') {
+            const container = document.getElementById('prev-summary-container');
+            const toggle = document.querySelector('input[data-toggle="prev-summary-container"]');
+            if (container) container.style.display = (val && (!toggle || toggle.checked)) ? 'block' : 'none';
+        }
+
         const gender = document.getElementById('genderSelect')?.value || '';
         const marital = document.querySelector('input[data-preview="prev-marital"]')?.value.trim() || '';
         const nationality = document.querySelector('input[data-preview="prev-nationality"]')?.value.trim() || '';
@@ -1609,7 +1616,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const detailsContainer = document.getElementById('personal-details-block');
         if (detailsContainer) {
-            if (gender || marital || nationality || idCardsExist || guardiansExist) {
+            const hasDob = Boolean(document.getElementById('dobInput')?.value);
+            const hasExtra = ['linkedinInput','passportInput','passportExpiryInput','visaStatusInput','licenceInput']
+                .some(id => document.getElementById(id)?.value?.trim());
+            if (gender || marital || nationality || idCardsExist || guardiansExist || hasDob || hasExtra) {
                 detailsContainer.style.display = '';
             } else {
                 detailsContainer.style.display = 'none';
@@ -1621,16 +1631,39 @@ document.addEventListener('DOMContentLoaded', () => {
         input.addEventListener('input', updatePreview);
     });
 
+    // Declaration footer: Place/Date are optional — each row shows
+    // only when filled; the whole footer hides when Place, Date and
+    // candidate name are all empty.
+    window.__rbUpdateDecFooter = () => {
+        const place = document.querySelector('input[data-preview="prev-place"]')?.value.trim() || '';
+        const dateVal = document.getElementById('dateInput')?.value || '';
+        const name = document.getElementById('declarationNameInput')?.value.trim() || '';
+        const wrapPlace = document.getElementById('wrap-place');
+        const wrapDate = document.getElementById('wrap-date');
+        const footer = document.getElementById('decFooter');
+        if (wrapPlace) wrapPlace.style.display = place ? 'block' : 'none';
+        if (wrapDate) wrapDate.style.display = dateVal ? 'block' : 'none';
+        if (footer) footer.style.display = (place || dateVal || name) ? 'flex' : 'none';
+    };
+    const placeInput = document.querySelector('input[data-preview="prev-place"]');
+    placeInput?.addEventListener('input', window.__rbUpdateDecFooter);
     const dateInput = document.getElementById('dateInput');
     if (dateInput) {
-        dateInput.addEventListener('change', (e) => {
-            const val = e.target.value;
+        const renderDeclarationDate = () => {
+            const val = dateInput.value;
             const prevDate = document.getElementById('prev-date');
-            const wrapDate = document.getElementById('wrap-date');
-            if (prevDate) prevDate.textContent = val;
-            if (wrapDate) wrapDate.style.display = val ? 'block' : 'none';
-        });
+            if (prevDate) {
+                const parsed = val ? new Date(val + 'T00:00:00') : null;
+                prevDate.textContent = (parsed && !isNaN(parsed))
+                    ? parsed.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+                    : '';
+            }
+            window.__rbUpdateDecFooter();
+        };
+        dateInput.addEventListener('change', renderDeclarationDate);
+        dateInput.addEventListener('input', renderDeclarationDate);
     }
+    window.__rbUpdateDecFooter();
 
     // Photo upload/crop is handled by the single perspective-crop flow in resume-enhancements.js.
 
@@ -1645,7 +1678,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 renderTagSection(tagMatch[1]);
             } else if (container) {
                 const listEl = container.querySelector('[id$="-list"]');
-                const hasContent = !listEl || listEl.children.length > 0 || listEl.textContent.trim() !== '';
+                let hasContent = !listEl || listEl.children.length > 0 || listEl.textContent.trim() !== '';
+                if (targetContainerId === 'prev-summary-container') {
+                    hasContent = Boolean(document.getElementById('summaryInput')?.value.trim());
+                }
                 container.style.display = (e.target.checked && hasContent) ? 'block' : 'none';
             }
             if (textSpan) textSpan.textContent = e.target.checked ? 'Enabled' : 'Disabled';
@@ -1660,6 +1696,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!section || e.target.closest('.toggle-switch')) return;
 
             const sectionToggle = section.querySelector('.toggle-switch input[data-toggle]');
+            // Projects is OFF by default and only turns ON manually:
+            // opening/typing in it must never switch it on by itself.
+            if (sectionToggle?.dataset.toggle === 'prev-projects-container') return;
             if (sectionToggle && !sectionToggle.checked) {
                 sectionToggle.checked = true;
                 sectionToggle.dispatchEvent(new Event('change'));
@@ -1667,6 +1706,28 @@ document.addEventListener('DOMContentLoaded', () => {
         };
         bioForm.addEventListener('input', autoEnableSection);
         bioForm.addEventListener('click', autoEnableSection);
+
+        // Projects hint: clear while OFF (especially with typed content
+        // that is therefore hidden), hidden once switched ON.
+        const updateProjectsHint = () => {
+            const hint = document.getElementById('rbProjectsHint');
+            const toggle = document.querySelector('input[data-toggle="prev-projects-container"]');
+            if (!hint || !toggle) return;
+            if (toggle.checked) { hint.style.display = 'none'; return; }
+            const hasContent = Array.from(document.querySelectorAll('#projectsList input, #projectsList textarea'))
+                .some(field => field.value.trim() !== '');
+            hint.textContent = hasContent
+                ? 'Projects is OFF, so this content is hidden in the resume. Turn the Projects switch ON to show it.'
+                : 'Projects is OFF by default. Turn the switch ON only if this resume needs a Projects section.';
+            hint.style.display = 'block';
+        };
+        window.__rbUpdateProjectsHint = updateProjectsHint;
+        bioForm.addEventListener('input', (e) => {
+            if (e.target.closest('#projectsList')) updateProjectsHint();
+        });
+        document.querySelector('input[data-toggle="prev-projects-container"]')
+            ?.addEventListener('change', updateProjectsHint);
+        updateProjectsHint();
     }
 
     // Initialize 1 default empty item in each dynamic form section
@@ -1884,8 +1945,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 visaStatus: document.getElementById('visaStatusInput')?.value || '',
                 drivingLicence: val('#licenceInput')
             },
-            signature: (() => { const img = document.getElementById('prev-signature');
-                return (img && img.src && img.src.startsWith('data:')) ? img.src : null; })(),
             photo: (wrapPhoto && wrapPhoto.style.display !== 'none' && photoImg && photoImg.src && photoImg.src.startsWith('data:')) ? photoImg.src : null,
             contacts,
             guardians,
@@ -1920,7 +1979,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 items: experience
             },
             projects: {
-                enabled: document.querySelector('input[data-toggle="prev-projects-container"]')?.checked ?? true,
+                enabled: document.querySelector('input[data-toggle="prev-projects-container"]')?.checked ?? false,
                 items: projects
             },
             references: {
@@ -2068,11 +2127,7 @@ document.addEventListener('DOMContentLoaded', () => {
         setVal('#passportExpiryInput', gulf.passportExpiry || '');
         setVal('#visaStatusInput', gulf.visaStatus || '');
         setVal('#licenceInput', gulf.drivingLicence || '');
-        const sigImg = document.getElementById('prev-signature');
-        if (sigImg) {
-            if (data.signature) { sigImg.src = data.signature; sigImg.style.display = 'inline-block'; }
-            else { sigImg.removeAttribute('src'); sigImg.style.display = 'none'; }
-        }
+        // Old saved signatures are ignored: signature was removed.
 
         const prevPhoto = document.getElementById('prev-photo');
         const wrapPhoto = document.getElementById('wrap-photo');
@@ -2366,6 +2421,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             if (data.declaration.name) setVal('#declarationNameInput', data.declaration.name);
         }
+        if (window.__rbUpdateDecFooter) window.__rbUpdateDecFooter();
     }
 
     function escapeHistoryText(value) {
@@ -2518,19 +2574,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Signature upload
-    document.getElementById('signatureInput')?.addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        if (!file.type.startsWith('image/')) { showToast('Please select an image file for the signature.', 'error'); return; }
-        const reader = new FileReader();
-        reader.onload = () => {
-            const img = document.getElementById('prev-signature');
-            if (img) { img.src = reader.result; img.style.display = 'inline-block'; }
-            if (window.__rbMarkUnsaved) window.__rbMarkUnsaved();
-        };
-        reader.readAsDataURL(file);
-    });
     // Spelling + capitalisation helpers
     document.querySelectorAll('#bioDataForm input[type="text"], #bioDataForm textarea').forEach(field => {
         field.setAttribute('spellcheck', 'true');
@@ -2686,19 +2729,24 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
                 const payload = collectResumeData();
+                // PDF file name = candidate's own name. Unicode letters
+                // are kept so a Malayalam name stays a Malayalam file
+                // name; spaces/initials/dots become underscores.
                 let fileBase = 'Professional_Resume';
                 if (payload.personal && payload.personal.name) {
                     const cleanName = payload.personal.name.trim()
-                        .replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+                        .replace(/[^\p{L}\p{M}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '');
                     if (cleanName) fileBase = cleanName + '_Resume';
                 }
                 const originalTitle = document.title;
                 document.title = fileBase;
+                // Restore ONLY after printing finishes. A timed restore
+                // can fire while Chrome's Save-as-PDF dialog is still
+                // open and revert the suggested file name.
                 const restoreTitle = () => { document.title = originalTitle; };
                 window.addEventListener('afterprint', restoreTitle, { once: true });
                 showToast('Choose "Save as PDF" — file name: ' + fileBase + '.pdf', 'success');
                 window.print();
-                setTimeout(restoreTitle, 1000);
             } finally {
                 downloadBtn.classList.remove('loading');
                 downloadBtn.disabled = false;

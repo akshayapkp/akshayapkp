@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getResumeSession } from "@/lib/resume-auth";
 import {
   SUMMARY_VALIDATION_MESSAGE,
-  capSummary,
+  checkSummary,
   cleanAiText as clean,
 } from "@/lib/resume-ai-text";
 
@@ -60,7 +60,8 @@ export async function POST(request: Request) {
     };
     const prompt = [
       "Write a professional summary for a resume, in English only.",
-      "Exactly 2 sentences, about 220 characters in total including spaces (never more than 280).",
+      "Exactly 2 sentences — never one sentence, never three. About 220 characters in total including spaces (between 190 and 260, never more than 280).",
+      "Sentence 1 states the role and strongest qualification or experience. Sentence 2 states key strengths and the value offered. Write qualifications without dots (BSc, MSc, BCom).",
       "No first person, no bullet points, no heading, no quotation marks.",
       "Use only the facts supplied below. Never invent years of experience, qualifications, employers, certifications, tools or achievements.",
       "Do not mention company names or years/dates.",
@@ -76,51 +77,83 @@ export async function POST(request: Request) {
 
     // Current low-cost Flash-Lite model is the intended choice for a new free-tier project.
     // Avoid legacy 2.5 models, which may be restricted to projects that used them previously.
-    const response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
+    const callGemini = async (promptText: string) => {
+      const response = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+          },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: promptText }] }],
+            generationConfig: { maxOutputTokens: 300, temperature: 0.9 },
+          }),
+          signal: AbortSignal.timeout(30000),
         },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: { maxOutputTokens: 200, temperature: 0.9 },
-        }),
-        signal: AbortSignal.timeout(30000),
-      },
-    );
-
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const upstreamMessage = typeof result?.error?.message === "string" ? result.error.message : "";
-      console.error("Gemini API request failed", { status: response.status, message: upstreamMessage });
-      if (response.status === 429) {
-        return NextResponse.json({ success: false, message: "Gemini API free-tier rate limit or quota reached. Check Google AI Studio → Rate limit, wait for the quota to reset, then try again." }, { status: 429 });
+      );
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const upstreamMessage = typeof result?.error?.message === "string" ? result.error.message : "";
+        console.error("Gemini API request failed", { status: response.status, message: upstreamMessage });
+        if (response.status === 429) {
+          return { error: NextResponse.json({ success: false, message: "Gemini API free-tier rate limit or quota reached. Check Google AI Studio → Rate limit, wait for the quota to reset, then try again." }, { status: 429 }) };
+        }
+        if (response.status === 401 || response.status === 403) {
+          return { error: NextResponse.json({ success: false, message: "Gemini API key was rejected or API access is not enabled. Verify GEMINI_API_KEY in Vercel and that it belongs to a Google AI Studio project with Gemini API access." }, { status: 502 }) };
+        }
+        if (response.status === 400 || response.status === 404) {
+          return { error: NextResponse.json({ success: false, message: "Gemini rejected the model/request (HTTP " + response.status + "). Confirm the current model is available to this API key in Google AI Studio; check Vercel function logs for the exact provider message." }, { status: 502 }) };
+        }
+        return { error: NextResponse.json({ success: false, message: "Gemini returned HTTP " + response.status + ". Check Vercel function logs for details and try again." }, { status: 502 }) };
       }
-      if (response.status === 401 || response.status === 403) {
-        return NextResponse.json({ success: false, message: "Gemini API key was rejected or API access is not enabled. Verify GEMINI_API_KEY in Vercel and that it belongs to a Google AI Studio project with Gemini API access." }, { status: 502 });
-      }
-      if (response.status === 400 || response.status === 404) {
-        return NextResponse.json({ success: false, message: "Gemini rejected the model/request (HTTP " + response.status + "). Confirm the current model is available to this API key in Google AI Studio; check Vercel function logs for the exact provider message." }, { status: 502 });
-      }
-      return NextResponse.json({ success: false, message: "Gemini returned HTTP " + response.status + ". Check Vercel function logs for details and try again." }, { status: 502 });
-    }
-
-    const summary = capSummary(
-      (result?.candidates?.[0]?.content?.parts ?? [])
+      const text = (result?.candidates?.[0]?.content?.parts ?? [])
         .map((part: { text?: unknown }) => (typeof part?.text === "string" ? part.text : ""))
-        .join("\n"),
-    );
+        .join("\n");
+      if (!text.trim()) {
+        console.error("Gemini returned no summary", {
+          blockReason: result?.promptFeedback?.blockReason,
+          finishReason: result?.candidates?.[0]?.finishReason,
+        });
+      }
+      return { text };
+    };
 
-    if (!summary) {
-      console.error("Gemini returned no summary", {
-        blockReason: result?.promptFeedback?.blockReason,
-        finishReason: result?.candidates?.[0]?.finishReason,
-      });
-      return NextResponse.json({ success: false, message: "AI did not return a summary. Please try again." }, { status: 502 });
+    const first = await callGemini(prompt);
+    if (first.error) return first.error;
+    let check = checkSummary(first.text ?? "");
+
+    if (!check.ok) {
+      // One corrective retry — still real Gemini, never an offline or
+      // pre-written fallback. A one-line / too-short reply must not
+      // reach the resume.
+      const corrective = [
+        prompt,
+        "",
+        "Your previous attempt was rejected because it was " +
+          (check.reason === "one-sentence"
+            ? "only one sentence"
+            : check.reason === "too-short"
+              ? "too short"
+              : "not in the required shape") +
+          ". Rewrite it as exactly 2 full sentences, 200-260 characters in total.",
+        "Previous attempt (rewrite and expand, keeping only supplied facts):",
+        clean(first.text, 600) || "(empty)",
+        "Return only the rewritten 2-sentence summary.",
+      ].join("\n");
+      const second = await callGemini(corrective);
+      if (second.error) return second.error;
+      check = checkSummary(second.text ?? "");
     }
+
+    if (!check.ok) {
+      return NextResponse.json(
+        { success: false, message: "AI did not return a two-sentence summary. Please try again." },
+        { status: 502 },
+      );
+    }
+    const summary = check.summary;
 
     return NextResponse.json({ success: true, summary });
   } catch (error) {

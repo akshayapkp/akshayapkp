@@ -8,8 +8,11 @@ export const SUMMARY_VALIDATION_MESSAGE =
 export const SKILLS_VALIDATION_MESSAGE =
   "Add a job title or some experience first, so there is something to base skills on.";
 
-// Reference summaries run ~185-255 characters; 300 is the hard cap.
+// Reference summaries run ~185-255 characters in exactly 2 sentences;
+// 150-300 characters is the accepted window, 300 the hard cap.
+export const SUMMARY_MIN_CHARACTERS = 150;
 export const SUMMARY_MAX_CHARACTERS = 300;
+export const SUMMARY_SENTENCES = 2;
 export const SKILLS_COUNT = 4;
 
 export function cleanAiText(value: unknown, max = 500): string {
@@ -17,11 +20,11 @@ export function cleanAiText(value: unknown, max = 500): string {
 }
 
 /**
- * Tidy a model-written summary: single paragraph, no bullets/quotes/heading,
- * hard-capped at SUMMARY_MAX_CHARACTERS, trimming at a sentence boundary
- * when possible so it never ends mid-sentence.
+ * Split a summary into sentences without miscounting abbreviations
+ * ("B.Sc.", "M.Com.", "e.g.") or initials ("A. Kumar") as sentence ends.
  */
-export function capSummary(raw: string): string {
+export function splitSummarySentences(raw: string): string[] {
+  const DOT = "\u0001";
   let text = String(raw ?? "")
     .replace(/\r/g, "")
     .split("\n")
@@ -32,19 +35,87 @@ export function capSummary(raw: string): string {
     .trim()
     .replace(/^["“]|["”]$/g, "")
     .trim();
-  if (text.length <= SUMMARY_MAX_CHARACTERS) return text;
+  // Protect dots that never end a sentence.
+  text = text
+    .replace(/\b(?:B\.Sc|M\.Sc|B\.Com|M\.Com|B\.Tech|M\.Tech|B\.A|M\.A|Ph\.D|M\.B\.B\.S|e\.g|i\.e|etc|Dr|Mr|Mrs|Ms|St|No|approx|dept)\./gi,
+      (m) => m.replace(/\./g, DOT))
+    .replace(/(^|\s)([A-Z])\.(?=\s+[A-Z])/g, "$1$2" + DOT) // initials
+    .replace(/(\d)\.(\d)/g, "$1" + DOT + "$2"); // decimals
+  const parts = text.match(/[^.!?]+[.!?]+["”']?|[^.!?]+$/g) || [];
+  return parts
+    .map((part) => part.split(DOT).join(".").trim())
+    .filter(Boolean)
+    .map((part) => (/[.!?]$/.test(part) ? part : part + "."));
+}
 
-  const window = text.slice(0, SUMMARY_MAX_CHARACTERS);
-  // Last sentence end inside the cap (avoid cutting after abbreviations
-  // like "B.Sc." by requiring a following space or end-of-window).
-  let cut = -1;
-  for (const match of window.matchAll(/[.!?](?=\s|$)/g)) {
-    cut = (match.index ?? 0) + 1;
-  }
-  if (cut >= 80) return window.slice(0, cut).trim();
+export function countSummarySentences(raw: string): number {
+  return splitSummarySentences(raw).length;
+}
+
+function trimSentenceTo(sentence: string, budget: number): string {
+  const clean = sentence.replace(/[.!?]+$/, "").trim();
+  if (clean.length + 1 <= budget) return clean + ".";
+  const window = clean.slice(0, Math.max(20, budget - 1));
   const wordCut = window.lastIndexOf(" ");
-  text = (wordCut > 80 ? window.slice(0, wordCut) : window).replace(/[,;:]+$/, "").trim();
-  return /[.!?]$/.test(text) ? text : text + ".";
+  const cut = (wordCut > 30 ? window.slice(0, wordCut) : window)
+    .replace(/[,;:]+$/, "")
+    .trim();
+  return cut + ".";
+}
+
+/**
+ * Tidy a model-written summary into exactly two sentences, single
+ * paragraph, no bullets/quotes/heading, hard-capped at
+ * SUMMARY_MAX_CHARACTERS. Extra sentences are dropped; when the two
+ * sentences together exceed the cap both are trimmed at word
+ * boundaries so the result never collapses to one sentence.
+ */
+export function capSummary(raw: string): string {
+  const sentences = splitSummarySentences(raw);
+  if (!sentences.length) return "";
+  if (sentences.length === 1) {
+    return sentences[0].length <= SUMMARY_MAX_CHARACTERS
+      ? sentences[0]
+      : trimSentenceTo(sentences[0], SUMMARY_MAX_CHARACTERS);
+  }
+  const [first, second] = sentences;
+  const joined = first + " " + second;
+  if (joined.length <= SUMMARY_MAX_CHARACTERS) return joined;
+  // Keep both sentences: the first gets at most ~55% of the cap, the
+  // second takes whatever remains (a short first sentence leaves more
+  // room for the second).
+  const firstBudget = Math.min(
+    first.length,
+    Math.max(90, Math.floor(SUMMARY_MAX_CHARACTERS * 0.55)),
+  );
+  const firstTrimmed = trimSentenceTo(first, firstBudget);
+  const secondBudget = SUMMARY_MAX_CHARACTERS - firstTrimmed.length - 1;
+  return firstTrimmed + " " + trimSentenceTo(second, secondBudget);
+}
+
+export interface SummaryCheck {
+  ok: boolean;
+  summary: string;
+  sentences: number;
+  reason: "ok" | "empty" | "one-sentence" | "too-short" | "too-long";
+}
+
+/**
+ * Validate a model summary against the reference shape: exactly two
+ * sentences, roughly 150-300 characters. The route retries once with a
+ * corrective prompt when this fails — there is no offline fallback.
+ */
+export function checkSummary(raw: string): SummaryCheck {
+  const summary = capSummary(raw);
+  const sentences = countSummarySentences(summary);
+  if (!summary) return { ok: false, summary, sentences: 0, reason: "empty" };
+  if (sentences !== SUMMARY_SENTENCES)
+    return { ok: false, summary, sentences, reason: "one-sentence" };
+  if (summary.length < SUMMARY_MIN_CHARACTERS)
+    return { ok: false, summary, sentences, reason: "too-short" };
+  if (summary.length > SUMMARY_MAX_CHARACTERS)
+    return { ok: false, summary, sentences, reason: "too-long" };
+  return { ok: true, summary, sentences, reason: "ok" };
 }
 
 /**

@@ -302,8 +302,6 @@ body {
 
 .declaration-section { page-break-inside: avoid; break-inside: avoid; }
 .declaration-section .dec-footer { display: flex; justify-content: space-between; margin-top: 2rem; align-items: flex-end;}
-.signature-line hr { width: 150px; border: none; border-top: 1px solid #000; margin-bottom: 0.5rem; }
-.signature-line p { text-align: center; }
 
 /* Templates */
 .template-1 .resume-sidebar { background-color: var(--t1-sidebar); color: var(--t1-text); }

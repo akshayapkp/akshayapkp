@@ -242,3 +242,8 @@
 @media print{
   #resumePreview .profile-pic-container img{max-width:100%!important}
 }
+
+/* Declaration footer: Place/Date left, candidate name right */
+#resumePreview .declaration-section .dec-footer{display:flex;justify-content:space-between;align-items:flex-end;gap:1rem}
+#resumePreview .dec-place-date p{margin:0 0 .25rem}
+#resumePreview #resume-name-box{margin-left:auto}

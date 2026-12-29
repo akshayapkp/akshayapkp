@@ -11,7 +11,7 @@
   const esc = (v) => (window.escapeResumeHtml ? window.escapeResumeHtml(v) : String(v ?? ''));
   const fieldVal = (sel) => document.querySelector(sel)?.value.trim() || '';
   const candidateName = () => fieldVal('input[data-preview="prev-name"]') || 'Candidate';
-  const fileBase = () => candidateName().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') + '_Resume';
+  const fileBase = () => (candidateName().replace(/[^\p{L}\p{M}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '') || 'Candidate') + '_Resume';
   const toast = (msg) => {
     const el = $('toastMsg'), box = $('toast');
     if (el && box) { el.textContent = msg; box.className = 'toast success show';
@@ -82,7 +82,17 @@
     const bold = opts.bold ? '<w:b/>' : '';
     const caps = opts.caps ? '<w:caps/>' : '';
     const spacing = opts.before ? `<w:spacing w:before="${opts.before}"/>` : '';
-    return `<w:p><w:pPr>${spacing}</w:pPr><w:r><w:rPr>${bold}${caps}<w:sz w:val="${size}"/></w:rPr><w:t xml:space="preserve">${xmlEsc(text)}</w:t></w:r></w:p>`;
+    const jc = { left: 'left', center: 'center', right: 'right', justify: 'both' }[opts.align];
+    const align = jc ? `<w:jc w:val="${jc}"/>` : '';
+    return `<w:p><w:pPr>${spacing}${align}</w:pPr><w:r><w:rPr>${bold}${caps}<w:sz w:val="${size}"/></w:rPr><w:t xml:space="preserve">${xmlEsc(text)}</w:t></w:r></w:p>`;
+  };
+  // Per-section alignment chosen in the preview toolbar (design state).
+  const alignFor = (key) => {
+    try {
+      const design = window.__rbDesign && window.__rbDesign.get ? window.__rbDesign.get() : null;
+      const align = design && design.sections && design.sections[key] && design.sections[key].align;
+      return ['left', 'center', 'right', 'justify'].includes(align) ? align : undefined;
+    } catch (e) { return undefined; }
   };
   const sectionText = (containerId) => {
     const el = $(containerId);
@@ -94,22 +104,30 @@
     const title = fieldVal('input[data-preview="prev-title"]');
     const contact = [$('prev-contact-list')?.textContent.trim(), fieldVal('input[data-preview="prev-email"]'),
       fieldVal('input[data-preview="prev-address"]')].filter(Boolean).join(' | ');
-    let body = para(name, { size: 36, bold: true }) + para(title, { size: 26 }) + para(contact, { size: 20 });
+    let body = para(name, { size: 36, bold: true, align: alignFor('name') }) +
+      para(title, { size: 26, align: alignFor('name') }) +
+      para(contact, { size: 20, align: alignFor('contact') });
     const sections = [
-      ['SUMMARY', 'prev-summary-container'], ['SKILLS', 'prev-skills-container'],
-      ['STRENGTHS', 'prev-strengths-container'], ['LANGUAGES', 'prev-languages-container'],
-      ['EDUCATION', 'prev-education-container'], ['PROFESSIONAL EXPERIENCE', 'prev-experience-container'],
-      ['CERTIFICATIONS & TRAINING', 'prev-certifications-container'],
-      ['ACHIEVEMENTS & AWARDS', 'prev-achievements-container'], ['PROJECTS', 'prev-projects-container'],
-      ['HOBBIES', 'prev-hobbies-container'], ['REFERENCES', 'prev-references-container'],
-      ['DECLARATION', 'prev-declaration-container'],
+      ['SUMMARY', 'prev-summary-container', 'summary'], ['SKILLS', 'prev-skills-container', 'skills'],
+      ['STRENGTHS', 'prev-strengths-container', 'strengths'], ['LANGUAGES', 'prev-languages-container', 'languages'],
+      ['EDUCATION', 'prev-education-container', 'education'], ['PROFESSIONAL EXPERIENCE', 'prev-experience-container', 'experience'],
+      ['CERTIFICATIONS & TRAINING', 'prev-certifications-container', 'certifications'],
+      ['ACHIEVEMENTS & AWARDS', 'prev-achievements-container', 'achievements'], ['PROJECTS', 'prev-projects-container', 'projects'],
+      ['HOBBIES', 'prev-hobbies-container', 'hobbies'], ['REFERENCES', 'prev-references-container', 'references'],
+      ['DECLARATION', 'prev-declaration-container', 'declaration'],
     ];
-    sections.forEach(([heading, id]) => {
+    sections.forEach(([heading, id, key]) => {
       let text = sectionText(id);
       if (!text) return;
+      const align = alignFor(key);
+      // Prefer the (possibly renamed) heading shown in the preview.
+      const shown = $(id)?.querySelector('h4')?.textContent.trim();
       text = text.replace(new RegExp('^' + heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', 'i'), '');
-      body += para(heading, { size: 24, bold: true, caps: true, before: 240 });
-      text.split(/\n+/).map(line => line.trim()).filter(Boolean).forEach(line => { body += para(line); });
+      if (shown && shown.toUpperCase() !== heading) {
+        text = text.replace(new RegExp('^' + shown.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', 'i'), '');
+      }
+      body += para(shown || heading, { size: 24, bold: true, caps: true, before: 240, align });
+      text.split(/\n+/).map(line => line.trim()).filter(Boolean).forEach(line => { body += para(line, { align }); });
     });
     const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
@@ -147,7 +165,7 @@
     };
 
     /* WhatsApp */
-    mkBtn('rbWhatsAppBtn', 'fa-brands fa-whatsapp', 'WhatsApp',
+    mkBtn('rbWhatsAppBtn', 'fa-brands fa-whatsapp', 'WhatsApp PDF',
       'Download the PDF first, then attach it in the WhatsApp chat (WhatsApp links cannot attach files automatically)')
       .addEventListener('click', () => {
         const row = document.querySelector('#contactList .dynamic-item');
@@ -159,6 +177,92 @@
         toast('Opening WhatsApp — attach the downloaded PDF (' + fileBase() + '.pdf) in the chat.');
         window.open('https://wa.me/' + full + '?text=' + encodeURIComponent(message), '_blank');
       });
+
+    /* Copy preview image for WhatsApp checking: captures ONLY the A4
+       resume page (no editor/toolbar/highlight/page guide) as a PNG
+       and puts it on the clipboard so staff paste it into WhatsApp
+       for the customer to check before the final PDF. */
+    let captureLibPromise = null;
+    const loadCaptureLib = () => {
+      if (window.htmlToImage && window.htmlToImage.toPng) return Promise.resolve(window.htmlToImage);
+      if (!captureLibPromise) {
+        captureLibPromise = new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'assets/html-to-image.min.js';
+          script.onload = () => resolve(window.htmlToImage);
+          script.onerror = () => reject(new Error('Image capture library failed to load'));
+          document.head.appendChild(script);
+        });
+      }
+      return captureLibPromise;
+    };
+    const capturePreviewPng = async () => {
+      const node = $('resumePreview');
+      if (!node) throw new Error('Preview not found');
+      const lib = await loadCaptureLib();
+      // Selection outline must not appear in the customer's image.
+      const selected = node.querySelectorAll('[data-rb-design-selected]');
+      selected.forEach(el => el.removeAttribute('data-rb-design-selected'));
+      try {
+        await document.fonts?.ready;
+        const dataUrl = await lib.toPng(node, {
+          pixelRatio: 1.6, // ~1270px wide from the 794px A4 preview
+          backgroundColor: '#ffffff',
+          cacheBust: true,
+          width: node.scrollWidth,
+          height: node.scrollHeight,
+          style: { boxShadow: 'none', backgroundImage: 'none', margin: '0' },
+          filter: (el) => !(el.id === 'rbSectionToolbar' || el.id === 'rbSectionLabel'),
+        });
+        return await fetch(dataUrl).then(res => res.blob());
+      } finally {
+        selected.forEach(el => el.setAttribute('data-rb-design-selected', ''));
+      }
+    };
+    window.__rbCapturePreviewPng = capturePreviewPng;
+    const copyBtn = mkBtn('rbCopyImageBtn', 'fa-brands fa-whatsapp', 'Copy Image',
+      'Copy preview image — paste in WhatsApp for customer checking');
+    copyBtn.addEventListener('click', async () => {
+      if (copyBtn.disabled) return;
+      const original = copyBtn.innerHTML;
+      copyBtn.disabled = true;
+      copyBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Copying...';
+      const blobPromise = capturePreviewPng();
+      try {
+        if (!navigator.clipboard?.write || !window.ClipboardItem) {
+          throw new Error('Image clipboard is not supported in this browser');
+        }
+        // Passing the capture promise keeps the click's user
+        // activation alive while the image renders.
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blobPromise })]);
+        copyBtn.innerHTML = '<i class="fas fa-check"></i> Copied ✓';
+        copyBtn.style.setProperty('background', '#16a34a', 'important');
+        copyBtn.style.setProperty('color', '#fff', 'important');
+        copyBtn.style.setProperty('border-color', '#16a34a', 'important');
+        toast('Preview image copied — paste in WhatsApp (Ctrl+V)');
+        setTimeout(() => {
+          copyBtn.innerHTML = original;
+          copyBtn.style.removeProperty('background'); copyBtn.style.removeProperty('color'); copyBtn.style.removeProperty('border-color');
+          copyBtn.disabled = false;
+        }, 2500);
+      } catch (clipError) {
+        try {
+          const blob = await blobPromise;
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = fileBase() + '.png';
+          window.__rbLastCopyFallback = a.download;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 2000);
+          toast('Copy not possible here — preview image downloaded as ' + a.download + '. Attach it in WhatsApp.');
+        } catch (captureError) {
+          console.error('Preview image copy failed', captureError);
+          toast('Could not copy the preview image. Please try Download PDF instead.');
+        }
+        copyBtn.innerHTML = original;
+        copyBtn.disabled = false;
+      }
+    });
 
     /* Word export */
     mkBtn('rbDocxBtn', 'fa-file-word', 'Word').addEventListener('click', () => {
