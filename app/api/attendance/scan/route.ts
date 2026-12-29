@@ -9,7 +9,10 @@ import {
 import {
   INVALID_QR_ERROR,
   attendanceDb,
+  deviceCookieHeader,
+  deviceLockedStaffId,
   isValidQrToken,
+  makeDeviceCookieValue,
   minutesNowInKerala,
   presentAttendance,
   todayInKerala,
@@ -61,6 +64,12 @@ export async function POST(request: Request) {
   if (!(await isValidQrToken(db, token)))
     return NextResponse.json({ error: INVALID_QR_ERROR, code: "invalid_token" }, { status: 403 });
 
+  const lockedStaffId = await deviceLockedStaffId(db, request);
+  if (lockedStaffId && lockedStaffId !== staffId)
+    return NextResponse.json(
+      { error: "ഈ ഫോൺ മറ്റൊരു സ്റ്റാഫിനായി lock ചെയ്തിരിക്കുന്നു. മാറ്റാൻ Admin PIN വേണം. (This phone is locked to another staff member — admin PIN required to change.)", code: "device_locked" },
+      { status: 403 });
+
   const { data: settings } = await db.from("staff_attendance_settings")
     .select("office_latitude, office_longitude, radius_meters, opening_time, closing_time")
     .eq("id", true).single();
@@ -72,7 +81,7 @@ export async function POST(request: Request) {
   const decision = geofenceDecision({
     distanceMeters: haversineMeters(lat, lng, Number(settings.office_latitude), Number(settings.office_longitude)),
     accuracyMeters: accuracy,
-    radiusMeters: Number(settings.radius_meters || 30),
+    radiusMeters: Number(settings.radius_meters || 25),
   });
   if (!decision.allowed) {
     const error = decision.code === "low_accuracy"
@@ -89,6 +98,13 @@ export async function POST(request: Request) {
   if (staffError || !staff)
     return NextResponse.json({ error: "Please select a valid staff name." }, { status: 400 });
 
+  const withDeviceCookie = async (payload: Record<string, unknown>) => {
+    const res = NextResponse.json(payload);
+    const value = await makeDeviceCookieValue(db, staffId);
+    if (value) res.headers.set("Set-Cookie", deviceCookieHeader(value));
+    return res;
+  };
+
   const date = todayInKerala();
   const now = new Date();
   const currentMinutes = minutesNowInKerala();
@@ -102,7 +118,7 @@ export async function POST(request: Request) {
 
   if (action === "login") {
     if (existing)
-      return NextResponse.json({ success: true, alreadyDone: true, attendance: presentAttendance(existing) });
+      return withDeviceCookie({ success: true, alreadyDone: true, attendance: presentAttendance(existing) });
     const late = lateMinutes(currentMinutes, openingMinutes);
     const { data, error } = await db.from("staff_attendance").insert({
       staff_key: String(staff.id), staff_name: String(staff.name),
@@ -115,18 +131,18 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Login already recorded today. Scan again to logout." }, { status: 409 });
       return NextResponse.json({ error: "Could not save login time." }, { status: 503 });
     }
-    return NextResponse.json({ success: true, attendance: presentAttendance(data) });
+    return withDeviceCookie({ success: true, attendance: presentAttendance(data) });
   }
 
   if (!existing)
     return NextResponse.json({ error: "ആദ്യം Login ചെയ്യുക. (Please complete Login before Logout.)" }, { status: 409 });
   if (existing.logout_at)
-    return NextResponse.json({ success: true, alreadyDone: true, attendance: presentAttendance(existing) });
+    return withDeviceCookie({ success: true, alreadyDone: true, attendance: presentAttendance(existing) });
   const early = earlyLogoutMinutes(currentMinutes, closingMinutes);
   const { data, error } = await db.from("staff_attendance").update({
     logout_at: now.toISOString(), early_logout_minutes: early,
     logout_status: early ? "early" : "on_time", logout_latitude: lat, logout_longitude: lng,
   }).eq("id", existing.id).is("logout_at", null).select("*").single();
   if (error) return NextResponse.json({ error: "Could not save logout time." }, { status: 503 });
-  return NextResponse.json({ success: true, attendance: presentAttendance(data) });
+  return withDeviceCookie({ success: true, attendance: presentAttendance(data) });
 }

@@ -56,7 +56,7 @@ function timeLabel(hhmm: string) {
 export default function AttendanceQrPage() {
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [settings, setSettings] = useState<Settings>({
-    office_latitude: null, office_longitude: null, radius_meters: 30,
+    office_latitude: null, office_longitude: null, radius_meters: 25,
     opening_time: "10:00", closing_time: "17:30", qr_validity_seconds: 60,
   });
   const [qrUrl, setQrUrl] = useState("");
@@ -66,6 +66,8 @@ export default function AttendanceQrPage() {
   const [locationStatus, setLocationStatus] = useState("");
   const [locationLabel, setLocationLabel] = useState("Office location not set");
   const [printRoot, setPrintRoot] = useState<HTMLElement | null>(null);
+  const [devicePin, setDevicePin] = useState("");
+  const [pinBusy, setPinBusy] = useState(false);
 
   /* Print portal at body level: printing shows ONLY the poster, untouched
      by dashboard sidebar/layout transforms. Hidden on screen. */
@@ -275,16 +277,54 @@ export default function AttendanceQrPage() {
               <select value={settings.radius_meters}
                 onChange={(e) => setSettings((s) => ({ ...s, radius_meters: Number(e.target.value) }))}
                 className="mt-1 w-full rounded-xl border p-3">
-                {[20, 30, 50, 75, 100, 150, 200].map((r) => (
+                {[10, 15, 20, 25, 30, 50, 75, 100].map((r) => (
                   <option key={r} value={r}>{r} metres</option>
                 ))}
               </select>
             </label>
           </div>
+          {settings.radius_meters > 25 && (
+            <p className="rounded-2xl bg-amber-50 p-3 text-xs font-bold leading-5 text-amber-800" role="alert">
+              ⚠️ Radius {settings.radius_meters} m വലുതാണ് — സെന്ററിന് പുറത്ത് നിന്നും mark ചെയ്യാൻ സാധ്യത കൂടും.
+              25 m ആണ് ഈ സെന്ററിന് ശുപാർശ. Large radius lets staff mark from outside; 25 m is recommended.
+            </p>
+          )}
           <button onClick={saveChanges} disabled={busy || settings.office_latitude == null}
             className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-black text-white disabled:opacity-50">
             Save Settings
           </button>
+
+          <div className="rounded-2xl border border-violet-200 bg-violet-50 p-4">
+            <h3 className="text-sm font-black text-violet-900">📱 Staff phone lock — Admin PIN</h3>
+            <p className="mt-1 text-xs leading-5 text-violet-800">
+              ഓരോ staff ഫോണും അവരുടെ പേരിൽ lock ആകും. പേര് മാറ്റാൻ ഈ PIN വേണം.
+              Each staff phone locks to their own name; changing it needs this PIN. Set a 4–6 digit PIN only admin knows.
+            </p>
+            <div className="mt-3 flex gap-2">
+              <input type="password" inputMode="numeric" autoComplete="new-password"
+                value={devicePin} aria-label="Admin device PIN" placeholder="4–6 digit PIN"
+                onChange={(e) => setDevicePin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                className="h-11 min-w-0 flex-1 rounded-xl border border-violet-300 bg-white px-3 text-center font-black tracking-[0.3em]" />
+              <button disabled={pinBusy || devicePin.length < 4}
+                onClick={async () => {
+                  setPinBusy(true);
+                  try {
+                    const r = await fetch("/api/attendance/device-pin", {
+                      method: "POST", headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ pin: devicePin }),
+                    });
+                    const payload = await r.json().catch(() => ({}));
+                    if (!r.ok) throw new Error(payload.error || "PIN save failed.");
+                    setDevicePin("");
+                    setNotice("Admin PIN set ആയി. Staff phone-ലെ പേര് മാറ്റാൻ ഈ PIN വേണം. (Admin PIN saved.)");
+                  } catch (e: any) { setNotice(e.message || "PIN save failed."); }
+                  finally { setPinBusy(false); }
+                }}
+                className="h-11 rounded-xl bg-violet-700 px-4 text-sm font-black text-white disabled:opacity-40">
+                {pinBusy ? "Saving…" : "Set PIN"}
+              </button>
+            </div>
+          </div>
 
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
             <h3 className="text-sm font-black text-amber-900">🔄 Rotate QR (പുതിയ QR)</h3>

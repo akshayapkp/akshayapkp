@@ -19,9 +19,14 @@ export interface GeofenceDecision {
 }
 
 /** A fix worse than this is too vague to prove presence at the centre. */
-export const MAX_GPS_ACCURACY_METERS = 100;
-/** Cap on how much of the accuracy radius we forgive. */
-export const MAX_ACCURACY_ALLOWANCE_METERS = 50;
+export const MAX_GPS_ACCURACY_METERS = 60;
+/** Cap on how much of the accuracy radius we forgive (strict: centre is
+ *  only ~300 sq ft, so allowance is kept as small as workable). */
+export const MAX_ACCURACY_ALLOWANCE_METERS = 25;
+/** Default geofence radius: smallest workable for indoor phone GPS. */
+export const DEFAULT_RADIUS_METERS = 25;
+export const MIN_RADIUS_METERS = 10;
+export const MAX_RADIUS_METERS = 100;
 
 export function haversineMeters(
   lat1: number,
@@ -39,12 +44,12 @@ export function haversineMeters(
 }
 
 /**
- * Centre-only decision, fair to indoor GPS:
- * a phone inside the centre often reports 30-50 m accuracy, so we forgive
- * up to 50 m of that accuracy before comparing with the office radius
- * (accept when distance - min(accuracy, 50) <= radius). A fix with
- * accuracy worse than 100 m is rejected as too vague, and anyone clearly
- * away (e.g. 500 m) is always blocked: 500 - 50 is still far outside.
+ * Centre-only decision, strictest workable for a ~300 sq ft centre:
+ * accept when distance - min(accuracy, 25) <= radius (default 25 m).
+ * Indoor phone GPS still errs 10-30 m, so a small 25 m allowance is kept —
+ * with zero allowance staff standing inside would often be rejected.
+ * A fix with accuracy worse than 60 m is rejected as too vague. Anyone
+ * 80-100 m away is blocked even with good accuracy, and home/far always.
  */
 export function geofenceDecision(input: {
   distanceMeters: number;

@@ -75,3 +75,71 @@ export async function isValidQrToken(
 
 export const INVALID_QR_ERROR =
   "ഈ QR Code ശരിയല്ല. ഓഫീസിൽ സ്ഥാപിച്ചിരിക്കുന്ന Attendance QR Code സ്കാൻ ചെയ്യുക. (Invalid QR — please scan the office Attendance QR.)";
+
+/* ---- Device staff lock -------------------------------------------------
+   After a phone first marks attendance, the server sets an httpOnly cookie
+   binding that browser to that staff member (HMAC keyed by the stored QR
+   token hash, so no new secret is needed and rotating the QR invalidates
+   old device bindings). Clearing localStorage alone therefore does not
+   free the phone to pick another name; changing staff needs the admin PIN
+   (see /api/attendance/device-change), which clears this cookie. Limits:
+   a different phone/browser can still make its own first selection, and
+   GPS + QR token are always required to mark. */
+import { createHmac } from "node:crypto";
+
+export const DEVICE_COOKIE = "akshaya_att_device";
+
+async function qrTokenHash(db: SupabaseClient): Promise<string> {
+  const { data } = await db
+    .from("staff_attendance_settings")
+    .select("permanent_qr_token_hash")
+    .eq("id", true)
+    .single();
+  return String(data?.permanent_qr_token_hash || "");
+}
+
+function deviceSignature(staffId: string, key: string): string {
+  return createHmac("sha256", key).update("att-device:" + staffId).digest("hex");
+}
+
+export async function makeDeviceCookieValue(
+  db: SupabaseClient,
+  staffId: string
+): Promise<string | null> {
+  const key = await qrTokenHash(db);
+  if (!key) return null;
+  return encodeURIComponent(staffId) + "." + deviceSignature(staffId, key);
+}
+
+/** Staff id this browser is locked to, or null when not locked/invalid. */
+export async function deviceLockedStaffId(
+  db: SupabaseClient,
+  request: Request
+): Promise<string | null> {
+  const cookie = request.headers.get("cookie") || "";
+  const match = new RegExp("(?:^|;\\s*)" + DEVICE_COOKIE + "=([^;]+)").exec(cookie);
+  if (!match) return null;
+  const value = decodeURIComponent(match[1]);
+  const dot = value.lastIndexOf(".");
+  if (dot < 1) return null;
+  const staffId = decodeURIComponent(value.slice(0, dot));
+  const signature = value.slice(dot + 1);
+  const key = await qrTokenHash(db);
+  if (!key) return null;
+  const expected = deviceSignature(staffId, key);
+  const a = Buffer.from(signature, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  return a.length === b.length && timingSafeEqual(a, b) ? staffId : null;
+}
+
+export function deviceCookieHeader(value: string): string {
+  return `${DEVICE_COOKIE}=${value}; Path=/; Max-Age=${60 * 60 * 24 * 365}; HttpOnly; SameSite=Lax; Secure`;
+}
+
+export function clearDeviceCookieHeader(): string {
+  return `${DEVICE_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure`;
+}
+
+export function hashDevicePin(pin: string): string {
+  return createHash("sha256").update("att-device-pin:" + pin).digest("hex");
+}

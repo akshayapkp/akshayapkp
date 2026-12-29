@@ -20,6 +20,25 @@ type Phase = "loading" | "invalid" | "ready" | "locating" | "success" | "blocked
 type Blocked = { kind: "outside" | "low_accuracy" | "gps_denied" | "gps" | "error"; message: string; distanceMeters?: number };
 
 const SAVED_STAFF_KEY = "akshaya_pkp_attendance_staff_id";
+const SAVED_STAFF_COOKIE = "akshaya_att_staff";
+
+function readSavedStaff(): string {
+  try {
+    const local = localStorage.getItem(SAVED_STAFF_KEY) || "";
+    if (local) return local;
+  } catch { /* private mode */ }
+  const m = new RegExp("(?:^|;\\s*)" + SAVED_STAFF_COOKIE + "=([^;]+)").exec(document.cookie);
+  return m ? decodeURIComponent(m[1]) : "";
+}
+function saveStaffLock(id: string) {
+  try { localStorage.setItem(SAVED_STAFF_KEY, id); } catch { /* ignore */ }
+  document.cookie = SAVED_STAFF_COOKIE + "=" + encodeURIComponent(id) +
+    "; Path=/; Max-Age=" + 60 * 60 * 24 * 365 + "; SameSite=Lax";
+}
+function clearStaffLock() {
+  try { localStorage.removeItem(SAVED_STAFF_KEY); } catch { /* ignore */ }
+  document.cookie = SAVED_STAFF_COOKIE + "=; Path=/; Max-Age=0; SameSite=Lax";
+}
 const CONFETTI = Array.from({ length: 26 }, (_, i) => ({
   left: (i * 37) % 100,
   delay: (i % 9) * 0.09,
@@ -53,6 +72,11 @@ export default function AttendanceScanPage() {
   const [phase, setPhase] = useState<Phase>("loading");
   const [staff, setStaff] = useState<StaffOption[]>([]);
   const [selectedStaffId, setSelectedStaffId] = useState("");
+  const [locked, setLocked] = useState(false);
+  const [showChange, setShowChange] = useState(false);
+  const [changePin, setChangePin] = useState("");
+  const [changeError, setChangeError] = useState("");
+  const [changing, setChanging] = useState(false);
   const [attendance, setAttendance] = useState<Attendance | null>(null);
   const [statusLoading, setStatusLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -87,8 +111,16 @@ export default function AttendanceScanPage() {
         if (!p) return;
         const options: StaffOption[] = Array.isArray(p.staff) ? p.staff : [];
         setStaff(options);
-        const saved = localStorage.getItem(SAVED_STAFF_KEY) || "";
-        setSelectedStaffId(options.some((x) => x.id === saved) ? saved : "");
+        // Server device cookie wins; then this phone's saved selection.
+        const saved = String(p.deviceStaffId || "") || readSavedStaff();
+        if (options.some((x) => x.id === saved)) {
+          setSelectedStaffId(saved);
+          setLocked(true);
+          saveStaffLock(saved);
+        } else {
+          setSelectedStaffId("");
+          setLocked(false);
+        }
         setPhase("ready");
       })
       .catch((e) => {
@@ -137,10 +169,45 @@ export default function AttendanceScanPage() {
   }).format(now);
 
   const selectStaff = (id: string) => {
+    if (locked) return;
     setSelectedStaffId(id);
-    localStorage.setItem(SAVED_STAFF_KEY, id);
     setBlocked(null);
     setLoadError("");
+  };
+
+  const confirmLock = () => {
+    if (!selectedStaffId) return;
+    saveStaffLock(selectedStaffId);
+    setLocked(true);
+    setBlocked(null);
+  };
+
+  const changeStaff = async () => {
+    setChanging(true);
+    setChangeError("");
+    try {
+      const r = await fetch("/api/attendance/device-change", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: tokenRef.current, pin: changePin }),
+      });
+      const payload = await r.json().catch(() => ({}));
+      if (!r.ok || !payload.success) {
+        setChangeError(payload.error || "PIN പരിശോധിക്കാൻ കഴിഞ്ഞില്ല. (Could not verify PIN.)");
+        return;
+      }
+      clearStaffLock();
+      setLocked(false);
+      setSelectedStaffId("");
+      setAttendance(null);
+      setShowChange(false);
+      setChangePin("");
+      setBlocked(null);
+    } catch {
+      setChangeError("നെറ്റ്‌വർക്ക് പ്രശ്നം. വീണ്ടും ശ്രമിക്കുക. (Network problem — retry.)");
+    } finally {
+      setChanging(false);
+    }
   };
 
   const mark = async () => {
@@ -277,8 +344,16 @@ export default function AttendanceScanPage() {
           {(phase === "ready" || phase === "blocked") && (
             <>
               <h2 className="text-base font-black text-slate-900">
-                നിങ്ങളുടെ പേര് തിരഞ്ഞെടുക്കുക <span className="font-bold text-slate-400">· Select your name</span>
+                {locked
+                  ? <>സ്വാഗതം <span className="font-bold text-slate-400">· Welcome</span></>
+                  : <>നിങ്ങളുടെ പേര് തിരഞ്ഞെടുക്കുക <span className="font-bold text-slate-400">· Select your name</span></>}
               </h2>
+              {!locked && (
+                <p className="mt-1 text-xs font-semibold leading-5 text-slate-500">
+                  ഒറ്റത്തവണ മാത്രം: നിങ്ങളുടെ പേര് തിരഞ്ഞെടുത്താൽ ഈ ഫോണിൽ ഇനി നിങ്ങളുടെ പേര് മാത്രമേ കാണിക്കൂ.
+                  One-time: after you pick your name, this phone will show only your name.
+                </p>
+              )}
               {loadError && (
                 <p className="mt-3 rounded-2xl bg-rose-50 p-3 text-sm font-semibold text-rose-700" role="alert">{loadError}</p>
               )}
@@ -287,8 +362,8 @@ export default function AttendanceScanPage() {
                   സ്റ്റാഫ് പട്ടിക ലഭ്യമല്ല. അഡ്മിനെ അറിയിക്കുക. (Staff list unavailable.)
                 </p>
               ) : (
-                <div className="mt-4 grid grid-cols-2 gap-3" role="listbox" aria-label="Select your name">
-                  {staff.map((person) => {
+                <div className={"mt-4 grid gap-3 " + (locked ? "grid-cols-1" : "grid-cols-2")} role="listbox" aria-label="Select your name">
+                  {(locked ? staff.filter((x) => x.id === selectedStaffId) : staff).map((person) => {
                     const selected = person.id === selectedStaffId;
                     const hue = avatarHue(person.name);
                     return (
@@ -382,7 +457,16 @@ export default function AttendanceScanPage() {
                 </div>
               )}
 
-              {selectedStaff && nextAction === "done" ? (
+              {selectedStaff && !locked ? (
+                <button
+                  type="button"
+                  onClick={confirmLock}
+                  className="mt-5 h-16 w-full rounded-3xl bg-gradient-to-r from-violet-700 via-fuchsia-600 to-teal-500 text-base font-black text-white shadow-xl shadow-violet-600/30 transition-all active:scale-[0.98]"
+                >
+                  ✓ ഇത് ഞാൻ തന്നെ — ഈ ഫോണിൽ lock ചെയ്യുക
+                  <span className="block text-xs font-bold text-white/85">This is me — lock this phone to {selectedStaff.name}</span>
+                </button>
+              ) : selectedStaff && nextAction === "done" ? (
                 <div className="mt-5 rounded-3xl bg-emerald-50 p-5 text-center" role="status">
                   <p className="text-3xl">✅</p>
                   <p className="mt-2 font-black text-emerald-900">ഇന്നത്തെ അറ്റൻഡൻസ് പൂർത്തിയായി</p>
@@ -414,6 +498,42 @@ export default function AttendanceScanPage() {
               <p className="mt-3 text-center text-[11px] font-medium leading-4 text-slate-400">
                 സെന്ററിനുള്ളിൽ നിന്ന് മാത്രം മാർക്ക് ചെയ്യാം · Works only inside the centre (GPS checked)
               </p>
+              {locked && !showChange && (
+                <p className="mt-2 text-center">
+                  <button type="button" onClick={() => { setShowChange(true); setChangeError(""); }}
+                    className="text-xs font-bold text-slate-400 underline underline-offset-2">
+                    ഞാൻ അല്ല / Change staff (Admin PIN വേണം)
+                  </button>
+                </p>
+              )}
+              {locked && showChange && (
+                <div className="mt-4 rounded-3xl border border-amber-200 bg-amber-50 p-4">
+                  <p className="text-sm font-black text-amber-900">Staff മാറ്റാൻ Admin PIN</p>
+                  <p className="mt-1 text-xs font-semibold leading-5 text-amber-800">
+                    ഈ ഫോൺ {selectedStaff?.name}-നായി lock ചെയ്തിരിക്കുന്നു. മറ്റൊരാളുടെ പേര് വെക്കാൻ Admin PIN നൽകുക.
+                    This phone is locked to {selectedStaff?.name}. Enter the admin PIN to change.
+                  </p>
+                  <input
+                    type="password" inputMode="numeric" autoComplete="off"
+                    value={changePin}
+                    onChange={(e) => setChangePin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="Admin PIN"
+                    aria-label="Admin PIN"
+                    className="mt-3 h-12 w-full rounded-2xl border border-amber-300 bg-white px-4 text-center text-lg font-black tracking-[0.4em] text-slate-900 outline-none focus:border-amber-500"
+                  />
+                  {changeError && <p className="mt-2 text-xs font-bold leading-5 text-rose-700" role="alert">{changeError}</p>}
+                  <div className="mt-3 flex gap-2">
+                    <button type="button" onClick={changeStaff} disabled={changing || changePin.length < 4}
+                      className="h-11 flex-1 rounded-2xl bg-amber-600 text-sm font-black text-white disabled:opacity-40">
+                      {changing ? "പരിശോധിക്കുന്നു…" : "PIN ഉറപ്പാക്കി മാറ്റുക · Change"}
+                    </button>
+                    <button type="button" onClick={() => { setShowChange(false); setChangePin(""); setChangeError(""); }}
+                      className="h-11 rounded-2xl border border-slate-300 bg-white px-4 text-sm font-black text-slate-600">
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
             </>
           )}
 
@@ -487,7 +607,7 @@ export default function AttendanceScanPage() {
                 onClick={resetToReady}
                 className="mt-5 h-12 w-full rounded-2xl border-2 border-violet-200 bg-violet-50 text-sm font-black text-violet-800 transition active:scale-[0.98]"
               >
-                വേറെ ആൾക്ക് മാർക്ക് ചെയ്യുക · Mark for another staff
+                ശരി · Done
               </button>
             </div>
           )}

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { INVALID_QR_ERROR, attendanceDb, isValidQrToken } from "@/lib/attendance-server";
+import { INVALID_QR_ERROR, attendanceDb, deviceLockedStaffId, isValidQrToken } from "@/lib/attendance-server";
 
 export const runtime = "nodejs";
 
@@ -26,5 +26,9 @@ export async function GET(request: Request) {
       staffId: String(item.staff_id ?? ""),
       name: String(item.name).trim(),
     }));
-  return NextResponse.json({ staff });
+  const deviceStaffId = await deviceLockedStaffId(db, request);
+  return NextResponse.json({
+    staff,
+    deviceStaffId: deviceStaffId && staff.some((x) => x.id === deviceStaffId) ? deviceStaffId : null,
+  });
 }

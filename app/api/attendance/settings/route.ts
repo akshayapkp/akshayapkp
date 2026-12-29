@@ -32,7 +32,7 @@ export async function PUT(request: Request) {
   let body: any;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid settings." }, { status: 400 }); }
   const lat = Number(body.latitude), lng = Number(body.longitude);
-  const radius = Number(body.radiusMeters ?? 50);
+  const radius = Number(body.radiusMeters ?? 25);
   // HTML time inputs return HH:mm. Normalize values defensively in case
   // a browser/database supplies HH:mm:ss.
   const opening = String(body.openingTime ?? "10:00").trim().slice(0, 5);
@@ -40,8 +40,8 @@ export async function PUT(request: Request) {
   if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180)
     return NextResponse.json({ error: "GPS coordinates are missing or invalid. Capture the office location again." }, { status: 400 });
   const validTime = (value: string) => /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(value);
-  if (!Number.isInteger(radius) || radius < 20 || radius > 500)
-    return NextResponse.json({ error: "Office radius must be between 20 and 500 metres." }, { status: 400 });
+  if (!Number.isInteger(radius) || radius < 10 || radius > 100)
+    return NextResponse.json({ error: "Office radius must be between 10 and 100 metres (25 recommended for this centre)." }, { status: 400 });
   if (!validTime(opening) || !validTime(closing))
     return NextResponse.json({ error: "Opening and closing time must be valid 24-hour times." }, { status: 400 });
   const { data, error } = await client.from("staff_attendance_settings").update({
