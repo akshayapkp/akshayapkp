@@ -279,3 +279,20 @@
   #resumePreview{width:210mm!important;min-height:297mm!important;
     margin:0!important;box-shadow:none!important}
 }
+
+/* ---------- Sections dragged between sidebar and main ----------
+   A section keeps readable styling in whichever column staff put it.
+   Template chip colours are designed for the sidebar (light chips on
+   a dark band), so in the white main column chips get a light fill
+   with dark text. Sections moved into the sidebar inherit the
+   sidebar text colour (custom sidebar colour vars included). */
+/* (Top-header templates 3/4/14/17 already style main-column chips.) */
+#resumePreview:not(.template-3):not(.template-4):not(.template-14):not(.template-17) .resume-main .tag-list span{
+  background:#e8eef7!important;color:#1e293b!important;
+  border:1px solid #cbd5e1}
+#resumePreview .resume-sidebar .item-block,
+#resumePreview .resume-sidebar .item-header,
+#resumePreview .resume-sidebar .lang-item-preview{color:inherit}
+#resumePreview .resume-sidebar .item-sub{color:inherit;opacity:.78}
+#resumePreview .resume-sidebar .content-section p,
+#resumePreview .resume-sidebar .sidebar-section p{color:inherit}

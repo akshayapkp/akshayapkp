@@ -264,11 +264,15 @@
           if (dir < 0) section.parentElement.insertBefore(section, sibling);
           else section.parentElement.insertBefore(sibling, section);
         }
-        if (previewSection && previewSection.parentElement) {
+        if (previewSection && previewSection.parentElement &&
+            previewSection.id !== 'prev-declaration-container') {
           const sib = dir < 0 ? previewSection.previousElementSibling : previewSection.nextElementSibling;
-          if (sib && (sib.classList.contains('content-section') || sib.classList.contains('sidebar-section'))) {
+          if (sib && sib.id !== 'prev-declaration-container' &&
+              (sib.classList.contains('content-section') || sib.classList.contains('sidebar-section'))) {
             if (dir < 0) previewSection.parentElement.insertBefore(previewSection, sib);
             else previewSection.parentElement.insertBefore(sib, previewSection);
+            // Keep saved sidebar/main placement in step with the DOM.
+            if (window.__rbPlacement) window.__rbPlacement.syncFromDom();
           }
         }
         if (window.__rbMarkUnsaved) window.__rbMarkUnsaved();

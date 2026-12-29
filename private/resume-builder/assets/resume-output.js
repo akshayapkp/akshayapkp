@@ -40,8 +40,9 @@
      A4 two-column table, sidebar cell shaded with the chosen
      sidebar/header colour, photo embedded as a real Word image,
      every word as editable Word text (never a page image).
-     Column grouping is fixed (sidebar sections left, main sections
-     right); section order inside each column follows the preview. */
+     Sections go to the table cell matching their preview column
+     (staff can drag sections between sidebar and main); section
+     order inside each column follows the preview. */
   const CRC_TABLE = (() => {
     const table = new Int32Array(256);
     for (let n = 0; n < 256; n++) {
@@ -576,7 +577,8 @@
           width: node.scrollWidth,
           height: node.scrollHeight,
           style: { boxShadow: 'none', backgroundImage: 'none', margin: '0' },
-          filter: (el) => !(el.id === 'rbSectionToolbar' || el.id === 'rbSectionLabel'),
+          filter: (el) => !(el.id === 'rbSectionToolbar' || el.id === 'rbSectionLabel' ||
+            (el.classList && el.classList.contains('rb-drag-handle'))),
         });
         return await fetch(dataUrl).then(res => res.blob());
       } finally {

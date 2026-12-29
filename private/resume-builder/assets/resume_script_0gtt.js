@@ -1925,6 +1925,10 @@ document.addEventListener('DOMContentLoaded', () => {
             design: (window.__rbDesign && window.__rbDesign.get) ? window.__rbDesign.get() : null,
             photoShape: document.getElementById('profilePhotoShape')?.value || 'rounded',
             sectionOrder: Array.from(document.querySelectorAll('#resumePreview .content-section, #resumePreview .sidebar-section')).map(el => el.id).filter(Boolean),
+            // Sidebar/main column placement + order (drag sections).
+            // Old saves have no sectionPlacement and load with the
+            // default columns (see resume-placement.js).
+            sectionPlacement: (window.__rbPlacement && window.__rbPlacement.get) ? window.__rbPlacement.get() : null,
             headings: Object.fromEntries(Array.from(document.querySelectorAll('#resumePreview .content-section, #resumePreview .sidebar-section'))
                 .filter(el => el.id && el.querySelector('h4'))
                 .map(el => [el.id, el.querySelector('h4').textContent.trim()])),
@@ -2092,7 +2096,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (h4 && typeof text === 'string' && text.trim()) h4.textContent = text.trim();
             });
         }
-        if (Array.isArray(data.sectionOrder)) {
+        if (window.__rbPlacement && window.__rbPlacement.restore) {
+            // Column placement + order (old saves: default columns with
+            // their saved sectionOrder inside each column).
+            try { window.__rbPlacement.restore(data); } catch (e) {}
+        } else if (Array.isArray(data.sectionOrder)) {
             // Re-append within each parent (sidebar / main) in saved order.
             const byParent = new Map();
             data.sectionOrder.forEach(id => {
