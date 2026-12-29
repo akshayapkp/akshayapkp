@@ -1,9 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteHomepagePoster, uploadHomepagePoster } from "@/lib/homepage-poster-storage";
 import { ArrowLeft, ImagePlus, Palette, Save, Settings2, Trash2, Upload, X, UsersRound, ShieldCheck, Home, LayoutGrid, FileCog, MonitorPlay, ScanLine } from "lucide-react";
 import { useRouter } from "next/navigation";
+import AppearanceStudioSection from "./AppearanceStudio";
+import {
+  DEFAULT_APPEARANCE,
+  HOME_DEFAULT_TEMPLATE,
+  STAFF_DEFAULT_TEMPLATE,
+  dispatchAppearance,
+  normalizeAppearance,
+  resolvePalette,
+  type AppearanceSettings,
+} from "@/lib/appearance-themes";
 
 const ROW_ID = 999999;
 const HOMEPAGE_ROW_ID = 999998;
@@ -21,6 +31,7 @@ const FIELD_OPTIONS = [
 const DEFAULT_SETTINGS = {
   contact: { email: "", mobile: "", mobile2: "", whatsapp: "", address: "" },
   theme: { primary: "#155eef", accent: "#06b6d4", background: "#f7fbff" },
+  appearance: DEFAULT_APPEARANCE as AppearanceSettings,
   posters: [] as Poster[],
   serviceConfigs: {} as Record<string, ServiceConfig>,
 };
@@ -43,6 +54,9 @@ export default function SettingsPage() {
   const [showNewService, setShowNewService] = useState(false);
   const [newServiceName, setNewServiceName] = useState("");
   const [saving, setSaving] = useState(false);
+  const [savedAppearance, setSavedAppearance] = useState<AppearanceSettings>(DEFAULT_APPEARANCE);
+  const savedAppearanceRef = useRef(savedAppearance);
+  savedAppearanceRef.current = savedAppearance;
   const [message, setMessage] = useState("");
 
   useEffect(() => {
@@ -61,11 +75,14 @@ export default function SettingsPage() {
           throw new Error([payload.error || "Homepage settings load failed.", diagnostic].filter(Boolean).join(" "));
         }
         const saved = payload.homepageSettings || {};
+        const appearance = normalizeAppearance(saved);
+        setSavedAppearance(appearance);
         setSettings({
           ...DEFAULT_SETTINGS,
           ...saved,
           contact: { ...DEFAULT_SETTINGS.contact, ...(saved.contact || {}) },
           theme: { ...DEFAULT_SETTINGS.theme, ...(saved.theme || {}) },
+          appearance,
           posters: Array.isArray(saved.posters) ? saved.posters : [],
           serviceConfigs: saved.serviceConfigs || {},
         });
@@ -92,6 +109,19 @@ export default function SettingsPage() {
   const selectedConfig = settings.serviceConfigs[selectedService] || { fields:["name","mobile","address"], documents:[] };
 
   async function saveSettings(next = settings) {
+    // Keep the legacy homepage theme fields in sync with the chosen
+    // homepage template so older code keeps reading the right colours.
+    const appearance = normalizeAppearance({ appearance: next.appearance });
+    const homePalette = resolvePalette(appearance.home);
+    next = {
+      ...next,
+      appearance,
+      theme: {
+        primary: homePalette.primary,
+        accent: homePalette.accent,
+        background: homePalette.background,
+      },
+    };
     setSaving(true); setMessage("");
     try {
       const response = await fetch("/api/homepage-settings", {
@@ -106,11 +136,37 @@ export default function SettingsPage() {
       }
       localStorage.setItem("homepageSettings", JSON.stringify(next));
       setSettings(next);
+      setSavedAppearance(appearance);
+      dispatchAppearance(appearance);
       setMessage("Settings saved successfully.");
     } catch (e) {
       console.error(e); setMessage(e instanceof Error ? "Settings save ചെയ്യാൻ കഴിഞ്ഞില്ല: " + e.message : "Settings save ചെയ്യാൻ കഴിഞ്ഞില്ല.");
     } finally { setSaving(false); }
   }
+
+  const appearanceDirty =
+    JSON.stringify(settings.appearance) !== JSON.stringify(savedAppearance);
+
+  function updateAppearance(surface: "home" | "staff", selection: AppearanceSettings["home"]) {
+    const appearance = { ...settings.appearance, [surface]: selection };
+    setSettings(s => ({ ...s, appearance }));
+    dispatchAppearance(appearance, { preview: true });
+  }
+
+  useEffect(() => {
+    if (tab !== "appearance" && appearanceDirty) {
+      dispatchAppearance(savedAppearance);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
+
+  useEffect(() => {
+    return () => {
+      // Leaving Settings without saving: drop the preview.
+      dispatchAppearance(savedAppearanceRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function updateContact(key: keyof typeof settings.contact, value: string) {
     setSettings(s => ({ ...s, contact: { ...s.contact, [key]: value } }));
@@ -247,7 +303,7 @@ export default function SettingsPage() {
                 ["permissions","Feature Permissions","Staff / Accountant feature access","Open access settings",ShieldCheck,"amber"],
                 ["posters","Posters & Notices","Homepage posters and new service notices","Manage posters",ImagePlus,"pink"],
                 ["forms","Service Forms","Customer fields and required documents","Manage service forms",FileCog,"blue"],
-                ["appearance","Appearance","Homepage colours and visual theme","Customize theme",Palette,"emerald"],
+                ["appearance","Appearance","Homepage + staff dashboard colour themes & animation","Open Theme Studio",Palette,"emerald"],
                 ["tv","TV Management","Office TV slideshow, advertisements, poster validity and auto-delete","Manage TV display",MonitorPlay,"indigo"],
                 ["smartscan","Smart Scan & Print Station","Customer scan tools and admin print workflow","Open Smart Scan",ScanLine,"sky"],
               ].map(([key,title,desc,sub,Icon,tone]) => (
@@ -358,20 +414,46 @@ export default function SettingsPage() {
 
             {tab==="appearance" && (
               <div>
-                <h2 className="text-xl font-black text-slate-900">Appearance</h2>
-                <p className="mt-1 text-sm text-slate-500">Customer homepage color theme.</p>
-                <div className="mt-6 grid gap-4 sm:grid-cols-3">
-                  {[
-                    ["primary","Primary"],["accent","Accent"],["background","Background"]
-                  ].map(([key,label])=>(
-                    <label key={key} className="rounded-2xl border p-4"><span className="mb-2 block text-xs font-black">{label}</span><div className="flex gap-2"><input type="color" value={(settings.theme as any)[key]} onChange={e=>setSettings(s=>({...s,theme:{...s.theme,[key]:e.target.value}}))} className="h-10 w-14"/><input value={(settings.theme as any)[key]} onChange={e=>setSettings(s=>({...s,theme:{...s.theme,[key]:e.target.value}}))} className="min-w-0 flex-1 rounded-xl border px-3"/></div></label>
-                  ))}
+                <h2 className="text-xl font-black text-slate-900">Appearance Theme Studio</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Customer Homepage-നും Staff Dashboard-നും വെവ്വേറെ colour template-ഉം animation-ഉം.
+                  Card click ചെയ്താൽ preview കാണാം — <b>Save Settings</b> അമർത്തിയാൽ മാത്രം എല്ലാവർക്കും permanent ആകും.
+                </p>
+                {appearanceDirty && (
+                  <div className="mt-4 flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-bold text-amber-800">
+                    <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-amber-500" />
+                    Preview മാത്രമാണ് കാണുന്നത് — permanent ആക്കാൻ താഴെ Save Settings അമർത്തുക.
+                    <button
+                      type="button"
+                      className="ml-auto rounded-full border border-amber-300 bg-white px-3 py-1 text-xs font-black text-amber-700"
+                      onClick={() => {
+                        setSettings(s => ({ ...s, appearance: savedAppearance }));
+                        dispatchAppearance(savedAppearance);
+                      }}
+                    >
+                      Discard preview
+                    </button>
+                  </div>
+                )}
+                <div className="mt-6">
+                  <AppearanceStudioSection
+                    surface="home"
+                    value={settings.appearance.home}
+                    defaultTemplate={HOME_DEFAULT_TEMPLATE}
+                    onChange={selection => updateAppearance("home", selection)}
+                  />
+                  <AppearanceStudioSection
+                    surface="staff"
+                    value={settings.appearance.staff}
+                    defaultTemplate={STAFF_DEFAULT_TEMPLATE}
+                    onChange={selection => updateAppearance("staff", selection)}
+                  />
                 </div>
               </div>
             )}
 
             <div className="mt-8 flex items-center justify-between gap-4 border-t pt-5">
-              {message ? <p className="text-sm font-bold text-cyan-700">{message}</p> : <span/>}
+              {message ? <p className="text-sm font-bold text-cyan-700">{message}</p> : appearanceDirty && tab === "appearance" ? <p className="flex items-center gap-2 text-sm font-bold text-amber-600"><span className="h-2.5 w-2.5 animate-pulse rounded-full bg-amber-500" />Unsaved theme preview</p> : <span/>}
               <button disabled={saving} onClick={()=>saveSettings()} className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 to-cyan-500 px-6 py-3.5 text-sm font-black text-white shadow-lg disabled:opacity-60"><Save size={17}/>{saving ? "Saving..." : "Save Settings"}</button>
             </div>
             </section>

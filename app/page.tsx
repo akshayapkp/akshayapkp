@@ -766,14 +766,14 @@ export default function HomePage() {
     setShowApplicationPopup(false);
   }
 
-  return <main className={styles.page} style={{ "--home-primary": homepageSettings.theme.primary, "--home-accent": homepageSettings.theme.accent, "--home-background": homepageSettings.theme.background } as any}>
+  return <main className={styles.page}>
     <BrandLoader />
     <AnimationToggle state={festivalState} />
     <div className={styles.scrollProgress} aria-hidden="true"><span ref={scrollProgressRef} /></div>
     <header className={styles.header}>
       <div className={styles.container + " " + styles.headerInner}>
         <Link href="/" className={styles.brand}><img src="/akshaya-pookiparamb-logo-violet.svg" alt="അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ് ലോഗോ" className={styles.logo}/><div><strong>അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ്</strong><span>ഡിജിറ്റൽ സേവന കേന്ദ്രം</span></div></Link>
-        <nav className={styles.nav}><a href="#services">സേവനങ്ങൾ</a><a href="/smart-scan">Smart Scan</a><a href="#status">അപേക്ഷാ സ്റ്റാറ്റസ്</a><a href="#contact">ബന്ധപ്പെടുക</a><label className={styles.receiptCamera} title="Receipt photo to text" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:44,height:44,borderRadius:12,border:"1px solid #dbe7f5",color:"#0b4fd6",cursor:receiptBusy?"wait":"pointer",opacity:receiptBusy?0.55:1}}><Camera size={17}/><input type="file" accept="image/*" capture="environment" disabled={receiptBusy} onChange={e=>{const file=e.target.files?.[0];void handleReceiptCamera(file);e.currentTarget.value="";}} style={{display:"none"}} aria-label="Receipt camera"/></label><Link href="/login" className={styles.loginButton}>Official Login</Link></nav>
+        <nav className={styles.nav}><a href="#services">സേവനങ്ങൾ</a><a href="/smart-scan">Smart Scan</a><a href="#status">അപേക്ഷാ സ്റ്റാറ്റസ്</a><a href="#contact">ബന്ധപ്പെടുക</a><label className={styles.receiptCamera} title="Receipt photo to text" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:44,height:44,borderRadius:12,border:"1px solid var(--home-border)",color:"var(--home-primary)",cursor:receiptBusy?"wait":"pointer",opacity:receiptBusy?0.55:1}}><Camera size={17}/><input type="file" accept="image/*" capture="environment" disabled={receiptBusy} onChange={e=>{const file=e.target.files?.[0];void handleReceiptCamera(file);e.currentTarget.value="";}} style={{display:"none"}} aria-label="Receipt camera"/></label><Link href="/login" className={styles.loginButton}>Official Login</Link></nav>
       </div>
     </header>
 
@@ -998,10 +998,10 @@ export default function HomePage() {
       <div className={styles.container}>
         <Link href="/smart-contacts" data-reveal style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,padding:"18px 22px",borderRadius:22,textDecoration:"none",color:"inherit",background:"#fff",border:"1px solid #dbe7f5",boxShadow:"0 10px 30px rgba(16,33,63,.08)"}}>
           <span style={{display:"flex",alignItems:"center",gap:14}}>
-            <span style={{display:"grid",placeItems:"center",width:48,height:48,borderRadius:16,background:"linear-gradient(135deg,#0b4fd6,#06b6d4)",color:"#fff",fontSize:22}}>☎</span>
+            <span style={{display:"grid",placeItems:"center",width:48,height:48,borderRadius:16,background:"linear-gradient(135deg,var(--home-primary),var(--home-accent))",color:"#fff",fontSize:22}}>☎</span>
             <span><strong style={{display:"block",fontSize:18}}>Smart Contacts</strong><small style={{display:"block",opacity:.72,marginTop:3}}>സർക്കാർ ഓഫീസുകൾ, പോലീസ് സ്റ്റേഷൻ, വില്ലേജ് ഓഫീസ്, അക്ഷയ കേന്ദ്രങ്ങൾ</small></span>
           </span>
-          <span style={{fontWeight:800,color:"#0b4fd6"}}>തിരയുക →</span>
+          <span style={{fontWeight:800,color:"var(--home-primary)"}}>തിരയുക →</span>
         </Link>
       </div>
     </section>

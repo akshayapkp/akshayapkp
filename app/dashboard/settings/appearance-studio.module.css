@@ -1,0 +1,335 @@
+/* Appearance Theme Studio — Settings > Appearance.
+   The studio itself wears the staff theme variables, so picking a staff
+   template recolours this page live as the preview. */
+
+.section {
+  border: 1px solid var(--staff-border);
+  border-radius: 24px;
+  padding: 22px;
+  background:
+    radial-gradient(34rem 18rem at 100% -10%, color-mix(in srgb, var(--staff-accent) 12%, transparent), transparent 62%),
+    radial-gradient(28rem 16rem at -8% 110%, color-mix(in srgb, var(--staff-primary) 10%, transparent), transparent 60%),
+    var(--staff-card);
+}
+
+.section + .section { margin-top: 22px; }
+
+.sectionHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.sectionIcon {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--staff-primary), var(--staff-accent));
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--staff-primary) 34%, transparent);
+}
+
+.sectionTitles { flex: 1; min-width: 0; }
+.sectionTitles h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  color: var(--staff-ink);
+}
+.sectionTitles p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--staff-muted);
+  font-weight: 500;
+}
+
+.resetButton {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--staff-border);
+  background: var(--staff-surface);
+  color: var(--staff-primary);
+  font-size: 12px;
+  font-weight: 800;
+  padding: 8px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.resetButton:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--staff-primary) 20%, transparent);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(238px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  text-align: left;
+  border: 2px solid var(--staff-border);
+  border-radius: 20px;
+  padding: 10px;
+  background: var(--staff-card);
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  font: inherit;
+}
+.card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 38px color-mix(in srgb, var(--staff-deep) 16%, transparent);
+}
+.cardSelected { transform: translateY(-2px); }
+
+/* ---- Mini live mock previews ---- */
+.mock, .mockStaff {
+  border-radius: 14px;
+  overflow: hidden;
+  height: 148px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+.mockStaff { flex-direction: row; }
+.mockMain { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+.mockBar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-bottom: 1px solid;
+}
+.mockLogo { width: 18px; height: 18px; border-radius: 6px; flex: none; }
+.mockSpacer { flex: 1; }
+.mockLine { display: block; height: 6px; border-radius: 99px; opacity: 0.85; }
+.mockLineLight { display: block; height: 7px; border-radius: 99px; background: #fff; }
+.mockPill { width: 34px; height: 14px; border-radius: 99px; flex: none; }
+.mockDot { width: 14px; height: 14px; border-radius: 5px; flex: none; }
+
+.mockHero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 13px 16px 9px;
+  text-align: center;
+}
+.mockChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  padding: 3px 8px;
+  border-radius: 99px;
+  border: 1px solid;
+}
+.mockTitle { display: block; height: 13px; border-radius: 99px; }
+.mockButtons { display: flex; gap: 7px; margin-top: 3px; }
+.mockButton { width: 62px; height: 17px; border-radius: 7px; }
+.mockButtonGhost { width: 52px; height: 17px; border-radius: 7px; border: 1px solid; }
+
+.mockCards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  padding: 0 12px 12px;
+  margin-top: auto;
+}
+.mockCard {
+  border: 1px solid;
+  border-radius: 10px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mockSidebar {
+  width: 52px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 8px;
+}
+.mockSideItem { display: block; height: 11px; border-radius: 5px; }
+.mockBanner {
+  margin: 10px 12px 9px;
+  border-radius: 11px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* ---- Card text ---- */
+.cardBody { display: block; padding: 11px 5px 4px; }
+.cardNameRow { display: flex; align-items: center; gap: 8px; }
+.cardName { font-size: 14.5px; font-weight: 900; color: var(--staff-ink); }
+.cardMalayalam { font-size: 11.5px; font-weight: 700; color: var(--staff-muted); }
+.tick {
+  margin-left: auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  flex: none;
+  animation: tickPop 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+}
+@keyframes tickPop {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.cardDesc {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--staff-muted);
+  font-weight: 500;
+  min-height: 34px;
+}
+.cardMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.dots { display: inline-flex; }
+.dot {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid var(--staff-card);
+  margin-left: -5px;
+}
+.dot:first-child { margin-left: 0; }
+.animChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 4px 9px;
+  border-radius: 99px;
+  background: var(--staff-surface);
+  color: var(--staff-primary);
+}
+.defaultChip {
+  font-size: 10px;
+  font-weight: 900;
+  padding: 4px 9px;
+  border-radius: 99px;
+  border: 1px dashed var(--staff-border);
+  color: var(--staff-muted);
+}
+
+/* ---- Custom pickers + animation control ---- */
+.customPickers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.picker {
+  border: 1px solid var(--staff-border);
+  border-radius: 16px;
+  padding: 13px;
+  background: var(--staff-surface);
+}
+.picker > span:first-child {
+  display: block;
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--staff-ink);
+  margin-bottom: 9px;
+}
+.picker small { color: var(--staff-muted); text-transform: none; letter-spacing: 0; }
+.pickerRow { display: flex; gap: 8px; align-items: center; }
+.pickerRow input[type="color"] {
+  width: 52px;
+  height: 40px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.hexInput {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--staff-border);
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--staff-card);
+  color: var(--staff-ink);
+  outline: none;
+}
+.hexInput:focus { border-color: var(--staff-primary); }
+
+.controlsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--staff-border);
+}
+.controlsLabel { font-size: 13.5px; font-weight: 900; color: var(--staff-ink); }
+.controlsHelp { font-size: 12px; color: var(--staff-muted); font-weight: 500; margin-top: 2px; }
+
+.segmented {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--staff-surface);
+  border: 1px solid var(--staff-border);
+}
+.segmented button {
+  border: 0;
+  background: transparent;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: var(--staff-muted);
+  cursor: pointer;
+  transition: all 0.18s ease;
+  font-family: inherit;
+}
+.segmented button small { font-weight: 700; opacity: 0.75; }
+.segmented button.segmentActive {
+  background: linear-gradient(100deg, var(--staff-primary), var(--staff-accent));
+  color: #fff;
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--staff-primary) 32%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .resetButton, .segmented button { transition: none; }
+  .card:hover, .cardSelected { transform: none; }
+  .tick { animation: none; }
+}

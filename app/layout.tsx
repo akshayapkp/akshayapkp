@@ -3,6 +3,8 @@ import { Inter, Noto_Sans_Malayalam } from "next/font/google";
 import "./globals.css";
 import SessionActivity from "./session-activity";
 import RevealManager from "./components/RevealManager";
+import ThemeManager from "./components/ThemeManager";
+import { APPEARANCE_PREPAINT_SCRIPT } from "@/lib/appearance-themes";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -53,12 +55,14 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html:
               "try{if(localStorage.getItem('theme')==='dark'){document.documentElement.classList.add('dark')}}catch(e){}"+
-              "try{if(localStorage.getItem('akshaya-animation')!=='off'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('reveal-armed');window.__revealFailsafe=setTimeout(function(){document.querySelectorAll('[data-reveal]').forEach(function(n){n.classList.add('reveal-in')})},3000)}}catch(e){}",
+              "try{if(localStorage.getItem('akshaya-animation')!=='off'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('reveal-armed');window.__revealFailsafe=setTimeout(function(){document.querySelectorAll('[data-reveal]').forEach(function(n){n.classList.add('reveal-in')})},3000)}}catch(e){}" +
+              APPEARANCE_PREPAINT_SCRIPT,
           }}
         />
       </head>
       <body suppressHydrationWarning className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-300">
         <SessionActivity />
+        <ThemeManager />
         {children}
         <RevealManager />
       </body>
