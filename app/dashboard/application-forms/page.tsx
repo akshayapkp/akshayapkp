@@ -7,7 +7,6 @@ import {
   LayoutDashboard, LogOut, Printer, Download, ZoomIn, ZoomOut, X, ChevronDown,
   ChevronRight, Clock3, Star, FolderOpen, SlidersHorizontal, LoaderCircle, Trash2
 } from "lucide-react";
-import { GOOGLE_DRIVE_CONFIG, DRIVE_ENDPOINT } from "@/app/lib/googledrive";
 
 interface DriveFile {
   id: string; name: string; mimeType: string; size?: string; modifiedTime: string;
@@ -78,9 +77,17 @@ export default function ApplicationFormsPage() {
   const loadFiles = async () => {
     setLoading(true); setUploadNotice("");
     try {
-      const response = await fetch(DRIVE_ENDPOINT(GOOGLE_DRIVE_CONFIG.folderId, GOOGLE_DRIVE_CONFIG.apiKey));
-      if (!response.ok) throw new Error("Google Drive request failed");
-      const data = await response.json();
+      /* Server-side listing: the Drive API key stays on the server
+         (env), never in the browser. See /api/google-drive/forms. */
+      const response = await fetch("/api/google-drive/forms", { cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (data?.setupNeeded) {
+        try { setFiles(JSON.parse(localStorage.getItem("managedApplicationFiles") || "[]")); }
+        catch { setFiles([]); }
+        setUploadNotice(data.error || "Application Forms Drive setup is not complete on the server yet.");
+        return;
+      }
+      if (!response.ok) throw new Error(data?.error || "Google Drive request failed");
       const drive: DriveFile[] = (data.files ?? []).map((f: DriveFile) => ({...f, department: departmentFor(f)}));
       let saved: DriveFile[] = [];
       try { saved = JSON.parse(localStorage.getItem("managedApplicationFiles") || "[]"); } catch {}
