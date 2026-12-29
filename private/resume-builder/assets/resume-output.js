@@ -35,7 +35,13 @@
     if (btn) btn.remove();
   };
 
-  /* ---------- DOCX (store-only ZIP, no dependency) ---------- */
+  /* ---------- DOCX (store-only ZIP, no dependency) ----------
+     Complete, fully editable Word CV close to the preview design:
+     A4 two-column table, sidebar cell shaded with the chosen
+     sidebar/header colour, photo embedded as a real Word image,
+     every word as editable Word text (never a page image).
+     Column grouping is fixed (sidebar sections left, main sections
+     right); section order inside each column follows the preview. */
   const CRC_TABLE = (() => {
     const table = new Int32Array(256);
     for (let n = 0; n < 256; n++) {
@@ -58,7 +64,7 @@
     const u32 = (v) => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255];
     files.forEach(({ name, content }) => {
       const nameBytes = encoder.encode(name);
-      const data = encoder.encode(content);
+      const data = content instanceof Uint8Array ? content : encoder.encode(content);
       const crc = crc32(data);
       const local = new Uint8Array([].concat(
         u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(0), u16(0),
@@ -78,68 +84,307 @@
     return new Blob([...chunks, ...central, end],
       { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
   };
-  const xmlEsc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const para = (text, opts = {}) => {
-    if (!text) return '';
-    const size = opts.size || 22;
-    const bold = opts.bold ? '<w:b/>' : '';
-    const caps = opts.caps ? '<w:caps/>' : '';
-    const spacing = opts.before ? `<w:spacing w:before="${opts.before}"/>` : '';
-    const jc = { left: 'left', center: 'center', right: 'right', justify: 'both' }[opts.align];
-    const align = jc ? `<w:jc w:val="${jc}"/>` : '';
-    return `<w:p><w:pPr>${spacing}${align}</w:pPr><w:r><w:rPr>${bold}${caps}<w:sz w:val="${size}"/></w:rPr><w:t xml:space="preserve">${xmlEsc(text)}</w:t></w:r></w:p>`;
+  const xmlEsc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const JC = { left: 'left', center: 'center', right: 'right', justify: 'both' };
+  // One editable Word paragraph; runs = [{text, bold, italic, size, color}]
+  const para = (runs, opts = {}) => {
+    const list = (Array.isArray(runs) ? runs : [{ text: runs }]).filter(r => r && r.text);
+    if (!list.length && !opts.keepEmpty) return '';
+    const spacing = `<w:spacing w:before="${opts.before || 0}" w:after="${opts.after ?? 60}" w:line="252" w:lineRule="auto"/>`;
+    const jc = JC[opts.align] ? `<w:jc w:val="${JC[opts.align]}"/>` : '';
+    const border = opts.borderColor
+      ? `<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="4" w:color="${opts.borderColor}"/></w:pBdr>` : '';
+    const runXml = list.map(r => {
+      const size = r.size || opts.size || 20;
+      const color = r.color || opts.color;
+      return '<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>' +
+        (r.bold || opts.bold ? '<w:b/>' : '') + (r.italic ? '<w:i/>' : '') +
+        (opts.caps ? '<w:caps/>' : '') +
+        (color ? `<w:color w:val="${color}"/>` : '') +
+        `<w:sz w:val="${size}"/><w:szCs w:val="${size}"/></w:rPr>` +
+        `<w:t xml:space="preserve">${xmlEsc(r.text)}</w:t></w:r>`;
+    }).join('');
+    return `<w:p><w:pPr>${border}${spacing}${jc}</w:pPr>${runXml}</w:p>`;
   };
-  // Per-section alignment chosen in the preview toolbar (design state).
-  const alignFor = (key) => {
+  const designState = () => {
+    try { return (window.__rbDesign && window.__rbDesign.get) ? window.__rbDesign.get() : null; }
+    catch (e) { return null; }
+  };
+  // Per-section alignment chosen in the preview toolbar (design state),
+  // falling back to the alignment attribute applied to the preview node.
+  const alignFor = (key, el) => {
+    const design = designState();
+    const align = (design && design.sections && design.sections[key] && design.sections[key].align) ||
+      (el && el.dataset ? el.dataset.rbAlign : '');
+    return ['left', 'center', 'right', 'justify'].includes(align) ? align : undefined;
+  };
+  const KEY_BY_ID = {
+    'prev-summary-container': 'summary', 'prev-education-container': 'education',
+    'prev-experience-container': 'experience', 'prev-projects-container': 'projects',
+    'prev-certifications-container': 'certifications', 'prev-achievements-container': 'achievements',
+    'prev-references-container': 'references', 'prev-declaration-container': 'declaration',
+    'prev-skills-container': 'skills', 'prev-languages-container': 'languages',
+    'prev-hobbies-container': 'hobbies', 'prev-strengths-container': 'strengths',
+  };
+  const isVisible = (el) => {
+    if (!el) return false;
+    const cs = getComputedStyle(el);
+    return cs.display !== 'none' && cs.visibility !== 'hidden';
+  };
+  const textLines = (el) => (el && el.innerText ? el.innerText : (el ? el.textContent : ''))
+    .split(/\n+/).map(line => line.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const colourHex = (value) => {
+    if (!value) return '';
+    const hex = String(value).match(/#([0-9a-fA-F]{6})\b/);
+    if (hex) return hex[1].toUpperCase();
+    const rgb = String(value).match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?/);
+    if (rgb && (rgb[4] === undefined || parseFloat(rgb[4]) > 0)) {
+      return [rgb[1], rgb[2], rgb[3]].map(n => Number(n).toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+    return '';
+  };
+  const luminance = (hex) => {
+    const n = parseInt(hex, 16);
+    return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+  };
+  const sidebarColours = () => {
+    const design = designState();
+    const side = document.querySelector('#resumePreview .resume-sidebar');
+    let bg = colourHex(design && design.sidebarColour);
+    if (!bg && side) {
+      const cs = getComputedStyle(side);
+      bg = colourHex(cs.backgroundColor) || colourHex(cs.backgroundImage);
+    }
+    if (!bg) bg = '1E293B';
+    let text = side ? colourHex(getComputedStyle(side).color) : '';
+    // Guarantee readable sidebar text whatever the template/custom colour.
+    if (!text || Math.abs(luminance(bg) - luminance(text)) < 0.35) {
+      text = luminance(bg) > 0.62 ? '1E293B' : 'FFFFFF';
+    }
+    return { bg, text };
+  };
+  const headingColour = () => {
+    const design = designState();
+    const fromDesign = colourHex(design && design.headingColour);
+    if (fromDesign) return fromDesign;
+    const h4 = document.querySelector('#resumePreview .resume-main h4');
+    return (h4 && colourHex(getComputedStyle(h4).color)) || '1E293B';
+  };
+  const sectionHeading = (container, fallback) =>
+    (container.querySelector('h4')?.textContent || fallback || '').replace(/\s+/g, ' ').trim();
+  // Editable lines for one preview section: tag chips and language
+  // items become bullet lines, item blocks keep their first line bold.
+  const sectionParas = (container, opts) => {
+    const align = opts.align;
+    opts = { ...opts, borderColor: undefined, headingColor: undefined };
+    const tags = container.querySelectorAll('.tag-list > span');
+    if (tags.length) {
+      return [...tags].map(tag => para('•  ' + tag.textContent.replace(/\s+/g, ' ').trim(),
+        { ...opts, align, after: 40 })).join('');
+    }
+    const langs = container.querySelectorAll('.lang-item-preview');
+    if (langs.length) {
+      return [...langs].map(lang => para('•  ' + textLines(lang).join('  '),
+        { ...opts, align, after: 40 })).join('');
+    }
+    const blocks = container.querySelectorAll('.item-block');
+    if (blocks.length) {
+      return [...blocks].map(block => textLines(block).map((line, i) =>
+        para(line, { ...opts, align, bold: i === 0, after: i === 0 ? 20 : 60 })).join('')).join('');
+    }
+    const heading = sectionHeading(container);
+    return textLines(container)
+      .filter((line, i) => !(i === 0 && line.toUpperCase() === heading.toUpperCase()))
+      .map(line => para(line, { ...opts, align })).join('');
+  };
+  const sectionXml = (container, opts) => {
+    if (!isVisible(container)) return '';
+    const body = sectionParas(container, opts);
+    if (!body) return ''; // empty section: no heading in Word either
+    const heading = sectionHeading(container, opts.fallback);
+    return para(heading, {
+      size: 23, bold: true, caps: true, before: 240, after: 110,
+      color: opts.headingColor, borderColor: opts.borderColor, align: opts.align,
+    }) + body;
+  };
+  // Photo as a real embedded Word image (media part), or null.
+  const photoPart = () => {
+    const img = $('prev-photo');
+    if (!img || !isVisible($('wrap-photo'))) return null;
+    let src = img.getAttribute('src') || '';
+    if (!src.startsWith('data:image/')) return null;
+    let mime = (src.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/) || [])[1] || '';
+    if (!['image/png', 'image/jpeg', 'image/gif'].includes(mime)) {
+      // Word cannot rely on webp/bmp: re-encode through canvas.
+      try {
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth || 300; c.height = img.naturalHeight || 300;
+        c.getContext('2d').drawImage(img, 0, 0);
+        src = c.toDataURL('image/png'); mime = 'image/png';
+      } catch (e) { return null; }
+    }
     try {
-      const design = window.__rbDesign && window.__rbDesign.get ? window.__rbDesign.get() : null;
-      const align = design && design.sections && design.sections[key] && design.sections[key].align;
-      return ['left', 'center', 'right', 'justify'].includes(align) ? align : undefined;
-    } catch (e) { return undefined; }
-  };
-  const sectionText = (containerId) => {
-    const el = $(containerId);
-    if (!el || el.style.display === 'none') return '';
-    return el.innerText ? el.innerText.trim() : el.textContent.trim();
+      const binary = atob(src.split(',')[1] || '');
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      if (!bytes.length) return null;
+      const ext = mime === 'image/jpeg' ? 'jpg' : mime.split('/')[1];
+      const ratio = (img.naturalWidth && img.naturalHeight)
+        ? img.naturalHeight / img.naturalWidth : 1;
+      const cx = 1238400; // 1.35 inch wide
+      const cy = Math.min(1645920, Math.max(685800, Math.round(cx * ratio)));
+      const round = getComputedStyle(img).borderRadius.includes('50%');
+      const xml = '<w:p><w:pPr><w:spacing w:before="0" w:after="180"/><w:jc w:val="center"/></w:pPr>' +
+        '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">' +
+        `<wp:extent cx="${cx}" cy="${cy}"/>` +
+        '<wp:docPr id="1" name="Photo"/>' +
+        '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">' +
+        '<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+        '<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+        '<pic:nvPicPr><pic:cNvPr id="0" name="photo.' + ext + '"/><pic:cNvPicPr/></pic:nvPicPr>' +
+        '<pic:blipFill><a:blip r:embed="rIdPhoto"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>' +
+        `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>` +
+        `<a:prstGeom prst="${round ? 'ellipse' : 'roundRect'}"><a:avLst/></a:prstGeom>` +
+        '<a:ln w="19050"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln>' +
+        '</pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+      return { bytes, ext, mime, xml };
+    } catch (e) { return null; }
   };
   window.__rbBuildDocx = () => {
     const name = candidateName();
     const title = fieldVal('input[data-preview="prev-title"]');
-    const contact = [$('prev-contact-list')?.textContent.trim(), fieldVal('input[data-preview="prev-email"]'),
-      fieldVal('input[data-preview="prev-address"]')].filter(Boolean).join(' | ');
-    let body = para(name, { size: 36, bold: true, align: alignFor('name') }) +
-      para(title, { size: 26, align: alignFor('name') }) +
-      para(contact, { size: 20, align: alignFor('contact') });
-    const sections = [
-      ['SUMMARY', 'prev-summary-container', 'summary'], ['SKILLS', 'prev-skills-container', 'skills'],
-      ['STRENGTHS', 'prev-strengths-container', 'strengths'], ['LANGUAGES', 'prev-languages-container', 'languages'],
-      ['EDUCATION', 'prev-education-container', 'education'], ['PROFESSIONAL EXPERIENCE', 'prev-experience-container', 'experience'],
-      ['CERTIFICATIONS & TRAINING', 'prev-certifications-container', 'certifications'],
-      ['ACHIEVEMENTS & AWARDS', 'prev-achievements-container', 'achievements'], ['PROJECTS', 'prev-projects-container', 'projects'],
-      ['HOBBIES', 'prev-hobbies-container', 'hobbies'], ['REFERENCES', 'prev-references-container', 'references'],
-      ['DECLARATION', 'prev-declaration-container', 'declaration'],
-    ];
-    sections.forEach(([heading, id, key]) => {
-      let text = sectionText(id);
-      if (!text) return;
-      const align = alignFor(key);
-      // Prefer the (possibly renamed) heading shown in the preview.
-      const shown = $(id)?.querySelector('h4')?.textContent.trim();
-      text = text.replace(new RegExp('^' + heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', 'i'), '');
-      if (shown && shown.toUpperCase() !== heading) {
-        text = text.replace(new RegExp('^' + shown.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', 'i'), '');
-      }
-      body += para(shown || heading, { size: 24, bold: true, caps: true, before: 240, align });
-      text.split(/\n+/).map(line => line.trim()).filter(Boolean).forEach(line => { body += para(line, { align }); });
+    const side = sidebarColours();
+    const headColour = headingColour();
+    const photo = photoPart();
+
+    /* ---- sidebar cell ---- */
+    let sidebar = photo ? photo.xml : '';
+    const contactAlign = alignFor('contact', document.querySelector('#resumePreview .contact-info'));
+    const contactLines = [];
+    if (isVisible($('wrap-email'))) contactLines.push($('prev-email').textContent.trim());
+    textLines($('prev-contact-list')).forEach(line => contactLines.push(line));
+    if (isVisible($('wrap-address'))) contactLines.push($('prev-address').textContent.trim());
+    if (contactLines.filter(Boolean).length) {
+      sidebar += para('CONTACT', { size: 23, bold: true, caps: true, before: photo ? 60 : 0, after: 110, color: side.text, borderColor: side.text, align: contactAlign });
+      sidebar += contactLines.filter(Boolean).map(line =>
+        para(line, { size: 19, color: side.text, align: contactAlign, after: 50 })).join('');
+    }
+    // Personal details exactly as shown in the preview (DOB already
+    // numeric dd/mm/yyyy with no age), plus guardian / ID details.
+    const detailRows = ['gender', 'marital', 'nationality', 'dob', 'linkedin',
+      'passport', 'passport-expiry', 'visa', 'licence']
+      .filter(key => isVisible($('wrap-' + key)) && $('prev-' + key).textContent.trim())
+      .map(key => ({
+        label: ($('wrap-' + key).querySelector('strong')?.textContent || '').replace(/\s+/g, ' ').trim(),
+        value: $('prev-' + key).textContent.replace(/\s+/g, ' ').trim(),
+      }));
+    const guardianLines = textLines($('prev-guardian-list'));
+    const idVisible = isVisible($('prev-idcards-container'));
+    const idLines = idVisible ? textLines($('prev-idcards-list')) : [];
+    if (detailRows.length || guardianLines.length) {
+      sidebar += para('PERSONAL DETAILS', { size: 23, bold: true, caps: true, before: 240, after: 110, color: side.text, borderColor: side.text, align: contactAlign });
+      sidebar += detailRows.map(row => para([
+        { text: row.label + ' ', bold: true }, { text: row.value },
+      ], { size: 19, color: side.text, align: contactAlign, after: 50 })).join('');
+      sidebar += guardianLines.map(line =>
+        para(line, { size: 19, color: side.text, align: contactAlign, after: 50 })).join('');
+    }
+    if (idLines.length) {
+      const idHeading = sectionHeading($('prev-idcards-container'), 'ID DETAILS');
+      sidebar += para(idHeading, { size: 23, bold: true, caps: true, before: 240, after: 110, color: side.text, borderColor: side.text, align: alignFor('id', $('prev-idcards-container')) });
+      sidebar += idLines.map(line =>
+        para(line, { size: 19, color: side.text, align: alignFor('id', $('prev-idcards-container')), after: 50 })).join('');
+    }
+    document.querySelectorAll('#resumePreview .resume-sidebar .sidebar-section').forEach(container => {
+      sidebar += sectionXml(container, {
+        size: 19, color: side.text, headingColor: side.text, borderColor: side.text,
+        align: alignFor(KEY_BY_ID[container.id], container),
+      });
     });
+    if (!sidebar) sidebar = para('', { keepEmpty: true });
+
+    /* ---- main cell ---- */
+    const nameAlign = alignFor('name', document.querySelector('#resumePreview .header-section'));
+    let main = para(name, { size: 52, bold: true, color: '111827', align: nameAlign, after: 40 }) +
+      para(title, { size: 26, bold: true, color: headColour, align: nameAlign, after: 120 });
+    document.querySelectorAll('#resumePreview .resume-main .content-section').forEach(container => {
+      const key = KEY_BY_ID[container.id];
+      const align = alignFor(key, container);
+      if (key === 'declaration') {
+        if (!isVisible(container)) return;
+        const text = $('prev-declaration-text')?.textContent.replace(/\s+/g, ' ').trim() || '';
+        if (!text) return;
+        main += para(sectionHeading(container, 'DECLARATION'), {
+          size: 23, bold: true, caps: true, before: 240, after: 110,
+          color: headColour, borderColor: headColour, align,
+        });
+        main += para(text, { size: 20, color: '1F2937', align, after: 140 });
+        if (isVisible($('wrap-place')) && $('prev-place').textContent.trim()) {
+          main += para([{ text: 'Place: ', bold: true }, { text: $('prev-place').textContent.trim() }],
+            { size: 20, color: '1F2937', after: 40 });
+        }
+        if (isVisible($('wrap-date')) && $('prev-date').textContent.trim()) {
+          main += para([{ text: 'Date: ', bold: true }, { text: $('prev-date').textContent.trim() }],
+            { size: 20, color: '1F2937', after: 40 });
+        }
+        const decName = isVisible($('resume-name-box'))
+          ? $('resume-name-box-text').textContent.trim() : '';
+        if (decName) {
+          main += para(decName, { size: 21, bold: true, color: '111827', align: 'right', before: 160, after: 0 });
+        }
+        return;
+      }
+      main += sectionXml(container, {
+        size: 20, color: '1F2937', headingColor: headColour, borderColor: headColour, align,
+      });
+    });
+
+    const cell = (width, fill, margins, content) =>
+      `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/>` +
+      `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` +
+      `<w:tcMar>${margins}</w:tcMar><w:vAlign w:val="top"/></w:tcPr>${content}</w:tc>`;
+    const mar = (top, left, bottom, right) =>
+      `<w:top w:w="${top}" w:type="dxa"/><w:left w:w="${left}" w:type="dxa"/>` +
+      `<w:bottom w:w="${bottom}" w:type="dxa"/><w:right w:w="${right}" w:type="dxa"/>`;
+    const table = '<w:tbl><w:tblPr><w:tblW w:w="11906" w:type="dxa"/>' +
+      '<w:tblBorders>' + ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
+        .map(edge => `<w:${edge} w:val="nil" w:sz="0" w:space="0" w:color="auto"/>`).join('') +
+      '</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr>' +
+      '<w:tblGrid><w:gridCol w:w="3700"/><w:gridCol w:w="8206"/></w:tblGrid>' +
+      '<w:tr><w:trPr><w:trHeight w:val="16838" w:hRule="atLeast"/></w:trPr>' +
+      cell(3700, side.bg, mar(420, 300, 420, 300), sidebar) +
+      cell(8206, 'FFFFFF', mar(480, 460, 420, 460), main) +
+      '</w:tr></w:tbl>';
     const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
-      body + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720"/></w:sectPr></w:body></w:document>';
-    return zipStore([
-      { name: '[Content_Types].xml', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>' },
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' +
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' +
+      'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>' +
+      table +
+      '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>' +
+      '<w:pgMar w:top="0" w:right="0" w:bottom="0" w:left="0" w:header="0" w:footer="0" w:gutter="0"/>' +
+      '</w:sectPr></w:body></w:document>';
+    const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      (photo ? `<Default Extension="${photo.ext}" ContentType="${photo.mime}"/>` : '') +
+      '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
+    const files = [
+      { name: '[Content_Types].xml', content: contentTypes },
       { name: '_rels/.rels', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>' },
       { name: 'word/document.xml', content: documentXml },
-    ]);
+    ];
+    if (photo) {
+      files.push({
+        name: 'word/_rels/document.xml.rels',
+        content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          `<Relationship Id="rIdPhoto" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/photo.${photo.ext}"/>` +
+          '</Relationships>',
+      });
+      files.push({ name: 'word/media/photo.' + photo.ext, content: photo.bytes });
+    }
+    return zipStore(files);
   };
 
   /* ---------- ATS keyword check (client-side) ---------- */
