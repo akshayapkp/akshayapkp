@@ -70,12 +70,22 @@ const initial: S = {
   qr: { enabled: true, customerUrl: canonicalCustomerUrl() },
   payment: normalizePaymentSettings(null),
 };
-export default function PrintStationAdmin() {
+/* One component, two homes (2026-12-29 round 3): mode "jobs" is the
+   Print Station page (Overview + Live Jobs only); mode "settings" is
+   Settings > Print Station Settings (pricing, payment, QR poster,
+   centre, Google Drive). Same APIs and save path — settings are not
+   duplicated, they only render in Settings now. */
+export default function PrintStationAdmin({
+  mode = "jobs",
+}: {
+  mode?: "jobs" | "settings";
+}) {
+  const settingsMode = mode === "settings";
   const router = useRouter();
   const [s, setS] = useState(initial);
   const [drive, setDrive] = useState<any>({ connected: false });
   const [jobs, setJobs] = useState<any[]>([]);
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState(settingsMode ? "pricing" : "overview");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -98,18 +108,20 @@ export default function PrintStationAdmin() {
       const who = await a.json();
       const whoRole = String(who.role || "").toLowerCase();
       setRole(whoRole);
-      const jr = await fetch("/api/print-station/jobs", {
-        cache: "no-store",
-      });
-      const jj = await jr.json().catch(() => ({}));
-      if (!jr.ok) {
-        setMsg(
-          jj.error ||
-            "Print Station permission ഇല്ല. Admin-നോട് permission ചോദിക്കൂ.",
-        );
-        return;
+      if (!settingsMode) {
+        const jr = await fetch("/api/print-station/jobs", {
+          cache: "no-store",
+        });
+        const jj = await jr.json().catch(() => ({}));
+        if (!jr.ok) {
+          setMsg(
+            jj.error ||
+              "Print Station permission ഇല്ല. Admin-നോട് permission ചോദിക്കൂ.",
+          );
+          return;
+        }
+        setJobs(jj.jobs || []);
       }
-      setJobs(jj.jobs || []);
       if (whoRole !== "admin") return;
       const [sr, dr] = await Promise.all([
         fetch("/api/print-station/settings", { cache: "no-store" }),
@@ -132,8 +144,9 @@ export default function PrintStationAdmin() {
     } finally {
       setBusy(false);
     }
-  }, [router]);
+  }, [router, settingsMode]);
   useEffect(() => {
+    if (settingsMode) return;
     const timer = window.setInterval(() => {
       fetch("/api/print-station/jobs", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
@@ -143,7 +156,7 @@ export default function PrintStationAdmin() {
         .catch(() => {});
     }, 30000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [settingsMode]);
   useEffect(() => {
     load();
     const cookie = document.cookie
@@ -285,8 +298,11 @@ export default function PrintStationAdmin() {
       <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-white/70 bg-white/85 px-4 py-3 backdrop-blur-xl sm:px-6">
         <div className="flex items-center gap-3">
           <button
-            onClick={() => router.push("/dashboard")}
+            onClick={() =>
+              router.push(settingsMode ? "/dashboard/settings" : "/dashboard")
+            }
             className="rounded-xl bg-white p-2"
+            aria-label={settingsMode ? "Back to All Settings" : "Back to Dashboard"}
           >
             <ArrowLeft />
           </button>
@@ -297,9 +313,9 @@ export default function PrintStationAdmin() {
               className="h-10 w-10 object-contain"
             />
             <div>
-              <h1 className="text-xl font-black">Print Station</h1>
+              <h1 className="text-xl font-black">{settingsMode ? "Print Station Settings" : "Print Station"}</h1>
               <p className="text-xs text-slate-500">
-                AKSHAYA POOKIPARAMB · {isAdmin ? "Admin" : "Staff"}
+                AKSHAYA POOKIPARAMB · {settingsMode ? "Settings · " : ""}{isAdmin ? "Admin" : "Staff"}
               </p>
             </div>
           </div>
@@ -319,10 +335,8 @@ export default function PrintStationAdmin() {
           </p>
         )}
         <nav className="mb-4 flex gap-2 overflow-x-auto">
-          {(isAdmin
+          {(settingsMode
             ? [
-                ["overview", "Overview"],
-                ["jobs", "Live Jobs"],
                 ["pricing", "Pricing & Rules"],
                 ["payment", "Payment"],
                 ["qr", "QR Poster"],
@@ -342,7 +356,21 @@ export default function PrintStationAdmin() {
               {label}
             </button>
           ))}
+          {!settingsMode && isAdmin && (
+            <button
+              onClick={() => router.push("/dashboard/settings/print-station")}
+              title="Print Station settings moved to Settings"
+              className="shrink-0 rounded-full border border-violet-200 bg-violet-50 px-4 py-2.5 text-sm font-bold text-violet-700"
+            >
+              ⚙ Settings → Settings
+            </button>
+          )}
         </nav>
+        {settingsMode && role && !isAdmin && (
+          <p className="mb-4 rounded-xl bg-rose-50 p-4 text-sm font-bold text-rose-700">
+            Admin access required. Print Station settings admin-ന് മാത്രമാണ്.
+          </p>
+        )}
         {tab === "overview" && (
           <div className="grid gap-4 sm:grid-cols-3">
             <div className={card}>
@@ -1090,7 +1118,7 @@ export default function PrintStationAdmin() {
             </section>
           </div>
         )}
-        {isAdmin && (
+        {settingsMode && isAdmin && (
           <div className="mt-5 flex justify-end">
             <button
               onClick={save}

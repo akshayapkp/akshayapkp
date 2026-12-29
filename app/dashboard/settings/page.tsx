@@ -16,7 +16,15 @@ const CARD_TONES: Record<string, { icon: string; chip: string; link: string; rin
   emerald: { icon: "from-emerald-500 to-teal-600", chip: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300", link: "text-emerald-700 dark:text-emerald-300", ring: "hover:border-emerald-300 dark:hover:border-emerald-700" },
   indigo: { icon: "from-indigo-500 to-violet-600", chip: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300", link: "text-indigo-700 dark:text-indigo-300", ring: "hover:border-indigo-300 dark:hover:border-indigo-700" },
   sky: { icon: "from-sky-500 to-cyan-600", chip: "bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300", link: "text-sky-700 dark:text-sky-300", ring: "hover:border-sky-300 dark:hover:border-sky-700" },
+  teal: { icon: "from-teal-500 to-emerald-600", chip: "bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300", link: "text-teal-700 dark:text-teal-300", ring: "hover:border-teal-300 dark:hover:border-teal-700" },
+  rose: { icon: "from-rose-500 to-pink-600", chip: "bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300", link: "text-rose-700 dark:text-rose-300", ring: "hover:border-rose-300 dark:hover:border-rose-700" },
+  orange: { icon: "from-orange-500 to-amber-600", chip: "bg-orange-50 text-orange-700 dark:bg-orange-950 dark:text-orange-300", link: "text-orange-700 dark:text-orange-300", ring: "hover:border-orange-300 dark:hover:border-orange-700" },
 };
+
+/* Settings sections, in display order. Every settings surface in the
+   site has a card here (registry `settingsCard`), so Settings is the
+   one place for all configuration. */
+const SETTINGS_GROUPS = ["Website", "Staff & Access", "Services & Print"] as const;
 import { useRouter } from "next/navigation";
 import AppearanceStudio from "./AppearanceStudio";
 import { CENTRE_CONTACT_DEFAULTS, BOOKING_DEFAULTS, mergeContact, mergeBooking } from "@/app/lib/homepage-contact";
@@ -398,7 +406,7 @@ export default function SettingsPage() {
             <div className="inline-flex items-center gap-2 rounded-full bg-cyan-50 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-cyan-700 dark:bg-cyan-950 dark:text-cyan-300"><Settings2 size={13}/> Settings</div>
             <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-900 dark:text-white">Website & Service Settings</h1>
             <p className="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium text-slate-500 dark:text-slate-400">
-              Homepage, posters, service forms, contact details and theme
+              എല്ലാ settings-ഉം ഒരിടത്ത് — homepage, staff, QR, print, TV and more
               <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300"><ShieldCheck size={11}/> Admin only</span>
             </p>
           </div>
@@ -407,11 +415,21 @@ export default function SettingsPage() {
 
         <div className="w-full">
           {tab === "overview" ? (
-            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="space-y-9">
               {/* Cards derived from the central feature registry: a new
                   Settings section registered there appears here AND in
                   Feature Permissions automatically. */}
-              {settingsCardFeatures().map((feature) => {
+              {SETTINGS_GROUPS.map((group) => (
+              <section key={group}>
+                <h2 className="mb-4 flex items-center gap-3 text-sm font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  {group}
+                  <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-black text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                    {settingsCardFeatures().filter((f) => f.settingsCard!.group === group).length}
+                  </span>
+                </h2>
+                <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+              {settingsCardFeatures().filter((f) => f.settingsCard!.group === group).map((feature) => {
                 const card = feature.settingsCard!;
                 const tone = CARD_TONES[card.tone] || CARD_TONES.cyan;
                 const Icon = featureIcon(feature.icon);
@@ -436,6 +454,9 @@ export default function SettingsPage() {
                 </button>
                 );
               })}
+                </div>
+              </section>
+              ))}
             </div>
           ) : (
             <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-7 [&_h2]:dark:text-white [&_h3]:dark:text-slate-100 [&_p]:dark:text-slate-400 [&_input]:dark:border-slate-700 [&_input]:dark:bg-slate-800 [&_input]:dark:text-slate-100 [&_select]:dark:border-slate-700 [&_select]:dark:bg-slate-800 [&_select]:dark:text-slate-100 [&_textarea]:dark:border-slate-700 [&_textarea]:dark:bg-slate-800 [&_textarea]:dark:text-slate-100 [&_label]:dark:border-slate-700">

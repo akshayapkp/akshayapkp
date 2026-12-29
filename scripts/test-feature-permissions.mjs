@@ -208,8 +208,74 @@ check("future-proof guard: every staff route is registered or public", () => {
   for (const item of [...sidebarFeatures(), ...settingsCardFeatures()])
     assert.ok(PERMISSION_CATALOG.some((c) => c.featureName === item.permissionName), item.permissionName);
   assert.equal(sidebarFeatures().length, 20);
-  assert.equal(settingsCardFeatures().length, 8);
+  assert.equal(settingsCardFeatures().length, 14); // round 3: all settings in Settings
   assert.equal(toolFeatures().length, 19);
 });
 
 console.log(`\n${passed} checks passed (round 2 included)`);
+
+
+/* ---- Round 3: every setting consolidated into Settings ---- */
+import { readFileSync } from "node:fs";
+
+check("round3: all settings have an icon card in Settings, grouped", () => {
+  const cards = settingsCardFeatures();
+  assert.equal(cards.length, 14);
+  const titles = cards.map((c) => c.settingsCard.title);
+  for (const t of ["Customer Homepage", "Posters & Notices", "Service Forms",
+    "Appearance", "Staff Management", "Feature Permissions",
+    "Attendance QR Settings", "Service Management", "Print Station Settings",
+    "TV Management", "Portal Websites — Master", "Smart Contacts Import",
+    "Quick Hub & Announcements", "Application Forms Library"])
+    assert.ok(titles.includes(t), t);
+  for (const c of cards) {
+    assert.ok(c.settingsCard.group, c.settingsCard.title);
+    assert.ok(c.icon, c.settingsCard.title);
+  }
+  const groups = [...new Set(cards.map((c) => c.settingsCard.group))];
+  assert.deepEqual(groups, ["Website", "Staff & Access", "Services & Print"]);
+  // No new permission keys: catalog and defaults unchanged by the move.
+  assert.equal(PERMISSION_CATALOG.length, 54);
+  const merged = mergePermissions(oldSaved);
+  for (const n of ["Attendance QR", "Print Station", "Service Management"])
+    assert.deepEqual(
+      (() => { const i = merged.find((x) => x.featureName === n);
+        return [i.accountantAccess, i.staffAccess, i.onlineStaffAccess]; })(),
+      [false, false, false], n);
+});
+
+check("round3: moved settings routes gated, public pages untouched", () => {
+  assert.equal(permissionForPath("/dashboard/settings/attendance-qr"), "Attendance QR");
+  assert.equal(permissionForPath("/dashboard/attendance-qr"), "Attendance QR"); // old link
+  assert.equal(permissionForPath("/dashboard/settings/print-station"), "Print Station");
+  assert.equal(permissionForPath("/print-station-admin"), "Print Station");
+  assert.equal(permissionForPath("/dashboard/service-management"), "Service Management");
+  // Public surfaces never gated by the move.
+  for (const path of ["/attendance/scan", "/print-station/customer", "/tv",
+    "/smart-contacts", "/dashboard/smart-contacts/import", "/"])
+    assert.equal(permissionForPath(path), null, path);
+});
+
+check("round3: QR + Print settings moved, not duplicated", () => {
+  const staffPerf = readFileSync("app/dashboard/staff-performance/page.tsx", "utf8");
+  assert.ok(!staffPerf.includes('href="/dashboard/attendance-qr"'),
+    "Staff Performance no longer hosts QR settings");
+  assert.ok(staffPerf.includes("/dashboard/settings/attendance-qr"));
+  const oldQr = readFileSync("app/dashboard/attendance-qr/page.tsx", "utf8");
+  assert.ok(oldQr.includes('redirect("/dashboard/settings/attendance-qr")'));
+  const qrPage = readFileSync("app/dashboard/settings/attendance-qr/page.tsx", "utf8");
+  assert.ok(qrPage.includes("/api/attendance/settings")); // same save path
+  assert.ok(qrPage.includes("/api/attendance/device-pin")); // PIN guard kept
+  const printAdmin = readFileSync("app/dashboard/print-station/PrintStationAdmin.tsx", "utf8");
+  assert.ok(printAdmin.includes('mode = "jobs"'));
+  assert.ok(printAdmin.includes("/api/print-station/settings")); // same save path
+  assert.ok(printAdmin.includes("settingsMode && isAdmin")); // save only in Settings
+  const printSettings = readFileSync("app/dashboard/settings/print-station/page.tsx", "utf8");
+  assert.ok(printSettings.includes('mode="settings"'));
+  // Settings page renders the grouped registry cards.
+  const settings = readFileSync("app/dashboard/settings/page.tsx", "utf8");
+  assert.ok(settings.includes("SETTINGS_GROUPS"));
+  assert.ok(settings.includes("settingsCardFeatures()"));
+});
+
+console.log(`\n${passed} checks passed (round 3 included)`);
