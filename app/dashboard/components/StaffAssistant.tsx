@@ -1,0 +1,342 @@
+"use client";
+
+/**
+ * Floating AI assistant for staff pages (dashboard + staff tools).
+ * Sits in the bottom-right corner where Petty used to be; Petty moved
+ * to bottom-left. Answers are grounded in the Portal Websites
+ * catalogue via /api/staff-assistant (Gemini when configured, local
+ * catalogue answer otherwise). Staff only: renders nothing without a
+ * logged-in staff member, and is never mounted on the homepage.
+ */
+
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  Bot,
+  Copy,
+  Eraser,
+  ExternalLink,
+  MessageCircleQuestion,
+  Minus,
+  Send,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { currentStaffName } from "@/app/dashboard/lib/pettyService";
+
+type Source = { name: string; ml: string; portalName: string; portalUrl: string; toolHref: string };
+type Msg = { id: string; role: "user" | "assistant"; text: string; sources?: Source[]; mode?: string };
+
+const STORAGE_KEY = "staff_assistant_chat_v1";
+const QUICK_CHIPS = [
+  "Ration card പുതുക്കാൻ documents എന്തൊക്കെ?",
+  "PAN card fee എത്ര?",
+  "Income certificate എങ്ങനെ എടുക്കാം?",
+  "പുതിയ service doubt — എങ്ങനെ verify ചെയ്യാം?",
+];
+
+const subscribeToLogin = (onChange: () => void) => {
+  window.addEventListener("storage", onChange);
+  return () => window.removeEventListener("storage", onChange);
+};
+
+const GREETING: Msg = {
+  id: "greeting",
+  role: "assistant",
+  text: "നമസ്കാരം! ഞാൻ AKSHAYA assistant ആണ്. ഏത് service-നെ കുറിച്ചും സംശയം ചോദിക്കൂ — documents, portal, പുതിയ service എന്നിവ പറഞ്ഞുതരാം.\n\nCustomer-ന്റെ Aadhaar / mobile / password ഇവിടെ type ചെയ്യരുത്.",
+};
+
+function renderText(text: string) {
+  return text.split("\n").map((line, i) => {
+    const parts = line.split(/(\*\*[^*]+\*\*)/g).map((part, j) =>
+      part.startsWith("**") && part.endsWith("**") ? (
+        <strong key={j}>{part.slice(2, -2)}</strong>
+      ) : (
+        <React.Fragment key={j}>{part}</React.Fragment>
+      ),
+    );
+    return (
+      <p key={i} className={line.trim() ? "mb-1 last:mb-0" : "mb-2"}>
+        {parts}
+      </p>
+    );
+  });
+}
+
+export default function StaffAssistant() {
+  const staffName = useSyncExternalStore(subscribeToLogin, currentStaffName, () => "");
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState<Msg[]>([GREETING]);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [copiedId, setCopiedId] = useState("");
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const loadedRef = useRef(false);
+
+  useEffect(() => {
+    if (loadedRef.current) return;
+    loadedRef.current = true;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as Msg[];
+        if (Array.isArray(saved) && saved.length) setMessages(saved.slice(-40));
+      }
+    } catch {
+      /* fresh chat */
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-40)));
+    } catch {
+      /* storage full/blocked — chat still works in session */
+    }
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages, busy, open]);
+
+  useEffect(() => {
+    if (open) window.setTimeout(() => inputRef.current?.focus(), 80);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  if (!staffName) return null;
+
+  const ask = async (raw: string) => {
+    const question = raw.trim();
+    if (!question || busy) return;
+    const userMsg: Msg = { id: `u-${Date.now()}`, role: "user", text: question };
+    const history = messages
+      .filter((m) => m.id !== "greeting")
+      .slice(-6)
+      .map((m) => ({ role: m.role, text: m.text }));
+    setMessages((prev) => [...prev, userMsg]);
+    setInput("");
+    setBusy(true);
+    try {
+      const res = await fetch("/api/staff-assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question, history }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || "Assistant unavailable");
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: "assistant",
+          text: String(data.answer || ""),
+          sources: Array.isArray(data.sources) ? data.sources : [],
+          mode: data.mode,
+        },
+      ]);
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: "assistant",
+          text:
+            err instanceof Error
+              ? err.message
+              : "ഇപ്പോൾ ഉത്തരം കിട്ടിയില്ല. വീണ്ടും ശ്രമിക്കൂ, അല്ലെങ്കിൽ Portal Websites tool-ൽ search ചെയ്യൂ.",
+        },
+      ]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const clearChat = () => {
+    setMessages([GREETING]);
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const copyMsg = async (msg: Msg) => {
+    try {
+      await navigator.clipboard.writeText(msg.text.replace(/\*\*/g, ""));
+      setCopiedId(msg.id);
+      window.setTimeout(() => setCopiedId(""), 1500);
+    } catch {
+      /* clipboard blocked */
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label="AI Assistant — staff doubts chatbot"
+        aria-expanded={open}
+        title="AI Assistant — സംശയങ്ങൾ ചോദിക്കൂ"
+        data-testid="staff-assistant-button"
+        className="fixed bottom-6 right-6 z-[90] flex h-14 w-14 cursor-pointer flex-col items-center justify-center gap-0 rounded-full border border-cyan-300/70 bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 text-white shadow-xl shadow-violet-950/40 transition-all hover:-translate-y-0.5 hover:shadow-2xl active:scale-95 motion-reduce:transition-none"
+      >
+        <MessageCircleQuestion size={20} strokeWidth={2.4} />
+        <span className="text-[9px] font-black uppercase tracking-[0.14em] leading-none">Ask AI</span>
+        <span className="absolute -right-0.5 -top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-400 ring-2 ring-white dark:ring-[#171233]">
+          <Sparkles size={9} className="text-emerald-900" />
+        </span>
+      </button>
+
+      {open && (
+        <div
+          role="dialog"
+          aria-label="AKSHAYA AI Assistant"
+          data-testid="staff-assistant-panel"
+          className="fixed inset-0 z-[96] flex flex-col overflow-hidden bg-white shadow-2xl shadow-violet-950/40 dark:bg-[#171233] sm:inset-auto sm:bottom-24 sm:right-6 sm:h-[min(640px,calc(100dvh-8rem))] sm:w-[400px] sm:max-w-[calc(100vw-2rem)] sm:rounded-3xl sm:border sm:border-violet-200/80 dark:sm:border-amber-300/25"
+        >
+          <div className="flex items-center gap-3 bg-gradient-to-r from-indigo-700 via-violet-700 to-fuchsia-700 px-4 py-3 text-white">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/30">
+              <Bot size={22} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate text-[15px] font-black tracking-tight">AKSHAYA Assistant</h2>
+              <p className="truncate text-[11px] font-semibold text-violet-100/90">
+                Staff സംശയങ്ങൾ • {staffName}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={clearChat}
+              aria-label="Clear chat"
+              title="Clear chat"
+              className="cursor-pointer rounded-full p-2 transition hover:bg-white/15"
+            >
+              <Eraser size={17} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="Minimize assistant"
+              title="Minimize"
+              className="cursor-pointer rounded-full p-2 transition hover:bg-white/15"
+            >
+              <Minus size={17} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="Close assistant"
+              className="cursor-pointer rounded-full p-2 transition hover:bg-white/15"
+            >
+              <X size={17} />
+            </button>
+          </div>
+
+          <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto bg-violet-50/60 px-3 py-3 dark:bg-white/[0.03]">
+            {messages.map((msg) => (
+              <div key={msg.id} className={`mb-3 flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+                <div
+                  className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[13.5px] leading-relaxed shadow-sm ${
+                    msg.role === "user"
+                      ? "rounded-br-md bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white"
+                      : "rounded-bl-md border border-violet-100 bg-white text-slate-800 dark:border-white/10 dark:bg-white/[0.07] dark:text-violet-50"
+                  }`}
+                >
+                  {renderText(msg.text)}
+                  {msg.role === "assistant" && msg.sources && msg.sources.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5 border-t border-violet-100 pt-2 dark:border-white/10">
+                      {msg.sources.slice(0, 3).map((s) => (
+                        <a
+                          key={s.name}
+                          href={s.toolHref}
+                          className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-1 text-[10.5px] font-bold text-violet-800 transition hover:bg-violet-200 dark:bg-white/10 dark:text-violet-100"
+                        >
+                          {s.name} <ExternalLink size={10} />
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                  {msg.role === "assistant" && msg.id !== "greeting" && (
+                    <button
+                      type="button"
+                      onClick={() => void copyMsg(msg)}
+                      className="mt-1.5 inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-bold text-violet-500 transition hover:text-violet-700 dark:text-violet-300"
+                    >
+                      <Copy size={11} /> {copiedId === msg.id ? "Copied ✓" : "Copy answer"}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+            {busy && (
+              <div className="mb-3 flex justify-start" aria-label="Assistant is typing">
+                <div className="flex items-center gap-1.5 rounded-2xl rounded-bl-md border border-violet-100 bg-white px-4 py-3 dark:border-white/10 dark:bg-white/[0.07]">
+                  {[0, 1, 2].map((i) => (
+                    <span
+                      key={i}
+                      className="h-2 w-2 animate-bounce rounded-full bg-violet-500 motion-reduce:animate-none"
+                      style={{ animationDelay: `${i * 150}ms` }}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {QUICK_CHIPS.map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void ask(chip)}
+                  className="cursor-pointer rounded-full border border-violet-300 bg-white px-3 py-1.5 text-[12px] font-bold text-violet-800 shadow-sm transition hover:bg-violet-100 disabled:opacity-50 dark:border-violet-400/40 dark:bg-white/[0.06] dark:text-violet-100 dark:hover:bg-white/10"
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="border-t border-violet-100 bg-white px-3 pb-3 pt-2 dark:border-white/10 dark:bg-[#171233]">
+            <p className="mb-2 text-center text-[10.5px] font-semibold text-amber-600 dark:text-amber-300">
+              ⚠ Customer Aadhaar / mobile / password type ചെയ്യരുത്
+            </p>
+            <div className="flex items-end gap-2">
+              <textarea
+                ref={inputRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    void ask(input);
+                  }
+                }}
+                rows={2}
+                placeholder="സംശയം ചോദിക്കൂ… (Malayalam / Roman / English)"
+                aria-label="Ask the assistant"
+                className="min-h-[44px] flex-1 resize-none rounded-2xl border border-violet-200 bg-violet-50/60 px-3.5 py-2.5 text-[14px] text-slate-900 outline-none transition focus:border-violet-500 focus:ring-2 focus:ring-violet-300/50 dark:border-white/15 dark:bg-white/[0.06] dark:text-white"
+              />
+              <button
+                type="button"
+                disabled={busy || !input.trim()}
+                onClick={() => void ask(input)}
+                aria-label="Send question"
+                className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white shadow-md shadow-violet-600/30 transition hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+              >
+                <Send size={18} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

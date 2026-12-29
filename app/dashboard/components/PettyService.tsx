@@ -38,7 +38,7 @@ const subscribeToLogin = (onChange: () => void) => {
   return () => window.removeEventListener("storage", onChange);
 };
 
-export default function PettyService() {
+export default function PettyService({ positionClass = "left-6" }: { positionClass?: string } = {}) {
   const [open, setOpen] = useState(false);
   // Logged-in staff from localStorage; empty on the server render so
   // hydration matches, filled in on the client.
@@ -153,7 +153,7 @@ export default function PettyService() {
 
   return (
     <>
-      {/* Floating round Petty button — always visible on staff pages */}
+      {/* Floating round Petty button — bottom-left on staff pages (AI Assistant took the bottom-right corner) */}
       <button
         type="button"
         onClick={() => (open ? closePopup() : setOpen(true))}
@@ -161,7 +161,7 @@ export default function PettyService() {
         aria-expanded={open}
         title="Petty Service — quick Photostat / Print entry"
         data-testid="petty-button"
-        className="fixed bottom-6 right-6 z-[90] flex h-14 w-14 cursor-pointer flex-col items-center justify-center gap-0 rounded-full border border-amber-300/70 bg-gradient-to-br from-violet-600 via-fuchsia-600 to-violet-800 text-white shadow-xl shadow-violet-950/40 transition-all hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-fuchsia-900/40 active:scale-95"
+        className={`fixed bottom-6 ${positionClass} z-[90] flex h-14 w-14 cursor-pointer flex-col items-center justify-center gap-0 rounded-full border border-amber-300/70 bg-gradient-to-br from-violet-600 via-fuchsia-600 to-violet-800 text-white shadow-xl shadow-violet-950/40 transition-all hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-fuchsia-900/40 active:scale-95`}
       >
         <Coins size={20} strokeWidth={2.4} />
         <span className="text-[9px] font-black uppercase tracking-[0.14em] leading-none">
@@ -181,7 +181,7 @@ export default function PettyService() {
             role="dialog"
             aria-label="Petty Service quick entry"
             data-testid="petty-popup"
-            className="fixed bottom-24 right-6 z-[95] w-[320px] max-w-[calc(100vw-2rem)] animate-[dashboard-card-in_.3s_ease_both] rounded-3xl border border-violet-200/80 bg-white/95 p-4 shadow-2xl shadow-violet-950/30 backdrop-blur-xl dark:border-amber-300/25 dark:bg-[#171233]/95"
+            className={`fixed bottom-24 ${positionClass} z-[95] w-[320px] max-w-[calc(100vw-2rem)] animate-[dashboard-card-in_.3s_ease_both] rounded-3xl border border-violet-200/80 bg-white/95 p-4 shadow-2xl shadow-violet-950/30 backdrop-blur-xl dark:border-amber-300/25 dark:bg-[#171233]/95`}
           >
             <div className="mb-3 flex items-start justify-between gap-2">
               <div>

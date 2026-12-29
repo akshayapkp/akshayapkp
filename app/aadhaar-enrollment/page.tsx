@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import AadhaarEnrollmentTool from "@/app/dashboard/tools/AadhaarEnrollmentTool";
 import PettyService from "@/app/dashboard/components/PettyService";
+import StaffAssistant from "@/app/dashboard/components/StaffAssistant";
 import {
   clearLoginSession,
   getMillisecondsUntilNextMidnight,
@@ -76,6 +77,7 @@ export default function AadhaarEnrollmentPage() {
     <main className="h-[100dvh] w-full overflow-hidden bg-slate-100">
       <AadhaarEnrollmentTool onBack={() => router.push("/dashboard/tools-hub")} />
       <PettyService />
+      <StaffAssistant />
     </main>
   );
 }

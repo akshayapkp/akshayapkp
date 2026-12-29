@@ -11,6 +11,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import PettyService from "@/app/dashboard/components/PettyService";
+import StaffAssistant from "@/app/dashboard/components/StaffAssistant";
 import {
   clearLoginSession,
   getMillisecondsUntilNextMidnight,
@@ -106,6 +107,7 @@ export default function StaffToolPage({
       </header>
       <div className="tool-page-rise min-h-0 flex-1">{children(onBack)}</div>
       <PettyService />
+      <StaffAssistant />
     </main>
   );
 }

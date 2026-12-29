@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import PrintStationAdmin from "@/app/dashboard/print-station/PrintStationAdmin";
 import PettyService from "@/app/dashboard/components/PettyService";
+import StaffAssistant from "@/app/dashboard/components/StaffAssistant";
 import {
   clearLoginSession,
   getMillisecondsUntilNextMidnight,
@@ -72,6 +73,7 @@ export default function PrintStationAdminPage() {
     <main className="h-[100dvh] w-full overflow-auto">
       <PrintStationAdmin />
       <PettyService />
+      <StaffAssistant />
     </main>
   );
 }

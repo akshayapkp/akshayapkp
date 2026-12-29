@@ -34,6 +34,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import shell from "./dashboard-shell.module.css";
 import PettyService from "./components/PettyService";
+import StaffAssistant from "./components/StaffAssistant";
 import {
   clearLoginSession,
   getLocalDateKey,
@@ -1030,7 +1031,8 @@ export default function DashboardLayout({
       </div>
       {/* Petty Service quick entry: floating round button on every staff
           page (this layout never wraps the public homepage). */}
-      <PettyService />
+      <PettyService positionClass="left-6 md:left-[320px]" />
+      <StaffAssistant />
     </>
   );
 }
