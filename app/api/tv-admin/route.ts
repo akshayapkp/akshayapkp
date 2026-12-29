@@ -62,7 +62,7 @@ export async function GET(request: Request) {
     if (!auth.isAdmin) {
       const [{ data: displays, error: displayError }, { data: advertisements, error: adError }] = await Promise.all([
         db.from("tv_displays").select("id,display_name,is_active").eq("is_active", true).order("created_at", { ascending: false }),
-        db.from("tv_advertisements").select("id,display_id,title,public_url,duration_seconds,status,validity_type,expires_at,expiry_action,created_at").eq("status", "active").order("sort_order").order("created_at", { ascending: false }),
+        db.from("tv_advertisements").select("id,display_id,title,public_url,duration_seconds,status,validity_type,expires_at,expiry_action,created_at,sort_order").eq("status", "active").order("sort_order").order("created_at", { ascending: false }),
       ]);
       if (displayError) throw displayError;
       if (adError) throw adError;
@@ -70,7 +70,7 @@ export async function GET(request: Request) {
     }
     const [{ data: displays, error: displayError }, { data: advertisements, error: adError }, { data: displaySettings, error: settingsError }] = await Promise.all([
       db.from("tv_displays").select("id,display_name,is_active,last_seen_at,created_at").order("created_at", { ascending: false }),
-      db.from("tv_advertisements").select("id,display_id,title,public_url,duration_seconds,status,validity_type,expires_at,expiry_action,created_at").order("sort_order").order("created_at", { ascending: false }),
+      db.from("tv_advertisements").select("id,display_id,title,public_url,duration_seconds,status,validity_type,expires_at,expiry_action,created_at,sort_order").order("sort_order").order("created_at", { ascending: false }),
       db.from("tv_display_settings").select("display_id,settings"),
     ]);
     if (displayError) throw displayError;
@@ -119,6 +119,16 @@ export async function POST(request: Request) {
           refresh_seconds: Math.max(15, Math.min(300, Number(incoming.refresh_seconds) || 45)),
           fit_mode: "blur-contain",
           grace_period_days: Math.max(0, Math.min(30, Number(incoming.grace_period_days ?? 3))),
+          notices_enabled: incoming.notices_enabled !== false,
+          ticker_text: String(incoming.ticker_text || "").slice(0, 300),
+          show_date_slide: incoming.show_date_slide !== false,
+          show_services_slide: incoming.show_services_slide !== false,
+          show_centre_slide: incoming.show_centre_slide !== false,
+          transition_variety: Boolean(incoming.transition_variety),
+          notice_duration_seconds: Math.max(5, Math.min(60, Number(incoming.notice_duration_seconds) || 12)),
+          new_badge_hours: Math.max(1, Math.min(336, Number(incoming.new_badge_hours) || 48)),
+          contact_mobile: String(incoming.contact_mobile || "9447906582").replace(/[^0-9+ ]/g, "").slice(0, 20),
+          contact_whatsapp: String(incoming.contact_whatsapp || "9037296582").replace(/[^0-9+ ]/g, "").slice(0, 20),
         };
         const { error } = await db.from("tv_display_settings").upsert({ display_id: displayId, settings, updated_at: new Date().toISOString() }, { onConflict: "display_id" });
         if (error) throw error;
@@ -148,8 +158,17 @@ export async function POST(request: Request) {
           if (!Number.isInteger(seconds) || seconds < 3 || seconds > 600) throw new Error("Slide duration must be 3–600 seconds.");
           patch.duration_seconds = seconds;
         }
+        if (body.sortOrder !== undefined) patch.sort_order = Math.max(0, Math.min(10000, Number(body.sortOrder) || 0));
+        if (body.pinned !== undefined) patch.pinned = Boolean(body.pinned);
+        if (body.showOn && ["tv","homepage","both"].includes(body.showOn)) patch.show_on = body.showOn;
+        if (body.startsAt !== undefined) patch.starts_at = body.startsAt ? new Date(String(body.startsAt)).toISOString() : null;
+        if (body.title !== undefined) patch.title = String(body.title).trim().slice(0, 180);
+        if (body.subtitle !== undefined) patch.subtitle = String(body.subtitle).slice(0, 2000);
         patch.updated_at = new Date().toISOString();
         const { error } = await db.from("tv_advertisements").update(patch).eq("id", id);
+        if (error && /starts_at|show_on|pinned/.test(error.message || "")) {
+          return NextResponse.json({ success: false, message: "Run supabase/migrations/202612290003_tv_schedule.sql once in Supabase, then retry." }, { status: 503 });
+        }
         if (error) throw error;
         return NextResponse.json({ success: true });
       }
@@ -182,12 +201,23 @@ export async function POST(request: Request) {
     const { data: publicData } = db.storage.from(BUCKET).getPublicUrl(path);
     const { data: savedSettings } = await db.from("tv_display_settings").select("settings").eq("display_id", displayId).maybeSingle();
     const gracePeriodDays = Math.max(0, Math.min(30, Number(savedSettings?.settings?.grace_period_days ?? 3)));
-    const { error: insertError } = await db.from("tv_advertisements").insert({
-      display_id: displayId, title, original_path: path, display_path: path,
+    const baseRow: Record<string, unknown> = {
+      display_id: displayId, title, subtitle: String(form.get("subtitle") || "").slice(0, 2000), original_path: path, display_path: path,
       public_url: publicData.publicUrl, duration_seconds: durationSeconds,
       validity_type: validityType, expires_at: expiresAt, expiry_action: expiryAction,
       grace_period_days: gracePeriodDays, status: "active",
+    };
+    const showOn = String(form.get("showOn") || "tv");
+    const startsAtRaw = String(form.get("startsAt") || "");
+    let { error: insertError } = await db.from("tv_advertisements").insert({
+      ...baseRow,
+      show_on: ["tv","homepage","both"].includes(showOn) ? showOn : "tv",
+      starts_at: startsAtRaw ? new Date(startsAtRaw).toISOString() : null,
+      pinned: form.get("pinned") === "1",
     });
+    if (insertError && /starts_at|show_on|pinned/.test(insertError.message || "")) {
+      ({ error: insertError } = await db.from("tv_advertisements").insert(baseRow));
+    }
     if (insertError) {
       await db.storage.from(BUCKET).remove([path]);
       throw insertError;

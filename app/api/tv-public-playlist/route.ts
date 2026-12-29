@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { readNotices } from "@/lib/notices-store";
+import { validateNotices } from "@/lib/notices-validate";
+import { notices as staticNotices } from "@/data/notices";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,18 +31,47 @@ export async function GET() {
     }
 
     const now = new Date().toISOString();
-    const [{ data: savedSettings, error: settingsError }, { data: ads, error: adsError }] = await Promise.all([
-      db.from("tv_display_settings").select("settings").eq("display_id", display.id).maybeSingle(),
-      db.from("tv_advertisements")
+    const { data: savedSettings, error: settingsError } = await db.from("tv_display_settings").select("settings").eq("display_id", display.id).maybeSingle();
+    if (settingsError) throw settingsError;
+    // Newer columns (starts_at/show_on/pinned) may not exist before the
+    // 202612290003 migration — fall back to the original column set.
+    let ads: any[] | null = null;
+    const rich = await db.from("tv_advertisements")
+      .select("id,title,subtitle,public_url,duration_seconds,sort_order,starts_at,show_on,pinned")
+      .eq("display_id", display.id).eq("status", "active")
+      .or("expires_at.is.null,expires_at.gt." + now)
+      .or("starts_at.is.null,starts_at.lte." + now)
+      .in("show_on", ["tv", "both"])
+      .order("pinned", { ascending: false })
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true });
+    if (!rich.error) ads = rich.data;
+    else {
+      const basic = await db.from("tv_advertisements")
         .select("id,title,subtitle,public_url,duration_seconds,sort_order")
-        .eq("display_id", display.id)
-        .eq("status", "active")
+        .eq("display_id", display.id).eq("status", "active")
         .or("expires_at.is.null,expires_at.gt." + now)
         .order("sort_order", { ascending: true })
-        .order("created_at", { ascending: true }),
-    ]);
-    if (settingsError) throw settingsError;
-    if (adsError) throw adsError;
+        .order("created_at", { ascending: true });
+      if (basic.error) throw basic.error;
+      ads = basic.data;
+    }
+    // Instinct notices (existing notices-only feed) auto-join the TV playlist.
+    // Links are staff/reference only — never sent to the TV.
+    let tvNotices: any[] = [];
+    let noticesUpdatedAt: string | undefined;
+    try {
+      const record = await readNotices();
+      const source = record?.notices?.length ? record.notices : staticNotices;
+      noticesUpdatedAt = record?.updated_at;
+      const validated = validateNotices({ notices: source });
+      const todayIST = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+      if ("notices" in validated) {
+        tvNotices = validated.notices
+          .filter(n => !n.lastDate || n.lastDate >= todayIST)
+          .map(({ link: _link, ...rest }) => rest);
+      }
+    } catch { /* notices unavailable: posters still play */ }
 
     await db.from("tv_displays").update({ last_seen_at: now }).eq("id", display.id);
 
@@ -54,7 +86,10 @@ export async function GET() {
         image_url: ad.public_url,
         duration_seconds: ad.duration_seconds,
         sort_order: ad.sort_order,
+        pinned: Boolean(ad.pinned),
       })),
+      notices: tvNotices,
+      notices_updated_at: noticesUpdatedAt,
     }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch (error) {
     console.error("Public TV playlist request failed:", error);
