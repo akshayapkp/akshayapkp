@@ -109,9 +109,22 @@
 #resumePreview [data-rb-align="right"] .contact-info p,#resumePreview [data-rb-align="right"] .personal-details-info p{justify-content:flex-end}
 #resumePreview .content-section,#resumePreview .sidebar-section,#resumePreview .header-section,#resumePreview .contact-info{cursor:pointer}
 #resumePreview [data-rb-design-selected]{outline:2px solid #2563eb!important;outline-offset:4px;border-radius:6px;box-shadow:0 0 0 5px rgba(37,99,235,.14)}
-#rbSectionToolbar{position:fixed;z-index:6000;display:none;align-items:center;gap:2px;padding:6px 8px;border-radius:999px;background:linear-gradient(120deg,#1e3a8a,#2563eb 60%,#0284c7);color:#fff;box-shadow:0 14px 34px rgba(15,23,42,.35);font-family:inherit;max-width:calc(100vw - 16px);box-sizing:border-box;flex-wrap:wrap;justify-content:center}
-#rbSectionToolbar .rb-tb-name{font-size:.74rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:0 8px 0 4px;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis}
-#rbSectionToolbar button{border:0;background:rgba(255,255,255,.14);color:#fff;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:.82rem;display:inline-flex;align-items:center;justify-content:center;transition:background .15s,transform .15s}
+#rbSectionToolbar{position:fixed;z-index:6000;display:none;align-items:center;gap:2px;padding:5px 7px;border-radius:20px;background:linear-gradient(120deg,#1e3a8a,#2563eb 60%,#0284c7);color:#fff;box-shadow:0 14px 34px rgba(15,23,42,.35);font-family:inherit;max-width:calc(100vw - 16px);box-sizing:border-box;flex-wrap:wrap;justify-content:center}
+#rbSectionToolbar .rb-tb-name{font-size:.74rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:0 7px 0 4px;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis}
+#rbSectionToolbar button{border:0;background:rgba(255,255,255,.14);color:#fff;width:30px;height:30px;flex:none;border-radius:50%;cursor:pointer;font-size:.95rem;line-height:1;display:inline-flex;align-items:center;justify-content:center;transition:background .15s,transform .15s}
+#rbSectionToolbar .rb-tb-glyph{pointer-events:none}
+#rbSectionToolbar .rb-tb-bars{display:inline-flex;flex-direction:column;gap:2.5px;width:15px;pointer-events:none}
+#rbSectionToolbar .rb-tb-bars i{display:block;height:2px;border-radius:2px;background:currentColor}
+#rbSectionToolbar .rb-tb-bars i:nth-child(1){width:100%}
+#rbSectionToolbar .rb-tb-bars i:nth-child(2){width:68%}
+#rbSectionToolbar .rb-tb-bars i:nth-child(3){width:86%}
+#rbSectionToolbar .rb-tb-bars-left{align-items:flex-start}
+#rbSectionToolbar .rb-tb-bars-center{align-items:center}
+#rbSectionToolbar .rb-tb-bars-right{align-items:flex-end}
+#rbSectionToolbar .rb-tb-bars-justify{align-items:stretch}
+#rbSectionToolbar .rb-tb-bars-justify i{width:100%}
+#rbSectionToolbar .rb-tb-eye{position:relative;font-size:.85rem;pointer-events:none}
+#rbSectionToolbar .rb-tb-eye.slashed::after{content:"";position:absolute;left:-3px;right:-3px;top:50%;height:2px;border-radius:2px;background:currentColor;transform:rotate(-45deg)}
 #rbSectionToolbar button:hover:not(:disabled){background:rgba(255,255,255,.32);transform:translateY(-1px)}
 #rbSectionToolbar button.active{background:#fff;color:#1d4ed8}
 #rbSectionToolbar button:disabled{opacity:.35;cursor:default}
@@ -1045,19 +1058,23 @@
     toolbar.id='rbSectionToolbar';
     toolbar.setAttribute('role','toolbar');
     toolbar.setAttribute('aria-label','Selected resume section tools');
-    const btn=(action,icon,title)=>'<button type="button" data-action="'+action+'" title="'+title+'" aria-label="'+title+'"><i class="fas '+icon+'"></i></button>';
+    // Visible glyphs are plain unicode/CSS bars, not an icon font, so the
+    // toolbar stays understandable even if FontAwesome fails to load.
+    const bars=side=>'<span class="rb-tb-bars rb-tb-bars-'+side+'" aria-hidden="true"><i></i><i></i><i></i></span>';
+    const glyph=g=>'<span class="rb-tb-glyph" aria-hidden="true">'+g+'</span>';
+    const btn=(action,content,title)=>'<button type="button" data-action="'+action+'" title="'+title+'" aria-label="'+title+'">'+content+'</button>';
     toolbar.innerHTML='<span class="rb-tb-name"></span>'+
-      btn('align-left','fa-align-left','Align left')+
-      btn('align-center','fa-align-center','Align centre')+
-      btn('align-right','fa-align-right','Align right')+
-      btn('align-justify','fa-align-justify','Justify')+
+      btn('align-left',bars('left'),'Align left')+
+      btn('align-center',bars('center'),'Align centre')+
+      btn('align-right',bars('right'),'Align right')+
+      btn('align-justify',bars('justify'),'Justify')+
       '<span class="rb-tb-sep"></span>'+
-      btn('move-up','fa-arrow-up','Move section up')+
-      btn('move-down','fa-arrow-down','Move section down')+
-      btn('rename','fa-pen','Rename heading')+
-      btn('toggle','fa-eye-slash','Hide section')+
+      btn('move-up',glyph('↑'),'Move section up')+
+      btn('move-down',glyph('↓'),'Move section down')+
+      btn('rename',glyph('✎'),'Rename heading')+
+      btn('toggle','<span class="rb-tb-eye slashed" aria-hidden="true">👁</span>','Hide section')+
       '<span class="rb-tb-sep"></span>'+
-      btn('close','fa-xmark','Close section tools')+
+      btn('close',glyph('✕'),'Close section tools')+
       '<span class="rb-sr-only" role="status" aria-live="polite"></span>';
     document.body.appendChild(toolbar);
     labelChip=document.createElement('div');
@@ -1100,7 +1117,7 @@
     toolbar.querySelector('[data-action="rename"]').disabled=!node.querySelector('h4');
     const toggleBtn=toolbar.querySelector('[data-action="toggle"]');
     toggleBtn.disabled=!toggle;
-    toggleBtn.innerHTML='<i class="fas '+(hidden?'fa-eye':'fa-eye-slash')+'"></i>';
+    toggleBtn.innerHTML='<span class="rb-tb-eye'+(hidden?'':' slashed')+'" aria-hidden="true">👁</span>';
     toggleBtn.title=hidden?'Show section':'Hide section';
     toggleBtn.setAttribute('aria-label',toggleBtn.title);
     positionToolbar();
@@ -1113,19 +1130,50 @@
     if(rect.width>0&&rect.height>0)lastRect=rect;
     const r=(rect.width>0&&rect.height>0)?rect:lastRect;
     if(!r){toolbar.style.display='none';labelChip.style.display='none';return;}
+    // Clamp inside the visible viewport. clientWidth/Height exclude the
+    // scrollbar, unlike innerWidth, so the toolbar never slips under it.
+    const M=8,vw=document.documentElement.clientWidth,vh=document.documentElement.clientHeight;
     toolbar.style.display='flex';
-    toolbar.style.left='8px';
-    const tw=toolbar.offsetWidth||520,th=toolbar.offsetHeight||44;
-    let top=r.top-th-36;
-    if(top<8)top=Math.min(window.innerHeight-th-8,r.bottom+12);
-    let left=r.left+(r.width-tw)/2;
-    left=Math.max(8,Math.min(window.innerWidth-tw-8,left));
-    toolbar.style.top=top+'px';
-    toolbar.style.left=left+'px';
+    toolbar.style.maxWidth=(vw-2*M)+'px';
+    toolbar.style.visibility='hidden';
+    toolbar.style.left=M+'px';
+    toolbar.style.top=M+'px';
+    const tw=toolbar.offsetWidth||420,th=toolbar.offsetHeight||40;
+    const clampX=x=>Math.max(M,Math.min(vw-tw-M,x));
+    const clampY=y=>Math.max(M,Math.min(vh-th-M,y));
+    // Prefer just above the section, but never over the candidate
+    // name/title header; then dock at the bottom of the preview pane;
+    // then below the section; always fully inside the viewport.
+    const header=document.querySelector('#resumePreview .header-section');
+    const hr=header?header.getBoundingClientRect():null;
+    const aboveTop=r.top-th-30;
+    const overlapsHeader=top=>!!hr&&top<hr.bottom&&top+th>hr.top;
+    let top,centreX=r.left+r.width/2;
+    if(aboveTop>=M&&!overlapsHeader(aboveTop)){
+      top=aboveTop;
+    }else{
+      const preview=document.getElementById('resumePreview');
+      const pr=preview?preview.getBoundingClientRect():null;
+      const dockTop=vh-th-14;
+      if(dockTop>r.bottom+10){
+        top=dockTop;
+        if(pr&&pr.width>0)centreX=pr.left+pr.width/2;
+      }else if(r.bottom+12+th<=vh-M){
+        top=r.bottom+12;
+      }else{
+        top=clampY(aboveTop);
+      }
+    }
+    toolbar.style.top=clampY(top)+'px';
+    toolbar.style.left=clampX(centreX-tw/2)+'px';
+    toolbar.style.visibility='';
     labelChip.textContent=labels[selected]||selected;
     labelChip.style.display='block';
-    labelChip.style.top=Math.max(8,r.top-24)+'px';
-    labelChip.style.left=Math.max(8,Math.min(window.innerWidth-160,r.left+10))+'px';
+    const chipW=labelChip.offsetWidth||120;
+    // Straddle the selection outline's top-right corner instead of
+    // covering the text above the section or its heading.
+    labelChip.style.top=(r.top>=26?r.top-11:Math.min(vh-30,r.top+6))+'px';
+    labelChip.style.left=Math.max(M,Math.min(vw-chipW-M,r.right-chipW-10))+'px';
   }
   function setAlign(align){
     if(!selected)return;
