@@ -5,7 +5,9 @@
    with the exact same output as the retired Service Document
    Generator (serviceDocumentOutput module; WhatsApp click copies
    straight to the clipboard, no preview, just a green tick).
-   Master mode edits portals,
+   Checklist add/remove works like the old tool: staff can add a
+   document (catalogue search or typed new) or remove one for THIS
+   print only — the master list is untouched. Master mode edits portals,
    links, services and documents; edits sync to all centre PCs via
    /api/portal-websites (akshaya_shared_records), with this PC's
    localStorage as an offline cache/fallback. */
@@ -50,6 +52,14 @@ export default function PortalWebsitesTool() {
   const [portalForm, setPortalForm] = useState<Portal | null>(null);
   const [serviceForm, setServiceForm] = useState<(PortalService & { docsText: string }) | null>(null);
   const [newDoc, setNewDoc] = useState({ en: "", ml: "" });
+  /* Ad-hoc checklist add/remove (old Service Document Generator model):
+     extraDocs = documents added for this print only, removedDocs =
+     default documents taken out of this print list. Neither touches
+     the master list; both clear when the service leaves the list. */
+  const [docQuery, setDocQuery] = useState("");
+  const [docOpen, setDocOpen] = useState(false);
+  const [extraDocs, setExtraDocs] = useState<Record<string, { en: string; ml: string }[]>>({});
+  const [removedDocs, setRemovedDocs] = useState<Record<string, string[]>>({});
   const shareRef = useRef<HTMLDivElement>(null);
   const globalSearchRef = useRef<HTMLInputElement>(null);
   const saveTimer = useRef<number | null>(null);
@@ -100,7 +110,14 @@ export default function PortalWebsitesTool() {
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const closeDocPicker = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement).closest("[data-document-picker]")) setDocOpen(false);
+    };
+    document.addEventListener("mousedown", closeDocPicker);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", closeDocPicker);
+    };
   }, []);
 
   /* Every master edit: update UI, cache on this PC, sync to shared record. */
@@ -169,6 +186,39 @@ export default function PortalWebsitesTool() {
   const activeService = master.services.find((s) => s.id === activeServiceId) || null;
   const activeDraft = drafts.find((d) => d.id === activeServiceId) || null;
 
+  const docKey = (d: { en: string; ml: string }) => d.en + "|" + d.ml;
+  /* Every unique document in the master list — the old tool's
+     "Add Document (from catalogue)" search pool. */
+  const allDocs = useMemo(() => {
+    const seen = new Set<string>();
+    return master.services.flatMap((s) => s.docs).filter((d) => {
+      const k = d.en + "|" + d.ml;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }, [master.services]);
+  const docResults = useMemo(() => {
+    const q = docQuery.trim().toLowerCase();
+    return (q ? allDocs.filter((d) => (d.en + " " + d.ml).toLowerCase().includes(q)) : allDocs).slice(0, 30);
+  }, [allDocs, docQuery]);
+  /* Checklist rows for the active service: its default documents
+     (minus ones removed for this print) plus documents added for
+     this print. Draft documents = the ticked rows = print/WhatsApp. */
+  const activeExtras = activeService ? extraDocs[activeService.id] || [] : [];
+  const activeRemoved = activeService ? removedDocs[activeService.id] || [] : [];
+  const checklistRows = activeService
+    ? [
+        ...activeService.docs
+          .filter((d) => !activeRemoved.includes(docKey(d)))
+          .map((doc) => ({ doc, added: false })),
+        ...activeExtras.map((doc) => ({ doc, added: true })),
+      ]
+    : [];
+  const removedRows = activeService
+    ? activeService.docs.filter((d) => activeRemoved.includes(docKey(d)))
+    : [];
+
   function rememberRecent(pid: string) {
     setRecent((prev) => {
       const next = [pid, ...prev.filter((x) => x !== pid)].slice(0, 6);
@@ -209,6 +259,8 @@ export default function PortalWebsitesTool() {
 
   function chooseService(s: PortalService) {
     setActiveServiceId(s.id);
+    setDocQuery("");
+    setDocOpen(false);
     setDrafts((prev) =>
       prev.some((d) => d.id === s.id)
         ? prev
@@ -234,8 +286,95 @@ export default function PortalWebsitesTool() {
   function setAllDocs(all: boolean) {
     if (!activeService || !activeDraft) return;
     setDrafts((prev) =>
-      prev.map((d) => (d.id === activeDraft.id ? { ...d, documents: all ? [...activeService.docs] : [] } : d))
+      prev.map((d) =>
+        d.id === activeDraft.id
+          ? { ...d, documents: all ? checklistRows.map((r) => r.doc) : [] }
+          : d
+      )
     );
+  }
+  /* Add a document to this print only (old tool model): a catalogue
+     document keeps its English + Malayalam names; a typed new one is
+     used as typed in both languages, exactly like the old tool. */
+  function addAdHocDocument(doc: { en: string; ml: string }) {
+    if (!activeService || !activeDraft) return;
+    const sid = activeService.id;
+    const isDefault = activeService.docs.some((d) => docKey(d) === docKey(doc));
+    if (!isDefault && !activeExtras.some((d) => docKey(d) === docKey(doc))) {
+      setExtraDocs((prev) => ({ ...prev, [sid]: [...(prev[sid] || []), doc] }));
+    }
+    if (activeRemoved.includes(docKey(doc))) {
+      setRemovedDocs((prev) => ({ ...prev, [sid]: (prev[sid] || []).filter((k) => k !== docKey(doc)) }));
+    }
+    setDrafts((prev) =>
+      prev.map((d) =>
+        d.id === sid && !d.documents.some((x) => docKey(x) === docKey(doc))
+          ? { ...d, documents: [...d.documents, doc] }
+          : d
+      )
+    );
+    setDocQuery("");
+    setDocOpen(false);
+    toastMsg("Document added");
+  }
+  function addTypedDocument() {
+    const value = docQuery.trim();
+    if (!activeService || !value) return;
+    const known = allDocs.find(
+      (d) => d.en.trim().toLowerCase() === value.toLowerCase() || d.ml.trim() === value
+    );
+    addAdHocDocument(known || { en: value, ml: value });
+  }
+  /* X on a row: take the document out of this print list entirely
+     (old tool behaviour). Default documents can be restored from
+     the "Removed" chips or Reset; added ones can be re-added above. */
+  function removeDocRow(doc: { en: string; ml: string }, added: boolean) {
+    if (!activeService || !activeDraft) return;
+    const sid = activeService.id;
+    if (added) {
+      setExtraDocs((prev) => ({ ...prev, [sid]: (prev[sid] || []).filter((d) => docKey(d) !== docKey(doc)) }));
+    } else {
+      setRemovedDocs((prev) => ({ ...prev, [sid]: [...(prev[sid] || []), docKey(doc)] }));
+    }
+    setDrafts((prev) =>
+      prev.map((d) =>
+        d.id === sid ? { ...d, documents: d.documents.filter((x) => docKey(x) !== docKey(doc)) } : d
+      )
+    );
+  }
+  function restoreDoc(doc: { en: string; ml: string }) {
+    if (!activeService) return;
+    const sid = activeService.id;
+    setRemovedDocs((prev) => ({ ...prev, [sid]: (prev[sid] || []).filter((k) => k !== docKey(doc)) }));
+    setDrafts((prev) =>
+      prev.map((d) =>
+        d.id === sid && !d.documents.some((x) => docKey(x) === docKey(doc))
+          ? { ...d, documents: [...d.documents, doc] }
+          : d
+      )
+    );
+  }
+  /* Back to the service's default list: added documents dropped,
+     removed/unticked defaults ticked again, in default order. */
+  function resetChecklist() {
+    if (!activeService || !activeDraft) return;
+    const sid = activeService.id;
+    setExtraDocs((prev) => ({ ...prev, [sid]: [] }));
+    setRemovedDocs((prev) => ({ ...prev, [sid]: [] }));
+    setDrafts((prev) =>
+      prev.map((d) => (d.id === sid ? { ...d, documents: [...activeService.docs] } : d))
+    );
+    setDocQuery("");
+    setDocOpen(false);
+  }
+  function clearChecklistState(sid?: string) {
+    if (!sid) {
+      setExtraDocs({});
+      setRemovedDocs({});
+      return;
+    }
+    setExtraDocs((prev) => ({ ...prev, [sid]: [] }));
+    setRemovedDocs((prev) => ({ ...prev, [sid]: [] }));
   }
 
   /* ---- Master edits ---- */
@@ -285,6 +424,7 @@ export default function PortalWebsitesTool() {
       exists ? "Service updated" : "Service added"
     );
     setDrafts((prev) => prev.map((d) => (d.id === clean.id ? { id: clean.id, service: { name: clean.name, ml: clean.ml }, documents: [...clean.docs] } : d)));
+    clearChecklistState(clean.id);
     setPortalId(clean.portalId);
     setServiceForm(null);
   }
@@ -292,6 +432,7 @@ export default function PortalWebsitesTool() {
     if (!window.confirm(`Delete service "${s.name}" and its document list?`)) return;
     updateMaster({ ...master, services: master.services.filter((x) => x.id !== s.id) }, "Service deleted");
     setDrafts((prev) => prev.filter((d) => d.id !== s.id));
+    clearChecklistState(s.id);
     if (activeServiceId === s.id) setActiveServiceId(null);
   }
   function addDocumentToActive() {
@@ -303,14 +444,22 @@ export default function PortalWebsitesTool() {
       "Document added to service"
     );
     setDrafts((prev) =>
-      prev.map((d) => (d.id === updated.id ? { ...d, documents: [...d.documents, doc] } : d))
+      prev.map((d) =>
+        d.id === updated.id && !d.documents.some((x) => docKey(x) === docKey(doc))
+          ? { ...d, documents: [...d.documents, doc] }
+          : d
+      )
     );
+    /* It is a default document now — drop any ad-hoc copy/removal. */
+    setExtraDocs((prev) => ({ ...prev, [updated.id]: (prev[updated.id] || []).filter((d) => docKey(d) !== docKey(doc)) }));
+    setRemovedDocs((prev) => ({ ...prev, [updated.id]: (prev[updated.id] || []).filter((k) => k !== docKey(doc)) }));
     setNewDoc({ en: "", ml: "" });
   }
   function resetToSeed() {
     if (!window.confirm("Reset portals & services to the built-in list? Master edits will be lost.")) return;
     updateMaster(seedPortalMaster(), "Reset to built-in list");
     setDrafts([]);
+    clearChecklistState();
     setActiveServiceId(null);
   }
 
@@ -604,14 +753,14 @@ export default function PortalWebsitesTool() {
                     >
                       {d.service ? ds(d.service) : ""} · {d.documents.length}
                       <button
-                        onClick={(e) => { e.stopPropagation(); setDrafts((prev) => prev.filter((x) => x.id !== d.id)); if (activeServiceId === d.id) setActiveServiceId(null); }}
+                        onClick={(e) => { e.stopPropagation(); setDrafts((prev) => prev.filter((x) => x.id !== d.id)); clearChecklistState(d.id); if (activeServiceId === d.id) setActiveServiceId(null); }}
                         title="Remove service"
                       >
                         <X size={12} />
                       </button>
                     </span>
                   ))}
-                  <button onClick={() => { setDrafts([]); setActiveServiceId(null); setNote(""); }} className="inline-flex items-center gap-1 rounded-full border border-dashed border-slate-300 px-2.5 py-1 text-[11px] font-bold text-slate-400">
+                  <button onClick={() => { setDrafts([]); clearChecklistState(); setActiveServiceId(null); setNote(""); }} className="inline-flex items-center gap-1 rounded-full border border-dashed border-slate-300 px-2.5 py-1 text-[11px] font-bold text-slate-400">
                     <RotateCcw size={11} /> Clear
                   </button>
                 </div>
@@ -619,32 +768,121 @@ export default function PortalWebsitesTool() {
                 {activeService && activeDraft ? (
                   <>
                     <div className="mb-2 flex items-center justify-between gap-2">
-                      <h4 className="min-w-0 truncate text-sm font-black uppercase">{ds(activeService)}</h4>
+                      <h4 className="min-w-0 text-[13px] font-black uppercase leading-snug">{ds(activeService)}</h4>
                       <span className="flex shrink-0 gap-1">
                         <button onClick={() => setAllDocs(true)} className="rounded-lg bg-emerald-50 px-2 py-1 text-[10px] font-extrabold text-emerald-700 dark:bg-emerald-500/15">Select all</button>
                         <button onClick={() => setAllDocs(false)} className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-extrabold text-slate-500 dark:bg-white/10">None</button>
+                        <button onClick={resetChecklist} title="Back to this service's default documents" className="flex items-center gap-0.5 rounded-lg bg-violet-50 px-2 py-1 text-[10px] font-extrabold text-violet-700 dark:bg-violet-500/15 dark:text-violet-300"><RotateCcw size={10} /> Reset</button>
                       </span>
                     </div>
                     <div className="space-y-1.5">
-                      {activeService.docs.map((doc, i) => {
+                      {checklistRows.map(({ doc, added }, i) => {
                         const checked = activeDraft.documents.some((d) => d.en === doc.en && d.ml === doc.ml);
                         return (
-                          <label
-                            key={i}
-                            className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${checked ? "border-sky-200 bg-sky-50 text-slate-800 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-white" : "border-slate-200 bg-white text-slate-400 dark:border-white/10 dark:bg-white/5"}`}
+                          <div
+                            key={docKey(doc)}
+                            className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${checked ? "border-sky-200 bg-sky-50 text-slate-800 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-white" : "border-slate-200 bg-white text-slate-400 dark:border-white/10 dark:bg-white/5"}`}
                           >
-                            <input type="checkbox" checked={checked} onChange={() => toggleDoc(doc)} className="h-4 w-4 shrink-0 accent-violet-600" />
-                            <span className="w-5 shrink-0 text-slate-400">{i + 1}.</span>
-                            <span className="min-w-0 flex-1">{dd(doc)}</span>
-                            {checked && <Check size={14} className="shrink-0 text-emerald-600" />}
-                          </label>
+                            <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
+                              <input type="checkbox" checked={checked} onChange={() => toggleDoc(doc)} className="h-4 w-4 shrink-0 accent-violet-600" />
+                              <span className="w-5 shrink-0 text-slate-400">{i + 1}.</span>
+                              <span className="min-w-0 flex-1">{dd(doc)}</span>
+                              {added && (
+                                <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">Added</span>
+                              )}
+                              {checked && <Check size={14} className="shrink-0 text-emerald-600" />}
+                            </label>
+                            <button
+                              onClick={() => removeDocRow(doc, added)}
+                              title="Remove from this print list"
+                              className="shrink-0 rounded-md p-0.5 text-slate-300 hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-500/15"
+                            >
+                              <X size={14} />
+                            </button>
+                          </div>
                         );
                       })}
-                      {!activeService.docs.length && (
+                      {!checklistRows.length && !removedRows.length && (
                         <p className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400">
-                          No documents listed for this service yet.{masterMode ? " Add the first one below." : " Turn on Master / Edit to add documents."}
+                          No documents listed for this service yet. Add one below{masterMode ? ", or permanently in the Master box" : ""}.
                         </p>
                       )}
+                    </div>
+                    {removedRows.length > 0 && (
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <span className="text-[10px] font-extrabold uppercase tracking-wide text-slate-400">Removed:</span>
+                        {removedRows.map((doc) => (
+                          <button
+                            key={docKey(doc)}
+                            onClick={() => restoreDoc(doc)}
+                            title="Put back in the list"
+                            className="inline-flex items-center gap-1 rounded-full border border-dashed border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-500 line-through hover:no-underline dark:border-rose-500/30 dark:bg-rose-500/10"
+                          >
+                            {dd(doc)} <Plus size={10} />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {/* Ad-hoc add for this print (old tool model) — does
+                        not change the master list. */}
+                    <div className="mt-3" data-document-picker>
+                      <label className="mb-1.5 block text-xs font-extrabold">
+                        Add Document{" "}
+                        <span className="font-normal text-slate-400">(for this customer only — list stays unchanged)</span>
+                      </label>
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                        <input
+                          value={docQuery}
+                          onFocus={() => setDocOpen(true)}
+                          onClick={() => setDocOpen(true)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              addTypedDocument();
+                            }
+                          }}
+                          onChange={(e) => {
+                            setDocQuery(e.target.value);
+                            setDocOpen(true);
+                          }}
+                          placeholder="Search documents or type a new document…"
+                          className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-3 text-sm outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-100 dark:border-white/10 dark:bg-white/5 dark:text-white"
+                        />
+                        {docOpen && (
+                          <div className="absolute left-0 right-0 top-[calc(100%+5px)] z-50 max-h-56 overflow-auto rounded-xl border border-slate-200 bg-white p-1 shadow-2xl dark:border-white/10 dark:bg-slate-900">
+                            {docResults.map((doc) => {
+                              const inList = checklistRows.some((r) => docKey(r.doc) === docKey(doc));
+                              return (
+                                <button
+                                  key={docKey(doc)}
+                                  onClick={() => addAdHocDocument(doc)}
+                                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-semibold hover:bg-violet-50 dark:hover:bg-white/5"
+                                >
+                                  <span className="min-w-0 flex-1 truncate">{dd(doc)}</span>
+                                  {inList && <span className="shrink-0 text-[10px] font-extrabold text-emerald-600">in list ✓</span>}
+                                </button>
+                              );
+                            })}
+                            {!docResults.length && (
+                              <p className="px-3 py-2.5 text-xs text-slate-400">No matching document in the list.</p>
+                            )}
+                            {docQuery.trim() &&
+                              !allDocs.some(
+                                (d) =>
+                                  d.en.trim().toLowerCase() === docQuery.trim().toLowerCase() ||
+                                  d.ml.trim() === docQuery.trim()
+                              ) && (
+                                <button
+                                  onClick={addTypedDocument}
+                                  className="mt-1 block w-full rounded-lg border-t border-slate-100 bg-emerald-50 px-3 py-2.5 text-left text-xs font-extrabold text-emerald-700 hover:bg-emerald-100 dark:border-white/10 dark:bg-emerald-500/10 dark:text-emerald-300"
+                                >
+                                  + Add “{docQuery.trim()}” as new document
+                                </button>
+                              )}
+                          </div>
+                        )}
+                      </div>
                     </div>
                     {masterMode && (
                       <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-500/30 dark:bg-amber-500/10">
