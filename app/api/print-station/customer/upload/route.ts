@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { getDriveAccessToken } from "@/lib/print-station-drive";
+import {
+  getDriveAccessToken,
+  getDriveDateFolder,
+} from "@/lib/print-station-drive";
 import {
   MAX_FILES_PER_ORDER,
   MAX_FILE_BYTES,
@@ -8,7 +11,11 @@ import {
   a4PageRate,
   idSheetRate,
   mimeMatchesKind,
+  checkRateLimit,
+  miniAmount,
+  normalizePaymentSettings,
   passportAmount,
+  paymentMethodAllowed,
   pvcAmount,
   sanitizeDocumentOptions,
   sniffFileKind,
@@ -18,16 +25,10 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function distance(a: number, b: number, c: number, d: number) {
-  const r = 6371000,
-    p = Math.PI / 180,
-    dp = (c - a) * p,
-    dl = (d - b) * p,
-    x =
-      Math.sin(dp / 2) ** 2 +
-      Math.cos(a * p) * Math.cos(c * p) * Math.sin(dl / 2) ** 2;
-  return 2 * r * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
-}
+/* No location verification (removed at the centre's direction). Abuse
+   control is the file caps below plus this generous per-IP limit —
+   generous because centre customers can share one public IP. */
+const uploadHits = new Map<string, number[]>();
 
 const ACCEPTED_MIME = [
   "application/pdf",
@@ -51,9 +52,19 @@ export async function POST(req: Request) {
       .trim()
       .slice(0, 20);
     const service = String(form.get("service") || "").trim();
-    const payment = String(form.get("paymentMethod") || "cash");
-    const lat = Number(form.get("latitude"));
-    const lon = Number(form.get("longitude"));
+    const payment = String(form.get("paymentMethod") || "hand");
+    const clientIp =
+      (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() ||
+      req.headers.get("x-real-ip") ||
+      "unknown";
+    if (!checkRateLimit(uploadHits, clientIp, Date.now()))
+      return NextResponse.json(
+        {
+          error:
+            "കുറച്ച് സമയത്തിന് ശേഷം വീണ്ടും ശ്രമിക്കൂ, അല്ലെങ്കിൽ സെന്ററിൽ നേരിട്ട് പറയൂ. (Too many orders — please wait a little.)",
+        },
+        { status: 429 },
+      );
 
     if (!files.length || !service)
       return NextResponse.json(
@@ -108,33 +119,15 @@ export async function POST(req: Request) {
       .single();
     if (se) throw se;
     const s = sd.settings || {};
-    const loc = s.location || {};
     const pricing = s.pricing || {};
-
-    // Geofence unchanged: customer must be inside the centre radius.
-    if (
-      !Number.isFinite(lat) ||
-      !Number.isFinite(lon) ||
-      loc.latitude == null ||
-      loc.longitude == null
-    )
+    const paymentSettings = normalizePaymentSettings(s.payment);
+    if (!paymentMethodAllowed(paymentSettings, payment))
       return NextResponse.json(
         {
           error:
-            "Centre location is not configured. Please contact the centre.",
+            "ഈ payment രീതി ഇപ്പോൾ ലഭ്യമല്ല. മറ്റൊന്ന് തിരഞ്ഞെടുക്കൂ. (That payment method is not available.)",
         },
         { status: 400 },
-      );
-    if (
-      distance(lat, lon, Number(loc.latitude), Number(loc.longitude)) >
-      Number(loc.radiusMeters || 250)
-    )
-      return NextResponse.json(
-        {
-          error:
-            "നിങ്ങൾ സെന്ററിന്റെ പരിധിക്ക് പുറത്താണ്. ദയവായി AKSHAYA POOKIPARAMB-ൽ വന്ന ശേഷം ശ്രമിക്കൂ. (You are outside the permitted centre area.)",
-        },
-        { status: 403 },
       );
 
     const services = Array.isArray(pricing.services) ? pricing.services : [];
@@ -205,6 +198,10 @@ export async function POST(req: Request) {
     }
 
     const { accessToken, connection } = await getDriveAccessToken();
+    // Customer files go into today's (IST) date folder inside the
+    // connected Print Station Drive folder.
+    const { folderId: dateFolderId, folderName: dateFolderName } =
+      await getDriveDateFolder(accessToken, connection.drive_folder_id);
     const orderId = crypto.randomUUID();
     const createdAt = new Date().toISOString();
     const results: {
@@ -241,10 +238,14 @@ export async function POST(req: Request) {
       } else if (service === "passport") {
         amount = passportAmount(pricing, Number(opt.passportPack) || 4);
       } else if (service === "mini") {
+        // Composed collage sheets: whole amount on the first sheet row.
         amount =
           i === 0
-            ? Number(selected.price || 0) *
-              Math.max(1, Math.min(200, Number(opt.sheets) || 1))
+            ? miniAmount(
+                pricing,
+                Math.max(1, Math.min(200, Number(opt.sheets) || 1)),
+                Math.max(1, Math.min(100, Number(opt.miniCopies) || 1)),
+              )
             : 0;
       } else {
         // A4 (and any document service): pages × copies × colour rate.
@@ -257,7 +258,7 @@ export async function POST(req: Request) {
 
       const metadata = {
         name: file.name,
-        parents: [connection.drive_folder_id],
+        parents: [dateFolderId],
         description:
           "Akshaya PKP Print Station order " +
           orderId +
@@ -268,7 +269,9 @@ export async function POST(req: Request) {
           " | " +
           selected.name +
           " | " +
-          payment,
+          payment +
+          " | " +
+          dateFolderName,
       };
       const boundary =
         "----AkshayaUpload" + crypto.randomUUID().replace(/-/g, "");
@@ -341,6 +344,7 @@ export async function POST(req: Request) {
       amount: Math.round(total * 100) / 100,
       paymentMethod: payment,
       paymentStatus: "pending",
+      driveFolder: dateFolderName,
       message: "Order submitted and files sent to Google Drive.",
     });
   } catch (e) {

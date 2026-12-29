@@ -26,6 +26,12 @@ import {
   idCopyAmount,
   idSheetRate,
   idSheetSlots,
+  DEFAULT_PAYMENT_SETTINGS,
+  miniAmount,
+  miniBoxLabel,
+  miniPerSheet,
+  miniSheetSlots,
+  normalizePaymentSettings,
   passportAmount,
   passportSheetSlots,
   pvcAmount,
@@ -33,6 +39,7 @@ import {
   type IdLayout,
   type IdSize,
   type PageSelectionMode,
+  type PaymentSettings,
   type PricingLike,
 } from "@/lib/print-station-core";
 import {
@@ -49,7 +56,6 @@ import {
   Crop,
   ShieldCheck,
   Loader2,
-  MapPin,
   Move,
   FlipHorizontal,
   Eye,
@@ -123,20 +129,6 @@ const SIZE_OPTIONS = [
   ["1/9", "1/9"],
   ["1/12", "1/12"],
 ] as const;
-function perSheetCount(key: string) {
-  return key === "full" ? 1 : Math.max(1, Number(key.split("/")[1]) || 1);
-}
-function colsFor(per: number) {
-  return per <= 1
-    ? 1
-    : per <= 3
-      ? 1
-      : per <= 4
-        ? 2
-        : per === 6 || per === 8
-          ? 2
-          : 3;
-}
 
 export default function CustomerPrintPortal() {
   const [services, setServices] = useState<Service[]>(defaults),
@@ -146,14 +138,10 @@ export default function CustomerPrintPortal() {
       "loading",
     ),
     [pricing, setPricing] = useState<PricingLike>({ services: defaults }),
-    [centre, setCentre] = useState<{
-      latitude: number | null;
-      longitude: number | null;
-      radiusMeters: number;
-    }>({ latitude: null, longitude: null, radiusMeters: 250 }),
-    [locState, setLocState] = useState<
-      "unknown" | "checking" | "inside" | "outside" | "denied"
-    >("unknown");
+    [paymentSettings, setPaymentSettings] = useState<PaymentSettings>(
+      DEFAULT_PAYMENT_SETTINGS,
+    ),
+    [animOff, setAnimOff] = useState(false);
   const [step, setStep] = useState(0),
     [service, setService] = useState("a4"),
     [docs, setDocs] = useState<Doc[]>([]);
@@ -169,16 +157,15 @@ export default function CustomerPrintPortal() {
   const [uniform, setUniform] = useState(false),
     [editor, setEditor] = useState<string | null>(null),
     [passportEditorOpen, setPassportEditorOpen] = useState(false);
-  const [sheetFit, setSheetFit] = useState<"fit" | "fill">("fill"),
+  const [sheetFit, setSheetFit] = useState<"fit" | "fill">("fit"),
+    [cutLines, setCutLines] = useState(true),
     [sizeKey, setSizeKey] = useState("1/8"),
     [emptyMode, setEmptyMode] = useState<"blank" | "repeat">("blank"),
     [sheetIndex, setSheetIndex] = useState(0),
     [swapPick, setSwapPick] = useState<string | null>(null),
     [order, setOrder] = useState<string[]>([]);
   const [payment, setPayment] = useState("gpay"),
-    [loc, setLoc] = useState<{ latitude: number; longitude: number } | null>(
-      null,
-    ),
+    [miniCopies, setMiniCopies] = useState(1),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [submitted, setSubmitted] = useState(false);
@@ -200,11 +187,15 @@ export default function CustomerPrintPortal() {
         setServices(svc);
         setPricing({ ...(j.settings?.pricing || {}), services: svc });
         setLocationName(j.settings?.location?.name || "AKSHAYA POOKIPARAMB");
-        setCentre({
-          latitude: j.settings?.location?.latitude ?? null,
-          longitude: j.settings?.location?.longitude ?? null,
-          radiusMeters: Number(j.settings?.location?.radiusMeters) || 250,
-        });
+        const pay = normalizePaymentSettings(j.settings?.payment);
+        setPaymentSettings(pay);
+        setPayment((prev) =>
+          prev === "gpay" && !pay.gpayEnabled
+            ? "hand"
+            : prev === "hand" && !pay.cashEnabled
+              ? "gpay"
+              : prev,
+        );
         setStorage(!!j.storageConnected);
         setConfigState("ok");
       })
@@ -212,6 +203,9 @@ export default function CustomerPrintPortal() {
   }, []);
   useEffect(() => {
     loadConfig();
+    try {
+      setAnimOff(localStorage.getItem("akshaya-animation") === "off");
+    } catch {}
   }, [loadConfig]);
   useEffect(() => {
     if (service !== "mini") return;
@@ -241,11 +235,12 @@ export default function CustomerPrintPortal() {
     setIdCopies(1);
     setPvcQty(1);
     setPvcShape("sideways");
-    if (locState === "unknown") locate();
     setPassportPack("4");
     setPassportDone(false);
     setUniform(false);
-    setSheetFit("fill");
+    setSheetFit("fit");
+    setCutLines(true);
+    setMiniCopies(1);
     setSizeKey("1/8");
     setEmptyMode("blank");
     setSheetIndex(0);
@@ -266,8 +261,57 @@ export default function CustomerPrintPortal() {
       setMessage("Choose supported files up to 50 MB.");
       return;
     }
+    // Mini: a PDF's pages become photos on the collage sheet.
+    let incomingFiles = incoming;
+    if (isMini && incoming.some((f) => f.type === "application/pdf")) {
+      incomingFiles = [];
+      for (const file of incoming) {
+        if (file.type !== "application/pdf") {
+          incomingFiles.push(file);
+          continue;
+        }
+        try {
+          const pdfjs = await import("pdfjs-dist");
+          pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+            "pdfjs-dist/build/pdf.worker.min.mjs",
+            import.meta.url,
+          ).toString();
+          const pdf = await pdfjs.getDocument({
+            data: await file.arrayBuffer(),
+          }).promise;
+          for (let n = 1; n <= Math.min(pdf.numPages, 20); n++) {
+            const page = await pdf.getPage(n);
+            const base = page.getViewport({ scale: 1 });
+            const scale = Math.min(3, Math.max(1.5, 1654 / base.width));
+            const viewport = page.getViewport({ scale });
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(viewport.width);
+            canvas.height = Math.round(viewport.height);
+            const ctx = canvas.getContext("2d");
+            if (!ctx) continue;
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            await page.render({ canvas, canvasContext: ctx, viewport })
+              .promise;
+            const blob = await new Promise<Blob | null>((res) =>
+              canvas.toBlob(res, "image/jpeg", 0.92),
+            );
+            if (blob)
+              incomingFiles.push(
+                new File(
+                  [blob],
+                  file.name.replace(/\.pdf$/i, "") + `-page-${n}.jpg`,
+                  { type: "image/jpeg" },
+                ),
+              );
+          }
+        } catch {
+          setMessage("PDF തുറക്കാൻ കഴിഞ്ഞില്ല — photo ആയി അയക്കൂ.");
+        }
+      }
+    }
     const next: Doc[] = [];
-    for (const file of incoming) {
+    for (const file of incomingFiles) {
       let pages = 1;
       if (file.type === "application/pdf") {
         try {
@@ -318,43 +362,9 @@ export default function CustomerPrintPortal() {
       v.map((d) => (d.id === id ? { ...d, rotate: (d.rotate + 90) % 360 } : d)),
     );
   }
-  async function rotateImageFile(file: File, degrees: number): Promise<File> {
-    if (!degrees) return file;
-    const url = URL.createObjectURL(file);
-    try {
-      const image = new Image();
-      image.src = url;
-      await new Promise((res, rej) => {
-        image.onload = res;
-        image.onerror = rej;
-      });
-      const swapped = degrees % 180 !== 0,
-        w = image.naturalWidth,
-        h = image.naturalHeight,
-        canvas = document.createElement("canvas");
-      canvas.width = swapped ? h : w;
-      canvas.height = swapped ? w : h;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return file;
-      ctx.translate(canvas.width / 2, canvas.height / 2);
-      ctx.rotate((degrees * Math.PI) / 180);
-      ctx.drawImage(image, -w / 2, -h / 2);
-      const blob = await new Promise<Blob | null>((res) =>
-        canvas.toBlob(res, file.type || "image/jpeg", 0.92),
-      );
-      return blob
-        ? new File([blob], file.name, {
-            type: blob.type,
-            lastModified: Date.now(),
-          })
-        : file;
-    } finally {
-      URL.revokeObjectURL(url);
-    }
-  }
   const pageTotal = docs.reduce((n, d) => n + d.selected.length * d.copies, 0);
   const miniSheets = isMini
-    ? Math.max(1, Math.ceil(docs.length / perSheetCount(sizeKey)))
+    ? Math.max(1, Math.ceil(docs.length / miniPerSheet(sizeKey)))
     : 1;
   const amount = useMemo(() => {
     if (isIdCopy)
@@ -366,7 +376,7 @@ export default function CustomerPrintPortal() {
         ? pvcAmount(pricing, pvcQty)
         : 0;
     if (isPassport) return passportAmount(pricing, Number(passportPack));
-    if (isMini) return (Number(selectedService.price) || 0) * miniSheets;
+    if (isMini) return miniAmount(pricing, miniSheets, miniCopies);
     return a4Amount(
       pricing,
       docs.map((d) => ({
@@ -388,56 +398,8 @@ export default function CustomerPrintPortal() {
     passportPack,
     isMini,
     miniSheets,
+    miniCopies,
   ]);
-  function locate() {
-    if (!navigator.geolocation) {
-      setLocState("denied");
-      setMessage(
-        "ഈ ഫോണിൽ location ലഭ്യമല്ല. സെന്ററിൽ നേരിട്ട് പറയൂ. (Location is not supported.)",
-      );
-      return;
-    }
-    setLocState("checking");
-    setMessage("Location പരിശോധിക്കുന്നു… (Checking location…)");
-    navigator.geolocation.getCurrentPosition(
-      (p) => {
-        const here = {
-          latitude: p.coords.latitude,
-          longitude: p.coords.longitude,
-        };
-        setLoc(here);
-        if (centre.latitude != null && centre.longitude != null) {
-          const r = 6371000,
-            rad = Math.PI / 180,
-            dp = (centre.latitude - here.latitude) * rad,
-            dl = (centre.longitude - here.longitude) * rad,
-            x =
-              Math.sin(dp / 2) ** 2 +
-              Math.cos(here.latitude * rad) *
-                Math.cos(centre.latitude * rad) *
-                Math.sin(dl / 2) ** 2;
-          const dist = 2 * r * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
-          if (dist > centre.radiusMeters) {
-            setLocState("outside");
-            setMessage(
-              "നിങ്ങൾ സെന്ററിന്റെ പരിധിക്ക് പുറത്താണ്. AKSHAYA POOKIPARAMB-ൽ എത്തിയ ശേഷം വീണ്ടും ശ്രമിക്കൂ. (You are outside the centre area.)",
-            );
-            return;
-          }
-        }
-        setLocState("inside");
-        setMessage("Location ശരിയാണ് ✓ (Location verified.)");
-      },
-      () => {
-        setLocState("denied");
-        setMessage(
-          "Location അനുവദിക്കൂ — സെന്ററിൽ ഉണ്ടെന്ന് ഉറപ്പാക്കാനാണ്. (Please allow location access.)",
-        );
-      },
-      { enableHighAccuracy: true, timeout: 15000 },
-    );
-  }
-
   async function fileToCanvas(file: File): Promise<HTMLCanvasElement> {
     const url = URL.createObjectURL(file);
     try {
@@ -482,29 +444,55 @@ export default function CustomerPrintPortal() {
     });
   }
 
-  /** Composed passport sheet (6×4in, 300dpi) so staff print directly. */
+  /** Composed passport sheet in the staff Passport tool's exact print
+      form: 31×41mm photos, 3mm margin, 2mm spacing, top-left on a
+      6×4in sheet (pack 4 = left half only, right half blank for the
+      next print), rotated clockwise to portrait like the staff tool's
+      print/download sheet. Staff print it directly, no settings. */
   async function composePassportSheet(): Promise<File> {
     const doc = docs[0];
     if (!doc) throw new Error("Photo ആവശ്യമാണ്.");
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(PASSPORT_SHEET_W_MM * MM_TO_PX);
-    canvas.height = Math.round(PASSPORT_SHEET_H_MM * MM_TO_PX);
-    const ctx = canvas.getContext("2d");
+    const landscape = document.createElement("canvas");
+    landscape.width = Math.round(PASSPORT_SHEET_W_MM * MM_TO_PX);
+    landscape.height = Math.round(PASSPORT_SHEET_H_MM * MM_TO_PX);
+    const ctx = landscape.getContext("2d");
     if (!ctx) throw new Error("Sheet ഉണ്ടാക്കാൻ കഴിഞ്ഞില്ല.");
     ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, landscape.width, landscape.height);
     const photo = await fileToCanvas(doc.file);
     for (const slot of passportSheetSlots(Number(passportPack), MM_TO_PX)) {
       ctx.drawImage(photo, slot.x, slot.y, slot.w, slot.h);
-      ctx.strokeStyle = "#cbd5e1";
-      ctx.lineWidth = 2;
+      // Staff tool outline + dashed cutting guide in the spacing.
+      ctx.strokeStyle = "#222222";
+      ctx.lineWidth = Math.max(1, Math.round(0.15 * MM_TO_PX));
       ctx.strokeRect(slot.x, slot.y, slot.w, slot.h);
+      const half = MM_TO_PX; // 1mm = half the 2mm spacing
+      ctx.save();
+      ctx.strokeStyle = "#343434";
+      ctx.setLineDash([1.2 * MM_TO_PX, 0.8 * MM_TO_PX]);
+      ctx.strokeRect(
+        slot.x - half,
+        slot.y - half,
+        slot.w + 2 * half,
+        slot.h + 2 * half,
+      );
+      ctx.restore();
     }
+    const portrait = document.createElement("canvas");
+    portrait.width = landscape.height;
+    portrait.height = landscape.width;
+    const pctx = portrait.getContext("2d");
+    if (!pctx) throw new Error("Sheet ഉണ്ടാക്കാൻ കഴിഞ്ഞില്ല.");
+    pctx.fillStyle = "#ffffff";
+    pctx.fillRect(0, 0, portrait.width, portrait.height);
+    pctx.translate(portrait.width, 0);
+    pctx.rotate(Math.PI / 2);
+    pctx.drawImage(landscape, 0, 0);
     const blob = await new Promise<Blob>((res, rej) =>
-      canvas.toBlob(
+      portrait.toBlob(
         (b) => (b ? res(b) : rej(new Error("Sheet save failed."))),
         "image/jpeg",
-        0.92,
+        0.95,
       ),
     );
     return new File([blob], `Passport_Photos_Set_of_${passportPack}.jpg`, {
@@ -512,13 +500,97 @@ export default function CustomerPrintPortal() {
     });
   }
 
+  /** Composed Mini Print / Collage A4 sheets (300dpi): preview geometry
+      = print geometry, cut lines included, staff print directly. */
+  async function composeMiniSheets(): Promise<File[]> {
+    const ordered = order
+      .map((id) => docs.find((d) => d.id === id))
+      .filter((d): d is Doc => !!d);
+    const per = miniPerSheet(sizeKey);
+    const sheets = Math.max(1, Math.ceil(ordered.length / per));
+    const slots = miniSheetSlots(sizeKey, MM_TO_PX);
+    const files: File[] = [];
+    for (let sheet = 0; sheet < sheets; sheet++) {
+      let cells = ordered.slice(sheet * per, sheet * per + per);
+      if (cells.length < per && emptyMode === "repeat" && ordered.length) {
+        const fill: Doc[] = [];
+        for (let i = 0; i < per - cells.length; i++)
+          fill.push(ordered[i % ordered.length]);
+        cells = [...cells, ...fill];
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = A4_W_PX;
+      canvas.height = A4_H_PX;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Sheet ഉണ്ടാക്കാൻ കഴിഞ്ഞില്ല.");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      for (let i = 0; i < slots.length; i++) {
+        const slot = slots[i];
+        const doc = cells[i];
+        if (doc) {
+          let img = await fileToCanvas(doc.file);
+          if (doc.rotate) {
+            const rotated = document.createElement("canvas");
+            const swap = doc.rotate % 180 !== 0;
+            rotated.width = swap ? img.height : img.width;
+            rotated.height = swap ? img.width : img.height;
+            const rctx = rotated.getContext("2d");
+            if (rctx) {
+              rctx.translate(rotated.width / 2, rotated.height / 2);
+              rctx.rotate((doc.rotate * Math.PI) / 180);
+              rctx.drawImage(img, -img.width / 2, -img.height / 2);
+              img = rotated;
+            }
+          }
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(slot.x, slot.y, slot.w, slot.h);
+          ctx.clip();
+          const scale =
+            sheetFit === "fill"
+              ? Math.max(slot.w / img.width, slot.h / img.height)
+              : Math.min(slot.w / img.width, slot.h / img.height);
+          const dw = img.width * scale;
+          const dh = img.height * scale;
+          ctx.drawImage(
+            img,
+            slot.x + (slot.w - dw) / 2,
+            slot.y + (slot.h - dh) / 2,
+            dw,
+            dh,
+          );
+          ctx.restore();
+        }
+        if (cutLines) {
+          ctx.save();
+          ctx.strokeStyle = "#94a3b8";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([14, 10]);
+          ctx.strokeRect(slot.x, slot.y, slot.w, slot.h);
+          ctx.restore();
+        }
+      }
+      const blob = await new Promise<Blob>((res, rej) =>
+        canvas.toBlob(
+          (b) => (b ? res(b) : rej(new Error("Sheet save failed."))),
+          "image/jpeg",
+          0.92,
+        ),
+      );
+      files.push(
+        new File([blob], `Mini_Collage_Sheet_${sheet + 1}.jpg`, {
+          type: "image/jpeg",
+        }),
+      );
+    }
+    return files;
+  }
+
   async function submit() {
     if (busy || submitted) return;
-    if (!docs.length || !loc || locState !== "inside") {
-      setMessage(
-        "File ചേർത്ത് location ഉറപ്പാക്കൂ. (Add files and verify the centre location.)",
-      );
-      if (locState !== "inside") locate();
+    if (!docs.length) {
+      setMessage("ആദ്യം file ചേർക്കൂ. (Please add files first.)");
       return;
     }
     if (needsCardSides && !docs.some((d) => d.cardSide === "front")) {
@@ -569,18 +641,40 @@ export default function CustomerPrintPortal() {
             meta: docs[0]?.meta || null,
           }),
         );
+      } else if (isMini) {
+        const sheets = await composeMiniSheets();
+        sheets.forEach((sheet, i) => {
+          form.append("files", sheet);
+          form.append(
+            "documentOptions",
+            JSON.stringify({
+              fileName: sheet.name,
+              composedSheet: true,
+              colour: "colour",
+              copies: miniCopies,
+              pages: [1],
+              sides: "single",
+              sheets: sheets.length,
+              miniCopies,
+              miniPhotos: docs.length,
+              sheetLayout: {
+                fit: sheetFit,
+                sizeKey,
+                emptyMode,
+                cutLines,
+                sheets: sheets.length,
+              },
+              meta: null,
+              serviceId: "mini",
+              ...(i === 0 ? {} : {}),
+            }),
+          );
+        });
       } else {
-        const orderedDocs = isMini
-          ? order
-              .map((id) => docs.find((d) => d.id === id))
-              .filter((d): d is Doc => !!d)
-          : docs;
+        const orderedDocs = docs;
         for (let i = 0; i < orderedDocs.length; i++) {
           const d = orderedDocs[i];
-          const uploadFile =
-            isMini && d.rotate
-              ? await rotateImageFile(d.file, d.rotate)
-              : d.file;
+          const uploadFile = d.file;
           form.append("files", uploadFile);
           const opt: Record<string, unknown> = {
             fileName: d.file.name,
@@ -589,8 +683,8 @@ export default function CustomerPrintPortal() {
             pageSelection: d.pageMode || "all",
             colour: isPvc ? "colour" : d.colour,
             sides: d.sides,
-            copies: isMini ? 1 : Math.max(minimumCopies, d.copies),
-            rotate: isMini ? 0 : d.rotate,
+            copies: Math.max(minimumCopies, d.copies),
+            rotate: d.rotate,
             filter: d.filter,
             fitToPage: d.fitToPage !== false,
             meta: d.meta || null,
@@ -599,15 +693,6 @@ export default function CustomerPrintPortal() {
             opt.pvcQuantity = pvcQty;
             opt.pvcShape = pvcShape;
           }
-          if (isMini) {
-            opt.sheetLayout = {
-              fit: sheetFit,
-              sizeKey,
-              emptyMode,
-              sheets: miniSheets,
-            };
-            if (i === 0) opt.sheets = miniSheets;
-          }
           form.append("documentOptions", JSON.stringify(opt));
         }
       }
@@ -615,8 +700,6 @@ export default function CustomerPrintPortal() {
       form.set("mobile", customerMobile.trim());
       form.set("service", service);
       form.set("paymentMethod", payment);
-      form.set("latitude", String(loc.latitude));
-      form.set("longitude", String(loc.longitude));
       const r = await fetch("/api/print-station/customer/upload", {
         method: "POST",
         body: form,
@@ -625,9 +708,11 @@ export default function CustomerPrintPortal() {
       if (!r.ok) throw new Error(j.error || "Upload failed.");
       setSubmitted(true);
       setMessage(
-        "Order അയച്ചു ✓ ആകെ: ₹" +
+        "ആകെ: ₹" +
           Number(j.amount ?? amount).toFixed(2) +
-          " (Order submitted.)",
+          " · " +
+          (payment === "gpay" ? "Google Pay" : "Cash") +
+          " — counter-ൽ print വാങ്ങുമ്പോൾ payment ഉറപ്പാക്കൂ.",
       );
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Order അയക്കാൻ കഴിഞ്ഞില്ല.");
@@ -640,8 +725,27 @@ export default function CustomerPrintPortal() {
   const card = "rounded-2xl border border-slate-200 bg-white shadow-sm";
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-violet-100 via-[#f7f4ff] to-amber-50 pb-36 text-[#1d1433]">
-      <style>{`@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}`}</style>
+    <main
+      className={
+        "min-h-screen bg-gradient-to-br from-violet-100 via-[#f7f4ff] to-amber-50 pb-36 text-[#1d1433]" +
+        (animOff ? " ps-no-anim" : "")
+      }
+    >
+      <style>{`
+        @keyframes ps-rise{from{opacity:0;transform:translateY(18px) scale(.98)}to{opacity:1;transform:none}}
+        @keyframes ps-pop{0%{opacity:0;transform:scale(.92)}70%{transform:scale(1.03)}100%{opacity:1;transform:scale(1)}}
+        @keyframes ps-slide{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+        @keyframes ps-tick{0%{opacity:0;transform:scale(.4) rotate(-14deg)}70%{transform:scale(1.18) rotate(4deg)}100%{opacity:1;transform:scale(1)}}
+        .ps-rise{animation:ps-rise .55s cubic-bezier(.22,1,.36,1) both}
+        .ps-pop{animation:ps-pop .45s cubic-bezier(.22,1,.36,1) both}
+        .ps-slide{animation:ps-slide .5s cubic-bezier(.22,1,.36,1) both}
+        .ps-tick{animation:ps-tick .6s cubic-bezier(.22,1,.36,1) both}
+        .ps-tile{transition:transform .25s ease,box-shadow .25s ease}
+        .ps-tile:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(109,40,217,.16)}
+        .ps-tile:active{transform:scale(.97)}
+        @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+        .ps-no-anim *{animation:none!important;transition:none!important}
+      `}</style>
       {step === 0 && (
         <>
           <header className="sticky top-0 z-20 flex items-center justify-between border-b border-violet-100 bg-white/95 px-4 py-3 backdrop-blur">
@@ -687,28 +791,6 @@ export default function CustomerPrintPortal() {
                 is not available right now.)
               </p>
             )}
-            <button
-              onClick={locate}
-              className={
-                "mt-3 flex w-full items-center gap-2 rounded-2xl border p-3 text-left text-sm font-bold " +
-                (locState === "inside"
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                  : locState === "outside" || locState === "denied"
-                    ? "border-rose-200 bg-rose-50 text-rose-900"
-                    : "border-violet-200 bg-white text-violet-900")
-              }
-            >
-              <MapPin size={18} />
-              {locState === "inside"
-                ? "Location ശരിയാണ് ✓ സെന്ററിൽ നിന്നാണ് print ചെയ്യുന്നത്"
-                : locState === "checking"
-                  ? "Location പരിശോധിക്കുന്നു…"
-                  : locState === "outside"
-                    ? "സെന്ററിന്റെ പരിധിക്ക് പുറത്താണ് — എത്തിയ ശേഷം ഇവിടെ തൊടൂ"
-                    : locState === "denied"
-                      ? "Location അനുവദിക്കൂ — ഇവിടെ തൊട്ട് വീണ്ടും ശ്രമിക്കൂ"
-                      : "ആദ്യം location ഉറപ്പാക്കൂ (Verify centre location)"}
-            </button>
             {message && step === 0 && (
               <p
                 role="status"
@@ -740,7 +822,8 @@ export default function CustomerPrintPortal() {
                       <button
                         key={s.id}
                         onClick={() => resetFlow(s.id)}
-                        className="relative flex min-h-32 flex-col items-center justify-center rounded-3xl border border-violet-100 bg-white p-3 text-center shadow-sm transition active:scale-[0.98]"
+                        style={{ animationDelay: `${i * 90}ms` }}
+                        className="ps-rise ps-tile relative flex min-h-32 flex-col items-center justify-center rounded-3xl border border-violet-100 bg-white p-3 text-center shadow-sm"
                       >
                         <span className="mb-2 grid h-10 w-10 place-items-center rounded-xl bg-slate-50 text-slate-500">
                           <ServiceIcon id={s.id} />
@@ -772,8 +855,6 @@ export default function CustomerPrintPortal() {
           galleryRef={galleryRef}
           setMessage={setMessage}
           pageTotal={pageTotal}
-          locState={locState}
-          locate={locate}
         />
       )}
 
@@ -786,7 +867,6 @@ export default function CustomerPrintPortal() {
             step={1}
           />
           <div className="mx-auto max-w-3xl space-y-3 px-4 pt-4">
-            <LocationBanner locState={locState} locate={locate} />
             <IdSheetPreview
               docs={docs}
               layout={idLayout}
@@ -988,7 +1068,6 @@ export default function CustomerPrintPortal() {
             step={1}
           />
           <div className="mx-auto max-w-3xl space-y-3 px-4 pt-4">
-            <LocationBanner locState={locState} locate={locate} />
             <div className={card + " p-4"}>
               <b className="text-sm">എത്ര card? · Quantity</b>
               <div className="mt-2 grid grid-cols-2 gap-2">
@@ -1140,12 +1219,11 @@ export default function CustomerPrintPortal() {
         <>
           <TopBar
             title="Passport Photo"
-            tag={passportPack + " × 3.5×4.5cm"}
+            tag={passportPack + " × 31×41mm"}
             back={() => setStep(0)}
             step={1}
           />
           <div className="mx-auto max-w-3xl space-y-4 px-4 pt-4">
-            <LocationBanner locState={locState} locate={locate} />
             <div className={card + " p-4"}>
               <b className="text-sm">1. എത്ര photo? · Select pack</b>
               <div className="mt-3 grid grid-cols-2 gap-2">
@@ -1216,17 +1294,27 @@ export default function CustomerPrintPortal() {
             back={() => setStep(0)}
           />
           <div className="mx-auto max-w-3xl space-y-3 px-4 pt-8">
+            <p className="text-sm font-semibold text-slate-600">
+              ഒരുപാട് photo-കൾ ഒരു A4 sheet-ൽ ചെറുതായി print ചെയ്യാം · ₹
+              {Number(selectedService.price).toFixed(0)}/sheet
+            </p>
             <div className="grid grid-cols-2 gap-3">
               <Pick
                 title="Camera"
-                sub="Take a new photo"
+                sub="Photo എടുക്കൂ"
                 icon={<Camera />}
                 onClick={() => cameraRef.current?.click()}
               />
               <Pick
                 title="Gallery & WhatsApp"
-                sub="Pick multiple photos"
+                sub="Photo-കൾ തിരഞ്ഞെടുക്കൂ"
                 icon={<ImageIcon />}
+                onClick={() => galleryRef.current?.click()}
+              />
+              <Pick
+                title="PDF"
+                sub="PDF page-കൾ sheet-ൽ"
+                icon={<FileText />}
                 onClick={() => galleryRef.current?.click()}
               />
             </div>
@@ -1242,13 +1330,13 @@ export default function CustomerPrintPortal() {
               ref={galleryRef}
               hidden
               type="file"
-              accept="image/*"
+              accept="image/*,application/pdf"
               multiple
               onChange={(e) => addFiles(e.target.files)}
             />
             {docs.length > 0 && (
               <div className={card + " p-3"}>
-                <b className="text-sm">{docs.length} photo(s) selected</b>
+                <b className="text-sm">{docs.length} photo തിരഞ്ഞെടുത്തു</b>
                 <div className="mt-3 grid grid-cols-4 gap-2">
                   {docs.map((d) => (
                     <div key={d.id} className="relative">
@@ -1279,7 +1367,7 @@ export default function CustomerPrintPortal() {
                 onClick={() => setStep(2)}
                 className="w-full rounded-xl bg-violet-600 p-3 font-black text-white disabled:opacity-50"
               >
-                Continue to Sheet{" "}
+                Sheet കാണൂ · Continue{" "}
                 <ArrowRight className="ml-1 inline" size={17} />
               </button>
             </div>
@@ -1306,6 +1394,12 @@ export default function CustomerPrintPortal() {
           setDocs={setDocs}
           rotateDoc={rotateDoc}
           galleryRef={galleryRef}
+          miniCopies={miniCopies}
+          setMiniCopies={setMiniCopies}
+          cutLines={cutLines}
+          setCutLines={setCutLines}
+          amount={amount}
+          sheetPrice={Number(selectedService.price) || 0}
         />
       )}
       {step === 2 && isMini && (
@@ -1313,7 +1407,7 @@ export default function CustomerPrintPortal() {
           ref={galleryRef}
           hidden
           type="file"
-          accept="image/*"
+          accept="image/*,application/pdf"
           multiple
           onChange={(e) => addFiles(e.target.files)}
         />
@@ -1378,10 +1472,19 @@ export default function CustomerPrintPortal() {
             )}
             {isMini && (
               <section className={card + " p-4"}>
-                <b className="text-sm">Sheet Layout & Preview</b>
-                <p className="mt-1 text-xs text-slate-500">
-                  {miniSheets} sheet(s) · {docs.length} photo(s) ·{" "}
-                  {sizeKey === "full" ? "Full" : sizeKey} per sheet
+                <MiniSheetPreview
+                  docs={order
+                    .map((id) => docs.find((d) => d.id === id))
+                    .filter((d): d is Doc => !!d)}
+                  sizeKey={sizeKey}
+                  sheetFit={sheetFit}
+                  emptyMode={emptyMode}
+                  cutLines={cutLines}
+                />
+                <p className="mt-2 text-center text-xs font-bold text-slate-600">
+                  {miniSheets} sheet(s) × {miniCopies} set(s) · {docs.length}{" "}
+                  photo(s) · {sizeKey === "full" ? "Full" : sizeKey}/sheet —{" "}
+                  കാണുന്നതുതന്നെ print വരും
                 </p>
               </section>
             )}
@@ -1426,45 +1529,99 @@ export default function CustomerPrintPortal() {
                 </div>
               )}
             </section>
-            <section className={card + " p-4"}>
+            <section className={card + " ps-slide p-4"}>
+              <h3 className="mb-3 font-black">Charge · എത്രയാകും?</h3>
+              <div className="space-y-1.5 text-sm">
+                <div className="flex justify-between">
+                  <span>{serviceLabel(service, selectedService.name)}</span>
+                  <b>₹{amount.toFixed(2)}</b>
+                </div>
+                <p className="text-xs text-slate-500">
+                  {isA4
+                    ? `${docs.length} file(s) · ${pageTotal} page(s)`
+                    : isIdCopy
+                      ? `${idCopies} sheet(s) · ${idColour === "bw" ? "Black & White" : "Colour"} · ${idCardSizeCm(idLayout, idSize).label}`
+                      : isPvc
+                        ? `${pvcQty} PVC card(s) · ${pvcShape === "upright" ? "Upright" : "Sideways"}`
+                        : isPassport
+                          ? `Set of ${passportPack} · 6×4 sheet`
+                          : `${miniSheets} sheet(s) × ${miniCopies} set(s) · ${docs.length} photo(s) · Colour`}
+                </p>
+                <div className="flex justify-between border-t pt-2 text-lg">
+                  <b>ആകെ · Total</b>
+                  <b className="text-violet-800">₹{amount.toFixed(2)}</b>
+                </div>
+              </div>
+            </section>
+            <section className={card + " ps-slide p-4"}>
               <h3 className="mb-3 font-black">പണം എങ്ങനെ? · Payment</h3>
               <div className="grid grid-cols-2 gap-2">
-                {[
-                  ["gpay", "Google Pay"],
-                  ["hand", "Cash · കയ്യിൽ"],
-                ].map(([v, l]) => (
+                {paymentSettings.cashEnabled && (
                   <button
-                    key={v}
-                    onClick={() => setPayment(v)}
-                    className={pill(payment === v)}
+                    onClick={() => setPayment("hand")}
+                    className={pill(payment === "hand") + " p-4 text-base"}
                   >
-                    <span className="mt-1 block text-xs">{l}</span>
+                    Cash
+                    <span className="block text-xs font-semibold">
+                      കയ്യിൽ കൊടുക്കാം
+                    </span>
                   </button>
-                ))}
+                )}
+                {paymentSettings.gpayEnabled && (
+                  <button
+                    onClick={() => setPayment("gpay")}
+                    className={pill(payment === "gpay") + " p-4 text-base"}
+                  >
+                    Google Pay
+                    <span className="block text-xs font-semibold">
+                      Phone-ൽ നിന്ന്
+                    </span>
+                  </button>
+                )}
               </div>
+              {payment === "gpay" && paymentSettings.gpayEnabled && (
+                <div className="mt-3 rounded-xl bg-violet-50 p-3 text-sm">
+                  {paymentSettings.gpayName && (
+                    <p className="font-bold">{paymentSettings.gpayName}</p>
+                  )}
+                  {paymentSettings.gpayUpiId ? (
+                    <p className="mt-1 flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-bold">
+                        {paymentSettings.gpayUpiId}
+                      </span>
+                      <button
+                        onClick={() =>
+                          navigator.clipboard?.writeText(
+                            paymentSettings.gpayUpiId,
+                          )
+                        }
+                        className="rounded-lg bg-white px-2 py-1 text-xs font-bold text-violet-800"
+                      >
+                        Copy
+                      </button>
+                    </p>
+                  ) : (
+                    <p className="text-slate-600">
+                      Counter-ലെ Google Pay QR scan ചെയ്ത് ₹
+                      {amount.toFixed(2)} അയക്കൂ.
+                    </p>
+                  )}
+                  {paymentSettings.gpayNote && (
+                    <p className="mt-1 text-xs text-slate-500">
+                      {paymentSettings.gpayNote}
+                    </p>
+                  )}
+                </div>
+              )}
               <p className="mt-2 text-xs text-slate-500">
-                സെന്റർ ഉറപ്പാക്കുന്നതുവരെ payment pending ആയി രേഖപ്പെടും.
+                Payment തിരഞ്ഞെടുത്ത് OK അമർത്തിയാൽ order കഴിഞ്ഞു. സെന്റർ
+                ഉറപ്പാക്കുന്നതുവരെ payment pending ആയി രേഖപ്പെടും.
               </p>
             </section>
             <section className={card + " p-4"}>
               <div className="flex items-center gap-2 text-sm font-bold">
                 <ShieldCheck className="text-emerald-600" /> സെന്ററിലേക്ക്
                 സുരക്ഷിതമായി അയക്കും
-              </div>
-              <button
-                onClick={locate}
-                className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border p-3 text-sm font-bold"
-              >
-                <MapPin size={17} />
-                {locState === "inside"
-                  ? "Location ശരിയാണ് ✓"
-                  : "Location ഉറപ്പാക്കൂ"}
-              </button>
-            </section>
-            <section className={card + " p-4"}>
-              <div className="flex justify-between border-t pt-3 text-xl">
-                <b>ആകെ · Total</b>
-                <b>₹{amount.toFixed(2)}</b>
               </div>
             </section>
             <button
@@ -1483,7 +1640,7 @@ export default function CustomerPrintPortal() {
                   Order submitted
                 </>
               ) : (
-                "Order അയക്കൂ · Submit order"
+                `OK · Order അയക്കൂ · ₹${amount.toFixed(2)}`
               )}
             </button>
             {configState === "error" && (
@@ -1544,9 +1701,9 @@ export default function CustomerPrintPortal() {
       )}
       {step === 4 && submitted && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center">
-            <CheckCircle2 className="mx-auto mb-3 text-emerald-600" size={44} />
-            <h2 className="text-xl font-black">Order അയച്ചു ✓</h2>
+          <div className="ps-pop w-full max-w-sm rounded-3xl bg-white p-6 text-center">
+            <CheckCircle2 className="ps-tick mx-auto mb-3 text-emerald-600" size={56} />
+            <h2 className="text-xl font-black">കഴിഞ്ഞു ✓ Order അയച്ചു</h2>
             <p className="my-3 text-sm text-slate-600">{message}</p>
             <button
               onClick={() => {
@@ -1577,8 +1734,6 @@ function A4Upload({
   galleryRef,
   setMessage,
   pageTotal,
-  locState,
-  locate,
 }: {
   docs: Doc[];
   setDocs: React.Dispatch<React.SetStateAction<Doc[]>>;
@@ -1592,8 +1747,6 @@ function A4Upload({
   galleryRef: React.RefObject<HTMLInputElement | null>;
   setMessage: (s: string) => void;
   pageTotal: number;
-  locState: string;
-  locate: () => void;
 }) {
   return (
     <>
@@ -1604,7 +1757,6 @@ function A4Upload({
         step={1}
       />
       <div className="mx-auto max-w-3xl space-y-3 px-4 pt-4">
-        <LocationBanner locState={locState} locate={locate} />
         <div className="grid grid-cols-2 gap-3">
           <Pick
             title="Camera"
@@ -1644,7 +1796,7 @@ function A4Upload({
           ref={galleryRef}
           hidden
           type="file"
-          accept="image/*"
+          accept="image/*,application/pdf"
           multiple
           onChange={(e) => addFiles(e.target.files)}
         />
@@ -1956,6 +2108,12 @@ function MiniSheetLayout({
   setDocs,
   rotateDoc,
   galleryRef,
+  miniCopies,
+  setMiniCopies,
+  cutLines,
+  setCutLines,
+  amount,
+  sheetPrice,
 }: {
   docs: Doc[];
   order: string[];
@@ -1974,8 +2132,16 @@ function MiniSheetLayout({
   setDocs: React.Dispatch<React.SetStateAction<Doc[]>>;
   rotateDoc: (id: string) => void;
   galleryRef: React.RefObject<HTMLInputElement | null>;
+  miniCopies: number;
+  setMiniCopies: (n: number) => void;
+  cutLines: boolean;
+  setCutLines: (v: boolean) => void;
+  amount: number;
+  sheetPrice: number;
 }) {
-  const per = perSheetCount(sizeKey);
+  const replaceRef = useRef<HTMLInputElement>(null);
+  const [replaceId, setReplaceId] = useState<string | null>(null);
+  const per = miniPerSheet(sizeKey);
   const sheets = Math.max(1, Math.ceil(docs.length / per));
   const ordered = order
     .map((id) => docs.find((d) => d.id === id))
@@ -2007,41 +2173,175 @@ function MiniSheetLayout({
     });
     setSwapPick(null);
   }
-  const cols = colsFor(per);
   return (
     <>
       <TopBar
-        title="Sheet Layout & Preview"
+        title="Mini Print / Collage"
         tag={docs.length + " photo(s)"}
         back={() => setStep(1)}
       />
       <div className="mx-auto max-w-3xl px-4 pt-5">
-        <div className="mx-auto mb-4 aspect-[210/297] w-full max-w-[260px] rounded border border-slate-300 bg-white p-2 shadow-md">
-          <div
-            className="grid h-full gap-1"
-            style={{ gridTemplateColumns: `repeat(${cols},minmax(0,1fr))` }}
-          >
-            {Array.from({ length: per }, (_, i) => (
+        <div className="ps-pop relative mx-auto mb-4 aspect-[210/297] w-full max-w-[300px] rounded border border-slate-300 bg-white shadow-md">
+          {miniSheetSlots(sizeKey, 1).map((slot, i) => (
+            <div
+              key={i}
+              className={
+                "absolute overflow-hidden rounded-sm " +
+                (cells[i]
+                  ? cutLines
+                    ? "border border-dashed border-slate-400"
+                    : ""
+                  : "border border-dashed border-slate-300 bg-slate-50")
+              }
+              style={{
+                left: `${(slot.x / 210) * 100}%`,
+                top: `${(slot.y / 297) * 100}%`,
+                width: `${(slot.w / 210) * 100}%`,
+                height: `${(slot.h / 297) * 100}%`,
+              }}
+            >
+              <span className="absolute left-1 top-1 z-10 rounded-full bg-white/90 px-1.5 text-[10px] font-black text-violet-900">
+                {i + 1}
+              </span>
+              {cells[i] && (
+                <img
+                  src={URL.createObjectURL(cells[i].file)}
+                  alt=""
+                  className="h-full w-full"
+                  style={{
+                    objectFit: sheetFit === "fill" ? "cover" : "contain",
+                    transform: "rotate(" + cells[i].rotate + "deg)",
+                  }}
+                />
+              )}
+            </div>
+          ))}
+        </div>
+        <p className="mb-3 text-center text-xs font-bold text-slate-600">
+          A4 sheet · {per} photo/sheet · ₹{sheetPrice.toFixed(0)}/sheet ·
+          കാണുന്നതുതന്നെ print വരും
+        </p>
+        <div className="mb-4 rounded-2xl border border-violet-100 bg-white p-3">
+          <b className="text-sm">
+            Upload ചെയ്ത photo-കൾ · {ordered.length}
+          </b>
+          <p className="text-xs text-slate-500">
+            രണ്ട് photo തൊട്ടാൽ സ്ഥാനം മാറും (1↔2) · ഓരോന്നും വെവ്വേറെ
+            rotate ചെയ്യാം
+          </p>
+          <input
+            ref={replaceRef}
+            hidden
+            type="file"
+            accept="image/*"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file && replaceId) {
+                setDocs((v) =>
+                  v.map((d) =>
+                    d.id === replaceId ? { ...d, file, rotate: 0 } : d,
+                  ),
+                );
+              }
+              setReplaceId(null);
+              e.target.value = "";
+            }}
+          />
+          <div className="mt-3 flex gap-3 overflow-x-auto pb-2">
+
+            {ordered.map((d, i) => (
               <div
-                key={i}
-                className={
-                  "relative overflow-hidden rounded-sm bg-slate-100 " +
-                  (cells[i] ? "" : "border border-dashed border-slate-300")
+                key={d.id}
+                className="flex shrink-0 flex-col items-center gap-1"
+                draggable
+                onDragStart={(e) =>
+                  e.dataTransfer.setData("text/plain", d.id)
                 }
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const fromId = e.dataTransfer.getData("text/plain");
+                  if (!fromId || fromId === d.id) return;
+                  setOrder((v) => {
+                    const from = v.indexOf(fromId);
+                    const to = v.indexOf(d.id);
+                    if (from < 0 || to < 0) return v;
+                    const next = [...v];
+                    const [moved] = next.splice(from, 1);
+                    next.splice(to, 0, moved);
+                    return next;
+                  });
+                }}
               >
-                {cells[i] && (
+                <button
+                  onClick={() => swapClick(d.id)}
+                  className={
+                    "relative h-16 w-14 overflow-hidden rounded-lg border-2 " +
+                    (swapPick === d.id
+                      ? "border-violet-500"
+                      : "border-transparent")
+                  }
+                >
                   <img
-                    src={URL.createObjectURL(cells[i].file)}
+                    src={URL.createObjectURL(d.file)}
                     alt=""
-                    className="h-full w-full"
-                    style={{
-                      objectFit: sheetFit === "fill" ? "cover" : "contain",
-                      transform: "rotate(" + cells[i].rotate + "deg)",
-                    }}
+                    className="h-full w-full object-cover"
+                    style={{ transform: "rotate(" + d.rotate + "deg)" }}
                   />
-                )}
+                  <span className="absolute left-0.5 top-0.5 rounded-full bg-white/90 px-1.5 text-[10px] font-black">
+                    {i + 1}
+                  </span>
+                  <span
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setDocs((v) => v.filter((x) => x.id !== d.id));
+                    }}
+                    className="absolute right-0.5 top-0.5 rounded-full bg-rose-500 p-0.5 text-white"
+                  >
+                    <Trash2 size={10} />
+                  </span>
+                </button>
+                <div className="flex gap-1">
+                  <button
+                    onClick={() => rotateDoc(d.id)}
+                    className="rounded-full bg-violet-100 p-1.5 text-violet-800"
+                    aria-label={`Rotate photo ${i + 1}`}
+                    title="Rotate"
+                  >
+                    <RotateCw size={13} />
+                  </button>
+                  <button
+                    onClick={() => {
+                      setReplaceId(d.id);
+                      replaceRef.current?.click();
+                    }}
+                    className="rounded-full bg-slate-100 p-1.5 text-slate-600"
+                    aria-label={`Replace photo ${i + 1}`}
+                    title="Replace · മാറ്റൂ"
+                  >
+                    <ImageIcon size={13} />
+                  </button>
+                  <button
+                    onClick={() =>
+                      setDocs((v) => v.filter((x) => x.id !== d.id))
+                    }
+                    className="rounded-full bg-rose-100 p-1.5 text-rose-600"
+                    aria-label={`Delete photo ${i + 1}`}
+                    title="Delete · നീക്കൂ"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
               </div>
             ))}
+            <button
+              onClick={() => galleryRef.current?.click()}
+              className="flex h-16 w-14 shrink-0 flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-violet-300 bg-violet-50 text-violet-800"
+              aria-label="Add more photos"
+            >
+              <span className="text-2xl font-black leading-none">+</span>
+              <span className="text-[10px] font-bold">ചേർക്കൂ</span>
+            </button>
           </div>
         </div>
         {sheets > 1 && (
@@ -2079,16 +2379,22 @@ function MiniSheetLayout({
               className={pill(sheetFit === "fill")}
             >
               <Grid3X3 size={14} className="mr-1 inline" />
-              Fill<small className="block font-normal">No gaps</small>
+              Fill<small className="block font-normal">Gap ഇല്ലാതെ</small>
             </button>
-            <button className={pill(true)}>
-              Cut lines<small className="block font-normal">On</small>
+            <button
+              onClick={() => setCutLines(!cutLines)}
+              className={pill(cutLines)}
+            >
+              Cut lines
+              <small className="block font-normal">
+                {cutLines ? "On" : "Off"}
+              </small>
             </button>
           </div>
           <div className="mt-4 flex items-center justify-between">
-            <b className="text-sm">Photo size</b>
+            <b className="text-sm">Photo size · വലുപ്പം</b>
             <span className="text-xs text-slate-500">
-              each sheet · {per} photo(s)
+              {per} box/sheet · ഓരോന്നും {miniBoxLabel(sizeKey)}
             </span>
           </div>
           <div className="mt-2 grid grid-cols-4 gap-2">
@@ -2102,6 +2408,9 @@ function MiniSheetLayout({
                 className={pill(sizeKey === v)}
               >
                 {l}
+                <small className="block font-normal">
+                  {miniBoxLabel(v)}
+                </small>
               </button>
             ))}
           </div>
@@ -2115,60 +2424,34 @@ function MiniSheetLayout({
                   onClick={() => setEmptyMode("blank")}
                   className={pill(emptyMode === "blank")}
                 >
-                  Leave blank
+                  Blank ആയി വിടൂ
                 </button>
                 <button
                   onClick={() => setEmptyMode("repeat")}
                   className={pill(emptyMode === "repeat")}
                 >
-                  Repeat photos
+                  Photo repeat ചെയ്യൂ
                 </button>
               </div>
             </>
           )}
-          <b className="mt-4 block text-sm">Photo order</b>
-          <p className="text-xs text-slate-500">
-            Tap two photos to swap their position
-          </p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {ordered.map((d, i) => (
-              <div key={d.id} className="flex flex-col items-center gap-1">
-                <button
-                  onClick={() => swapClick(d.id)}
-                  className={
-                    "relative h-16 w-14 overflow-hidden rounded-lg border-2 " +
-                    (swapPick === d.id
-                      ? "border-violet-500"
-                      : "border-transparent")
-                  }
-                >
-                  <img
-                    src={URL.createObjectURL(d.file)}
-                    alt=""
-                    className="h-full w-full object-cover"
-                    style={{ transform: "rotate(" + d.rotate + "deg)" }}
-                  />
-                  <span className="absolute left-0.5 top-0.5 rounded-full bg-white/90 px-1.5 text-[10px] font-black">
-                    {i + 1}
-                  </span>
-                  <span
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDocs((v) => v.filter((x) => x.id !== d.id));
-                    }}
-                    className="absolute right-0.5 top-0.5 rounded-full bg-rose-500 p-0.5 text-white"
-                  >
-                    <Trash2 size={10} />
-                  </span>
-                </button>
-                <button
-                  onClick={() => rotateDoc(d.id)}
-                  className="rounded-full bg-slate-100 p-1 text-slate-600"
-                >
-                  <RotateCw size={12} />
-                </button>
-              </div>
-            ))}
+          <div className="mt-4 flex items-center justify-between">
+            <b className="text-sm">എത്ര set? · Copies</b>
+            <div className="flex items-center gap-4 rounded-xl border p-2">
+              <button
+                onClick={() => setMiniCopies(Math.max(1, miniCopies - 1))}
+                aria-label="Less sets"
+              >
+                −
+              </button>
+              <b>{miniCopies}</b>
+              <button
+                onClick={() => setMiniCopies(Math.min(100, miniCopies + 1))}
+                aria-label="More sets"
+              >
+                +
+              </button>
+            </div>
           </div>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2">
@@ -2176,13 +2459,13 @@ function MiniSheetLayout({
             onClick={() => galleryRef.current?.click()}
             className="rounded-xl border p-3 text-sm font-bold"
           >
-            + Add more
+            + Photo ചേർക്കൂ
           </button>
           <button
             onClick={() => setStep(4)}
             className="rounded-xl bg-violet-600 p-3 text-sm font-black text-white"
           >
-            Continue <ArrowRight className="ml-1 inline" size={16} />
+            തുടരൂ · ₹{amount.toFixed(2)} <ArrowRight className="ml-1 inline" size={16} />
           </button>
         </div>
       </div>
@@ -2236,7 +2519,7 @@ function IdSheetPreview({
           : []),
       ];
   return (
-    <div className="mx-auto w-full max-w-[420px] rounded-md border border-slate-300 bg-white shadow-md">
+    <div className="ps-pop mx-auto w-full max-w-[420px] rounded-md border border-slate-300 bg-white shadow-md">
       <div className="relative w-full" style={{ aspectRatio: "210 / 297" }}>
         {displaySlots.map((slot) => {
           const isFront = slot.side === "front";
@@ -2330,6 +2613,76 @@ function PvcPreview({
   );
 }
 
+function MiniSheetPreview({
+  docs,
+  sizeKey,
+  sheetFit,
+  emptyMode,
+  cutLines,
+}: {
+  docs: Doc[];
+  sizeKey: string;
+  sheetFit: "fit" | "fill";
+  emptyMode: "blank" | "repeat";
+  cutLines: boolean;
+}) {
+  const per = miniPerSheet(sizeKey);
+  let cells = docs.slice(0, per);
+  if (cells.length < per && emptyMode === "repeat" && docs.length) {
+    const fill: Doc[] = [];
+    for (let i = 0; i < per - cells.length; i++) fill.push(docs[i % docs.length]);
+    cells = [...cells, ...fill];
+  }
+  return (
+    <div>
+      <b className="text-sm">Mini Print / Collage sheet</b>
+      <div className="ps-pop relative mx-auto mt-3 aspect-[210/297] w-full max-w-[280px] rounded border border-slate-300 bg-white shadow-sm">
+        {miniSheetSlots(sizeKey, 1).map((slot, i) => (
+          <MiniCell key={i} doc={cells[i]} slot={slot} sheetFit={sheetFit} cutLines={cutLines} />
+        ))}
+      </div>
+    </div>
+  );
+}
+function MiniCell({
+  doc,
+  slot,
+  sheetFit,
+  cutLines,
+}: {
+  doc?: Doc;
+  slot: { x: number; y: number; w: number; h: number };
+  sheetFit: "fit" | "fill";
+  cutLines: boolean;
+}) {
+  const url = useObjectUrl(doc?.file);
+  return (
+    <div
+      className={
+        "absolute overflow-hidden bg-slate-50 " +
+        (cutLines ? "border border-dashed border-slate-400" : "")
+      }
+      style={{
+        left: `${(slot.x / 210) * 100}%`,
+        top: `${(slot.y / 297) * 100}%`,
+        width: `${(slot.w / 210) * 100}%`,
+        height: `${(slot.h / 297) * 100}%`,
+      }}
+    >
+      {doc && url && (
+        <img
+          src={url}
+          alt=""
+          className="h-full w-full"
+          style={{
+            objectFit: sheetFit === "fill" ? "cover" : "contain",
+            transform: "rotate(" + doc.rotate + "deg)",
+          }}
+        />
+      )}
+    </div>
+  );
+}
 function PassportSheetPreview({ doc, pack }: { doc?: Doc; pack: "4" | "8" }) {
   const count = Number(pack);
   const url = useObjectUrl(doc?.file);
@@ -2338,10 +2691,10 @@ function PassportSheetPreview({ doc, pack }: { doc?: Doc; pack: "4" | "8" }) {
     <div>
       <b className="text-sm">Passport photo sheet</b>
       <p className="mt-1 text-xs text-slate-600">
-        6×4 inch sheet · 3.5×4.5cm photos · Set of {pack}
+        6×4 inch sheet · 31×41mm photos · Set of {pack}
       </p>
       <div
-        className="relative mx-auto mt-3 w-full max-w-md rounded border border-slate-300 bg-white shadow-sm"
+        className="ps-pop relative mx-auto mt-3 w-full max-w-md rounded border border-slate-300 bg-white shadow-sm"
         style={{ aspectRatio: "152.4 / 101.6" }}
       >
         {slots.map((slot, i) => (
@@ -2362,7 +2715,9 @@ function PassportSheetPreview({ doc, pack }: { doc?: Doc; pack: "4" | "8" }) {
         ))}
       </div>
       <p className="mt-2 text-center text-xs font-bold text-slate-500">
-        കാണുന്ന sheet തന്നെ print വരും
+        {pack === "4"
+          ? "4 photo ഒരു വശത്ത് — മറുവശം blank, അടുത്ത print-ന് ഉപയോഗിക്കാം"
+          : "8 photo sheet മുഴുവൻ — കാണുന്നതുതന്നെ print വരും"}
       </p>
     </div>
   );
@@ -2450,29 +2805,6 @@ function StepDots({ current, total }: { current: number; total: number }) {
     </div>
   );
 }
-function LocationBanner({
-  locState,
-  locate,
-}: {
-  locState: string;
-  locate: () => void;
-}) {
-  if (locState === "inside") return null;
-  return (
-    <button
-      onClick={locate}
-      className="mb-3 flex w-full items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-left text-sm font-bold text-amber-900"
-    >
-      <MapPin size={18} />
-      {locState === "checking"
-        ? "Location പരിശോധിക്കുന്നു… (Checking…)"
-        : locState === "outside"
-          ? "സെന്ററിന്റെ പരിധിക്ക് പുറത്താണ്. എത്തിയ ശേഷം ഇവിടെ തൊടൂ."
-          : "Upload ചെയ്യുന്നതിന് മുമ്പ് location ഉറപ്പാക്കൂ — ഇവിടെ തൊടൂ"}
-    </button>
-  );
-}
-
 function pill(active: boolean) {
   return (
     "rounded-xl px-3 py-2 text-sm font-extrabold " +
@@ -2650,7 +2982,27 @@ function PhotoEditor({
     const r = frame.current.getBoundingClientRect(),
       x = Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100)),
       y = Math.max(0, Math.min(100, ((e.clientY - r.top) / r.height) * 100));
-    setCorners((v) => v.map((p, i) => (i === active ? { x, y } : p)));
+    if (active < 4) {
+      setCorners((v) => v.map((p, i) => (i === active ? { x, y } : p)));
+    } else {
+      // Edge midpoint handle (like Document Auto Crop / reference demo):
+      // dragging an edge moves both of its corners together.
+      const edge = active - 4;
+      setCorners((v) => {
+        const a = v[edge];
+        const b = v[(edge + 1) % 4];
+        const dx = x - (a.x + b.x) / 2;
+        const dy = y - (a.y + b.y) / 2;
+        return v.map((p, i) =>
+          i === edge || i === (edge + 1) % 4
+            ? {
+                x: Math.max(0, Math.min(100, p.x + dx)),
+                y: Math.max(0, Math.min(100, p.y + dy)),
+              }
+            : p,
+        );
+      });
+    }
   }
 
   async function applyFilterToCanvas(
@@ -2814,6 +3166,27 @@ function PhotoEditor({
               vectorEffect="non-scaling-stroke"
             />
           </svg>
+          {corners.map((p, i) => {
+            const next = corners[(i + 1) % 4];
+            return (
+              <button
+                key={"edge-" + i}
+                aria-label={"Move edge " + (i + 1)}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  setActive(i + 4);
+                  (e.currentTarget as HTMLElement).setPointerCapture(
+                    e.pointerId,
+                  );
+                }}
+                className="absolute z-10 h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-violet-700 bg-yellow-300 shadow"
+                style={{
+                  left: (p.x + next.x) / 2 + "%",
+                  top: (p.y + next.y) / 2 + "%",
+                }}
+              />
+            );
+          })}
           {corners.map((p, i) => (
             <button
               key={i}
@@ -3007,7 +3380,7 @@ function PassportEditor({
         found.box,
         found.imgW,
         found.imgH,
-        35 / 45,
+        31 / 41,
       );
       const img = await loadImageEl(src);
       const canvas = document.createElement("canvas");
@@ -3045,10 +3418,11 @@ function PassportEditor({
     setBusy(true);
     try {
       const image = await loadImageEl(displaySrc);
-      // 3.5×4.5cm at 300dpi. Name/date strip sits inside the bottom of
-      // the photo area, exactly as previewed, so sheet slots stay true.
-      const outW = 413;
-      const outH = 531;
+      // 31×41mm at 300dpi — the staff Passport tool's size, so the
+      // sheet slot is filled exactly. Name/date strip sits inside the
+      // bottom of the photo area, exactly as previewed.
+      const outW = 366;
+      const outH = 484;
       const stripH = showNameDate ? 64 : 0;
       const canvas = document.createElement("canvas");
       canvas.width = outW;
@@ -3065,7 +3439,7 @@ function PassportEditor({
       ctx.clip();
       ctx.translate(
         outW / 2 + pan.x * (outW / 220),
-        photoH / 2 + pan.y * (outH / 283),
+        photoH / 2 + pan.y * (outH / 291),
       );
       ctx.rotate(((turns * 90 + tilt) * Math.PI) / 180);
       ctx.scale(zoom * (mirror ? -1 : 1), zoom);
@@ -3118,7 +3492,7 @@ function PassportEditor({
         <div className="text-center">
           <b className="text-sm">Passport photo</b>
           <p className="text-[11px] text-slate-500">
-            3.5 × 4.5 cm · വലിച്ച് സ്ഥാനം ശരിയാക്കാം
+            31 × 41 mm · വലിച്ച് സ്ഥാനം ശരിയാക്കാം
           </p>
         </div>
         <span className="w-8" />
@@ -3126,7 +3500,7 @@ function PassportEditor({
       <div className="flex flex-1 items-center justify-center bg-slate-50 p-6">
         <div
           className="relative touch-none overflow-hidden rounded-lg border bg-white shadow"
-          style={{ width: 220, height: 283, background: bgColour || "#fff" }}
+          style={{ width: 220, height: 291, background: bgColour || "#fff" }}
           onPointerDown={(e) => {
             dragRef.current = {
               x: e.clientX,
@@ -3149,7 +3523,7 @@ function PassportEditor({
         >
           <div
             className="absolute inset-x-0 top-0 overflow-hidden"
-            style={{ height: showNameDate ? 283 - 34 : 283, filter: cssFilter }}
+            style={{ height: showNameDate ? 291 - 34 : 291, filter: cssFilter }}
           >
             <img
               src={displaySrc}

@@ -7,6 +7,7 @@ import {
   randomBytes,
 } from "node:crypto";
 import { getResumeSession } from "@/lib/resume-auth";
+import { ensureDriveDateFolder, istDateFolderName } from "@/lib/print-station-core";
 
 const SCHEMA = "public";
 const TABLE = "print_station_drive_connection";
@@ -184,4 +185,31 @@ export async function requirePrintStationStaff() {
   } catch {
     return null;
   }
+}
+
+/** Date subfolder inside the connected Print Station folder, cached per
+ *  parent+day so a busy day does not search Drive for every order. */
+const dateFolderCache = new Map<string, Promise<string>>();
+
+export function getDriveDateFolder(
+  accessToken: string,
+  parentId: string,
+  date: Date = new Date(),
+): Promise<{ folderId: string; folderName: string }> {
+  const folderName = istDateFolderName(date);
+  const key = parentId + "/" + folderName;
+  let pending = dateFolderCache.get(key);
+  if (!pending) {
+    pending = ensureDriveDateFolder(
+      fetch as never,
+      accessToken,
+      parentId,
+      folderName,
+    ).catch((e) => {
+      dateFolderCache.delete(key);
+      throw e;
+    });
+    dateFolderCache.set(key, pending);
+  }
+  return pending.then((folderId) => ({ folderId, folderName }));
 }

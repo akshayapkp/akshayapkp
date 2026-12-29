@@ -5,6 +5,8 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import {
   canonicalCustomerUrl,
   describeOptions,
+  normalizePaymentSettings,
+  type PaymentSettings,
 } from "@/lib/print-station-core";
 import {
   ArrowLeft,
@@ -47,6 +49,7 @@ type S = {
     radiusMeters: number;
   };
   qr: { enabled: boolean; customerUrl: string };
+  payment: PaymentSettings;
 };
 const initial: S = {
   pricing: {
@@ -65,6 +68,7 @@ const initial: S = {
     radiusMeters: 250,
   },
   qr: { enabled: true, customerUrl: canonicalCustomerUrl() },
+  payment: normalizePaymentSettings(null),
 };
 export default function PrintStationAdmin() {
   const router = useRouter();
@@ -120,6 +124,7 @@ export default function PrintStationAdmin() {
         pricing: { ...initial.pricing, ...sj.settings.pricing },
         location: { ...initial.location, ...sj.settings.location },
         qr: { ...initial.qr, ...sj.settings.qr },
+        payment: normalizePaymentSettings(sj.settings.payment),
       });
       if (dr.ok) setDrive(dj);
     } catch (e) {
@@ -319,8 +324,9 @@ export default function PrintStationAdmin() {
                 ["overview", "Overview"],
                 ["jobs", "Live Jobs"],
                 ["pricing", "Pricing & Rules"],
+                ["payment", "Payment"],
                 ["qr", "QR Poster"],
-                ["location", "Location"],
+                ["location", "Centre"],
                 ["storage", "Google Drive"],
               ]
             : [
@@ -720,6 +726,105 @@ export default function PrintStationAdmin() {
             </button>
           </section>
         )}
+        {tab === "payment" && isAdmin && (
+          <section className={card}>
+            <h2 className="mb-1 text-lg font-black">Payment options</h2>
+            <p className="mb-4 text-sm text-slate-500">
+              Customer order-ന്റെ അവസാനം ഈ payment options കാണും. Charge
+              pricing-ൽ നിന്ന് തന്നെ കാണിക്കും.
+            </p>
+            <div className="space-y-3">
+              <label className="flex items-center justify-between rounded-2xl border border-violet-100 bg-white p-4 text-sm font-bold">
+                Cash · കയ്യിൽ
+                <input
+                  type="checkbox"
+                  className="h-5 w-5 accent-violet-600"
+                  checked={s.payment.cashEnabled}
+                  onChange={(e) =>
+                    setS((v) => ({
+                      ...v,
+                      payment: { ...v.payment, cashEnabled: e.target.checked },
+                    }))
+                  }
+                />
+              </label>
+              <label className="flex items-center justify-between rounded-2xl border border-violet-100 bg-white p-4 text-sm font-bold">
+                Google Pay
+                <input
+                  type="checkbox"
+                  className="h-5 w-5 accent-violet-600"
+                  checked={s.payment.gpayEnabled}
+                  onChange={(e) =>
+                    setS((v) => ({
+                      ...v,
+                      payment: { ...v.payment, gpayEnabled: e.target.checked },
+                    }))
+                  }
+                />
+              </label>
+              {!s.payment.cashEnabled && !s.payment.gpayEnabled && (
+                <p className="rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">
+                  ഒരു payment option എങ്കിലും ON ആക്കൂ — ഇല്ലെങ്കിൽ Cash തന്നെ
+                  കാണിക്കും.
+                </p>
+              )}
+              <label className="block text-sm font-semibold">
+                Google Pay name (customer-ന് കാണിക്കും, optional)
+                <input
+                  className={field}
+                  value={s.payment.gpayName}
+                  placeholder="ഉദാ: AKSHAYA POOKIPARAMB"
+                  onChange={(e) =>
+                    setS((v) => ({
+                      ...v,
+                      payment: { ...v.payment, gpayName: e.target.value },
+                    }))
+                  }
+                />
+              </label>
+              <label className="block text-sm font-semibold">
+                Google Pay UPI ID (optional — ഇട്ടാൽ മാത്രം customer-ന് കാണിക്കും)
+                <input
+                  className={field}
+                  value={s.payment.gpayUpiId}
+                  placeholder="name@okbank"
+                  onChange={(e) =>
+                    setS((v) => ({
+                      ...v,
+                      payment: { ...v.payment, gpayUpiId: e.target.value },
+                    }))
+                  }
+                />
+              </label>
+              <label className="block text-sm font-semibold">
+                Payment note (optional)
+                <input
+                  className={field}
+                  value={s.payment.gpayNote}
+                  placeholder="ഉദാ: Payment ചെയ്ത ശേഷം counter-ൽ കാണിക്കൂ"
+                  onChange={(e) =>
+                    setS((v) => ({
+                      ...v,
+                      payment: { ...v.payment, gpayNote: e.target.value },
+                    }))
+                  }
+                />
+              </label>
+              <p className="text-xs text-slate-500">
+                UPI ID ഒഴിച്ചിട്ടാൽ customer-ന് counter-ലെ QR scan ചെയ്യാൻ
+                പറയും. Payment method Live Jobs-ൽ കാണും.
+              </p>
+            </div>
+            <button
+              onClick={save}
+              disabled={saving}
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-3 font-bold text-white"
+            >
+              <Save size={16} />
+              {saving ? "Saving…" : "Save payment"}
+            </button>
+          </section>
+        )}
         {tab === "qr" && isAdmin && (
           <section className={card}>
             <style>{`
@@ -866,9 +971,13 @@ export default function PrintStationAdmin() {
         )}
         {tab === "location" && isAdmin && (
           <section className={card}>
-            <h2 className="mb-4 flex items-center gap-2 text-lg font-black">
-              <MapPin /> Centre geofence
+            <h2 className="mb-1 flex items-center gap-2 text-lg font-black">
+              <MapPin /> Centre
             </h2>
+            <p className="mb-4 text-sm text-slate-500">
+              Location verification ഒഴിവാക്കിയിട്ടുണ്ട് — customer-ന് GPS
+              permission വേണ്ട. Centre name customer portal-ൽ കാണും.
+            </p>
             <label className="block text-sm font-semibold">
               Centre name
               <input
@@ -895,90 +1004,12 @@ export default function PrintStationAdmin() {
                 }
               />
             </label>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <label className="text-sm font-semibold">
-                Latitude
-                <input
-                  type="number"
-                  step="any"
-                  className={field}
-                  value={s.location.latitude ?? ""}
-                  onChange={(e) =>
-                    setS((v) => ({
-                      ...v,
-                      location: {
-                        ...v.location,
-                        latitude:
-                          e.target.value === "" ? null : Number(e.target.value),
-                      },
-                    }))
-                  }
-                />
-              </label>
-              <label className="text-sm font-semibold">
-                Longitude
-                <input
-                  type="number"
-                  step="any"
-                  className={field}
-                  value={s.location.longitude ?? ""}
-                  onChange={(e) =>
-                    setS((v) => ({
-                      ...v,
-                      location: {
-                        ...v.location,
-                        longitude:
-                          e.target.value === "" ? null : Number(e.target.value),
-                      },
-                    }))
-                  }
-                />
-              </label>
-            </div>
-            <label className="mt-3 block text-sm font-semibold">
-              Allowed radius (metres)
-              <input
-                type="number"
-                min="50"
-                max="5000"
-                className={field}
-                value={s.location.radiusMeters}
-                onChange={(e) =>
-                  setS((v) => ({
-                    ...v,
-                    location: {
-                      ...v.location,
-                      radiusMeters: Number(e.target.value),
-                    },
-                  }))
-                }
-              />
-            </label>
-            <button
-              onClick={() =>
-                navigator.geolocation?.getCurrentPosition(
-                  (p) =>
-                    setS((v) => ({
-                      ...v,
-                      location: {
-                        ...v.location,
-                        latitude: p.coords.latitude,
-                        longitude: p.coords.longitude,
-                      },
-                    })),
-                  (e) => setMsg(e.message),
-                  { enableHighAccuracy: true },
-                )
-              }
-              className="mt-3 rounded-xl border px-4 py-2 text-sm font-bold"
-            >
-              Use this device location
-            </button>
             <button
               onClick={save}
-              className="mt-4 ml-2 rounded-xl bg-violet-600 px-5 py-3 font-bold text-white"
+              disabled={saving}
+              className="mt-4 rounded-xl bg-violet-600 px-5 py-3 font-bold text-white"
             >
-              Save location
+              Save centre
             </button>
           </section>
         )}
@@ -1051,8 +1082,10 @@ export default function PrintStationAdmin() {
               <CloudOff className="mb-2 text-slate-400" />
               <h3 className="font-bold">Automatic customer file storage</h3>
               <p className="mt-2 text-sm text-slate-500">
-                Customer uploads are sent to the connected Print Station folder.
-                Printer and Windows Agent are not required.
+                Customer uploads are sent to the connected Print Station
+                folder, inside a folder named for that day&apos;s date (IST,
+                e.g. 2026-12-29) — created automatically each day. Printer
+                and Windows Agent are not required.
               </p>
             </section>
           </div>

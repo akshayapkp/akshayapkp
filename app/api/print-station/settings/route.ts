@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { requirePrintStationAdmin } from "@/lib/print-station-drive";
-import { canonicalCustomerUrl } from "@/lib/print-station-core";
+import {
+  canonicalCustomerUrl,
+  normalizePaymentSettings,
+  DEFAULT_PAYMENT_SETTINGS,
+} from "@/lib/print-station-core";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -91,6 +95,7 @@ const defaults = {
     radiusMeters: 250,
   },
   qr: { enabled: true, customerUrl: canonicalCustomerUrl() },
+  payment: { ...DEFAULT_PAYMENT_SETTINGS },
 };
 
 function db() {
@@ -152,6 +157,7 @@ export async function GET() {
           enabled: true,
           customerUrl: canonicalCustomerUrl(saved.qr?.customerUrl),
         },
+        payment: normalizePaymentSettings(saved.payment),
       },
       updatedAt: data?.updated_at || null,
     });
@@ -230,6 +236,7 @@ export async function PUT(request: Request) {
         enabled: true,
         customerUrl: canonicalCustomerUrl(s.qr?.customerUrl),
       },
+      payment: normalizePaymentSettings(s.payment),
     };
     const { error } = await db()
       .from("print_station_settings")

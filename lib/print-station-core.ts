@@ -132,36 +132,265 @@ export function idSheetSlots(
 }
 
 /* ------------------------------------------------------------------ */
-/* Passport sheet geometry: 3.5×4.5cm photos on a 6×4in sheet         */
+/* Passport sheet geometry — EXACTLY the staff Passport Size tool     */
+/* (PassportPhotoEnhancements defaults): photo 31×41mm ("PKP Existing */
+/* Size"), sheet margin 3mm, spacing 2mm, placement top-left, 6×4in   */
+/* landscape, filled column-first (1 above 2, then 3 above 4).        */
+/* Pack 4 therefore occupies only the left half (2 cols × 2 rows,     */
+/* ending at x=67mm of 152.4mm) and the right half stays blank for    */
+/* the next print; pack 8 fills 4 cols × 2 rows. The staff tool's     */
+/* print/download sheet is that landscape layout rotated clockwise    */
+/* to portrait (101.6×152.4mm) — the composed Drive file mirrors it.  */
 /* ------------------------------------------------------------------ */
 
-export const PASSPORT_W_CM = 3.5;
-export const PASSPORT_H_CM = 4.5;
+export const PASSPORT_W_MM = 31;
+export const PASSPORT_H_MM = 41;
+export const PASSPORT_W_CM = PASSPORT_W_MM / 10;
+export const PASSPORT_H_CM = PASSPORT_H_MM / 10;
 export const PASSPORT_SHEET_W_MM = 152.4; // 6in
 export const PASSPORT_SHEET_H_MM = 101.6; // 4in
+export const PASSPORT_SHEET_MARGIN_MM = 3;
+export const PASSPORT_SHEET_SPACING_MM = 2;
 
 export function passportSheetSlots(pack: number, pxPerMm: number = MM_TO_PX) {
-  const count = Math.max(1, Math.min(8, Math.floor(pack) || 4));
-  const cols = 4;
+  const count = pack === 8 ? 8 : 4;
   const rows = 2;
-  const w = PASSPORT_W_CM * 10 * pxPerMm;
-  const h = PASSPORT_H_CM * 10 * pxPerMm;
-  const sheetW = PASSPORT_SHEET_W_MM * pxPerMm;
-  const sheetH = PASSPORT_SHEET_H_MM * pxPerMm;
-  const gapX = (sheetW - cols * w) / (cols + 1);
-  const gapY = (sheetH - rows * h) / (rows + 1);
+  const cols = count / rows;
   const slots: { x: number; y: number; w: number; h: number }[] = [];
   for (let i = 0; i < count; i++) {
+    const col = Math.floor(i / rows); // column-first, like the staff tool
+    const row = i % rows;
+    slots.push({
+      x: (PASSPORT_SHEET_MARGIN_MM + col * (PASSPORT_W_MM + PASSPORT_SHEET_SPACING_MM)) * pxPerMm,
+      y: (PASSPORT_SHEET_MARGIN_MM + row * (PASSPORT_H_MM + PASSPORT_SHEET_SPACING_MM)) * pxPerMm,
+      w: PASSPORT_W_MM * pxPerMm,
+      h: PASSPORT_H_MM * pxPerMm,
+    });
+  }
+  void cols;
+  return slots;
+}
+
+/* ------------------------------------------------------------------ */
+/* Mini Print / Collage sheet geometry: A4 portrait, equal cells,     */
+/* same maths for the on-screen preview and the composed print sheet. */
+/* ------------------------------------------------------------------ */
+
+export const MINI_SHEET_MARGIN_MM = 8.5;
+
+/** Exact box sizes from the reference Mini flow (cm shown to customer):
+ *  Full 19.3×28, 1/2 19.3×13.8, 1/3 19.3×9.1, 1/4 9.5×13.8,
+ *  1/6 9.5×9.1, 1/8 9.5×6.7, 1/9 6.2×9.1, 1/12 6.2×6.7. No 1/5. */
+export const MINI_BOX_MM: Record<string, { w: number; h: number }> = {
+  full: { w: 193, h: 280 },
+  "1/2": { w: 193, h: 138 },
+  "1/3": { w: 193, h: 91 },
+  "1/4": { w: 95, h: 138 },
+  "1/6": { w: 95, h: 91 },
+  "1/8": { w: 95, h: 67 },
+  "1/9": { w: 62, h: 91 },
+  "1/12": { w: 62, h: 67 },
+};
+
+export function miniBoxLabel(sizeKey: string): string {
+  const box = MINI_BOX_MM[sizeKey] || MINI_BOX_MM["1/8"];
+  return `${(box.w / 10).toFixed(1)}×${(box.h / 10).toFixed(1)}cm`;
+}
+
+export function miniPerSheet(sizeKey: string): number {
+  return sizeKey === "full" ? 1 : Math.max(1, Number(sizeKey.split("/")[1]) || 1);
+}
+
+export function miniCols(per: number): number {
+  return per <= 3 ? 1 : per <= 8 ? 2 : 3;
+}
+
+export function miniSheetSlots(sizeKey: string, pxPerMm: number = MM_TO_PX) {
+  const per = miniPerSheet(sizeKey);
+  const cols = miniCols(per);
+  const rows = Math.ceil(per / cols);
+  const box = MINI_BOX_MM[sizeKey] || MINI_BOX_MM["1/8"];
+  const areaW = 193;
+  const areaH = 280;
+  const gapX = cols > 1 ? (areaW - cols * box.w) / (cols - 1) : 0;
+  const gapY = rows > 1 ? (areaH - rows * box.h) / (rows - 1) : 0;
+  const slots: { x: number; y: number; w: number; h: number }[] = [];
+  for (let i = 0; i < per; i++) {
     const col = i % cols;
     const row = Math.floor(i / cols);
     slots.push({
-      x: gapX + col * (w + gapX),
-      y: gapY + row * (h + gapY),
-      w,
-      h,
+      x: (MINI_SHEET_MARGIN_MM + col * (box.w + gapX)) * pxPerMm,
+      y: (MINI_SHEET_MARGIN_MM + row * (box.h + gapY)) * pxPerMm,
+      w: box.w * pxPerMm,
+      h: box.h * pxPerMm,
     });
   }
   return slots;
+}
+
+/* ------------------------------------------------------------------ */
+/* Payment settings (admin-configured; nothing invented)              */
+/* ------------------------------------------------------------------ */
+
+export type PaymentSettings = {
+  cashEnabled: boolean;
+  gpayEnabled: boolean;
+  gpayName: string;
+  gpayUpiId: string;
+  gpayNote: string;
+};
+
+export const DEFAULT_PAYMENT_SETTINGS: PaymentSettings = {
+  cashEnabled: true,
+  gpayEnabled: true,
+  gpayName: "",
+  gpayUpiId: "",
+  gpayNote: "",
+};
+
+export function normalizePaymentSettings(raw: unknown): PaymentSettings {
+  const input =
+    raw && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {};
+  const out: PaymentSettings = {
+    cashEnabled: input.cashEnabled !== false,
+    gpayEnabled: input.gpayEnabled !== false,
+    gpayName: String(input.gpayName || "").trim().slice(0, 80),
+    // UPI ids are shown to customers only when admin entered one.
+    gpayUpiId: String(input.gpayUpiId || "").trim().slice(0, 80),
+    gpayNote: String(input.gpayNote || "").trim().slice(0, 160),
+  };
+  if (!out.cashEnabled && !out.gpayEnabled) out.cashEnabled = true;
+  return out;
+}
+
+export function paymentMethodAllowed(
+  settings: PaymentSettings,
+  method: string,
+): boolean {
+  return method === "gpay"
+    ? settings.gpayEnabled
+    : method === "hand"
+      ? settings.cashEnabled
+      : false;
+}
+
+/* ------------------------------------------------------------------ */
+/* Drive date folders (IST) + simple per-IP rate limit                */
+/* ------------------------------------------------------------------ */
+
+/** Folder name for an upload day in IST, e.g. "2026-12-29". */
+export function istDateFolderName(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+export function driveFolderSearchQuery(name: string, parentId: string): string {
+  const esc = (v: string) => v.replace(/\\/g, "\\").replace(/'/g, "\'");
+  return `name = '${esc(name)}' and mimeType = 'application/vnd.google-apps.folder' and '${esc(parentId)}' in parents and trashed = false`;
+}
+
+export type DriveFolderLike = {
+  id?: string;
+  name?: string;
+  parents?: string[];
+  trashed?: boolean;
+};
+
+export function pickDriveFolder(
+  files: DriveFolderLike[],
+  name: string,
+  parentId: string,
+): string | null {
+  const found = (files || []).find(
+    (f) =>
+      f.id &&
+      f.name === name &&
+      !f.trashed &&
+      (!f.parents || f.parents.includes(parentId)),
+  );
+  return found?.id || null;
+}
+
+type FetchLike = (
+  url: string,
+  init?: Record<string, unknown>,
+) => Promise<{
+  ok: boolean;
+  status?: number;
+  json: () => Promise<Record<string, unknown>>;
+}>;
+
+/** Find-or-create the date subfolder inside the Print Station folder.
+ *  Fetch is injected so dummy tests can mock Drive responses. On a
+ *  create race (another upload created it first) it searches again. */
+export async function ensureDriveDateFolder(
+  fetchFn: FetchLike,
+  accessToken: string,
+  parentId: string,
+  folderName: string,
+): Promise<string> {
+  const headers = { Authorization: "Bearer " + accessToken };
+  const search = async (): Promise<string | null> => {
+    const q = encodeURIComponent(driveFolderSearchQuery(folderName, parentId));
+    const r = await fetchFn(
+      `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,parents,trashed)&pageSize=10`,
+      { headers, cache: "no-store" },
+    );
+    const j = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!r.ok) return null;
+    return pickDriveFolder(
+      (j.files as DriveFolderLike[]) || [],
+      folderName,
+      parentId,
+    );
+  };
+  const existing = await search();
+  if (existing) return existing;
+  const created = await fetchFn(
+    "https://www.googleapis.com/drive/v3/files?fields=id,name",
+    {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: folderName,
+        mimeType: "application/vnd.google-apps.folder",
+        parents: [parentId],
+      }),
+      cache: "no-store",
+    },
+  );
+  const cj = (await created.json().catch(() => ({}))) as Record<string, unknown>;
+  if (created.ok && typeof cj.id === "string" && cj.id) return cj.id;
+  const raced = await search();
+  if (raced) return raced;
+  throw new Error(
+    "Google Drive date folder could not be created. Please tell the centre staff.",
+  );
+}
+
+/** Sliding-window limiter. Generous by default because many customers
+ *  at the centre can share one public IP. Returns true when allowed. */
+export function checkRateLimit(
+  store: Map<string, number[]>,
+  key: string,
+  now: number,
+  limit = 30,
+  windowMs = 60 * 60 * 1000,
+): boolean {
+  const hits = (store.get(key) || []).filter((t) => now - t < windowMs);
+  if (hits.length >= limit) {
+    store.set(key, hits);
+    return false;
+  }
+  hits.push(now);
+  store.set(key, hits);
+  return true;
 }
 
 /* ------------------------------------------------------------------ */
@@ -285,8 +514,16 @@ export function passportAmount(pricing: PricingLike, pack: number): number {
   return (servicePrice(pricing, "passport") * p) / 4;
 }
 
-export function miniAmount(pricing: PricingLike, sheets: number): number {
-  return servicePrice(pricing, "mini") * Math.max(1, Math.floor(sheets) || 1);
+export function miniAmount(
+  pricing: PricingLike,
+  sheets: number,
+  copies = 1,
+): number {
+  return (
+    servicePrice(pricing, "mini") *
+    Math.max(1, Math.floor(sheets) || 1) *
+    Math.max(1, Math.floor(copies) || 1)
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -315,6 +552,8 @@ const OPTION_KEYS = [
   "passportBackground",
   "sheetLayout",
   "sheets",
+  "miniCopies",
+  "miniPhotos",
   "meta",
   "serviceId",
 ] as const;
@@ -355,6 +594,7 @@ export function sanitizeDocumentOptions(raw: unknown): Record<string, unknown> {
           fit: layout.fit === "fit" ? "fit" : "fill",
           sizeKey: String(layout.sizeKey || "1/8").slice(0, 10),
           emptyMode: layout.emptyMode === "repeat" ? "repeat" : "blank",
+          cutLines: layout.cutLines !== false,
           sheets: Math.max(1, Math.min(200, Number(layout.sheets) || 1)),
         };
       }
@@ -388,7 +628,15 @@ export function describeOptions(
   }
   if (o.idSizeCm) lines.push(String(o.idSizeCm));
   else if (o.idSize) lines.push(`Size: ${o.idSize}`);
-  if (o.composedSheet) lines.push("Print-ready A4 sheet");
+  if (o.composedSheet) {
+    lines.push(
+      serviceIdOrName === "passport"
+        ? "Print-ready 6×4 sheet"
+        : serviceIdOrName === "mini"
+          ? "Print-ready A4 collage sheet"
+          : "Print-ready A4 sheet",
+    );
+  }
   if (o.cardSide) lines.push(`Card ${o.cardSide}`);
   if (o.pvcQuantity) lines.push(`${o.pvcQuantity} card(s)`);
   if (o.pvcShape) lines.push(o.pvcShape === "upright" ? "Upright" : "Sideways");
@@ -409,10 +657,16 @@ export function describeOptions(
   }
   if (o.sheetLayout && typeof o.sheetLayout === "object") {
     const layout = o.sheetLayout as Record<string, unknown>;
-    lines.push(`Mini ${layout.sizeKey || ""} · ${layout.fit || ""}`.trim());
+    lines.push(
+      `Mini ${layout.sizeKey === "full" ? "Full" : layout.sizeKey || ""} · ${
+        layout.fit === "fit" ? "Fit" : "Fill"
+      }${layout.emptyMode === "repeat" ? " · Repeat" : ""}`.trim(),
+    );
   }
   if (o.sheets) lines.push(`${o.sheets} sheet(s)`);
-  void serviceIdOrName;
+  if (o.miniPhotos) lines.push(`${o.miniPhotos} photo(s)`);
+  if (o.miniCopies && Number(o.miniCopies) > 1)
+    lines.push(`${o.miniCopies} set(s)`);
   return lines;
 }
 

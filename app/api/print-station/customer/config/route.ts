@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { canonicalCustomerUrl } from "@/lib/print-station-core";
+import {
+  canonicalCustomerUrl,
+  normalizePaymentSettings,
+} from "@/lib/print-station-core";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,7 +40,13 @@ export async function GET() {
       {
         settings: {
           pricing: s.pricing || {},
-          location: s.location || {},
+          // Centre name/address only — no location verification anymore,
+          // so coordinates are never sent to customers.
+          location: {
+            name: s.location?.name || "",
+            address: s.location?.address || "",
+          },
+          payment: normalizePaymentSettings(s.payment),
           qr: { customerUrl: canonicalCustomerUrl(s.qr?.customerUrl) },
         },
         storageConnected: !!drive,
