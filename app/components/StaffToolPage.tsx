@@ -20,10 +20,12 @@ import {
 export default function StaffToolPage({
   title,
   backHref = "/dashboard",
+  backLabel = "Dashboard",
   children,
 }: {
   title: string;
   backHref?: string;
+  backLabel?: string;
   children: (onBack: () => void) => ReactNode;
 }) {
   const router = useRouter();
@@ -93,7 +95,7 @@ export default function StaffToolPage({
           className="flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-xs font-extrabold text-slate-700 transition hover:bg-slate-200 dark:bg-white/10 dark:text-slate-100 dark:hover:bg-white/20"
         >
           <ArrowLeft size={15} />
-          Dashboard
+          {backLabel}
         </button>
         <h1 className="truncate text-sm font-black tracking-tight text-slate-800 dark:text-white sm:text-base">
           {title}

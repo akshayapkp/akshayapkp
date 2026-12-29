@@ -284,7 +284,7 @@ $("pdf").onclick=async()=>{if(!$("content").innerText.trim()){status("PDF ആക
   pdf.save("Akshaya-Application.pdf");status("PDF Download ചെയ്തു. Print-ന് Print ബട്ടൺ ആണ് കൂടുതൽ വ്യക്തം.")}
  catch(e){status("PDF ഉണ്ടാക്കാൻ കഴിഞ്ഞില്ല. Print → “Save as PDF” ഉപയോഗിക്കുക.","error")}
  finally{b.disabled=false}};
-$("backTop").onclick=()=>location.href="/dashboard";
+$("backTop").onclick=()=>location.href="/dashboard/tools-hub";
 $("logo").ondblclick=()=>$("logoUpload").click();
 $("logoUpload").onchange=e=>{const file=e.target.files?.[0];if(!file)return;
  if(!file.type.startsWith("image/"))return status("ഒരു image ഫയൽ തിരഞ്ഞെടുക്കുക.","error");

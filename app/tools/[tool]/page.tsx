@@ -40,7 +40,7 @@ export default function StandaloneDashboardToolPage() {
     }
   }, []);
 
-  const close = () => router.push("/dashboard");
+  const close = () => router.push("/dashboard/tools-hub");
   let content: ReactNode;
 
   switch (tool) {
@@ -60,7 +60,7 @@ export default function StandaloneDashboardToolPage() {
   return (
     <main className="standalone-tool-shell">
       <header className="standalone-tool-header">
-        <button type="button" onClick={close} className="standalone-tool-back">← Back to Dashboard</button>
+        <button type="button" onClick={close} className="standalone-tool-back">← Back to Tools</button>
         <h1>{TOOL_TITLES[tool] || "Akshaya PKP Tool"}</h1>
       </header>
       <section className="standalone-tool-stage">{content}</section>

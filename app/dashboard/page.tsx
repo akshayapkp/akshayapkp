@@ -17,29 +17,9 @@ import {
   ChevronUp,
   ExternalLink,
   Globe,
-  Settings,
-  GripHorizontal,
-  Save,
-  ClipboardCheck,
   Rocket,
   CheckCircle2,
   Sparkles,
-  Calculator,
-  Camera,
-  IdCard,
-  Languages,
-  Ruler,
-  ScanText,
-  PenLine,
-  UserCheck,
-  GraduationCap,
-  Banknote,
-  ContactRound,
-  FileType2,
-  FileUser,
-  BadgeCheck,
-  LayoutGrid,
-  Crop,
 } from "lucide-react";
 import styles from "./dashboard-home.module.css";
 import HairlineLines from "./components/HairlineLines";
@@ -85,25 +65,6 @@ interface ServiceItem {
   link?: string;
   note?: string;
 }
-
-interface QuickLinkItem {
-  id: number | string;
-  name: string;
-  url: string;
-  bgColor: string;
-  isInternal: boolean;
-  /** ISO date (YYYY-MM-DD) the tool/feature was added. Drives the "NEW" ribbon for ~21 days. */
-  addedOn?: string;
-}
-
-/** A tool keeps its "NEW" ribbon for 21 days after its addedOn date. */
-const isRecentlyAdded = (addedOn?: string) => {
-  if (!addedOn) return false;
-  const added = new Date(addedOn).getTime();
-  if (!Number.isFinite(added)) return false;
-  const days = (Date.now() - added) / (1000 * 60 * 60 * 24);
-  return days >= 0 && days <= 21;
-};
 
 const CENTRAL_STORAGE_ROW_ID = 999999;
 const CENTRAL_STORAGE_KEY = "__smart_akshaya_shared_storage__";
@@ -165,51 +126,6 @@ const loadCentralDashboardStore = async (): Promise<Record<string, any[]> | null
 };
 
 
-
-/* Distinct 3D icon per Quick Launch tool (previously every card showed the
-   same file icon). Falls back to FileText for staff-added external links. */
-function toolIconFor(tool: QuickLinkItem) {
-  const url = String(tool.url || "");
-  const name = tool.name.toLowerCase();
-  if (url === "/sslc-percentage" || name.includes("sslc")) return GraduationCap;
-  if (url === "/photo-studio" || name.includes("photo")) return Camera;
-  if (url === "/calculator" || name.includes("calculator")) return Calculator;
-  if (url === "/cash-counter" || name.includes("cash")) return Banknote;
-  if (url === "/passport-size" || name.includes("passport")) return IdCard;
-  if (url === "/translator" || name.includes("translator")) return Languages;
-  if (url === "/document-auto-crop" || name.includes("auto crop")) return Crop;
-  if (url === "/pdf-editor" || name.includes("pdf")) return FileType2;
-  if (url === "/converter" || name.includes("converter")) return Ruler;
-  if (url === "/image-to-text" || name.includes("image")) return ScanText;
-  if (url === "/resume-builder" || name.includes("resume")) return FileUser;
-  if (url === "/dashboard/customer-forms" || name.includes("customer forms")) return ContactRound;
-  if (url === "/affidavit-writer" || url === "/application-writer" || name.includes("affidavit") || name.includes("writer")) return PenLine;
-  if (url === "/aadhaar-enrollment") return BadgeCheck;
-  if (url === "/aadhaar-name-check" || name.includes("name check")) return UserCheck;
-  if (name.includes("aadhaar")) return BadgeCheck;
-  if (url === "/status-center" || name === "status") return ClipboardCheck;
-  return Globe;
-}
-
-/* Mouse-follow 3D tilt for tool cards: writes rotation + light position
-   into CSS variables consumed by dashboard-home.module.css. */
-function handleToolTilt(event: React.MouseEvent<HTMLAnchorElement>) {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const el = event.currentTarget;
-  const rect = el.getBoundingClientRect();
-  const px = (event.clientX - rect.left) / rect.width;
-  const py = (event.clientY - rect.top) / rect.height;
-  el.style.setProperty("--ry", `${((px - 0.5) * 13).toFixed(2)}deg`);
-  el.style.setProperty("--rx", `${((0.5 - py) * 11).toFixed(2)}deg`);
-  el.style.setProperty("--mx", `${(px * 100).toFixed(1)}%`);
-  el.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
-}
-
-function resetToolTilt(event: React.MouseEvent<HTMLAnchorElement>) {
-  const el = event.currentTarget;
-  el.style.setProperty("--rx", "0deg");
-  el.style.setProperty("--ry", "0deg");
-}
 
 /* Animation round 2: stat count-up. Animates from the previously shown
    value to the new one and always lands on the EXACT final value
@@ -330,10 +246,6 @@ export default function DashboardPage() {
 
   // Every tool opens as a standalone full page (no popup/modal).
   const [showServiceDirectory, setShowServiceDirectory] = useState(false);
-  const [isCustomizing, setIsCustomizing] = useState(false);
-  const draggedItemIndex = useRef<number | null>(null);
-  const draggedOverItemIndex = useRef<number | null>(null);
-
   // Release details are discovered automatically from GitHub commits.
 
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
@@ -357,124 +269,6 @@ export default function DashboardPage() {
     accountantAccess: true,
     staffAccess: true,
   });
-
-  const STATUS_QUICK_LINK: QuickLinkItem = {
-    id: 12,
-    name: "Status",
-    url: "/status-center",
-    bgColor: "from-blue-600 to-cyan-600",
-    isInternal: true,
-  };
-
-  const [quickLinks, setQuickLinks] = useState<QuickLinkItem[]>([
-    {
-      id: 1,
-      name: "SSLC Percentage",
-      url: "/sslc-percentage",
-      bgColor: "from-purple-500 to-purple-600",
-      isInternal: true,
-    },
-    {
-      id: "photo-studio",
-      name: "Photo Studio",
-      url: "/photo-studio",
-      bgColor: "from-blue-600 to-teal-600",
-      isInternal: true,
-    },
-    {
-      id: 7,
-      name: "Passport Size",
-      url: "/passport-size",
-      bgColor: "from-rose-500 to-pink-600",
-      isInternal: true,
-    },
-    {
-      id: 8,
-      name: "Translator",
-      url: "/translator",
-      bgColor: "from-blue-600 to-cyan-600",
-      isInternal: true,
-    },
-    {
-      id: 9,
-      name: "Converter Tool",
-      url: "/converter",
-      bgColor: "from-emerald-500 to-green-700",
-      isInternal: true,
-    },
-    {
-      id: 10,
-      name: "Image To Text",
-      url: "/image-to-text",
-      bgColor: "from-orange-500 to-red-600",
-      isInternal: true,
-    },
-    {
-  id: 11,
-  name: "Resume Builder",
-  url: "/resume-builder",
-  bgColor: "from-cyan-500 to-blue-600",
-  isInternal: true,
-},
-    {
-      id: "customer-forms",
-      name: "Customer Forms",
-      url: "/dashboard/customer-forms",
-      bgColor: "from-violet-600 to-fuchsia-600",
-      isInternal: true,
-    },
-    {
-      id: "affidavit-form-writer",
-      name: "Affidavit & Form Writer",
-      url: "/affidavit-writer",
-      bgColor: "from-sky-600 to-blue-700",
-      isInternal: true,
-    },
-    {
-      id: "application-writer",
-      name: "Application Writer",
-      url: "/application-writer",
-      bgColor: "from-sky-500 to-violet-600",
-      isInternal: true,
-    },
-    {
-      id: "aadhaar-enrollment",
-      name: "Aadhaar Enrollment",
-      url: "/aadhaar-enrollment",
-      bgColor: "from-orange-500 to-red-600",
-      isInternal: true,
-    },
-    {
-      id: "portal-websites",
-      name: "Portal Websites",
-      url: "/portal-websites",
-      bgColor: "from-violet-600 to-fuchsia-600",
-      isInternal: true,
-      addedOn: "2026-12-28",
-    },
-    {
-      id: "aadhaar-name-change-check",
-      name: "Aadhaar Name Check",
-      url: "/aadhaar-name-check",
-      bgColor: "from-blue-600 to-violet-700",
-      isInternal: true,
-      addedOn: "2026-11-25",
-    },
-    {
-      id: "pdf-editor",
-      name: "PDF Editor",
-      url: "/pdf-editor",
-      bgColor: "from-violet-600 to-fuchsia-600",
-      isInternal: true,
-    },
-    {
-      id: "document-auto-crop",
-      name: "Document Auto Crop",
-      url: "/document-auto-crop",
-      bgColor: "from-indigo-600 to-fuchsia-600",
-      isInternal: true,
-    },
-  ]);
 
   const [announcements, setAnnouncements] = useState<any[]>([]);
 
@@ -538,176 +332,6 @@ const loadDashboardData = () => {
           );
           setTotalCashCollection(totalCash);
         } catch (e) {}
-      }
-
-      const savedQuickLinksOrder = localStorage.getItem("dashboard_quick_links_order");
-      let baseTools = quickLinks;
-      if (savedQuickLinksOrder) {
-        try {
-          const parsedOrder = JSON.parse(savedQuickLinksOrder);
-          if (Array.isArray(parsedOrder) && parsedOrder.length > 0) {
-            // Preserve the user's saved order, but merge in any tools added
-            // in a newer version so new dashboard cards never disappear.
-            // Migrate older saved layouts: Crop & Resize + PSC Creator now open one Photo Studio.
-            const normalizedOrder: any[] = [];
-            let photoStudioAdded = false;
-            // Every tool is now a standalone full-page route; rewrite
-            // old saved popup/modal ids so staff layouts keep working.
-            const FULL_PAGE_ROUTES: Record<string, string> = {
-              "sslc-modal": "/sslc-percentage",
-              "photo-studio-modal": "/photo-studio",
-              "calculator-modal": "/calculator",
-              "cash-counter-modal": "/cash-counter",
-              "passport-size-modal": "/passport-size",
-              "translator-modal": "/translator",
-              "pdf-toolkit-modal": "/pdf-editor",
-              "/pdf-tool": "/pdf-editor",
-              "/tools/pdf-toolkit": "/pdf-editor",
-              "converter-modal": "/converter",
-              "image-to-text-modal": "/image-to-text",
-              "resume-builder-modal": "/resume-builder",
-              "income-affidavit-modal": "/dashboard/customer-forms",
-              "/income-affidavit": "/dashboard/customer-forms",
-              "/income-update": "/dashboard/customer-forms",
-              "customer-forms-modal": "/dashboard/customer-forms",
-              "service-document-generator-modal": "/portal-websites",
-              "/service-document-generator": "/portal-websites",
-              "aadhaar-name-check-modal": "/aadhaar-name-check",
-              "status-center": "/status-center",
-              "/tools/photo-studio": "/photo-studio",
-              "/tools/passport-size": "/passport-size",
-              "/tools/translator": "/translator",
-              "/tools/image-to-text": "/image-to-text",
-              "/tools/service-document-generator": "/portal-websites",
-              "/tools/aadhaar-name-change": "/aadhaar-name-check",
-              "/tools/aadhaar-gazette": "/aadhaar-enrollment",
-              "aadhaar-gazette-modal": "/aadhaar-enrollment",
-              "/dashboard/pdf-editor": "/pdf-editor",
-              "/dashboard/resume-builder": "/resume-builder",
-            };
-            const seenUrls = new Set<string>();
-            for (const item of parsedOrder) {
-              const legacyUrl = String(item?.url || "");
-              const legacyName = String(item?.name || "").toLowerCase();
-              const isRemovedQuickTool =
-                item?.isInternal !== false &&
-                (
-                  legacyUrl === "calculator-modal" ||
-                  legacyUrl === "cash-counter-modal" ||
-                  legacyUrl === "/document-creator" ||
-                  legacyUrl === "document-creator" ||
-                  legacyName === "calculator" ||
-                  legacyName === "cash counter" ||
-                  legacyName === "document creator"
-                );
-              if (isRemovedQuickTool) continue;
-              const isLegacyPhotoTool =
-                legacyUrl === "crop-resize-modal" ||
-                legacyUrl === "psc-modal" ||
-                legacyName === "crop & resize" ||
-                legacyName === "psc creator";
-              if (isLegacyPhotoTool) {
-                if (!photoStudioAdded && !seenUrls.has("/photo-studio")) {
-                  normalizedOrder.push({
-                    id: "photo-studio",
-                    name: "Photo Studio",
-                    url: "/photo-studio",
-                    bgColor: "from-blue-600 to-teal-600",
-                    isInternal: true,
-                  });
-                  seenUrls.add("/photo-studio");
-                  photoStudioAdded = true;
-                }
-                continue;
-              }
-              // Saved-layout migration: every tool is a full-page route now.
-              // Retired tiles repoint to their replacements (PDF Tool ->
-              // PDF Editor, Income Affidavit/Update + old Customer Forms
-              // modal -> Customer Forms, Aadhaar Gazette -> Enrollment),
-              // and duplicates created by repointing are dropped.
-              const pushMigrated = (name: string, url: string) => {
-                if (seenUrls.has(url)) return;
-                seenUrls.add(url);
-                normalizedOrder.push({ ...item, name, url, isInternal: true });
-              };
-              if (legacyUrl === "customer-forms-modal" || legacyUrl === "/dashboard/customer-forms" || legacyName === "customer forms") {
-                pushMigrated("Customer Forms", "/dashboard/customer-forms"); continue;
-              }
-              if (legacyUrl === "income-affidavit-modal" || legacyUrl === "/income-affidavit" || legacyUrl === "/income-update" || legacyName === "income affidavit" || legacyName === "income update") {
-                pushMigrated("Customer Forms", "/dashboard/customer-forms"); continue;
-              }
-              if (legacyUrl === "pdf-toolkit-modal" || legacyUrl === "/pdf-tool" || legacyUrl === "/tools/pdf-toolkit" || legacyUrl === "/dashboard/pdf-editor" || legacyUrl === "/pdf-editor" || legacyName === "pdf tool" || legacyName === "pdf editor") {
-                pushMigrated("PDF Editor", "/pdf-editor"); continue;
-              }
-              if (legacyUrl === "aadhaar-gazette-modal" || legacyUrl === "/tools/aadhaar-gazette" || legacyUrl === "/aadhaar-enrollment" || legacyName === "aadhaar gazette" || legacyName === "aadhaar enrollment") {
-                pushMigrated("Aadhaar Enrollment", "/aadhaar-enrollment"); continue;
-              }
-              if (legacyUrl === "/dashboard/affidavit-writer" || legacyUrl === "/affidavit-writer" || legacyName === "affidavit & form writer") {
-                pushMigrated("Affidavit & Form Writer", "/affidavit-writer"); continue;
-              }
-              if (legacyUrl === "service-document-generator-modal" || legacyUrl === "/service-document-generator" || legacyUrl === "/tools/service-document-generator" || legacyUrl === "/portal-websites" || legacyName === "service document generator" || legacyName === "portal websites") {
-                pushMigrated("Portal Websites", "/portal-websites"); continue;
-              }
-              if (legacyUrl === "/application-writer" || legacyName === "application writer") {
-                pushMigrated("Application Writer", "/application-writer"); continue;
-              }
-              if (legacyUrl === "resume-builder-modal" || legacyUrl === "/dashboard/resume-builder" || legacyName === "resume builder") {
-                pushMigrated("Resume Builder", "/resume-builder"); continue;
-              }
-              const legacyNameRoutes: Record<string, string> = {
-                "sslc percentage": "/sslc-percentage",
-                "percentage calculator": "/sslc-percentage",
-                "photo studio": "/photo-studio",
-                "passport size": "/passport-size",
-                "translator": "/translator",
-                "converter tool": "/converter",
-                "image to text": "/image-to-text",
-                "service document generator": "/portal-websites",
-                "aadhaar name check": "/aadhaar-name-check",
-                "status": "/status-center",
-              };
-              const migratedUrl = FULL_PAGE_ROUTES[legacyUrl] || (item?.isInternal !== false ? legacyNameRoutes[legacyName] : undefined);
-              const nextItem = migratedUrl ? { ...item, url: migratedUrl, isInternal: true } : item;
-              const nextUrl = String(nextItem?.url || "");
-              if (nextUrl.startsWith("/") && seenUrls.has(nextUrl)) continue;
-              if (nextUrl) seenUrls.add(nextUrl);
-              normalizedOrder.push(nextItem);
-            }
-            const savedKeys = new Set(
-              normalizedOrder.map((item: any) => String(item?.url || item?.id || ""))
-            );
-            const savedIds = new Set(normalizedOrder.map((item: any) => String(item?.id || "")));
-            const newlyAddedTools = quickLinks.filter(
-              (item: any) => !savedKeys.has(String(item?.url || "")) && !savedIds.has(String(item?.id || ""))
-            );
-            baseTools = [...normalizedOrder, ...newlyAddedTools];
-          }
-        } catch (e) {}
-      }
-
-      // Keep the Status Center card available even when an older
-      // saved dashboard layout does not contain it yet.
-      if (!baseTools.some((item: any) => String(item?.url || "") === "/status-center")) {
-        baseTools = [...baseTools, STATUS_QUICK_LINK];
-      }
-
-      const customHubLinks = localStorage.getItem("hub_quick_links");
-      if (customHubLinks) {
-        try {
-          const parsedCustom = JSON.parse(customHubLinks);
-          const formattedCustom = parsedCustom.map((item: any) => ({
-            id: item.id || Date.now() + Math.random(),
-            name: item.name || "External Tool",
-            url: item.url || "#",
-            bgColor: "from-indigo-500 to-violet-600",
-            isInternal: false,
-          }));
-          setQuickLinks([...baseTools, ...formattedCustom]);
-        } catch (e) {
-          setQuickLinks(baseTools);
-        }
-      } else {
-        setQuickLinks(baseTools);
       }
 
 // REPLACE ONLY THIS BLOCK
@@ -1161,18 +785,6 @@ setServiceDirectory(filteredWithUrls);
     await refreshLatestEntry(staff);
   };
 
-  const handleDragSort = () => {
-    if (draggedItemIndex.current !== null && draggedOverItemIndex.current !== null) {
-      const newQuickLinks = [...quickLinks];
-      const draggedItemContent = newQuickLinks[draggedItemIndex.current];
-      newQuickLinks.splice(draggedItemIndex.current, 1);
-      newQuickLinks.splice(draggedOverItemIndex.current, 0, draggedItemContent);
-      draggedItemIndex.current = null;
-      draggedOverItemIndex.current = null;
-      setQuickLinks(newQuickLinks);
-    }
-  };
-
   useEffect(() => {
     let cancelled = false;
 
@@ -1213,11 +825,6 @@ setServiceDirectory(filteredWithUrls);
       cancelled = true;
     };
   }, []);
-
-  const handleSaveLayout = () => {
-    localStorage.setItem("dashboard_quick_links_order", JSON.stringify(quickLinks));
-    setIsCustomizing(false);
-  };
 
   const netWalletBalance = wallets.reduce((acc, curr) => acc + curr.currentBalance, 0);
   const isAdmin = currentUser.role.toLowerCase().trim() === "admin";
@@ -1628,99 +1235,8 @@ setServiceDirectory(filteredWithUrls);
           </div>
         )}
 
-        <div className={`${styles.panel} p-4 sm:p-5`} data-reveal>
-          <div className="flex items-center justify-between mb-2.5">
-            <div className="flex items-center gap-3">
-              <span className={styles.panelIcon} aria-hidden="true"><LayoutGrid size={20} /></span>
-              <div>
-              <h4 className="font-bold text-slate-800 dark:text-white">Quick Launch Tools</h4>
-              <p className="text-xs text-slate-400">
-                {isCustomizing ? "Drag and drop cards using your mouse to rearrange" : "Frequently used utilities"}
-              </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              {!isCustomizing ? (
-                <button
-                  onClick={() => setIsCustomizing(true)}
-                  className={`${styles.actionButton} flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/20`}
-                >
-                  <Settings size={14} />
-                  Customize Layout
-                </button>
-              ) : (
-                <button
-                  onClick={handleSaveLayout}
-                  className={`${styles.actionButton} flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-md`}
-                >
-                  <Save size={14} />
-                  Save Layout
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className={`${styles.toolGrid} grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5`}>
-            {quickLinks.map((tool, index) => {
-              // Every internal tool is a standalone full-page route;
-              // tiles simply follow their href.
-              const showNewBadge = isRecentlyAdded(tool.addedOn);
-              return (
-                <div
-                  key={`${tool.id}-${index}`}
-                  draggable={isCustomizing}
-                  onDragStart={() => (draggedItemIndex.current = index)}
-                  onDragEnter={() => (draggedOverItemIndex.current = index)}
-                  onDragEnd={handleDragSort}
-                  onDragOver={(e) => e.preventDefault()}
-                  className={`${styles.toolWrap} relative flex flex-col ${isCustomizing ? "cursor-grab active:cursor-grabbing" : ""}`}
-                  style={{ "--delay": `${480 + index * 55}ms` } as React.CSSProperties}
-                >
-                  {showNewBadge && (
-                    <span className="pointer-events-none absolute -right-1.5 -top-1.5 z-10 rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-slate-900 shadow-[0_4px_12px_rgba(245,158,11,0.4)]">
-                      New
-                    </span>
-                  )}
-                  <a
-                    href={isCustomizing ? undefined : tool.url}
-                    onClick={(e) => {
-                      if (isCustomizing) e.preventDefault();
-                    }}
-                    target={tool.isInternal ? "_self" : "_blank"}
-                    rel="noopener noreferrer"
-                    onMouseMove={isCustomizing ? undefined : handleToolTilt}
-                    onMouseLeave={resetToolTilt}
-                    className={`${styles.toolCard} flex h-[7.6rem] flex-col justify-between p-3.5 bg-gradient-to-br ${
-                      tool.bgColor || "from-indigo-500 to-violet-600"
-                    } text-white ${
-                      isCustomizing ? "ring-2 ring-blue-400 ring-offset-2 opacity-95" : ""
-                    }`}
-                    style={{ animationDelay: `${(index % 10) * 45}ms` }}
-                  >
-                    <div className="relative z-10 flex justify-between items-start">
-                      <span className={styles.iconChip} aria-hidden="true" style={{ "--icon-delay": `${index * 0.37}s` } as React.CSSProperties}>
-                        {React.createElement(toolIconFor(tool), { size: 22, strokeWidth: 2.2 })}
-                      </span>
-                      {isCustomizing ? (
-                        <GripHorizontal size={20} className="text-white/80" />
-                      ) : (
-                        !tool.isInternal && <ExternalLink size={16} className="opacity-75" />
-                      )}
-                    </div>
-                    <div className={`${styles.toolText} relative z-10`}>
-                      <span className="text-sm font-bold block leading-tight line-clamp-2">{tool.name}</span>
-      <span className="text-xs opacity-80">{tool.isInternal ? "Internal Tool" : "External Link"}</span>
-                    </div>
-                    {!isCustomizing && (
-                      <ArrowUpRight size={18} className={`${styles.toolArrow} absolute bottom-3 right-3 z-10`} aria-hidden="true" />
-                    )}
-                  </a>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
+        {/* Quick Launch Tools moved to their own Tools page
+            (/dashboard/tools-hub, sidebar "Tools") on 2026-12-29. */}
         <div className={`${styles.panel} p-4 sm:p-5`} data-reveal>
           <div
             onClick={() => setShowServiceDirectory(!showServiceDirectory)}

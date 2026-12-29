@@ -29,6 +29,7 @@ import {
   Tv2,
   ContactRound,
   Printer,
+  LayoutGrid,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import shell from "./dashboard-shell.module.css";
@@ -79,6 +80,19 @@ const allMenuItems: MenuItem[] = [
     icon: LayoutDashboard,
     section: "Main",
     permissionKey: "Dashboard",
+  },
+  {
+    // Quick Launch Tools live on their own page (2026-12-29).
+    // Always visible to every logged-in staff member (like Smart
+    // Contacts below): Quick Launch was on the dashboard home for
+    // everyone, so nobody must lose access to it. There is no
+    // "Tools" row in Feature Permissions, and a missing permission
+    // row would hide the item for non-admin staff.
+    name: "Tools",
+    path: "/dashboard/tools-hub",
+    icon: LayoutGrid,
+    section: "Main",
+    permissionKey: "Tools",
   },
   {
     name: "Application Forms",
@@ -401,6 +415,10 @@ export default function DashboardLayout({
 
         // Smart Contacts is a shared read-only directory for every staff role.
         if (menu.permissionKey === "Smart Contacts") return true;
+
+        // Tools (Quick Launch) was visible to everyone on the
+        // dashboard home; keep it visible to every staff role.
+        if (menu.permissionKey === "Tools") return true;
 
         const permission = permissions.find(
           (p: any) => p.featureName === menu.permissionKey

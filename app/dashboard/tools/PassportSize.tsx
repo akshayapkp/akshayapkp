@@ -49,7 +49,7 @@ export default function PassportSize({ onClose, standalone = false }: { onClose?
     ensureCutout,
   });
 
-  const close = onClose ?? (() => router.push("/dashboard"));
+  const close = onClose ?? (() => router.push("/dashboard/tools-hub"));
 
   const handleCropSave = (cropped: string) => {
     setImage(cropped);

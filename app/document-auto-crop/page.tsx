@@ -70,7 +70,7 @@ export default function DocumentAutoCropPage() {
 
   return (
     <main className="h-[100dvh] w-full overflow-hidden bg-slate-100">
-      <DocumentAutoCropTool onBack={() => router.push("/dashboard")} />
+      <DocumentAutoCropTool onBack={() => router.push("/dashboard/tools-hub")} />
       <PettyService />
     </main>
   );
