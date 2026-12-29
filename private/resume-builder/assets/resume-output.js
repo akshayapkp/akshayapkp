@@ -90,7 +90,7 @@
   const para = (runs, opts = {}) => {
     const list = (Array.isArray(runs) ? runs : [{ text: runs }]).filter(r => r && r.text);
     if (!list.length && !opts.keepEmpty) return '';
-    const spacing = `<w:spacing w:before="${opts.before || 0}" w:after="${opts.after ?? 60}" w:line="252" w:lineRule="auto"/>`;
+    const spacing = `<w:spacing w:before="${opts.before || 0}" w:after="${opts.after ?? 60}" w:line="${opts.line || 252}" w:lineRule="auto"/>`;
     const jc = JC[opts.align] ? `<w:jc w:val="${JC[opts.align]}"/>` : '';
     const border = opts.borderColor
       ? `<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="4" w:color="${opts.borderColor}"/></w:pBdr>` : '';
@@ -189,8 +189,8 @@
     }
     const blocks = container.querySelectorAll('.item-block');
     if (blocks.length) {
-      return [...blocks].map(block => textLines(block).map((line, i) =>
-        para(line, { ...opts, align, bold: i === 0, after: i === 0 ? 20 : 60 })).join('')).join('');
+      return [...blocks].map(block => { const lines = textLines(block); return lines.map((line, i) =>
+        para(line, { ...opts, align, bold: i === 0, after: i === 0 ? 30 : (i === lines.length - 1 ? (opts.itemAfter ?? 60) : 60) })).join(''); }).join('');
     }
     const heading = sectionHeading(container);
     return textLines(container)
@@ -203,7 +203,7 @@
     if (!body) return ''; // empty section: no heading in Word either
     const heading = sectionHeading(container, opts.fallback);
     return para(heading, {
-      size: 23, bold: true, caps: true, before: 240, after: 110,
+      size: opts.headingSize || 23, bold: true, caps: true, before: opts.headingBefore ?? 240, after: 110,
       color: opts.headingColor, borderColor: opts.borderColor, align: opts.align,
     }) + body;
   };
@@ -305,8 +305,8 @@
 
     /* ---- main cell ---- */
     const nameAlign = alignFor('name', document.querySelector('#resumePreview .header-section'));
-    let main = para(name, { size: 52, bold: true, color: '111827', align: nameAlign, after: 40 }) +
-      para(title, { size: 26, bold: true, color: headColour, align: nameAlign, after: 120 });
+    let main = para(name, { size: 58, bold: true, color: '111827', align: nameAlign, after: 60 }) +
+      para(title, { size: 28, bold: true, color: headColour, align: nameAlign, after: 160 });
     document.querySelectorAll('#resumePreview .resume-main .content-section').forEach(container => {
       const key = KEY_BY_ID[container.id];
       const align = alignFor(key, container);
@@ -315,27 +315,28 @@
         const text = $('prev-declaration-text')?.textContent.replace(/\s+/g, ' ').trim() || '';
         if (!text) return;
         main += para(sectionHeading(container, 'DECLARATION'), {
-          size: 23, bold: true, caps: true, before: 240, after: 110,
+          size: 25, bold: true, caps: true, before: 380, after: 130,
           color: headColour, borderColor: headColour, align,
         });
-        main += para(text, { size: 20, color: '1F2937', align, after: 140 });
+        main += para(text, { size: 22, color: '1F2937', align, after: 200, line: 288 });
         if (isVisible($('wrap-place')) && $('prev-place').textContent.trim()) {
           main += para([{ text: 'Place: ', bold: true }, { text: $('prev-place').textContent.trim() }],
-            { size: 20, color: '1F2937', after: 40 });
+            { size: 22, color: '1F2937', after: 60 });
         }
         if (isVisible($('wrap-date')) && $('prev-date').textContent.trim()) {
           main += para([{ text: 'Date: ', bold: true }, { text: $('prev-date').textContent.trim() }],
-            { size: 20, color: '1F2937', after: 40 });
+            { size: 22, color: '1F2937', after: 60 });
         }
         const decName = isVisible($('resume-name-box'))
           ? $('resume-name-box-text').textContent.trim() : '';
         if (decName) {
-          main += para(decName, { size: 21, bold: true, color: '111827', align: 'right', before: 160, after: 0 });
+          main += para(decName, { size: 23, bold: true, color: '111827', align: 'right', before: 220, after: 0 });
         }
         return;
       }
       main += sectionXml(container, {
-        size: 20, color: '1F2937', headingColor: headColour, borderColor: headColour, align,
+        size: 22, color: '1F2937', headingColor: headColour, borderColor: headColour, align,
+        headingSize: 25, headingBefore: 380, line: 288, itemAfter: 150,
       });
     });
 
@@ -351,7 +352,7 @@
         .map(edge => `<w:${edge} w:val="nil" w:sz="0" w:space="0" w:color="auto"/>`).join('') +
       '</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr>' +
       '<w:tblGrid><w:gridCol w:w="3700"/><w:gridCol w:w="8206"/></w:tblGrid>' +
-      '<w:tr><w:trPr><w:trHeight w:val="16838" w:hRule="atLeast"/></w:trPr>' +
+      '<w:tr><w:trPr><w:trHeight w:val="16780" w:hRule="atLeast"/></w:trPr>' +
       cell(3700, side.bg, mar(420, 300, 420, 300), sidebar) +
       cell(8206, 'FFFFFF', mar(480, 460, 420, 460), main) +
       '</w:tr></w:tbl>';
@@ -360,6 +361,11 @@
       'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' +
       'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>' +
       table +
+      // Word requires a paragraph after a table; keep it 1pt so the
+      // full-height row + this paragraph still fit exactly one A4 page
+      // (otherwise Word appends its own and shows a blank white page).
+      '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr>' +
+      '<w:r><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:r></w:p>' +
       '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>' +
       '<w:pgMar w:top="0" w:right="0" w:bottom="0" w:left="0" w:header="0" w:footer="0" w:gutter="0"/>' +
       '</w:sectPr></w:body></w:document>';
