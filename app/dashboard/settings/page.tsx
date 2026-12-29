@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteHomepagePoster, uploadHomepagePoster } from "@/lib/homepage-poster-storage";
 import { ArrowLeft, ImagePlus, Palette, Save, Settings2, Trash2, Upload, X, UsersRound, ShieldCheck, Home, LayoutGrid, FileCog, MonitorPlay, ScanLine } from "lucide-react";
 import { useRouter } from "next/navigation";
-import AppearanceStudioSection from "./AppearanceStudio";
+import AppearanceStudio from "./AppearanceStudio";
 import {
   DEFAULT_APPEARANCE,
   HOME_DEFAULT_TEMPLATE,
@@ -13,6 +13,7 @@ import {
   normalizeAppearance,
   resolvePalette,
   type AppearanceSettings,
+  type CustomTheme,
 } from "@/lib/appearance-themes";
 
 const ROW_ID = 999999;
@@ -57,6 +58,8 @@ export default function SettingsPage() {
   const [savedAppearance, setSavedAppearance] = useState<AppearanceSettings>(DEFAULT_APPEARANCE);
   const savedAppearanceRef = useRef(savedAppearance);
   savedAppearanceRef.current = savedAppearance;
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
   const [message, setMessage] = useState("");
 
   useEffect(() => {
@@ -112,7 +115,7 @@ export default function SettingsPage() {
     // Keep the legacy homepage theme fields in sync with the chosen
     // homepage template so older code keeps reading the right colours.
     const appearance = normalizeAppearance({ appearance: next.appearance });
-    const homePalette = resolvePalette(appearance.home);
+    const homePalette = resolvePalette(appearance.home, appearance.customThemes);
     next = {
       ...next,
       appearance,
@@ -151,6 +154,94 @@ export default function SettingsPage() {
     const appearance = { ...settings.appearance, [surface]: selection };
     setSettings(s => ({ ...s, appearance }));
     dispatchAppearance(appearance, { preview: true });
+  }
+
+  /**
+   * Save the My Themes library permanently right away. This is separate
+   * from applying a theme (card click + Save Settings): it writes only
+   * the library (plus a safe default fallback if a deleted theme was in
+   * use) on top of the latest saved record, so an unsaved preview or
+   * unsaved contact edits are never silently saved along with it.
+   * Discard preview therefore never deletes a saved library theme.
+   */
+  async function saveCustomThemes(nextThemes: CustomTheme[]) {
+    try {
+      const getResponse = await fetch("/api/homepage-settings", { cache: "no-store" });
+      const payload = await getResponse.json();
+      if (!getResponse.ok) throw new Error(payload.error || "Settings load failed.");
+      const base = payload.homepageSettings && typeof payload.homepageSettings === "object"
+        ? payload.homepageSettings
+        : settingsRef.current;
+      const baseAppearance = normalizeAppearance(base);
+      const fallbackSelection = (selection: AppearanceSettings["home"], defaultTemplate: string) =>
+        selection.template.startsWith("custom:") &&
+        !nextThemes.some(t => `custom:${t.id}` === selection.template)
+          ? { ...selection, template: defaultTemplate }
+          : selection;
+      const newSavedAppearance: AppearanceSettings = {
+        home: fallbackSelection(baseAppearance.home, HOME_DEFAULT_TEMPLATE),
+        staff: fallbackSelection(baseAppearance.staff, STAFF_DEFAULT_TEMPLATE),
+        customThemes: nextThemes,
+      };
+      const homePalette = resolvePalette(newSavedAppearance.home, nextThemes);
+      const next = {
+        ...base,
+        appearance: newSavedAppearance,
+        theme: {
+          primary: homePalette.primary,
+          accent: homePalette.accent,
+          background: homePalette.background,
+        },
+      };
+      const putResponse = await fetch("/api/homepage-settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ homepageSettings: next }),
+      });
+      const result = await putResponse.json();
+      if (!putResponse.ok || !result.success) {
+        throw new Error(result.error || "Theme save failed.");
+      }
+      localStorage.setItem("homepageSettings", JSON.stringify(next));
+      setSavedAppearance(newSavedAppearance);
+      const current = settingsRef.current.appearance;
+      const previewAppearance: AppearanceSettings = {
+        home: fallbackSelection(current.home, HOME_DEFAULT_TEMPLATE),
+        staff: fallbackSelection(current.staff, STAFF_DEFAULT_TEMPLATE),
+        customThemes: nextThemes,
+      };
+      setSettings(s => ({ ...s, appearance: previewAppearance }));
+      const selectionsDirty =
+        JSON.stringify([previewAppearance.home, previewAppearance.staff]) !==
+        JSON.stringify([newSavedAppearance.home, newSavedAppearance.staff]);
+      dispatchAppearance(previewAppearance, { preview: selectionsDirty });
+
+      const removed = baseAppearance.customThemes.filter(
+        t => !nextThemes.some(n => n.id === t.id),
+      );
+      const fellBack: string[] = [];
+      if (newSavedAppearance.home.template !== baseAppearance.home.template) fellBack.push("Homepage");
+      if (newSavedAppearance.staff.template !== baseAppearance.staff.template) fellBack.push("Staff Dashboard");
+      if (previewAppearance.home.template !== current.home.template && !fellBack.includes("Homepage")) fellBack.push("Homepage preview");
+      if (previewAppearance.staff.template !== current.staff.template && !fellBack.includes("Staff Dashboard")) fellBack.push("Staff preview");
+      let message: string;
+      if (removed.length) {
+        message = `"${removed[0].name}" theme delete ചെയ്തു.` +
+          (fellBack.length
+            ? ` അത് ഉപയോഗിച്ചിരുന്ന ${fellBack.join(" + ")} default theme-ലേക്ക് സുരക്ഷിതമായി മാറ്റി.`
+            : "");
+      } else {
+        message = "Theme My Themes-ൽ save ചെയ്തു ✓ Apply ചെയ്യാൻ താഴെ card click ചെയ്ത് Save Settings അമർത്തുക.";
+      }
+      setMessage(message);
+      return { ok: true, message };
+    } catch (e) {
+      console.error(e);
+      return {
+        ok: false,
+        message: "Theme save ചെയ്യാൻ കഴിഞ്ഞില്ല" + (e instanceof Error ? ": " + e.message : "."),
+      };
+    }
   }
 
   useEffect(() => {
@@ -417,7 +508,8 @@ export default function SettingsPage() {
                 <h2 className="text-xl font-black text-slate-900">Appearance Theme Studio</h2>
                 <p className="mt-1 text-sm text-slate-500">
                   Customer Homepage-നും Staff Dashboard-നും വെവ്വേറെ colour template-ഉം animation-ഉം.
-                  Card click ചെയ്താൽ preview കാണാം — <b>Save Settings</b> അമർത്തിയാൽ മാത്രം എല്ലാവർക്കും permanent ആകും.
+                  Card click ചെയ്താൽ preview കാണാം — <b>Save Settings</b> അമർത്തിയാൽ മാത്രം apply permanent ആകും.
+                  സ്വന്തം theme ഉണ്ടാക്കാൻ <b>My Themes</b> ഉപയോഗിക്കൂ.
                 </p>
                 {appearanceDirty && (
                   <div className="mt-4 flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-bold text-amber-800">
@@ -436,17 +528,10 @@ export default function SettingsPage() {
                   </div>
                 )}
                 <div className="mt-6">
-                  <AppearanceStudioSection
-                    surface="home"
-                    value={settings.appearance.home}
-                    defaultTemplate={HOME_DEFAULT_TEMPLATE}
-                    onChange={selection => updateAppearance("home", selection)}
-                  />
-                  <AppearanceStudioSection
-                    surface="staff"
-                    value={settings.appearance.staff}
-                    defaultTemplate={STAFF_DEFAULT_TEMPLATE}
-                    onChange={selection => updateAppearance("staff", selection)}
+                  <AppearanceStudio
+                    appearance={settings.appearance}
+                    onSelectionChange={updateAppearance}
+                    onSaveCustomThemes={saveCustomThemes}
                   />
                 </div>
               </div>

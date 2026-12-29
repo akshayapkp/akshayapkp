@@ -1,19 +1,54 @@
 "use client";
 
 /**
- * Appearance Theme Studio section (Settings > Appearance).
- * One section per surface: Customer Homepage / Staff Dashboard.
- * Clicking a template card previews instantly (staff side recolours the
- * current screen live; homepage shows in the mock preview) — nothing is
- * permanent until Save Settings is pressed.
+ * Appearance Theme Studio (Settings > Appearance).
+ *
+ * - "My Themes" builder: the admin creates his own named colour themes
+ *   (colours + animation style), saved to a library inside the same
+ *   homepageSettings record. Saving a theme to the library is permanent
+ *   immediately (its own save, labelled as such); applying it to the
+ *   homepage / staff side still needs card click + Save Settings, and
+ *   Discard preview never deletes a saved library theme.
+ * - One section per surface: Customer Homepage / Staff Dashboard.
+ *   Built-in templates, My Themes cards and a Quick Custom Colours slot
+ *   are all selectable the same way: click = instant preview, nothing
+ *   permanent until Save Settings is pressed.
  */
 
-import { Check, Home, LayoutDashboard, Palette, RotateCcw, Sparkles } from "lucide-react";
+import { useState } from "react";
 import {
+  Check,
+  Copy,
+  Heart,
+  Home,
+  LayoutDashboard,
+  Palette,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Trash2,
+  TriangleAlert,
+  X,
+} from "lucide-react";
+import {
+  ANIMATION_STYLES,
   APPEARANCE_TEMPLATES,
+  HEX_COLOUR,
+  HOME_DEFAULT_TEMPLATE,
+  STAFF_DEFAULT_TEMPLATE,
+  animationStyleName,
+  customThemeTemplateId,
+  darkenForWhiteText,
+  isDarkColour,
+  isTooLightForWhiteText,
+  paletteFromColours,
   resolvePalette,
   type AnimationIntensity,
+  type AnimationStyle,
+  type AppearanceSettings,
   type AppearanceTemplate,
+  type CustomTheme,
   type SurfaceSelection,
   type ThemePalette,
 } from "@/lib/appearance-themes";
@@ -24,6 +59,10 @@ const ANIMATION_OPTIONS: { value: AnimationIntensity; label: string; malayalam: 
   { value: "soft", label: "Soft", malayalam: "മൃദുവായി" },
   { value: "full", label: "Full", malayalam: "നന്നായി" },
 ];
+
+function safeColour(value: string, fallback: string): string {
+  return HEX_COLOUR.test(value) ? value : fallback;
+}
 
 function HomeMock({ palette }: { palette: ThemePalette }) {
   return (
@@ -109,19 +148,463 @@ function StaffMock({ palette }: { palette: ThemePalette }) {
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* My Themes builder                                                   */
+/* ------------------------------------------------------------------ */
+
+interface ThemeDraft {
+  /** Existing library id when editing; undefined for a new theme. */
+  id?: string;
+  name: string;
+  primary: string;
+  accent: string;
+  background: string;
+  deep: string;
+  manualDeep: boolean;
+  animationStyle: AnimationStyle;
+  startFrom: string;
+}
+
+function draftFromColours(
+  colours: { primary: string; accent: string; background: string; deep?: string },
+  animationStyle: AnimationStyle,
+  startFrom: string,
+  name = "",
+  id?: string,
+  manualDeep = false,
+): ThemeDraft {
+  return {
+    id,
+    name,
+    primary: colours.primary,
+    accent: colours.accent,
+    background: colours.background,
+    deep: colours.deep && HEX_COLOUR.test(colours.deep)
+      ? colours.deep
+      : darkenForWhiteText(colours.primary),
+    // Only an existing library theme with a saved deep colour starts in
+    // manual mode; starting from a template keeps deep auto-derived so it
+    // follows the primary colour as the admin changes it.
+    manualDeep,
+    animationStyle,
+    startFrom,
+  };
+}
+
+function uniqueCopyName(name: string, themes: CustomTheme[]): string {
+  const base = `${name} Copy`;
+  if (!themes.some((t) => t.name.toLowerCase() === base.toLowerCase())) return base;
+  for (let i = 2; i < 50; i += 1) {
+    const candidate = `${base} ${i}`;
+    if (!themes.some((t) => t.name.toLowerCase() === candidate.toLowerCase())) return candidate;
+  }
+  return base;
+}
+
+function newThemeId(name: string, themes: CustomTheme[]): string {
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32);
+  const base = slug || "my-theme";
+  let id = `${base}-${Date.now().toString(36)}`;
+  while (themes.some((t) => t.id === id)) id = `${base}-${Date.now().toString(36)}x`;
+  return id;
+}
+
+export interface LibrarySaveResult {
+  ok: boolean;
+  message: string;
+}
+
+interface StudioProps {
+  appearance: AppearanceSettings;
+  onSelectionChange: (surface: "home" | "staff", selection: SurfaceSelection) => void;
+  /**
+   * Save the My Themes library permanently right away (separate from the
+   * preview + Save Settings flow for applying a theme).
+   */
+  onSaveCustomThemes: (next: CustomTheme[]) => Promise<LibrarySaveResult>;
+}
+
+export default function AppearanceStudio({ appearance, onSelectionChange, onSaveCustomThemes }: StudioProps) {
+  const customThemes = appearance.customThemes ?? [];
+  const [draft, setDraft] = useState<ThemeDraft | null>(null);
+  const [draftError, setDraftError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [savingTheme, setSavingTheme] = useState(false);
+
+  function openCreate() {
+    const base = APPEARANCE_TEMPLATES.find((t) => t.id === "royal-violet") ?? APPEARANCE_TEMPLATES[0];
+    setDraft(draftFromColours(base.palette, base.animationStyle, base.id));
+    setDraftError("");
+    setNotice("");
+  }
+
+  function openEdit(theme: CustomTheme) {
+    setDraft(draftFromColours(theme, theme.animationStyle, "", theme.name, theme.id, Boolean(theme.deep)));
+    setDraftError("");
+    setNotice("");
+  }
+
+  function openDuplicate(theme: CustomTheme) {
+    setDraft(
+      draftFromColours(theme, theme.animationStyle, "", uniqueCopyName(theme.name, customThemes), undefined, Boolean(theme.deep)),
+    );
+    setDraftError("");
+    setNotice("");
+  }
+
+  function applyStartFrom(startFrom: string) {
+    if (!draft) return;
+    const builtIn = APPEARANCE_TEMPLATES.find((t) => t.id === startFrom);
+    if (builtIn) {
+      setDraft({ ...draftFromColours(builtIn.palette, builtIn.animationStyle, startFrom, draft.name, draft.id) });
+      return;
+    }
+    const mine = customThemes.find((t) => t.id === startFrom.replace(/^mine:/, ""));
+    if (mine) {
+      setDraft({ ...draftFromColours(mine, mine.animationStyle, startFrom, draft.name, draft.id) });
+    }
+  }
+
+  async function saveDraft() {
+    if (!draft || savingTheme) return;
+    const name = draft.name.trim();
+    if (!name) {
+      setDraftError("Theme-ന് ഒരു പേര് നൽകുക — please give your theme a name.");
+      return;
+    }
+    const duplicate = customThemes.some(
+      (t) => t.id !== draft.id && t.name.toLowerCase() === name.toLowerCase(),
+    );
+    if (duplicate) {
+      setDraftError(`"${name}" എന്ന പേരിൽ ഒരു theme ഇതിനകം ഉണ്ട് — that name is already used. വേറെ പേര് നൽകുക.`);
+      return;
+    }
+    const colours: [string, string][] = [
+      ["Primary", draft.primary],
+      ["Accent", draft.accent],
+      ["Background", draft.background],
+    ];
+    if (draft.manualDeep) colours.push(["Deep", draft.deep]);
+    const invalid = colours.find(([, value]) => !HEX_COLOUR.test(value.trim()));
+    if (invalid) {
+      setDraftError(`${invalid[0]} colour ശരിയല്ല — valid hex colour നൽകുക (ഉദാ: #7c3aed).`);
+      return;
+    }
+    const theme: CustomTheme = {
+      id: draft.id ?? newThemeId(name, customThemes),
+      name,
+      primary: draft.primary.trim().toLowerCase(),
+      accent: draft.accent.trim().toLowerCase(),
+      background: draft.background.trim().toLowerCase(),
+      animationStyle: draft.animationStyle,
+    };
+    if (draft.manualDeep) theme.deep = draft.deep.trim().toLowerCase();
+    const next = draft.id
+      ? customThemes.map((t) => (t.id === draft.id ? theme : t))
+      : [...customThemes, theme];
+    setSavingTheme(true);
+    setDraftError("");
+    try {
+      const result = await onSaveCustomThemes(next);
+      if (result.ok) {
+        setDraft(null);
+        setNotice(result.message);
+      } else {
+        setDraftError(result.message);
+      }
+    } finally {
+      setSavingTheme(false);
+    }
+  }
+
+  async function deleteTheme(theme: CustomTheme) {
+    const result = await onSaveCustomThemes(customThemes.filter((t) => t.id !== theme.id));
+    setNotice(result.message);
+    if (draft?.id === theme.id) setDraft(null);
+  }
+
+  const draftPalette = draft
+    ? paletteFromColours({
+        primary: safeColour(draft.primary, "#6d28d9"),
+        accent: safeColour(draft.accent, "#c026d3"),
+        background: safeColour(draft.background, "#f7f3ff"),
+        deep: draft.manualDeep ? safeColour(draft.deep, "#2a1458") : undefined,
+      })
+    : null;
+
+  const lightWarnings = draft
+    ? ([
+        ["primary", "Primary", draft.primary],
+        ["accent", "Accent", draft.accent],
+      ] as const).filter(([, , value]) => isTooLightForWhiteText(value.trim()))
+    : [];
+
+  return (
+    <div>
+      {/* ---- My Themes library + builder ---- */}
+      <section className={styles.section}>
+        <div className={styles.sectionHead}>
+          <div className={styles.sectionIcon}>
+            <Heart size={20} />
+          </div>
+          <div className={styles.sectionTitles}>
+            <h3>My Themes <span className={styles.cardMalayalam}>എന്റെ തീമുകൾ</span></h3>
+            <p>
+              സ്വന്തം colour theme ഉണ്ടാക്കി പേര് കൊടുത്ത് save ചെയ്യാം. Theme save ചെയ്താൽ
+              My Themes-ൽ <b>permanent</b> ആകും — പിന്നെ താഴെ Homepage / Staff section-ൽ
+              അതിന്റെ card click ചെയ്ത് <b>Save Settings</b> അമർത്തിയാൽ apply ആകും.
+              {customThemes.length > 0 && ` ഇപ്പോൾ ${customThemes.length} theme(s) ഉണ്ട്.`}
+            </p>
+          </div>
+          {!draft && (
+            <button type="button" className={styles.createButton} onClick={openCreate}>
+              <Plus size={15} /> Create My Theme
+            </button>
+          )}
+        </div>
+
+        {notice && !draft && <div className={styles.notice}>{notice}</div>}
+
+        {draft && draftPalette && (
+          <div className={styles.builder}>
+            <div className={styles.builderHead}>
+              <h4>{draft.id ? "Edit Theme — theme തിരുത്തൂ" : "Create My Theme — പുതിയ theme ഉണ്ടാക്കൂ"}</h4>
+              <button
+                type="button"
+                className={styles.iconButton}
+                onClick={() => setDraft(null)}
+                aria-label="Close builder"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className={styles.builderGrid}>
+              <div className={styles.builderFields}>
+                <label className={styles.field}>
+                  <span>Theme Name <small>തീമിന്റെ പേര്</small></span>
+                  <input
+                    value={draft.name}
+                    onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                    placeholder="ഉദാ: എന്റെ Festival Theme"
+                    className={styles.textInput}
+                    maxLength={60}
+                  />
+                </label>
+
+                <label className={styles.field}>
+                  <span>Start From <small>ഒരു template-ൽ നിന്ന് തുടങ്ങാം</small></span>
+                  <select
+                    value={draft.startFrom}
+                    onChange={(e) => applyStartFrom(e.target.value)}
+                    className={styles.textInput}
+                  >
+                    <option value="">— തിരഞ്ഞെടുക്കുക —</option>
+                    {APPEARANCE_TEMPLATES.map((t) => (
+                      <option key={t.id} value={t.id}>{t.name} ({t.malayalam})</option>
+                    ))}
+                    {customThemes
+                      .filter((t) => t.id !== draft.id)
+                      .map((t) => (
+                        <option key={t.id} value={`mine:${t.id}`}>My Theme: {t.name}</option>
+                      ))}
+                  </select>
+                </label>
+
+                <div className={styles.builderPickers}>
+                  {(
+                    [
+                      ["primary", "Primary", "പ്രധാന നിറം"],
+                      ["accent", "Accent", "രണ്ടാം നിറം"],
+                      ["background", "Background", "പശ്ചാത്തലം"],
+                    ] as const
+                  ).map(([key, label, malayalam]) => (
+                    <label key={key} className={styles.picker}>
+                      <span>{label} <small>{malayalam}</small></span>
+                      <span className={styles.pickerRow}>
+                        <input
+                          type="color"
+                          value={safeColour(draft[key], "#6d28d9")}
+                          onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                        />
+                        <input
+                          value={draft[key]}
+                          onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                          className={styles.hexInput}
+                          spellCheck={false}
+                        />
+                      </span>
+                    </label>
+                  ))}
+                </div>
+
+                <div className={styles.deepRow}>
+                  <label className={styles.deepToggle}>
+                    <input
+                      type="checkbox"
+                      checked={draft.manualDeep}
+                      onChange={(e) => setDraft({ ...draft, manualDeep: e.target.checked })}
+                    />
+                    Deep colour സ്വയം തിരഞ്ഞെടുക്കുക
+                    <small> (ഇല്ലെങ്കിൽ Primary-ൽ നിന്ന് automatic ആയി ഉണ്ടാക്കും)</small>
+                  </label>
+                  {draft.manualDeep && (
+                    <label className={styles.picker}>
+                      <span>Deep <small>ഇരുണ്ട നിറം</small></span>
+                      <span className={styles.pickerRow}>
+                        <input
+                          type="color"
+                          value={safeColour(draft.deep, "#2a1458")}
+                          onChange={(e) => setDraft({ ...draft, deep: e.target.value })}
+                        />
+                        <input
+                          value={draft.deep}
+                          onChange={(e) => setDraft({ ...draft, deep: e.target.value })}
+                          className={styles.hexInput}
+                          spellCheck={false}
+                        />
+                      </span>
+                    </label>
+                  )}
+                </div>
+
+                <div className={styles.field}>
+                  <span>Animation Style <small>പശ്ചാത്തല animation</small></span>
+                  <div className={styles.animStyleGrid} role="group" aria-label="Animation style">
+                    {ANIMATION_STYLES.map((style) => (
+                      <button
+                        key={style.value}
+                        type="button"
+                        onClick={() => setDraft({ ...draft, animationStyle: style.value })}
+                        className={draft.animationStyle === style.value ? styles.animStyleActive : ""}
+                        aria-pressed={draft.animationStyle === style.value}
+                      >
+                        <Sparkles size={12} /> {style.label} <small>{style.malayalam}</small>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {lightWarnings.map(([key, label, value]) => (
+                  <div key={key} className={styles.warning}>
+                    <TriangleAlert size={15} />
+                    <span>
+                      {label} നിറം വളരെ light ആണ് — വെള്ള അക്ഷരം button-ൽ വായിക്കാൻ ബുദ്ധിമുട്ടാകും.
+                      ({label} is too light for white button text.)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setDraft({ ...draft, [key]: darkenForWhiteText(value.trim()) })}
+                    >
+                      കുറച്ച് dark ആക്കൂ
+                    </button>
+                  </div>
+                ))}
+
+                {isDarkColour(safeColour(draft.background, "#ffffff")) && (
+                  <div className={styles.infoNote}>
+                    Background dark ആണ് — ഈ theme dark look-ൽ ആയിരിക്കും (Midnight Gold പോലെ).
+                  </div>
+                )}
+
+                {draftError && <div className={styles.errorNote}>{draftError}</div>}
+
+                <div className={styles.builderActions}>
+                  <button
+                    type="button"
+                    className={styles.saveThemeButton}
+                    onClick={saveDraft}
+                    disabled={savingTheme}
+                  >
+                    <Check size={15} /> {savingTheme ? "Saving..." : "Save Theme — My Themes-ൽ save ചെയ്യൂ"}
+                  </button>
+                  <button type="button" className={styles.resetButton} onClick={() => setDraft(null)}>
+                    Cancel
+                  </button>
+                </div>
+                <p className={styles.builderHelp}>
+                  Save Theme അമർത്തിയാൽ theme My Themes-ൽ permanent ആയി save ആകും.
+                  Apply ചെയ്യാൻ താഴെയുള്ള section-ൽ card click ചെയ്ത് Save Settings അമർത്തുക.
+                </p>
+              </div>
+
+              <div className={styles.builderPreviews}>
+                <div>
+                  <div className={styles.previewLabel}>Customer Homepage preview</div>
+                  <HomeMock palette={draftPalette} />
+                </div>
+                <div>
+                  <div className={styles.previewLabel}>Staff Dashboard preview</div>
+                  <StaffMock palette={draftPalette} />
+                </div>
+                <div className={styles.previewName}>
+                  {draft.name.trim() || "എന്റെ Theme"} · {animationStyleName(draft.animationStyle)}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <AppearanceStudioSection
+        surface="home"
+        value={appearance.home}
+        defaultTemplate={HOME_DEFAULT_TEMPLATE}
+        customThemes={customThemes}
+        onChange={(selection) => onSelectionChange("home", selection)}
+        onEditTheme={openEdit}
+        onDuplicateTheme={openDuplicate}
+        onDeleteTheme={deleteTheme}
+      />
+      <AppearanceStudioSection
+        surface="staff"
+        value={appearance.staff}
+        defaultTemplate={STAFF_DEFAULT_TEMPLATE}
+        customThemes={customThemes}
+        onChange={(selection) => onSelectionChange("staff", selection)}
+        onEditTheme={openEdit}
+        onDuplicateTheme={openDuplicate}
+        onDeleteTheme={deleteTheme}
+      />
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* One surface section (homepage / staff)                              */
+/* ------------------------------------------------------------------ */
+
 interface SectionProps {
   surface: "home" | "staff";
   value: SurfaceSelection;
   defaultTemplate: string;
+  customThemes: CustomTheme[];
   onChange: (next: SurfaceSelection) => void;
+  onEditTheme: (theme: CustomTheme) => void;
+  onDuplicateTheme: (theme: CustomTheme) => void;
+  onDeleteTheme: (theme: CustomTheme) => void;
 }
 
-export default function AppearanceStudioSection({ surface, value, defaultTemplate, onChange }: SectionProps) {
+function AppearanceStudioSection({
+  surface,
+  value,
+  defaultTemplate,
+  customThemes,
+  onChange,
+  onEditTheme,
+  onDuplicateTheme,
+  onDeleteTheme,
+}: SectionProps) {
   const isHome = surface === "home";
-  const selectedPalette = resolvePalette(value);
+  const selectedPalette = resolvePalette(value, customThemes);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   function pickTemplate(template: AppearanceTemplate) {
     onChange({ ...value, template: template.id });
+  }
+
+  function pickCustomTheme(theme: CustomTheme) {
+    onChange({ ...value, template: customThemeTemplateId(theme.id) });
   }
 
   function pickCustom() {
@@ -214,7 +697,93 @@ export default function AppearanceStudioSection({ surface, value, defaultTemplat
           );
         })}
 
-        {/* Custom colours card */}
+        {/* My Themes library cards */}
+        {customThemes.map((theme) => {
+          const templateId = customThemeTemplateId(theme.id);
+          const selected = value.template === templateId;
+          const p = paletteFromColours(theme);
+          const confirming = confirmDeleteId === theme.id;
+          return (
+            <div
+              key={theme.id}
+              className={`${styles.card} ${styles.myThemeCard} ${selected ? styles.cardSelected : ""}`}
+              style={selected ? { borderColor: p.primary, boxShadow: `0 14px 34px color-mix(in srgb, ${p.primary} 28%, transparent)` } : undefined}
+            >
+              <button
+                type="button"
+                onClick={() => pickCustomTheme(theme)}
+                className={styles.cardSelect}
+                aria-pressed={selected}
+              >
+                {isHome ? <HomeMock palette={p} /> : <StaffMock palette={p} />}
+                <span className={styles.cardBody}>
+                  <span className={styles.cardNameRow}>
+                    <span className={styles.cardName}>{theme.name}</span>
+                    {selected && (
+                      <span className={styles.tick} style={{ background: `linear-gradient(135deg, ${p.primary}, ${p.accent})` }}>
+                        <Check size={13} strokeWidth={3.5} />
+                      </span>
+                    )}
+                  </span>
+                  <span className={styles.cardDesc}>
+                    <Heart size={12} /> നിങ്ങൾ ഉണ്ടാക്കിയ theme.
+                  </span>
+                  <span className={styles.cardMeta}>
+                    <span className={styles.dots}>
+                      {[theme.primary, theme.accent, theme.background].map((c, i) => (
+                        <span key={i} className={styles.dot} style={{ background: c }} />
+                      ))}
+                    </span>
+                    <span className={styles.animChip} style={{ background: p.surface, color: p.primary }}>
+                      <Sparkles size={11} /> {animationStyleName(theme.animationStyle)}
+                    </span>
+                    <span className={styles.myThemeChip}>My Theme</span>
+                  </span>
+                </span>
+              </button>
+              {confirming ? (
+                <div className={styles.cardActions}>
+                  <span className={styles.confirmText}>Delete ചെയ്യണോ?</span>
+                  <button
+                    type="button"
+                    className={styles.dangerButton}
+                    onClick={() => {
+                      setConfirmDeleteId(null);
+                      onDeleteTheme(theme);
+                    }}
+                  >
+                    അതെ, Delete
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.smallButton}
+                    onClick={() => setConfirmDeleteId(null)}
+                  >
+                    വേണ്ട
+                  </button>
+                </div>
+              ) : (
+                <div className={styles.cardActions}>
+                  <button type="button" className={styles.smallButton} onClick={() => onEditTheme(theme)}>
+                    <Pencil size={12} /> Edit
+                  </button>
+                  <button type="button" className={styles.smallButton} onClick={() => onDuplicateTheme(theme)}>
+                    <Copy size={12} /> Duplicate
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.smallButton} ${styles.smallDanger}`}
+                    onClick={() => setConfirmDeleteId(theme.id)}
+                  >
+                    <Trash2 size={12} /> Delete
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        {/* Quick custom colours card (one-off, not saved to My Themes) */}
         <button
           type="button"
           onClick={pickCustom}
@@ -225,8 +794,8 @@ export default function AppearanceStudioSection({ surface, value, defaultTemplat
           {isHome ? <HomeMock palette={selectedPalette} /> : <StaffMock palette={selectedPalette} />}
           <span className={styles.cardBody}>
             <span className={styles.cardNameRow}>
-              <span className={styles.cardName}>Custom Colours</span>
-              <span className={styles.cardMalayalam}>സ്വന്തം നിറങ്ങൾ</span>
+              <span className={styles.cardName}>Quick Custom Colours</span>
+              <span className={styles.cardMalayalam}>പെട്ടെന്ന് നിറം മാറ്റാം</span>
               {value.template === "custom" && (
                 <span className={styles.tick} style={{ background: selectedPalette.primary }}>
                   <Check size={13} strokeWidth={3.5} />
@@ -234,7 +803,7 @@ export default function AppearanceStudioSection({ surface, value, defaultTemplat
               )}
             </span>
             <span className={styles.cardDesc}>
-              <Palette size={12} /> Primary, accent, background നിറങ്ങൾ സ്വയം തിരഞ്ഞെടുക്കാം.
+              <Palette size={12} /> പേര് കൊടുക്കാതെ ഈ section-ന് മാത്രം നിറം തിരഞ്ഞെടുക്കാം. പേരോടെ save ചെയ്യാൻ മുകളിലെ My Themes ഉപയോഗിക്കൂ.
             </span>
             <span className={styles.cardMeta}>
               <span className={styles.dots}>
@@ -262,7 +831,7 @@ export default function AppearanceStudioSection({ surface, value, defaultTemplat
               <span className={styles.pickerRow}>
                 <input
                   type="color"
-                  value={value.custom?.[key] ?? "#0b4fd6"}
+                  value={safeColour(value.custom?.[key] ?? "#0b4fd6", "#0b4fd6")}
                   onChange={(e) => updateCustom(key, e.target.value)}
                 />
                 <input
