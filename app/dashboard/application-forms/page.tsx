@@ -11,14 +11,15 @@ import { useCallback, type ReactNode, useEffect, useMemo, useRef, useState } fro
 import { createPortal } from "react-dom";
 import {
   Search, RefreshCw, FileText, UploadCloud, LayoutDashboard, Printer,
-  Download, ZoomIn, X, ChevronDown, Clock3, Star, FolderOpen,
-  SlidersHorizontal, LoaderCircle, Trash2, LayoutGrid, List, Copy,
+  Download, X, ChevronDown, Clock3, Star, FolderOpen,
+  LoaderCircle, Trash2, LayoutGrid, List, Copy,
   Check, Eye, TriangleAlert, History, Sparkles,
 } from "lucide-react";
+import FormPdfViewer from "./FormPdfViewer";
 import {
   ALL_DEPARTMENTS, ALL_OFFICES, DEPARTMENT_ML, FORM_DEPARTMENTS,
   departmentCounts, departmentForForm, favouriteForms, filterAndSortForms,
-  formDownloadUrl, formPreviewUrl, formPrintUrl, isPdfForm, prettyFormDate,
+  formDownloadUrl, formPrintUrl, isPdfForm, prettyFormDate,
   prettyFormSize, recentlyUsedForms, recordFormUse,
   type ApplicationFormFile, type FormSortMode, type FormUsage,
 } from "@/lib/application-forms-core";
@@ -45,7 +46,6 @@ export default function ApplicationFormsPage() {
   const [starredIds, setStarredIds] = useState<string[]>([]);
   const [usage, setUsage] = useState<FormUsage>({});
   const [selected, setSelected] = useState<DriveFile | null>(null);
-  const [zoomMode, setZoomMode] = useState<"fit" | "zoom">("fit");
   const [copiedId, setCopiedId] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -144,7 +144,7 @@ export default function ApplicationFormsPage() {
       return next;
     });
   };
-  const openFile = (f: DriveFile) => { setSelected(f); setZoomMode("fit"); };
+  const openFile = (f: DriveFile) => { setSelected(f); };
   const saveLocal = (next: DriveFile[]) => {
     setFiles(next);
     try { localStorage.setItem("managedApplicationFiles", JSON.stringify(next)); } catch {}
@@ -411,7 +411,7 @@ export default function ApplicationFormsPage() {
           </div>
         )}
 
-        <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(420px,44%)]">
+        <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(480px,48%)]">
           <section className="min-w-0">
             {loading ? (
               <div className={`grid gap-3 ${viewMode === "grid" ? "sm:grid-cols-2 2xl:grid-cols-3" : ""}`}>
@@ -464,17 +464,13 @@ export default function ApplicationFormsPage() {
                   {starBtn(selected)}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <button onClick={() => setZoomMode((c) => (c === "fit" ? "zoom" : "fit"))} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-extrabold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">{zoomMode === "fit" ? <ZoomIn size={14} /> : <SlidersHorizontal size={14} />} {zoomMode === "fit" ? "Zoom" : "Fit"}</button>
                   <button onClick={() => download(selected)} className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 px-3.5 py-2 text-xs font-extrabold text-white transition hover:brightness-110"><Download size={14} /> Download</button>
                   <button onClick={() => void printFile(selected)} disabled={printingId === selected.id} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white shadow transition hover:bg-emerald-500 disabled:opacity-60"><Printer size={14} /> {printingId === selected.id ? "Preparing…" : "Print PDF"}</button>
                   {isAdmin && <button onClick={() => void handleDelete()} disabled={deleting} className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-2 text-xs font-extrabold text-white transition hover:bg-rose-500 disabled:opacity-60"><Trash2 size={14} /> {deleting ? "Deleting…" : "Delete"}</button>}
                 </div>
               </div>
-              <div className="mt-3 min-h-0 flex-1 overflow-hidden rounded-2xl bg-slate-100 p-2 dark:bg-slate-800 sm:p-3">
-                <div className={`mx-auto h-full min-h-0 bg-white shadow-md transition-[width] duration-200 ${zoomMode === "fit" ? "w-[min(72%,680px)] min-w-[280px]" : "w-full"}`}>
-                  <iframe key={`${selected.id}-${zoomMode}`} title={selected.name} src={formPreviewUrl(selected)}
-                    className={`block h-full min-h-0 w-full border-0 transition-transform duration-200 ${zoomMode === "zoom" ? "origin-center scale-[1.3]" : "scale-100"}`} allow="autoplay" />
-                </div>
+              <div className="mt-3 flex min-h-0 flex-1 flex-col">
+                <FormPdfViewer key={selected.id} file={selected} />
               </div>
             </> : (
               <div className="flex flex-1 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-slate-50 to-sky-50 px-6 text-center dark:from-slate-800 dark:to-sky-950">
