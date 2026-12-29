@@ -1,535 +1,531 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
-import { 
-  Rocket, Megaphone, Plus, Trash2, Globe, ExternalLink, X, 
-  FileText, Settings, Users, Wallet, Star, Shield, Check 
-} from 'lucide-react';
+/* Quick Hub — staff announcements + quick links (new-version style,
+ * 2026-12-30). Announcements published here appear in the dashboard
+ * notification bell for the targeted staff; data syncs to every
+ * centre computer via lib/quick-hub-store.ts (localStorage cache
+ * fallback). Site shortcuts come from the central registry, so
+ * they always point at current paths. */
 
-interface QuickLink {
-  id: number;
-  name: string;
-  url: string;
-  bgColor: string;
-  iconName: string;
-}
+import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  Rocket, Megaphone, Plus, Trash2, Globe, ExternalLink, X, Pencil,
+  FileText, Settings, Users, Wallet, Star, Shield, Check, Eye, EyeOff,
+  Bell, Link2, CloudUpload, MonitorSmartphone, CalendarClock,
+} from "lucide-react";
+import {
+  normalizeQuickLinkUrl, siteShortcuts, upsertAnnouncement, upsertQuickLink,
+  type Announcement, type HubData, type QuickLink,
+} from "@/lib/quick-hub";
+import { loadHubData, saveHubData } from "@/lib/quick-hub-store";
+import { hasFeatureAccess, mergePermissions } from "@/lib/feature-permissions";
+import { featureIcon } from "@/app/components/feature-icons";
 
-interface Announcement {
-  id: number;
-  title: string;
-  subtitle?: string;
-  content?: string;
-  date: string;
-  unread: boolean;
-  targetAll: boolean;
-  selectedStaff: string[];
-}
+const COLORS = [
+  "bg-blue-600", "bg-teal-600", "bg-emerald-600", "bg-purple-600",
+  "bg-pink-600", "bg-rose-600", "bg-amber-600", "bg-indigo-600",
+];
+
+const ICONS = [
+  { name: "Globe", component: Globe },
+  { name: "Rocket", component: Rocket },
+  { name: "FileText", component: FileText },
+  { name: "Settings", component: Settings },
+  { name: "Users", component: Users },
+  { name: "Wallet", component: Wallet },
+  { name: "Star", component: Star },
+  { name: "Shield", component: Shield },
+];
+
+const toolIcon = (iconName: string) =>
+  ICONS.find((i) => i.name === iconName)?.component ?? Globe;
+
+const inputCls =
+  "w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm font-semibold text-slate-800 outline-none transition focus:border-cyan-400 focus:bg-white focus:ring-4 focus:ring-cyan-500/10 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100 dark:focus:bg-slate-800";
+const labelCls =
+  "mb-1 block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400";
 
 export default function QuickHub() {
-  const [activeTab, setActiveTab] = useState('links');
-  const [isToolModalOpen, setIsToolModalOpen] = useState(false);
-  const [isAnnouncementModalOpen, setIsAnnouncementModalOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<"links" | "announcements">("announcements");
+  const [data, setData] = useState<HubData>({ announcements: [], quickLinks: [] });
+  const [syncOk, setSyncOk] = useState<boolean | null>(null);
+  const [notice, setNotice] = useState("");
 
-  // Main Lists State inside QuickHub
-  const [quickLinks, setQuickLinks] = useState<QuickLink[]>([]);
-  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [toolModal, setToolModal] = useState(false);
+  const [editingLink, setEditingLink] = useState<QuickLink | null>(null);
+  const [toolName, setToolName] = useState("");
+  const [toolUrl, setToolUrl] = useState("");
+  const [toolColor, setToolColor] = useState("bg-blue-600");
+  const [toolIconName, setToolIconName] = useState("Globe");
+  const [toolError, setToolError] = useState("");
 
-  // Form states for External Tool
-  const [toolName, setToolName] = useState('');
-  const [toolUrl, setToolUrl] = useState('');
-  const [selectedBgColor, setSelectedBgColor] = useState('bg-blue-600');
-  const [selectedIcon, setSelectedIcon] = useState('Globe');
+  const [annModal, setAnnModal] = useState(false);
+  const [editingAnn, setEditingAnn] = useState<Announcement | null>(null);
+  const [annTitle, setAnnTitle] = useState("");
+  const [annSubtitle, setAnnSubtitle] = useState("");
+  const [annContent, setAnnContent] = useState("");
+  const [annExpires, setAnnExpires] = useState("");
+  const [targetAll, setTargetAll] = useState(true);
+  const [selectedStaff, setSelectedStaff] = useState<string[]>([]);
+  const [annError, setAnnError] = useState("");
 
-  // Form states for Announcement
-  const [annTitle, setAnnTitle] = useState('');
-  const [annSubtitle, setAnnSubtitle] = useState('');
-  const [annContent, setAnnContent] = useState('');
-  const [targetAllStaff, setTargetAllStaff] = useState(true);
-  
-  // Dynamic Staff list from localStorage (Staff Management)
-  const [staffList, setStaffList] = useState<string[]>(['Admin User', 'Fasnil', 'Sumayya', 'Sheeja']);
-  const [selectedStaffList, setSelectedStaffList] = useState<string[]>([]);
+  const [staffList, setStaffList] = useState<string[]>([]);
+  const [role, setRole] = useState("");
+  const [permissions, setPermissions] = useState(() => mergePermissions([]));
 
-  // Load actual staff & saved quick links from localStorage on mount
   useEffect(() => {
-    // Load Quick Links
-    const savedLinks = localStorage.getItem("hub_quick_links");
-    if (savedLinks) {
-      try {
-        setQuickLinks(JSON.parse(savedLinks));
-      } catch (e) {
-        console.error("Error loading quick links", e);
+    let cancelled = false;
+    (async () => {
+      const result = await loadHubData();
+      if (cancelled) return;
+      setData(result.data);
+      setSyncOk(result.synced);
+    })();
+    try {
+      const user = JSON.parse(localStorage.getItem("loggedInUser") || "{}");
+      setRole(String(user.role || ""));
+      setPermissions(mergePermissions(JSON.parse(localStorage.getItem("role_feature_permissions") || "[]")));
+      const staff = JSON.parse(localStorage.getItem("staff_members") || "[]");
+      if (Array.isArray(staff)) {
+        const names = staff
+          .map((s: any) => String(s?.name || s?.username || s?.firstName || "").trim())
+          .filter(Boolean);
+        setStaffList(Array.from(new Set(names)));
       }
-    }
-
-    // Load staff
-    const savedStaff = localStorage.getItem("staff_members");
-    if (savedStaff) {
-      try {
-        const parsed = JSON.parse(savedStaff);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const names = parsed
-            .map((s: any) => s.name || s.username || s.firstName)
-            .filter(Boolean);
-
-          if (names.length > 0) {
-            setStaffList(names);
-          }
-        }
-      } catch (e) {
-        console.error("Error parsing staff list", e);
-      }
-    }
-
-    // Load announcements
-    const savedAnnouncements = localStorage.getItem("hub_announcements");
-    if (savedAnnouncements) {
-      try {
-        setAnnouncements(JSON.parse(savedAnnouncements));
-      } catch (e) {
-        console.error("Error loading announcements", e);
-      }
-    }
+    } catch {}
+    return () => { cancelled = true; };
   }, []);
 
-  const colors = [
-    'bg-blue-600', 'bg-teal-600', 'bg-emerald-600', 'bg-purple-600', 
-    'bg-pink-600', 'bg-rose-600', 'bg-amber-600', 'bg-indigo-600'
-  ];
-
-  const availableIcons = [
-    { name: 'Globe', component: Globe },
-    { name: 'Rocket', component: Rocket },
-    { name: 'FileText', component: FileText },
-    { name: 'Settings', component: Settings },
-    { name: 'Users', component: Users },
-    { name: 'Wallet', component: Wallet },
-    { name: 'Star', component: Star },
-    { name: 'Shield', component: Shield },
-  ];
-
-  const renderToolIcon = (iconName: string) => {
-    switch (iconName) {
-      case 'Rocket': return <Rocket size={18} />;
-      case 'FileText': return <FileText size={18} />;
-      case 'Settings': return <Settings size={18} />;
-      case 'Users': return <Users size={18} />;
-      case 'Wallet': return <Wallet size={18} />;
-      case 'Star': return <Star size={18} />;
-      case 'Shield': return <Shield size={18} />;
-      default: return <Globe size={18} />;
-    }
+  const persist = async (next: HubData, message: string) => {
+    setData(next);
+    const synced = await saveHubData(next, syncOk === true);
+    setSyncOk(synced);
+    setNotice(synced ? message : `${message} Saved on this computer only — sync will retry next time.`);
   };
 
-  const handleAddTool = (e: React.FormEvent) => {
+  /* Site shortcuts from the registry, filtered by this role's
+     Feature Permissions so nobody sees a shortcut they cannot open. */
+  const shortcuts = useMemo(
+    () => siteShortcuts().filter((s) => hasFeatureAccess(permissions, s.permissionName, role)),
+    [permissions, role],
+  );
+
+  const openAddLink = () => {
+    setEditingLink(null); setToolName(""); setToolUrl("");
+    setToolColor("bg-blue-600"); setToolIconName("Globe"); setToolError("");
+    setToolModal(true);
+  };
+  const openEditLink = (link: QuickLink) => {
+    setEditingLink(link); setToolName(link.name); setToolUrl(link.url);
+    setToolColor(link.bgColor); setToolIconName(link.iconName); setToolError("");
+    setToolModal(true);
+  };
+  const saveLink = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!toolName || !toolUrl) return;
-    const newTool: QuickLink = {
-      id: Date.now(),
-      name: toolName,
-      url: toolUrl,
-      bgColor: selectedBgColor,
-      iconName: selectedIcon
+    const url = normalizeQuickLinkUrl(toolUrl);
+    if (!toolName.trim()) { setToolError("Give the link a name."); return; }
+    if (!url) { setToolError("That link does not look right. Paste a full website address, e.g. https://example.com"); return; }
+    const link: QuickLink = {
+      id: editingLink?.id ?? Date.now(),
+      name: toolName.trim(), url, bgColor: toolColor, iconName: toolIconName,
     };
-    const updatedLinks = [newTool, ...quickLinks];
-    setQuickLinks(updatedLinks);
-    
-    // Save to localStorage so it persists when changing pages
-    localStorage.setItem('hub_quick_links', JSON.stringify(updatedLinks));
-
-    setToolName('');
-    setToolUrl('');
-    setSelectedBgColor('bg-blue-600');
-    setSelectedIcon('Globe');
-    setIsToolModalOpen(false);
+    void persist(
+      { ...data, quickLinks: upsertQuickLink(data.quickLinks, link) },
+      editingLink ? "Quick link updated." : "Quick link added.",
+    );
+    setToolModal(false);
+  };
+  const deleteLink = (link: QuickLink) => {
+    if (!window.confirm(`Delete quick link "${link.name}"?`)) return;
+    void persist(
+      { ...data, quickLinks: data.quickLinks.filter((l) => l.id !== link.id) },
+      "Quick link deleted.",
+    );
   };
 
-  const handleDeleteTool = (id: number) => {
-    const updatedLinks = quickLinks.filter(tool => tool.id !== id);
-    setQuickLinks(updatedLinks);
-    localStorage.setItem('hub_quick_links', JSON.stringify(updatedLinks));
+  const openAddAnn = () => {
+    setEditingAnn(null); setAnnTitle(""); setAnnSubtitle(""); setAnnContent("");
+    setAnnExpires(""); setTargetAll(true); setSelectedStaff([]); setAnnError("");
+    setAnnModal(true);
   };
-
-  const handleStaffToggle = (staffName: string) => {
-    if (selectedStaffList.includes(staffName)) {
-      setSelectedStaffList(selectedStaffList.filter(s => s !== staffName));
-    } else {
-      setSelectedStaffList([...selectedStaffList, staffName]);
-    }
+  const openEditAnn = (ann: Announcement) => {
+    setEditingAnn(ann); setAnnTitle(ann.title); setAnnSubtitle(ann.subtitle || "");
+    setAnnContent(ann.content || ""); setAnnExpires(ann.expiresOn || "");
+    setTargetAll(ann.targetAll);
+    setSelectedStaff(ann.targetAll ? [] : ann.selectedStaff);
+    setAnnError(""); setAnnModal(true);
   };
-
-  const handleAddAnnouncement = (e: React.FormEvent) => {
+  const saveAnn = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!annTitle) return;
-    const newAnn: Announcement = {
-      id: Date.now(),
-      title: annTitle,
-      subtitle: annSubtitle,
-      content: annContent,
-      date: new Date().toLocaleDateString(),
+    if (!annTitle.trim()) { setAnnError("Give the announcement a title."); return; }
+    if (!targetAll && selectedStaff.length === 0) {
+      setAnnError("Select at least one staff member, or choose All Staff.");
+      return;
+    }
+    const ann: Announcement = {
+      id: editingAnn?.id ?? Date.now(),
+      title: annTitle.trim(),
+      subtitle: annSubtitle.trim() || undefined,
+      content: annContent.trim() || undefined,
+      date: editingAnn?.date || new Date().toLocaleDateString("en-IN"),
       unread: true,
-      targetAll: targetAllStaff,
-      selectedStaff: targetAllStaff ? ['All Staff'] : selectedStaffList
+      targetAll,
+      selectedStaff: targetAll ? ["All Staff"] : selectedStaff,
+      active: editingAnn?.active,
+      expiresOn: annExpires || undefined,
     };
-    
-    const updatedAnnouncements = [newAnn, ...announcements];
-    setAnnouncements(updatedAnnouncements);
-    localStorage.setItem('hub_announcements', JSON.stringify(updatedAnnouncements));
-
-    setAnnTitle('');
-    setAnnSubtitle('');
-    setAnnContent('');
-    setTargetAllStaff(true);
-    setSelectedStaffList([]);
-    setIsAnnouncementModalOpen(false);
+    void persist(
+      { ...data, announcements: upsertAnnouncement(data.announcements, ann) },
+      editingAnn
+        ? "Announcement updated — staff see the new text in the bell."
+        : "Announcement published — it now shows in the staff notification bell.",
+    );
+    setAnnModal(false);
+  };
+  const toggleAnnActive = (ann: Announcement) => {
+    const next = { ...ann, active: ann.active === false ? undefined : false };
+    void persist(
+      { ...data, announcements: upsertAnnouncement(data.announcements, next) },
+      ann.active === false ? "Announcement shown again in the bell." : "Announcement hidden from the bell.",
+    );
+  };
+  const deleteAnn = (ann: Announcement) => {
+    if (!window.confirm(`Delete announcement "${ann.title}"?`)) return;
+    void persist(
+      { ...data, announcements: data.announcements.filter((a) => a.id !== ann.id) },
+      "Announcement deleted.",
+    );
   };
 
-  const handleDeleteAnnouncement = (id: number) => {
-    const updated = announcements.filter((ann) => ann.id !== id);
-    setAnnouncements(updated);
-    localStorage.setItem("hub_announcements", JSON.stringify(updated));
-
-    Object.keys(localStorage).forEach((key) => {
-      if (key.startsWith("hidden_notifications_")) {
-        try {
-          const hidden = JSON.parse(localStorage.getItem(key) || "[]");
-          const cleaned = hidden.filter((notificationId: number) => notificationId !== id);
-          localStorage.setItem(key, JSON.stringify(cleaned));
-        } catch (err) {
-          console.error("Error updating hidden notifications", err);
-        }
-      }
-    });
-  };
+  const tabCls = (tab: string) =>
+    `flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-black transition-all ${
+      activeTab === tab
+        ? "bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg shadow-cyan-500/20"
+        : "border border-slate-200 bg-white text-slate-600 shadow-sm hover:-translate-y-0.5 hover:border-cyan-200 hover:bg-cyan-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+    }`;
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-[1500px] space-y-5 bg-gradient-to-br from-slate-50 via-white to-cyan-50/30 p-4 sm:p-5 lg:p-6">
+    <div className="mx-auto min-h-screen w-full max-w-[1500px] space-y-5 bg-gradient-to-br from-slate-50 via-white to-cyan-50/40 p-4 dark:from-slate-950 dark:via-slate-900 dark:to-cyan-950/40 sm:p-5 lg:p-6">
       {/* Header */}
-      <div className="flex flex-col items-start justify-between gap-4 rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:flex-row sm:items-center">
-        <div className="rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 p-3 text-white shadow-lg shadow-cyan-500/20">
-          <Rocket size={24} />
+      <div className="animate-in fade-in slide-in-from-bottom-2 flex flex-col gap-4 rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl dark:border-slate-700/60 dark:bg-slate-900/90 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-4">
+          <div className="rounded-2xl bg-gradient-to-br from-rose-500 to-orange-500 p-3 text-white shadow-lg shadow-rose-500/25">
+            <Megaphone size={24} />
+          </div>
+          <div>
+            <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white sm:text-3xl">
+              Quick Hub &amp; Announcements
+            </h1>
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 sm:text-sm">
+              Publish staff announcements (they appear in the dashboard bell) and keep quick links for the team.
+            </p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">Quick Hub</h1>
-          <p className="text-xs font-medium text-slate-500 sm:text-sm">Manage external tools & broadcast announcements to staff.</p>
-        </div>
+        <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-black ${
+          syncOk
+            ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+            : "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
+        }`}>
+          {syncOk ? <CloudUpload size={13} /> : <MonitorSmartphone size={13} />}
+          {syncOk === null ? "Loading…" : syncOk ? "Synced to all computers" : "This computer only"}
+        </span>
       </div>
+
+      {notice && (
+        <div role="status" className="animate-in fade-in rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
+          {notice}
+        </div>
+      )}
 
       {/* Tabs */}
-      <div className="flex space-x-3 mb-6">
-        <button
-          onClick={() => setActiveTab('links')}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-lg font-medium transition-all ${
-            activeTab === 'links' 
-              ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg shadow-cyan-500/20' 
-              : 'border border-slate-200 bg-white text-slate-600 shadow-sm hover:-translate-y-0.5 hover:border-cyan-200 hover:bg-cyan-50'
-          }`}
-        >
-          <Rocket size={18} />
-          <span>Quick Links</span>
+      <div className="flex flex-wrap gap-3">
+        <button onClick={() => setActiveTab("announcements")} className={tabCls("announcements")}>
+          <Megaphone size={18} /> Announcements
+          <span className="rounded-full bg-white/25 px-2 py-0.5 text-[11px]">{data.announcements.length}</span>
         </button>
-        <button
-          onClick={() => setActiveTab('announcements')}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-lg font-medium transition-all ${
-            activeTab === 'announcements' 
-              ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg shadow-cyan-500/20' 
-              : 'border border-slate-200 bg-white text-slate-600 shadow-sm hover:-translate-y-0.5 hover:border-cyan-200 hover:bg-cyan-50'
-          }`}
-        >
-          <Megaphone size={18} />
-          <span>Announcements</span>
+        <button onClick={() => setActiveTab("links")} className={tabCls("links")}>
+          <Link2 size={18} /> Quick Links
+          <span className="rounded-full bg-white/25 px-2 py-0.5 text-[11px]">{data.quickLinks.length}</span>
         </button>
       </div>
 
-      {/* Content Area */}
-      {activeTab === 'links' ? (
-        <div>
-          <div className="mb-4 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-            <h2 className="text-lg font-black tracking-tight text-slate-800">Configured Tools</h2>
-            <button
-              onClick={() => setIsToolModalOpen(true)}
-              className="flex items-center space-x-2 rounded-xl bg-gradient-to-r from-slate-900 to-blue-950 px-4 py-2.5 text-xs font-black text-white shadow-lg transition-all hover:-translate-y-0.5"
-            >
-              <Plus size={18} />
-              <span>Add Tool</span>
+      {activeTab === "announcements" ? (
+        <section className="animate-in fade-in slide-in-from-bottom-2 space-y-4">
+          <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+            <h2 className="flex items-center gap-2 text-lg font-black tracking-tight text-slate-800 dark:text-slate-100">
+              <Bell size={19} className="text-amber-500" /> Staff announcements
+            </h2>
+            <button onClick={openAddAnn} className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-xs font-black text-white shadow-lg shadow-amber-500/20 transition-all hover:-translate-y-0.5">
+              <Plus size={16} /> New Announcement
             </button>
           </div>
 
-          <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white/95 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/80 text-xs text-slate-400">
-                  <th className="p-4 font-black">TOOL</th>
-                  <th className="p-4 font-black">URL</th>
-                  <th className="p-4 font-medium text-right">ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {quickLinks.length === 0 ? (
-                  <tr>
-                    <td colSpan={3} className="p-8 text-center text-gray-400">No tools added yet.</td>
-                  </tr>
-                ) : (
-                  quickLinks.map((tool) => (
-                    <tr key={tool.id} className="border-b border-slate-100 transition-all hover:bg-cyan-50/30">
-                      <td className="p-4 flex items-center space-x-3">
-                        <div className={`p-2 rounded-lg text-white ${tool.bgColor}`}>
-                          {renderToolIcon(tool.iconName)}
-                        </div>
-                        <span className="font-black text-slate-800">{tool.name}</span>
-                      </td>
-                      <td className="max-w-md truncate p-4 font-medium text-cyan-700">
-                        <a href={tool.url} target="_blank" rel="noopener noreferrer" className="hover:underline flex items-center space-x-1">
-                          <span>{tool.url}</span>
-                          <ExternalLink size={14} />
-                        </a>
-                      </td>
-                      <td className="p-4 text-right">
-                        <button 
-                          onClick={() => handleDeleteTool(tool.id)}
-                          className="rounded-xl p-2 text-rose-500 transition-all hover:bg-rose-50 hover:text-rose-700"
-                        >
-                          <Trash2 size={18} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ) : (
-        <div>
-          <div className="mb-4 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-            <h2 className="text-lg font-black tracking-tight text-slate-800">Active Announcements</h2>
-            <button
-              onClick={() => setIsAnnouncementModalOpen(true)}
-              className="flex items-center space-x-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-xs font-black text-white shadow-lg shadow-amber-500/15 transition-all hover:-translate-y-0.5"
-            >
-              <Plus size={18} />
-              <span>New Announcement</span>
-            </button>
-          </div>
-
-          {announcements.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-slate-200 bg-white/90 p-12 text-center shadow-sm">
+          {data.announcements.length === 0 ? (
+            <div className="rounded-3xl border border-dashed border-slate-300 bg-white/90 p-12 text-center shadow-sm dark:border-slate-700 dark:bg-slate-900/90">
               <Megaphone size={48} className="mx-auto mb-3 text-cyan-300" />
-              <h3 className="text-lg font-black tracking-tight text-slate-800">No Active Announcements</h3>
-              <p className="mb-4 text-sm text-slate-400">Broadcast updates or information to staff members.</p>
-              <button
-                onClick={() => setIsAnnouncementModalOpen(true)}
-                className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-xs font-black text-white shadow-lg transition-all hover:-translate-y-0.5"
-              >
+              <h3 className="text-lg font-black tracking-tight text-slate-800 dark:text-slate-100">No announcements yet</h3>
+              <p className="mx-auto mb-4 max-w-md text-sm text-slate-500 dark:text-slate-400">
+                Add one here and it appears in the notification bell on the dashboard for the staff you choose.
+              </p>
+              <button onClick={openAddAnn} className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-xs font-black text-white shadow-lg transition-all hover:-translate-y-0.5">
                 Create Announcement
               </button>
             </div>
           ) : (
-            <div className="space-y-4">
-              {announcements.map((ann) => (
-                <div key={ann.id} className="flex items-start justify-between rounded-2xl border border-slate-200/80 bg-white/95 p-5 shadow-[0_10px_30px_rgba(15,23,42,0.05)] transition-all hover:-translate-y-0.5 hover:border-cyan-200">
-                  <div className="flex space-x-4">
-                    <div className="h-fit rounded-2xl border border-amber-100 bg-amber-50 p-3 text-amber-600">
+            <div className="grid gap-4 lg:grid-cols-2">
+              {data.announcements.map((ann) => (
+                <article key={ann.id} className={`rounded-3xl border bg-white/95 p-5 shadow-[0_10px_30px_rgba(15,23,42,0.05)] transition-all hover:-translate-y-0.5 hover:border-cyan-200 dark:bg-slate-900/95 dark:hover:border-cyan-800 ${
+                  ann.active === false ? "border-slate-200 opacity-60 dark:border-slate-700" : "border-slate-200/80 dark:border-slate-700/60"
+                }`}>
+                  <div className="flex items-start gap-4">
+                    <div className="h-fit rounded-2xl border border-amber-100 bg-amber-50 p-3 text-amber-600 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-400">
                       <Megaphone size={20} />
                     </div>
-                    <div>
-                      <div className="flex items-center space-x-2">
-                        <h4 className="text-base font-black text-slate-800">{ann.title}</h4>
-                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${ann.targetAll ? 'bg-emerald-100 text-emerald-700' : 'bg-purple-100 text-purple-700'}`}>
-                          {ann.targetAll ? 'All Staff' : `${ann.selectedStaff.length} Staff Selected`}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-base font-black text-slate-800 dark:text-slate-100">{ann.title}</h3>
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-black ${ann.targetAll ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" : "bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300"}`}>
+                          {ann.targetAll ? "All Staff" : `${ann.selectedStaff.length} Staff`}
                         </span>
-                      </div>
-                      {ann.subtitle && <p className="mt-0.5 text-xs text-slate-500">{ann.subtitle}</p>}
-                      <p className="mt-2 text-sm leading-6 text-slate-600">{ann.content}</p>
-                      <div className="mt-3 flex items-center gap-2 text-xs text-slate-400">
-                        <span>Published on: {ann.date}</span>
-                        {!ann.targetAll && (
-                          <span className="text-purple-600 font-medium">({ann.selectedStaff.join(', ')})</span>
+                        {ann.active === false && (
+                          <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-black text-slate-600 dark:bg-slate-700 dark:text-slate-300">Hidden</span>
                         )}
                       </div>
+                      {ann.subtitle && <p className="mt-0.5 text-xs font-semibold text-slate-500 dark:text-slate-400">{ann.subtitle}</p>}
+                      {ann.content && <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-600 dark:text-slate-300">{ann.content}</p>}
+                      <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+                        <span>Published: {ann.date}</span>
+                        {!ann.targetAll && <span className="font-semibold text-purple-600 dark:text-purple-400">{ann.selectedStaff.join(", ")}</span>}
+                        {ann.expiresOn && (
+                          <span className="inline-flex items-center gap-1"><CalendarClock size={12} /> Shows until {ann.expiresOn}</span>
+                        )}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col gap-1">
+                      <button onClick={() => openEditAnn(ann)} title="Edit" className="rounded-xl p-2 text-slate-500 transition hover:bg-cyan-50 hover:text-cyan-700 dark:text-slate-400 dark:hover:bg-slate-800">
+                        <Pencil size={17} />
+                      </button>
+                      <button onClick={() => toggleAnnActive(ann)} title={ann.active === false ? "Show in bell" : "Hide from bell"} className="rounded-xl p-2 text-slate-500 transition hover:bg-amber-50 hover:text-amber-700 dark:text-slate-400 dark:hover:bg-slate-800">
+                        {ann.active === false ? <Eye size={17} /> : <EyeOff size={17} />}
+                      </button>
+                      <button onClick={() => deleteAnn(ann)} title="Delete" className="rounded-xl p-2 text-rose-500 transition hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950">
+                        <Trash2 size={17} />
+                      </button>
                     </div>
                   </div>
-                  <button 
-                    onClick={() => handleDeleteAnnouncement(ann.id)}
-                    className="rounded-xl p-2 text-rose-500 transition-all hover:bg-rose-50 hover:text-rose-700"
-                  >
-                    <Trash2 size={18} />
-                  </button>
-                </div>
+                </article>
               ))}
             </div>
           )}
-        </div>
+        </section>
+      ) : (
+        <section className="animate-in fade-in slide-in-from-bottom-2 space-y-6">
+          <div>
+            <div className="mb-4 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+              <h2 className="flex items-center gap-2 text-lg font-black tracking-tight text-slate-800 dark:text-slate-100">
+                <Rocket size={19} className="text-cyan-600" /> Team quick links
+              </h2>
+              <button onClick={openAddLink} className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-slate-900 to-blue-950 px-4 py-2.5 text-xs font-black text-white shadow-lg transition-all hover:-translate-y-0.5 dark:from-cyan-600 dark:to-blue-600">
+                <Plus size={16} /> Add Link
+              </button>
+            </div>
+            {data.quickLinks.length === 0 ? (
+              <div className="rounded-3xl border border-dashed border-slate-300 bg-white/90 p-10 text-center text-sm text-slate-500 shadow-sm dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-400">
+                No quick links yet. Add a website the team opens often — it also appears on the Tools page.
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {data.quickLinks.map((link) => {
+                  const Icon = toolIcon(link.iconName);
+                  const external = /^https?:\/\//i.test(link.url);
+                  return (
+                    <article key={link.id} className="group rounded-3xl border border-slate-200/80 bg-white/95 p-5 shadow-[0_10px_30px_rgba(15,23,42,0.05)] transition-all hover:-translate-y-0.5 hover:border-cyan-200 dark:border-slate-700/60 dark:bg-slate-900/95 dark:hover:border-cyan-800">
+                      <div className="flex items-start gap-3">
+                        <div className={`rounded-2xl p-3 text-white shadow-md ${link.bgColor}`}>
+                          <Icon size={20} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="truncate font-black text-slate-800 dark:text-slate-100">{link.name}</h3>
+                          <a href={link.url} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                             className="mt-0.5 flex items-center gap-1 truncate text-xs font-semibold text-cyan-700 hover:underline dark:text-cyan-300">
+                            <span className="truncate">{link.url}</span>
+                            <ExternalLink size={12} className="shrink-0" />
+                          </a>
+                        </div>
+                        <div className="flex shrink-0 gap-1">
+                          <button onClick={() => openEditLink(link)} title="Edit" className="rounded-xl p-2 text-slate-500 transition hover:bg-cyan-50 hover:text-cyan-700 dark:text-slate-400 dark:hover:bg-slate-800">
+                            <Pencil size={16} />
+                          </button>
+                          <button onClick={() => deleteLink(link)} title="Delete" className="rounded-xl p-2 text-rose-500 transition hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950">
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <h2 className="mb-1 flex items-center gap-2 text-lg font-black tracking-tight text-slate-800 dark:text-slate-100">
+              <Shield size={19} className="text-violet-600" /> Site shortcuts
+            </h2>
+            <p className="mb-4 text-xs font-medium text-slate-500 dark:text-slate-400">
+              Every part of this website you can open, straight from the site list — links always stay correct when pages move.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {shortcuts.map((s) => {
+                const Icon = featureIcon(s.icon);
+                return (
+                  <Link key={s.path} href={s.path}
+                    className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white/95 p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md dark:border-slate-700/60 dark:bg-slate-900/95 dark:hover:border-violet-700">
+                    <span className="rounded-xl bg-violet-50 p-2.5 text-violet-600 dark:bg-violet-950 dark:text-violet-300">
+                      <Icon size={18} />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-black text-slate-800 dark:text-slate-100">{s.label}</span>
+                      <span className="block truncate text-[11px] font-medium text-slate-400">{s.path}</span>
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </section>
       )}
 
-      {/* Add Tool Modal */}
-      {isToolModalOpen && (
+      {/* Add / edit link modal */}
+      {toolModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-md">
-          <div className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl border border-white/80 bg-white/95 p-6 shadow-[0_30px_80px_rgba(15,23,42,0.2)] backdrop-blur-2xl">
-            <button onClick={() => setIsToolModalOpen(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
-              <X size={20} />
-            </button>
-            <h3 className="mb-4 text-lg font-black tracking-tight text-slate-800">Add External Tool</h3>
-            <form onSubmit={handleAddTool} className="space-y-4">
+          <div className="animate-in fade-in zoom-in-95 relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl border border-white/80 bg-white/95 p-6 shadow-[0_30px_80px_rgba(15,23,42,0.2)] backdrop-blur-2xl dark:border-slate-700 dark:bg-slate-900/95">
+            <button onClick={() => setToolModal(false)} className="absolute right-4 top-4 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"><X size={20} /></button>
+            <h3 className="mb-4 text-lg font-black tracking-tight text-slate-800 dark:text-slate-100">
+              {editingLink ? "Edit Quick Link" : "Add Quick Link"}
+            </h3>
+            <form onSubmit={saveLink} className="space-y-4">
               <div>
-                <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-slate-500">Tool Name</label>
-                <input 
-                  type="text" 
-                  value={toolName} 
-                  onChange={(e) => setToolName(e.target.value)} 
-                  placeholder="e.g. ChatGPT" 
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm font-semibold outline-none transition focus:border-cyan-400 focus:bg-white focus:ring-4 focus:ring-cyan-500/10"
-                  required 
-                />
+                <label className={labelCls}>Link name</label>
+                <input value={toolName} onChange={(e) => setToolName(e.target.value)} placeholder="e.g. ChatGPT" className={inputCls} required />
               </div>
               <div>
-                <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-slate-500">Visiting URL</label>
-                <input 
-                  type="url" 
-                  value={toolUrl} 
-                  onChange={(e) => setToolUrl(e.target.value)} 
-                  placeholder="https://example.com" 
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm font-semibold outline-none transition focus:border-cyan-400 focus:bg-white focus:ring-4 focus:ring-cyan-500/10"
-                  required 
-                />
+                <label className={labelCls}>Website address</label>
+                <input value={toolUrl} onChange={(e) => setToolUrl(e.target.value)} placeholder="https://example.com" className={inputCls} required />
               </div>
-
-              {/* Icon Selection */}
               <div>
-                <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-slate-500">Select Icon</label>
-                <div className="grid grid-cols-4 gap-2 mt-1">
-                  {availableIcons.map((item) => {
-                    const IconComponent = item.component;
+                <label className={labelCls}>Icon</label>
+                <div className="mt-1 grid grid-cols-4 gap-2">
+                  {ICONS.map((item) => {
+                    const Icon = item.component;
                     return (
-                      <button
-                        key={item.name}
-                        type="button"
-                        onClick={() => setSelectedIcon(item.name)}
-                        className={`flex flex-col items-center justify-center p-2 rounded-lg border transition ${
-                          selectedIcon === item.name 
-                            ? 'border-emerald-600 bg-emerald-50 text-emerald-600' 
-                            : 'border-gray-200 text-gray-600 hover:bg-gray-50'
-                        }`}
-                      >
-                        <IconComponent size={20} />
-                        <span className="text-[10px] mt-1">{item.name}</span>
+                      <button key={item.name} type="button" onClick={() => setToolIconName(item.name)}
+                        className={`flex flex-col items-center justify-center rounded-xl border p-2 transition ${
+                          toolIconName === item.name
+                            ? "border-emerald-600 bg-emerald-50 text-emerald-600 dark:bg-emerald-950"
+                            : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                        }`}>
+                        <Icon size={20} />
+                        <span className="mt-1 text-[10px]">{item.name}</span>
                       </button>
                     );
                   })}
                 </div>
               </div>
-
               <div>
-                <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-slate-500">Background Color</label>
-                <div className="flex flex-wrap gap-2 mt-2">
-                  {colors.map((color) => (
-                    <button
-                      key={color}
-                      type="button"
-                      onClick={() => setSelectedBgColor(color)}
-                      className={`w-8 h-8 rounded-full ${color} ${selectedBgColor === color ? 'ring-4 ring-offset-2 ring-emerald-500' : ''}`}
-                    />
+                <label className={labelCls}>Colour</label>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {COLORS.map((color) => (
+                    <button key={color} type="button" onClick={() => setToolColor(color)} aria-label={color}
+                      className={`h-8 w-8 rounded-full ${color} ${toolColor === color ? "ring-4 ring-emerald-500 ring-offset-2 dark:ring-offset-slate-900" : ""}`} />
                   ))}
                 </div>
               </div>
-              <div className="flex justify-end space-x-3 pt-4">
-                <button type="button" onClick={() => setIsToolModalOpen(false)} className="rounded-xl px-4 py-2.5 text-xs font-black text-slate-500 transition hover:bg-slate-100">Cancel</button>
-                <button type="submit" className="rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-4 py-2.5 text-xs font-black text-white shadow-lg shadow-cyan-500/20 transition-all hover:-translate-y-0.5">Save Tool</button>
+              {toolError && <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 dark:bg-rose-950 dark:text-rose-300">{toolError}</p>}
+              <div className="flex justify-end gap-3 pt-2">
+                <button type="button" onClick={() => setToolModal(false)} className="rounded-xl px-4 py-2.5 text-xs font-black text-slate-500 transition hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800">Cancel</button>
+                <button type="submit" className="rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-4 py-2.5 text-xs font-black text-white shadow-lg shadow-cyan-500/20 transition-all hover:-translate-y-0.5">
+                  {editingLink ? "Save Changes" : "Add Link"}
+                </button>
               </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* Add Announcement Modal */}
-      {isAnnouncementModalOpen && (
+      {/* Add / edit announcement modal */}
+      {annModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-md">
-          <div className="bg-white rounded-2xl w-full max-w-lg p-6 shadow-xl relative max-h-[90vh] overflow-y-auto">
-            <button onClick={() => setIsAnnouncementModalOpen(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
-              <X size={20} />
-            </button>
-            <h3 className="mb-4 text-lg font-black tracking-tight text-slate-800">Create Announcement</h3>
-            <form onSubmit={handleAddAnnouncement} className="space-y-4">
+          <div className="animate-in fade-in zoom-in-95 relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-white/80 bg-white/95 p-6 shadow-[0_30px_80px_rgba(15,23,42,0.2)] backdrop-blur-2xl dark:border-slate-700 dark:bg-slate-900/95">
+            <button onClick={() => setAnnModal(false)} className="absolute right-4 top-4 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"><X size={20} /></button>
+            <h3 className="mb-1 text-lg font-black tracking-tight text-slate-800 dark:text-slate-100">
+              {editingAnn ? "Edit Announcement" : "New Announcement"}
+            </h3>
+            <p className="mb-4 flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+              <Bell size={13} className="text-amber-500" /> This appears in the dashboard notification bell for the staff you choose.
+            </p>
+            <form onSubmit={saveAnn} className="space-y-4">
               <div>
-                <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-slate-500">Title</label>
-                <input 
-                  type="text" 
-                  value={annTitle} 
-                  onChange={(e) => setAnnTitle(e.target.value)} 
-                  placeholder="e.g. Important Meeting" 
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-amber-500"
-                  required 
-                />
+                <label className={labelCls}>Title</label>
+                <input value={annTitle} onChange={(e) => setAnnTitle(e.target.value)} placeholder="e.g. Staff meeting tomorrow" className={inputCls} required />
               </div>
               <div>
-                <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-slate-500">Subtitle (Optional)</label>
-                <input 
-                  type="text" 
-                  value={annSubtitle} 
-                  onChange={(e) => setAnnSubtitle(e.target.value)} 
-                  placeholder="e.g. Regarding new policy" 
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-amber-500"
-                />
+                <label className={labelCls}>Subtitle (optional)</label>
+                <input value={annSubtitle} onChange={(e) => setAnnSubtitle(e.target.value)} placeholder="e.g. 9:30 AM, centre office" className={inputCls} />
               </div>
               <div>
-                <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-slate-500">Points / Content</label>
-                <textarea 
-                  value={annContent} 
-                  onChange={(e) => setAnnContent(e.target.value)} 
-                  placeholder="Enter details here..." 
-                  rows={4}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-amber-500"
-                />
+                <label className={labelCls}>Details</label>
+                <textarea value={annContent} onChange={(e) => setAnnContent(e.target.value)} placeholder="Write the message for staff…" rows={4} className={inputCls} />
               </div>
-
-              {/* Target Staff Section */}
               <div>
-                <label className="block text-xs font-semibold text-gray-600 uppercase mb-2">Target Staff</label>
-                
-                <div 
-                  onClick={() => setTargetAllStaff(!targetAllStaff)}
-                  className={`p-3 rounded-lg border cursor-pointer flex items-center justify-between mb-2 transition ${
-                    targetAllStaff ? 'bg-emerald-50 border-emerald-500' : 'bg-white border-gray-200'
-                  }`}
-                >
-                  <div className="flex items-center space-x-3">
-                    <div className={`w-5 h-5 rounded border flex items-center justify-center ${targetAllStaff ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-gray-300'}`}>
-                      {targetAllStaff && <Check size={14} />}
-                    </div>
-                    <span className="font-medium text-gray-800 text-sm flex items-center gap-2">
-                      <Users size={16} className="text-blue-500" /> All Staff
+                <label className={labelCls}>Show until (optional)</label>
+                <input type="date" value={annExpires} onChange={(e) => setAnnExpires(e.target.value)} className={inputCls} />
+              </div>
+              <div>
+                <label className={labelCls}>Who should see it?</label>
+                <button type="button" onClick={() => setTargetAll(!targetAll)}
+                  className={`mb-2 flex w-full items-center justify-between rounded-xl border p-3 transition ${
+                    targetAll ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60" : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
+                  }`}>
+                  <span className="flex items-center gap-3 text-sm font-bold text-slate-800 dark:text-slate-100">
+                    <span className={`flex h-5 w-5 items-center justify-center rounded border ${targetAll ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300 dark:border-slate-600"}`}>
+                      {targetAll && <Check size={14} />}
                     </span>
-                  </div>
-                  <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-semibold">Everyone</span>
-                </div>
-
-                {!targetAllStaff && (
-                  <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-2">
-                    <p className="text-[11px] font-semibold text-gray-500 px-2 py-1">Select Specific Staff Members:</p>
-                    {staffList.map((staff) => {
-                      const isChecked = selectedStaffList.includes(staff);
+                    <Users size={16} className="text-blue-500" /> All Staff
+                  </span>
+                  <span className="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-black text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200">Everyone</span>
+                </button>
+                {!targetAll && (
+                  <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-2 dark:border-slate-700 dark:bg-slate-800/60">
+                    {staffList.length === 0 ? (
+                      <p className="px-2 py-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                        No staff list found on this computer — choose All Staff, or add staff in Staff Management first.
+                      </p>
+                    ) : staffList.map((staff) => {
+                      const checked = selectedStaff.includes(staff);
                       return (
-                        <div 
-                          key={staff}
-                          onClick={() => handleStaffToggle(staff)}
-                          className={`flex items-center space-x-3 p-2 rounded cursor-pointer transition ${
-                            isChecked ? 'bg-amber-50 border border-amber-300' : 'hover:bg-gray-100'
-                          }`}
-                        >
-                          <div className={`w-4 h-4 rounded border flex items-center justify-center ${isChecked ? 'bg-amber-500 border-amber-500 text-white' : 'border-gray-300 bg-white'}`}>
-                            {isChecked && <Check size={12} />}
-                          </div>
-                          <span className="text-sm text-gray-700">{staff}</span>
-                        </div>
+                        <button key={staff} type="button"
+                          onClick={() => setSelectedStaff(checked ? selectedStaff.filter((s) => s !== staff) : [...selectedStaff, staff])}
+                          className={`flex w-full items-center gap-3 rounded-lg p-2 text-left transition ${
+                            checked ? "border border-amber-300 bg-amber-50 dark:bg-amber-950/60" : "hover:bg-white dark:hover:bg-slate-800"
+                          }`}>
+                          <span className={`flex h-4 w-4 items-center justify-center rounded border ${checked ? "border-amber-500 bg-amber-500 text-white" : "border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900"}`}>
+                            {checked && <Check size={12} />}
+                          </span>
+                          <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{staff}</span>
+                        </button>
                       );
                     })}
                   </div>
                 )}
               </div>
-
-              <div className="flex justify-end space-x-3 pt-4 border-t border-gray-100">
-                <button type="button" onClick={() => setIsAnnouncementModalOpen(false)} className="rounded-xl px-4 py-2.5 text-xs font-black text-slate-500 transition hover:bg-slate-100">Cancel</button>
-                <button type="submit" className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-xs font-black text-white shadow-lg shadow-amber-500/15 transition-all hover:-translate-y-0.5">Publish</button>
+              {annError && <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 dark:bg-rose-950 dark:text-rose-300">{annError}</p>}
+              <div className="flex justify-end gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+                <button type="button" onClick={() => setAnnModal(false)} className="rounded-xl px-4 py-2.5 text-xs font-black text-slate-500 transition hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800">Cancel</button>
+                <button type="submit" className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-xs font-black text-white shadow-lg shadow-amber-500/20 transition-all hover:-translate-y-0.5">
+                  {editingAnn ? "Save Changes" : "Publish to Bell"}
+                </button>
               </div>
             </form>
           </div>

@@ -54,6 +54,8 @@ import {
   BELL_NOTICE_CAP,
   type BellNotice,
 } from "@/lib/notices-bell";
+import { visibleAnnouncements } from "@/lib/quick-hub";
+import { loadHubData } from "@/lib/quick-hub-store";
 import {
   creditBillRef,
   creditCustomerName,
@@ -346,8 +348,28 @@ export default function DashboardPage() {
       setBellNotices([]);
     }
   };
+  // Staff announcements from Quick Hub: synced list (every centre
+  // computer), filtered to this staff member. Targeted announcements
+  // store staff names, so match against username AND name values.
+  const refreshAnnouncements = async () => {
+    try {
+      const user = JSON.parse(localStorage.getItem("loggedInUser") || "{}");
+      const userValues = [user.username, user.name, user.fullName, user.displayName, user.staffName]
+        .map((v: unknown) => String(v ?? "").trim()).filter(Boolean);
+      const hiddenIds = JSON.parse(
+        localStorage.getItem(`hidden_notifications_${user.username || "Admin User"}`) || "[]"
+      );
+      const { data } = await loadHubData();
+      setAnnouncements(
+        visibleAnnouncements(data.announcements, userValues, hiddenIds, todayInKerala())
+      );
+    } catch {
+      // Keep whatever is already shown; never crash the bell.
+    }
+  };
   useEffect(() => {
     refreshBellNotices();
+    refreshAnnouncements();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const bellToday = todayInKerala();
@@ -642,19 +664,8 @@ setServiceDirectory(filteredWithUrls);
 
         // Attendance is handled by the office QR flow; dashboard popup is for credit verification only.
 
-        const savedAnnouncements = localStorage.getItem("hub_announcements");
-        if (savedAnnouncements) {
-          const parsedAnnouncements = JSON.parse(savedAnnouncements);
-          const username = parsed.username || "Admin User";
-          const hiddenKey = `hidden_notifications_${username}`;
-          const hiddenIds = JSON.parse(localStorage.getItem(hiddenKey) || "[]");
-          const filtered = parsedAnnouncements.filter((item: any) => {
-            if (hiddenIds.includes(item.id)) return false;
-            if (item.targetAll) return true;
-            return item.selectedStaff?.includes(username);
-          });
-          setAnnouncements(filtered);
-        }
+        // Staff announcements load via refreshAnnouncements() above
+        // (synced Quick Hub list, name+username targeting).
       } catch (err) {}
     }
 
@@ -1222,7 +1233,7 @@ setServiceDirectory(filteredWithUrls);
                 onClick={() => {
                   const nextOpen = !isNotificationsOpen;
                   setIsNotificationsOpen(nextOpen);
-                  if (nextOpen) refreshBellNotices();
+                  if (nextOpen) { refreshBellNotices(); refreshAnnouncements(); }
                 }}
                 className={`${styles.iconButton} relative shrink-0`}
                 aria-label={bellCount > 0 ? `അറിയിപ്പുകൾ (${bellCount})` : "അറിയിപ്പുകൾ"}
