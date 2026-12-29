@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import PdfEditor from "./PdfEditor";
 import PettyService from "@/app/dashboard/components/PettyService";
+import { NoAccessScreen, usePathGate } from "@/app/components/FeatureGate";
 import StaffAssistant from "@/app/dashboard/components/StaffAssistant";
 import {
   clearLoginSession,
@@ -18,6 +19,7 @@ import {
 export default function PdfEditorPage() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
+  const gate = usePathGate(); // Feature Permissions direct-URL gate
 
   useEffect(() => {
     const expireSession = () => {
@@ -65,7 +67,11 @@ export default function PdfEditorPage() {
     };
   }, [router]);
 
-  if (!ready) {
+  if (gate.deniedFeature) {
+    return <NoAccessScreen feature={gate.deniedFeature} backHref="/dashboard/tools-hub" backLabel="Back to Tools" />;
+  }
+
+  if (!ready || gate.checking) {
     return (
       <main className="flex h-[100dvh] items-center justify-center bg-[#17102e] text-sm font-semibold text-violet-200">
         Opening PDF Editor…

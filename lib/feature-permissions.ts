@@ -1,20 +1,19 @@
-/* Feature Permissions catalog + pure helpers (2026-12-29 upgrade).
+/* Feature Permissions catalog + pure helpers.
  *
- * Storage shape is unchanged: one row (id 1) in `feature_permissions`
- * holding an array of { id, featureName, accountantAccess, staffAccess,
- * onlineStaffAccess }. Existing ids 1-25 and their saved values keep
- * their exact meaning. New keys (26+) default to each role's CURRENT
- * effective visibility, so nobody loses or gains a sidebar item until
- * the admin changes a tick:
- *   - Tools & Smart Contacts were hard-coded visible to every staff
- *     role in the sidebar  -> default ON for all three roles.
- *   - Print Station had no permission row, so it was hidden from every
- *     non-admin role (and its Live Jobs API denied them) -> default OFF.
- *   - Credit all-staff view was admin-only in the popup -> default OFF
- *     (an older Credit Details-only accountant toggle is honoured as a
- *     legacy grant, see canViewAllStaffCredits).
- * Admin always has full access and is never stored here.
+ * The catalog is DERIVED from the central registry in
+ * lib/site-features.ts: registering a new tool / sidebar item /
+ * Settings section / floating feature there automatically creates
+ * its permission toggle here (round 2 future-proofing). Storage
+ * shape is unchanged: one row (id 1) in `feature_permissions`
+ * holding an array of { id, featureName, accountantAccess,
+ * staffAccess, onlineStaffAccess }. Existing ids and saved values
+ * keep their exact meaning; new keys default to each role's
+ * previous effective access (registry `defaults`), so nobody loses
+ * or gains a surface until admin changes a tick. Admin always has
+ * full access and is never stored here.
  */
+
+import { FEATURE_REGISTRY, type SiteFeature } from "./site-features.ts";
 
 export interface PermissionItem {
   id: string;
@@ -39,79 +38,56 @@ export const CREDIT_ACCESS_KEY = "credit_details_access_settings";
 export interface PermissionCatalogEntry extends PermissionItem {
   group: string;
   description: string;
+  icon: string;
 }
-
-const entry = (
-  id: string,
-  featureName: string,
-  group: string,
-  description: string,
-  accountantAccess: boolean,
-  staffAccess: boolean,
-  onlineStaffAccess: boolean
-): PermissionCatalogEntry => ({
-  id,
-  featureName,
-  group,
-  description,
-  accountantAccess,
-  staffAccess,
-  onlineStaffAccess,
-});
 
 export const PERMISSION_GROUPS = [
   "Sidebar & Dashboard",
+  "Tools",
   "Services",
   "Accounting & Credit",
+  "Extra Features",
   "Settings & Admin",
 ] as const;
 
-export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
-  // Sidebar & Dashboard
-  entry("1", "Dashboard", "Sidebar & Dashboard", "Dashboard home page in the sidebar. The home page still opens as the landing page even when unticked.", true, true, false),
-  entry("26", "Tools", "Sidebar & Dashboard", "Tools (Quick Launch) page and the staff tools opened from it.", true, true, true),
-  entry("2", "Application Forms", "Sidebar & Dashboard", "Application Forms page in the sidebar.", true, true, false),
-  entry("27", "Smart Contacts", "Sidebar & Dashboard", "Smart Contacts link in the staff sidebar only. The public Smart Contacts page stays open for everyone — this never locks it.", true, true, true),
-  entry("15", "Quick Hub", "Sidebar & Dashboard", "Quick Hub page in the sidebar.", true, true, false),
-  entry("25", "Notices", "Sidebar & Dashboard", "Notices page opened from the dashboard bell.", true, true, true),
-  entry("17", "Latest Billed Entry", "Sidebar & Dashboard", "Latest Billed Entry panel/popup on the dashboard home.", true, true, false),
-  // Services
-  entry("3", "Service Entry", "Services", "Service Entry (billing) page in the sidebar.", true, true, false),
-  entry("4", "Saved Bills", "Services", "Saved Bills page in the sidebar.", true, true, false),
-  entry("6", "Work Status", "Services", "Work Status page in the sidebar.", true, true, false),
-  entry("18", "App Services", "Services", "App Services page in the sidebar.", false, false, false),
-  entry("14", "Customer Details", "Services", "Customer Details page in the sidebar.", true, true, false),
-  entry("28", "Print Station", "Services", "Print Station in the sidebar and its Live Jobs. Settings/Drive inside Print Station stay admin-only.", false, false, false),
-  entry("24", "TV Advertisement Management", "Services", "TV Advertisement page in the sidebar and TV display management.", false, false, false),
-  // Accounting & Credit
-  entry("8", "Billed Services", "Accounting & Credit", "Billed Services page in the sidebar.", true, false, false),
-  entry("7", "Wallet Management", "Accounting & Credit", "Wallet Management page in the sidebar.", true, false, false),
-  entry("9", "Transaction History", "Accounting & Credit", "Transaction History page in the sidebar.", true, false, false),
-  entry("10", "Expenses", "Accounting & Credit", "Expenses page in the sidebar.", true, false, false),
-  entry("11", "Credit Details", "Accounting & Credit", "Credit Details page in the sidebar. Without the all-staff credit permission below, only own credits are shown.", true, false, false),
-  entry("29", CREDIT_ALL_STAFF_FEATURE, "Accounting & Credit", "First-open credit popup and Credit Details show every staff member's credits (with staff names) and Verify / Verify All works for all of them. Off = own credits only. Default off for every role.", false, false, false),
-  // Settings & Admin
-  entry("5", "Service Management", "Settings & Admin", "Service Management page in the sidebar.", false, false, false),
-  entry("12", "Staff Management", "Settings & Admin", "Staff Management (staff accounts and logins) in Settings.", false, false, false),
-  entry("13", "Staff Performance", "Settings & Admin", "Staff Performance page in the sidebar.", false, false, false),
-  entry("16", "Feature Permissions", "Settings & Admin", "This Feature Permissions page. Saving permissions stays admin-only on the server.", false, false, false),
-  entry("19", "Settings", "Settings & Admin", "Settings in the sidebar. The Settings page itself stays admin-only.", false, false, false),
-  entry("20", "Customer Homepage", "Settings & Admin", "Customer Homepage settings section. The public homepage itself is never locked by this.", false, false, false),
-  entry("21", "Posters & Notices", "Settings & Admin", "Posters & Notices settings section.", false, false, false),
-  entry("22", "Service Forms", "Settings & Admin", "Service Forms settings section.", false, false, false),
-  entry("23", "Appearance", "Settings & Admin", "Appearance / Theme Studio settings section.", false, false, false),
-];
+/** Build the permission catalog from a feature registry. Exported
+ *  so tests can prove a newly registered tool gets its toggle. */
+export function buildPermissionCatalog(
+  registry: SiteFeature[] = FEATURE_REGISTRY
+): PermissionCatalogEntry[] {
+  return registry.map((item) => ({
+    id: item.id,
+    featureName: item.permissionName,
+    group: item.group,
+    description: item.description,
+    icon: item.icon,
+    accountantAccess: item.defaults[0],
+    staffAccess: item.defaults[1],
+    onlineStaffAccess: item.defaults[2],
+  }));
+}
+
+export const PERMISSION_CATALOG: PermissionCatalogEntry[] =
+  buildPermissionCatalog();
 
 export const defaultPermissions = (): PermissionItem[] =>
-  PERMISSION_CATALOG.map(({ group: _g, description: _d, ...item }) => ({ ...item }));
+  PERMISSION_CATALOG.map(
+    ({ group: _g, description: _d, icon: _i, ...item }) => ({ ...item })
+  );
 
 export const catalogEntry = (featureName: string) =>
   PERMISSION_CATALOG.find(
     (item) => item.featureName.toLowerCase() === featureName.trim().toLowerCase()
   );
 
+export const registryEntry = (permissionName: string) =>
+  FEATURE_REGISTRY.find(
+    (item) =>
+      item.permissionName.toLowerCase() === permissionName.trim().toLowerCase()
+  );
+
 /** Merge stored rows onto the catalog: saved values win, missing keys
- *  take their default (current visibility). Unknown stored rows are
+ *  take their default (previous access). Unknown stored rows are
  *  preserved at the end so nothing saved is ever dropped. */
 export function mergePermissions(stored: unknown): PermissionItem[] {
   const rows = Array.isArray(stored) ? (stored as Partial<PermissionItem>[]) : [];
@@ -122,7 +98,7 @@ export function mergePermissions(stored: unknown): PermissionItem[] {
         defaultItem.featureName.toLowerCase()
     );
     if (!existing) {
-      const { group: _g, description: _d, ...item } = defaultItem;
+      const { group: _g, description: _d, icon: _i, ...item } = defaultItem;
       return { ...item };
     }
     return {
@@ -174,7 +150,30 @@ export function hasFeatureAccess(
   return item[roleAccessKey(role)] === true;
 }
 
-/** All-staff credit view + verify. Admin always. Otherwise the new
+/** A Tools-page tool needs BOTH its own switch and the Tools master
+ *  switch. Non-tool features need only their own switch. */
+export function canAccessTool(
+  permissions: PermissionItem[],
+  permissionName: string,
+  role: unknown
+): boolean {
+  if (isAdminRole(role)) return true;
+  if (!hasFeatureAccess(permissions, permissionName, role)) return false;
+  if (registryEntry(permissionName)?.tool) {
+    return hasFeatureAccess(permissions, "Tools", role);
+  }
+  return true;
+}
+
+/** Permission name for a Tools-page card url, or null for staff-added
+ *  external links (not gated by Feature Permissions). */
+export function toolPermissionForUrl(url: string): string | null {
+  const path = String(url || "").split(/[?#]/)[0];
+  const hit = FEATURE_REGISTRY.find((item) => item.tool?.url === path);
+  return hit ? hit.permissionName : null;
+}
+
+/** All-staff credit view + verify. Admin always. Otherwise the
  *  Feature Permissions grant, or the older Credit Details accountant
  *  toggle (legacy grant, accountant role only) so an existing grant
  *  is never silently taken away. */
@@ -191,50 +190,40 @@ export function canViewAllStaffCredits(
   );
 }
 
-/** Dashboard routes gated by a permission. Longest prefix wins.
- *  Smart Contacts is deliberately absent: its toggle controls only the
- *  staff sidebar link, never the page (public, no login). The customer
- *  homepage is outside the dashboard and never gated. */
-const ROUTE_PERMISSIONS: Array<[string, string]> = [
-  ["/dashboard/feature-permissions", "Feature Permissions"],
-  ["/dashboard/settings/tv-management", "TV Advertisement Management"],
-  ["/dashboard/settings", "Settings"],
-  ["/dashboard/staff-management", "Staff Management"],
-  ["/dashboard/staff-performance", "Staff Performance"],
-  ["/dashboard/service-management", "Service Management"],
-  ["/dashboard/application-forms", "Application Forms"],
-  ["/dashboard/service-entry", "Service Entry"],
-  ["/dashboard/billed-services", "Billed Services"],
-  ["/dashboard/saved-bills", "Saved Bills"],
-  ["/dashboard/work-status", "Work Status"],
-  ["/dashboard/app-services", "App Services"],
-  ["/dashboard/wallet-management", "Wallet Management"],
-  ["/dashboard/transaction-history", "Transaction History"],
-  ["/dashboard/expenses", "Expenses"],
-  ["/dashboard/credit-details", "Credit Details"],
-  ["/dashboard/customer-details", "Customer Details"],
-  ["/dashboard/quick-hub", "Quick Hub"],
-  ["/dashboard/tv-advertisement-upload", "TV Advertisement Management"],
-  ["/dashboard/print-station", "Print Station"],
-  ["/dashboard/notices", "Notices"],
-  ["/dashboard/tools-hub", "Tools"],
-  ["/dashboard/tools", "Tools"],
-  ["/dashboard/pdf-editor", "Tools"],
-  ["/dashboard/pdf-toolkit", "Tools"],
-  ["/dashboard/resume-builder", "Tools"],
-  ["/dashboard/status-center", "Tools"],
-  ["/dashboard/customer-forms", "Tools"],
-  ["/dashboard/affidavit-writer", "Tools"],
-  ["/dashboard/attendance-qr", "Settings"],
-];
+/** Gated routes derived from the registry: tool urls, sidebar paths,
+ *  Settings-card routes and each feature's extra `routes`. Longest
+ *  prefix wins. Public/customer surfaces are never listed here:
+ *  Smart Contacts (toggle = sidebar link only), customer homepage,
+ *  Smart Scan, customer-form fill links, TV display screen,
+ *  attendance scan, Print Station customer page. The dashboard home
+ *  always opens as the landing page. */
+const ROUTE_PERMISSIONS: Array<[string, string]> = (() => {
+  const routes: Array<[string, string]> = [];
+  for (const item of FEATURE_REGISTRY) {
+    const paths = new Set<string>();
+    if (item.tool) paths.add(item.tool.url);
+    if (item.sidebar && item.permissionName !== "Smart Contacts" && item.sidebar.path !== "/dashboard")
+      paths.add(item.sidebar.path);
+    if (item.settingsCard?.action.startsWith("route:"))
+      paths.add(item.settingsCard.action.slice("route:".length));
+    for (const route of item.routes || []) paths.add(route);
+    for (const path of paths) routes.push([path, item.permissionName]);
+  }
+  return routes;
+})();
 
 /** Permission gating a pathname, or null when the page is not gated
- *  (dashboard home landing page, Smart Contacts, unknown routes). */
+ *  (dashboard home landing page, Smart Contacts, public pages). */
 export function permissionForPath(pathname: string): string | null {
-  const path = String(pathname || "");
+  const path = String(pathname || "").split(/[?#]/)[0];
   if (path === "/dashboard" || path === "/dashboard/") return null;
   if (path === "/dashboard/smart-contacts" || path.startsWith("/dashboard/smart-contacts/"))
     return null;
+  if (path === "/smart-contacts" || path.startsWith("/smart-contacts/")) return null;
+  // Public/customer surfaces sharing a prefix with a staff route.
+  const PUBLIC_PREFIXES = ["/customer-forms/", "/income-affidavit/customer",
+    "/tv", "/smart-scan", "/attendance/scan", "/print-station/customer"];
+  if (PUBLIC_PREFIXES.some((p) => path === p || path.startsWith(p + "/"))) return null;
   let best: [string, string] | null = null;
   for (const route of ROUTE_PERMISSIONS) {
     if (path === route[0] || path.startsWith(route[0] + "/")) {
@@ -243,3 +232,23 @@ export function permissionForPath(pathname: string): string | null {
   }
   return best ? best[1] : null;
 }
+
+/** Feature name to show on the No-access screen for a pathname, or
+ *  null when the role may open it. A tool blocked by the Tools
+ *  master switch reports "Tools". */
+export function deniedFeatureForPath(
+  permissions: PermissionItem[],
+  pathname: string,
+  role: unknown
+): string | null {
+  if (isAdminRole(role)) return null;
+  const feature = permissionForPath(pathname);
+  if (!feature) return null;
+  if (registryEntry(feature)?.tool && !hasFeatureAccess(permissions, "Tools", role))
+    return "Tools";
+  return hasFeatureAccess(permissions, feature, role) ? null : feature;
+}
+
+/** Every gated route prefix (for the route-coverage guard test). */
+export const gatedRoutePrefixes = (): string[] =>
+  ROUTE_PERMISSIONS.map(([path]) => path);

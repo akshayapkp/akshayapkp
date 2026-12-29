@@ -11,6 +11,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import PettyService from "@/app/dashboard/components/PettyService";
+import { NoAccessScreen, usePathGate } from "@/app/components/FeatureGate";
 import StaffAssistant from "@/app/dashboard/components/StaffAssistant";
 import {
   clearLoginSession,
@@ -31,6 +32,9 @@ export default function StaffToolPage({
 }) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
+  /* Feature Permissions direct-URL gate: this tool's own switch and
+     the Tools master switch must be ON for the role. */
+  const gate = usePathGate();
 
   useEffect(() => {
     const expireSession = () => {
@@ -77,7 +81,11 @@ export default function StaffToolPage({
     };
   }, [router]);
 
-  if (!ready) {
+  if (gate.deniedFeature) {
+    return <NoAccessScreen feature={gate.deniedFeature} />;
+  }
+
+  if (!ready || gate.checking) {
     return (
       <main className="flex h-[100dvh] items-center justify-center bg-slate-100 text-sm font-semibold text-slate-600">
         Opening {title}…

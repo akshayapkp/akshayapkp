@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import DocumentAutoCropTool from "./DocumentAutoCropTool";
 import PettyService from "@/app/dashboard/components/PettyService";
+import { NoAccessScreen, usePathGate } from "@/app/components/FeatureGate";
 import StaffAssistant from "@/app/dashboard/components/StaffAssistant";
 import {
   clearLoginSession,
@@ -19,6 +20,7 @@ import {
 export default function DocumentAutoCropPage() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
+  const gate = usePathGate(); // Feature Permissions direct-URL gate
 
   useEffect(() => {
     const expireSession = () => {
@@ -61,7 +63,11 @@ export default function DocumentAutoCropPage() {
     };
   }, [router]);
 
-  if (!ready) {
+  if (gate.deniedFeature) {
+    return <NoAccessScreen feature={gate.deniedFeature} backHref="/dashboard/tools-hub" backLabel="Back to Tools" />;
+  }
+
+  if (!ready || gate.checking) {
     return (
       <main className="flex h-[100dvh] items-center justify-center bg-slate-100 text-sm font-semibold text-slate-600 dark:bg-slate-950 dark:text-slate-300">
         Opening Document Auto Crop…

@@ -14,6 +14,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useFeatureAccess } from "@/app/components/FeatureGate";
 import {
   BellRing,
   CalendarDays,
@@ -110,6 +111,7 @@ function loadConverter(): Promise<Converter> {
 }
 
 export default function MalayalamCalendar({ buttonClassName }: { buttonClassName?: string }) {
+  const featureAccess = useFeatureAccess("Malayalam Calendar & Reminders");
   const today = todayInKerala();
   const todayParts = parseDateStr(today) ?? { year: 2026, month0: 11, day: 29 };
 
@@ -495,6 +497,8 @@ export default function MalayalamCalendar({ buttonClassName }: { buttonClassName
     if (p) setView({ year: p.year, month0: p.month0 });
     setSelected(t);
   };
+
+  if (featureAccess !== true) return null;
 
   return (
     <div className="relative" ref={wrapRef}>

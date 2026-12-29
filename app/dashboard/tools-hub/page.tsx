@@ -12,37 +12,21 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
-  BadgeCheck,
-  Banknote,
-  Calculator,
-  Camera,
-  CircleUserRound,
-  ImagePlus,
-  ClipboardCheck,
-  ContactRound,
-  Crop,
   ExternalLink,
-  FileSignature,
   FileText,
-  FileType2,
-  FileUser,
   Globe,
-  GraduationCap,
   GripHorizontal,
-  IdCard,
-  Languages,
   LayoutGrid,
-  PenLine,
-  Ruler,
   Save,
-  ScanText,
   Search,
   Settings,
-  UserCheck,
   X,
 } from "lucide-react";
 import styles from "../dashboard-home.module.css";
 import hub from "./tools-hub.module.css";
+import { useFeaturePermissions } from "@/app/components/FeatureGate";
+import { featureIcon } from "@/app/components/feature-icons";
+import { canAccessTool, registryEntry, toolPermissionForUrl } from "@/lib/feature-permissions";
 import {
   isRecentlyAdded,
   loadQuickTools,
@@ -51,31 +35,12 @@ import {
   type QuickLinkItem,
 } from "../lib/quickTools";
 
-/* Distinct 3D icon per tool — same mapping the dashboard panel used. */
+/* Distinct icon per tool — from the central feature registry, the
+   same icon Feature Permissions shows for that tool. Staff-added
+   external links keep the globe. */
 function toolIconFor(tool: QuickLinkItem) {
-  const url = String(tool.url || "");
-  const name = tool.name.toLowerCase();
-  if (url === "/sslc-percentage" || name.includes("sslc")) return GraduationCap;
-  if (url === "/photo-studio" || name.includes("photo")) return Camera;
-  if (url === "/calculator" || name.includes("calculator")) return Calculator;
-  if (url === "/cash-counter" || name.includes("cash")) return Banknote;
-  if (url === "/passport-size" || name.includes("passport")) return IdCard;
-  if (url === "/translator" || name.includes("translator")) return Languages;
-  if (url === "/document-auto-crop" || name.includes("auto crop")) return Crop;
-  if (url === "/pdf-signer" || name.includes("pdf signer")) return FileSignature;
-  if (url === "/pdf-editor" || name.includes("pdf")) return FileType2;
-  if (url === "/converter" || name.includes("converter")) return Ruler;
-  if (url === "/image-to-text" || name.includes("image")) return ScanText;
-  if (url === "/resume-builder" || name.includes("resume")) return FileUser;
-  if (url === "/customer-forms-staff" || name.includes("customer forms")) return ContactRound;
-  if (url === "/affidavit-writer" || url === "/application-writer" || name.includes("affidavit") || name.includes("writer")) return PenLine;
-  if (url === "/aadhaar-enrollment") return BadgeCheck;
-  if (url === "/aadhaar-name-check" || name.includes("name check")) return UserCheck;
-  if (name.includes("aadhaar")) return BadgeCheck;
-  if (url === "/status-center" || name === "status") return ClipboardCheck;
-  if (url === "/dp-creator" || name.includes("dp creator")) return CircleUserRound;
-  if (url === "/ai-poster" || name.includes("ai poster")) return ImagePlus;
-  return Globe;
+  const permission = toolPermissionForUrl(tool.url);
+  return permission ? featureIcon(registryEntry(permission)?.icon) : Globe;
 }
 
 /* Mouse-follow 3D tilt for tool cards (same as the dashboard panel). */
@@ -104,6 +69,21 @@ export default function ToolsHubPage() {
   const draggedItemIndex = useRef<number | null>(null);
   const draggedOverItemIndex = useRef<number | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const { permissions, role, checking: permissionsChecking } = useFeaturePermissions();
+
+  /* Feature Permissions: a tool card shows only when its own switch
+     (and the Tools master switch) is ON for this role. Hidden tools
+     stay in quickLinks so Customize Layout saving preserves their
+     saved position; search cannot resurrect them. */
+  const allowedTools = useMemo(
+    () =>
+      quickLinks.filter((tool) => {
+        const permission = toolPermissionForUrl(tool.url);
+        return !permission || canAccessTool(permissions, permission, role);
+      }),
+    [quickLinks, permissions, role]
+  );
+  const hiddenCount = quickLinks.length - allowedTools.length;
 
   useEffect(() => {
     setQuickLinks(loadQuickTools());
@@ -125,14 +105,14 @@ export default function ToolsHubPage() {
 
   const visibleTools = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    const indexed = quickLinks.map((tool, index) => ({ tool, index }));
+    const indexed = allowedTools.map((tool) => ({ tool, index: quickLinks.indexOf(tool) }));
     if (!query) return indexed;
     return indexed.filter(
       ({ tool }) =>
         tool.name.toLowerCase().includes(query) ||
         toolDescriptionFor(tool).toLowerCase().includes(query)
     );
-  }, [quickLinks, searchQuery]);
+  }, [allowedTools, quickLinks, searchQuery]);
 
   const handleDragSort = () => {
     if (draggedItemIndex.current !== null && draggedOverItemIndex.current !== null) {
@@ -174,7 +154,7 @@ export default function ToolsHubPage() {
               </p>
             </div>
             <span className={`${hub.countChip} rounded-full px-3.5 py-1.5 text-xs font-extrabold`}>
-              {quickLinks.length} tools
+              {allowedTools.length} tools
             </span>
             {!isCustomizing ? (
               <button
@@ -225,10 +205,14 @@ export default function ToolsHubPage() {
           )}
         </div>
 
-        {visibleTools.length === 0 ? (
+        {permissionsChecking ? (
           <div className={`${hub.empty} px-5 py-12 text-center`}>
-            <p className="text-base font-bold">No tools match “{searchQuery.trim()}”</p>
-            <p className="mt-1 text-sm">Try a shorter word — for example “photo”, “pdf” or “aadhaar”.</p>
+            <p className="text-base font-bold">Loading tools…</p>
+          </div>
+        ) : visibleTools.length === 0 ? (
+          <div className={`${hub.empty} px-5 py-12 text-center`}>
+            <p className="text-base font-bold">{searchQuery.trim() ? <>No tools match “{searchQuery.trim()}”</> : "No tools are enabled for your role"}</p>
+            <p className="mt-1 text-sm">{searchQuery.trim() ? "Try a shorter word — for example “photo”, “pdf” or “aadhaar”." : "Ask admin to enable tools for your role in Feature Permissions."}</p>
             <button
               type="button"
               onClick={() => setSearchQuery("")}
@@ -305,6 +289,7 @@ export default function ToolsHubPage() {
         <p className="flex items-center gap-1.5 px-1 text-xs font-semibold text-slate-400 dark:text-slate-500">
           <FileText size={13} aria-hidden="true" />
           Tip: use Customize Layout to arrange these tools in your own order — your saved order is kept.
+          {hiddenCount > 0 && <> {hiddenCount} tool{hiddenCount === 1 ? " is" : "s are"} hidden by Feature Permissions for your role.</>}
         </p>
       </div>
     </div>

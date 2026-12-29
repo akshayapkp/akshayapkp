@@ -3,42 +3,25 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import {
-  LayoutDashboard,
-  FileText,
-  FilePlus,
-  Receipt,
-  Settings,
-  Settings2,
-  Wallet,
-  FileSpreadsheet,
-  History,
-  TrendingDown,
-  CreditCard,
-  Award,
-  UserCheck,
-  Share2,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
+  Settings2,
   Sun,
   Moon,
-  ClipboardList,
-  Smartphone,
   Menu,
   ChevronRight,
-  Tv2,
-  ContactRound,
-  Printer,
-  LayoutGrid,
 } from "lucide-react";
+import { featureIcon } from "@/app/components/feature-icons";
+import { sidebarFeatures } from "@/lib/site-features";
 import { supabase } from "@/lib/supabase";
 import shell from "./dashboard-shell.module.css";
 import PettyService from "./components/PettyService";
 import StaffAssistant from "./components/StaffAssistant";
 import {
+  deniedFeatureForPath,
   hasFeatureAccess,
   mergePermissions,
-  permissionForPath,
 } from "@/lib/feature-permissions";
 import {
   clearLoginSession,
@@ -79,156 +62,16 @@ interface MenuItem {
   permissionKey: string;
 }
 
-const allMenuItems: MenuItem[] = [
-  {
-    name: "Dashboard",
-    path: "/dashboard",
-    icon: LayoutDashboard,
-    section: "Main",
-    permissionKey: "Dashboard",
-  },
-  {
-    // Quick Launch Tools live on their own page (2026-12-29).
-    // "Tools" is in Feature Permissions since 2026-12-29, defaulting
-    // ON for every role (it was visible to everyone before), so
-    // nobody loses it until admin unticks it.
-    name: "Tools",
-    path: "/dashboard/tools-hub",
-    icon: LayoutGrid,
-    section: "Main",
-    permissionKey: "Tools",
-  },
-  {
-    name: "Application Forms",
-    path: "/dashboard/application-forms",
-    icon: FileText,
-    section: "Main",
-    permissionKey: "Application Forms",
-  },
-  // അറിയിപ്പുകൾ (notices) has no sidebar entry: staff reach it from the
-  // dashboard Bell popup, which links to the full /dashboard/notices page.
-  {
-    name: "Service Entry",
-    path: "/dashboard/service-entry",
-    icon: FilePlus,
-    section: "Services",
-    permissionKey: "Service Entry",
-  },
-  {
-    name: "Billed Services",
-    path: "/dashboard/billed-services",
-    icon: FileSpreadsheet,
-    section: "Services",
-    permissionKey: "Billed Services",
-  },
-  {
-    name: "Saved Bills",
-    path: "/dashboard/saved-bills",
-    icon: Receipt,
-    section: "Services",
-    permissionKey: "Saved Bills",
-  },
-  {
-  name: "Work Status",
-  path: "/dashboard/work-status",
-  icon: ClipboardList,
-  section: "Services",
-  permissionKey: "Work Status",
-},
-  {
-    name: "App Services",
-    path: "/dashboard/app-services",
-    icon: Smartphone,
-    section: "Services",
-    permissionKey: "App Services",
-  },
-  {
-    name: "Wallet Management",
-    path: "/dashboard/wallet-management",
-    icon: Wallet,
-    section: "Wallets",
-    permissionKey: "Wallet Management",
-  },
-  {
-    name: "Transaction History",
-    path: "/dashboard/transaction-history",
-    icon: History,
-    section: "Finance",
-    permissionKey: "Transaction History",
-  },
-  {
-    name: "Expenses",
-    path: "/dashboard/expenses",
-    icon: TrendingDown,
-    section: "Finance",
-    permissionKey: "Expenses",
-  },
-  {
-    name: "Credit Details",
-    path: "/dashboard/credit-details",
-    icon: CreditCard,
-    section: "Finance",
-    permissionKey: "Credit Details",
-  },
-  {
-    name: "Service Management",
-    path: "/dashboard/service-management",
-    icon: Settings,
-    section: "System",
-    permissionKey: "Service Management",
-  },
-
-  {
-    name: "Staff Performance",
-    path: "/dashboard/staff-performance",
-    icon: Award,
-    section: "System",
-    permissionKey: "Staff Performance",
-  },
-  {
-    name: "Customer Details",
-    path: "/dashboard/customer-details",
-    icon: UserCheck,
-    section: "System",
-    permissionKey: "Customer Details",
-  },
-  {
-    name: "Smart Contacts",
-    path: "/dashboard/smart-contacts",
-    icon: ContactRound,
-    section: "Main",
-    permissionKey: "Smart Contacts",
-  },
-  {
-    name: "Quick Hub",
-    path: "/dashboard/quick-hub",
-    icon: Share2,
-    section: "System",
-    permissionKey: "Quick Hub",
-  },
-
-  {
-    name: "TV Advertisement",
-    path: "/dashboard/tv-advertisement-upload",
-    icon: Tv2,
-    section: "System",
-    permissionKey: "TV Advertisement Management",
-  },
-  {
-    name: "Print Station",
-    path: "/print-station-admin",
-    icon: Printer,
-    section: "System",
-    permissionKey: "Print Station",
-  },
-  {
-    name: "Settings",
-    path: "/dashboard/settings",
-    icon: Settings2,
-    section: "System",
-    permissionKey: "Settings",
-  },
-];
+/* Sidebar derived from the central feature registry
+   (lib/site-features.ts): registering a sidebar item there adds it
+   here AND creates its Feature Permissions toggle automatically. */
+const allMenuItems: MenuItem[] = sidebarFeatures().map((item) => ({
+  name: item.sidebar!.label,
+  path: item.sidebar!.path,
+  icon: featureIcon(item.icon),
+  section: item.sidebar!.section,
+  permissionKey: item.permissionName,
+}));
 
 export default function DashboardLayout({
   children,
@@ -430,11 +273,8 @@ export default function DashboardLayout({
       // Smart Contacts is never gated (public page; its toggle only
       // controls the sidebar link) and the dashboard home always
       // opens as the landing page — see permissionForPath.
-      const gatedFeature = permissionForPath(pathname);
       setAccessDeniedFeature(
-        gatedFeature && !hasFeatureAccess(mergedPermissions, gatedFeature, role)
-          ? gatedFeature
-          : null
+        deniedFeatureForPath(mergedPermissions, pathname, role)
       );
     };
 

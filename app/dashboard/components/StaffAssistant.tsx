@@ -21,6 +21,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { useFeatureAccess } from "@/app/components/FeatureGate";
 import { currentStaffName } from "@/app/dashboard/lib/pettyService";
 
 type Source = { name: string; ml: string; portalName: string; portalUrl: string; toolHref: string };
@@ -64,6 +65,7 @@ function renderText(text: string) {
 
 export default function StaffAssistant() {
   const staffName = useSyncExternalStore(subscribeToLogin, currentStaffName, () => "");
+  const featureAccess = useFeatureAccess("Staff AI Chatbot"); // Feature Permissions toggle
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([GREETING]);
   const [input, setInput] = useState("");
@@ -109,7 +111,7 @@ export default function StaffAssistant() {
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
-  if (!staffName) return null;
+  if (!staffName || featureAccess !== true) return null;
 
   const ask = async (raw: string) => {
     const question = raw.trim();

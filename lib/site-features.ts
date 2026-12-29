@@ -1,0 +1,288 @@
+/* Central site-feature registry — the ONE list every staff surface
+ * is registered in (2026-12-29, Feature Permissions round 2).
+ *
+ * FUTURE-PROOFING: when anything new is added to the site — a tool,
+ * a sidebar item, a Settings section, a floating feature — add ONE
+ * entry here. That single entry automatically creates:
+ *   - its Feature Permissions toggle (lib/feature-permissions.ts
+ *     builds the catalog from this registry), with the defaults
+ *     below, so access is preserved until admin ticks/unticks;
+ *   - its Tools-page card (when `tool` is set — quickTools derives
+ *     DEFAULT_QUICK_LINKS from here);
+ *   - its sidebar item (when `sidebar` is set — dashboard layout
+ *     derives the menu from here);
+ *   - its Settings card (when `settingsCard` is set — Settings page
+ *     derives the overview cards from here);
+ *   - direct-URL gating for its routes (permissionForPath derives
+ *     from `tool.url`, `sidebar.path`, `settingsCard` routes and
+ *     `routes`).
+ * scripts/test-feature-permissions.mjs fails if a staff page route
+ * exists that is neither registered here nor on the public allowlist,
+ * so a new surface cannot be forgotten like Tools / Smart Contacts /
+ * Print Station were before round 1.
+ *
+ * Public/customer surfaces are deliberately NOT registered and never
+ * gated: customer homepage, Smart Contacts public page, Smart Scan,
+ * customer-form fill links (/customer-forms/[form],
+ * /income-affidavit/customer), TV display screen (/tv), attendance
+ * scan (/attendance/scan), Print Station customer page.
+ *
+ * defaults = [accountant, staff, onlineStaff] access when admin has
+ * never ticked the item. They preserve each surface's access as it
+ * was before it got a toggle. Admin always has full access.
+ */
+
+export interface SiteFeature {
+  /** Stable permission id (stored). Never reuse an id. */
+  id: string;
+  /** Feature Permissions toggle name (stored, matched by name). */
+  permissionName: string;
+  group: string;
+  description: string;
+  /** Lucide icon key, mapped in app/components/feature-icons.tsx. */
+  icon: string;
+  defaults: [boolean, boolean, boolean];
+  sidebar?: { label: string; path: string; section: string; order: number };
+  tool?: {
+    id: number | string;
+    name: string;
+    url: string;
+    bgColor: string;
+    cardDescription: string;
+    addedOn?: string;
+  };
+  settingsCard?: {
+    key: string;
+    title: string;
+    desc: string;
+    sub: string;
+    tone: string;
+    order: number;
+    /** "tab:<tab>" opens a Settings tab, "route:<path>" navigates. */
+    action: string;
+  };
+  /** Extra gated routes (legacy/alias paths) for this permission. */
+  routes?: string[];
+}
+
+const f = (feature: SiteFeature): SiteFeature => feature;
+const ON: [boolean, boolean, boolean] = [true, true, true];
+const OFF: [boolean, boolean, boolean] = [false, false, false];
+const toolDesc = (what: string) =>
+  `${what} — card on the Tools page and the full-page tool. Works only when the Tools master switch above is also ON.`;
+
+export const FEATURE_REGISTRY: SiteFeature[] = [
+  // ---- Sidebar & Dashboard -------------------------------------------
+  f({ id: "1", permissionName: "Dashboard", group: "Sidebar & Dashboard", icon: "layout-dashboard",
+    description: "Dashboard home page in the sidebar. The home page still opens as the landing page even when unticked.",
+    defaults: [true, true, false],
+    sidebar: { label: "Dashboard", path: "/dashboard", section: "Main", order: 1 } }),
+  f({ id: "26", permissionName: "Tools", group: "Sidebar & Dashboard", icon: "layout-grid",
+    description: "Master switch: Tools page in the sidebar and every tool below. OFF hides the Tools page and blocks all tools, whatever their own switch says.",
+    defaults: ON,
+    sidebar: { label: "Tools", path: "/dashboard/tools-hub", section: "Main", order: 2 },
+    routes: ["/dashboard/tools"] }),
+  f({ id: "2", permissionName: "Application Forms", group: "Sidebar & Dashboard", icon: "file-text",
+    description: "Application Forms page in the sidebar.", defaults: [true, true, false],
+    sidebar: { label: "Application Forms", path: "/dashboard/application-forms", section: "Main", order: 3 } }),
+  f({ id: "27", permissionName: "Smart Contacts", group: "Sidebar & Dashboard", icon: "contact-round",
+    description: "Smart Contacts link in the staff sidebar only. The public Smart Contacts page stays open for everyone — this never locks it.",
+    defaults: ON,
+    sidebar: { label: "Smart Contacts", path: "/dashboard/smart-contacts", section: "Main", order: 16 } }),
+  f({ id: "15", permissionName: "Quick Hub", group: "Sidebar & Dashboard", icon: "share-2",
+    description: "Quick Hub page in the sidebar.", defaults: [true, true, false],
+    sidebar: { label: "Quick Hub", path: "/dashboard/quick-hub", section: "System", order: 17 } }),
+  f({ id: "25", permissionName: "Notices", group: "Sidebar & Dashboard", icon: "bell",
+    description: "Notices bell and panel on the dashboard home, and the Notices page they open.", defaults: ON,
+    routes: ["/dashboard/notices"] }),
+  f({ id: "17", permissionName: "Latest Billed Entry", group: "Sidebar & Dashboard", icon: "receipt-text",
+    description: "Latest Billed Entry panel/popup on the dashboard home.", defaults: [true, true, false] }),
+
+  // ---- Tools (Tools page cards, in card order) ------------------------
+  f({ id: "30", permissionName: "SSLC Percentage", group: "Tools", icon: "graduation-cap",
+    description: toolDesc("SSLC Percentage calculator"), defaults: ON,
+    tool: { id: 1, name: "SSLC Percentage", url: "/sslc-percentage", bgColor: "from-purple-500 to-purple-600", cardDescription: "Calculate SSLC marks percentage instantly" } }),
+  f({ id: "31", permissionName: "Photo Studio", group: "Tools", icon: "camera",
+    description: toolDesc("Photo Studio"), defaults: ON,
+    tool: { id: "photo-studio", name: "Photo Studio", url: "/photo-studio", bgColor: "from-blue-600 to-teal-600", cardDescription: "Crop, resize and prepare photos & signatures" },
+    routes: ["/tools/photo-studio", "/dashboard/tools/photo-studio"] }),
+  f({ id: "32", permissionName: "Passport Size", group: "Tools", icon: "id-card",
+    description: toolDesc("Passport Size photo maker"), defaults: ON,
+    tool: { id: 7, name: "Passport Size", url: "/passport-size", bgColor: "from-rose-500 to-pink-600", cardDescription: "Make passport-size photo sheets for print" },
+    routes: ["/tools/passport-size", "/dashboard/tools/passport-size"] }),
+  f({ id: "33", permissionName: "Translator", group: "Tools", icon: "languages",
+    description: toolDesc("Translator"), defaults: ON,
+    tool: { id: 8, name: "Translator", url: "/translator", bgColor: "from-blue-600 to-cyan-600", cardDescription: "Translate text between Malayalam and English" },
+    routes: ["/tools/translator", "/dashboard/tools/translator"] }),
+  f({ id: "34", permissionName: "Converter Tool", group: "Tools", icon: "ruler",
+    description: toolDesc("Converter Tool"), defaults: ON,
+    tool: { id: 9, name: "Converter Tool", url: "/converter", bgColor: "from-emerald-500 to-green-700", cardDescription: "Convert land area and other units" } }),
+  f({ id: "35", permissionName: "Image To Text", group: "Tools", icon: "scan-text",
+    description: toolDesc("Image To Text"), defaults: ON,
+    tool: { id: 10, name: "Image To Text", url: "/image-to-text", bgColor: "from-orange-500 to-red-600", cardDescription: "Extract text from images and PDFs" },
+    routes: ["/tools/image-to-text", "/dashboard/tools/image-to-text"] }),
+  f({ id: "36", permissionName: "Resume Builder", group: "Tools", icon: "file-user",
+    description: toolDesc("Resume Builder"), defaults: ON,
+    tool: { id: 11, name: "Resume Builder", url: "/resume-builder", bgColor: "from-cyan-500 to-blue-600", cardDescription: "Create a one-page A4 resume in minutes" },
+    routes: ["/dashboard/resume-builder"] }),
+  f({ id: "37", permissionName: "Customer Forms", group: "Tools", icon: "contact-round",
+    description: "Customer Forms staff page — card on the Tools page. The public one-time form links customers fill are never locked by this. Works only when the Tools master switch is also ON.",
+    defaults: ON,
+    tool: { id: "customer-forms", name: "Customer Forms", url: "/customer-forms-staff", bgColor: "from-violet-600 to-fuchsia-600", cardDescription: "Send one-time form links to customers" },
+    routes: ["/dashboard/customer-forms", "/income-affidavit", "/income-update"] }),
+  f({ id: "38", permissionName: "Affidavit & Form Writer", group: "Tools", icon: "pen-line",
+    description: toolDesc("Affidavit & Form Writer"), defaults: ON,
+    tool: { id: "affidavit-form-writer", name: "Affidavit & Form Writer", url: "/affidavit-writer", bgColor: "from-sky-600 to-blue-700", cardDescription: "Prepare affidavits and official forms" },
+    routes: ["/dashboard/affidavit-writer"] }),
+  f({ id: "39", permissionName: "Application Writer", group: "Tools", icon: "file-pen",
+    description: toolDesc("Application Writer"), defaults: ON,
+    tool: { id: "application-writer", name: "Application Writer", url: "/application-writer", bgColor: "from-sky-500 to-violet-600", cardDescription: "Write applications in the correct format" } }),
+  f({ id: "40", permissionName: "Aadhaar Enrollment", group: "Tools", icon: "badge-check",
+    description: toolDesc("Aadhaar Enrollment"), defaults: ON,
+    tool: { id: "aadhaar-enrollment", name: "Aadhaar Enrollment", url: "/aadhaar-enrollment", bgColor: "from-orange-500 to-red-600", cardDescription: "Aadhaar enrolment and update help" },
+    routes: ["/tools/aadhaar-gazette", "/dashboard/tools/aadhaar-gazette"] }),
+  f({ id: "41", permissionName: "Portal Websites", group: "Tools", icon: "globe",
+    description: toolDesc("Portal Websites"), defaults: ON,
+    tool: { id: "portal-websites", name: "Portal Websites", url: "/portal-websites", bgColor: "from-violet-600 to-fuchsia-600", cardDescription: "All government portals & documents needed", addedOn: "2026-12-28" },
+    routes: ["/service-document-generator", "/tools/service-document-generator", "/dashboard/tools/service-document-generator"] }),
+  f({ id: "42", permissionName: "Aadhaar Name Check", group: "Tools", icon: "user-check",
+    description: toolDesc("Aadhaar Name Check"), defaults: ON,
+    tool: { id: "aadhaar-name-change-check", name: "Aadhaar Name Check", url: "/aadhaar-name-check", bgColor: "from-blue-600 to-violet-700", cardDescription: "Check Aadhaar name-change details", addedOn: "2026-11-25" },
+    routes: ["/tools/aadhaar-name-change", "/dashboard/tools/aadhaar-name-change"] }),
+  f({ id: "43", permissionName: "PDF Editor", group: "Tools", icon: "file-type-2",
+    description: toolDesc("PDF Editor"), defaults: ON,
+    tool: { id: "pdf-editor", name: "PDF Editor", url: "/pdf-editor", bgColor: "from-violet-600 to-fuchsia-600", cardDescription: "Edit PDF text and pages in the browser" },
+    routes: ["/pdf-tool", "/tools/pdf-toolkit", "/dashboard/pdf-editor", "/dashboard/pdf-toolkit", "/dashboard/tools/pdf-toolkit"] }),
+  f({ id: "44", permissionName: "Document Auto Crop", group: "Tools", icon: "crop",
+    description: toolDesc("Document Auto Crop"), defaults: ON,
+    tool: { id: "document-auto-crop", name: "Document Auto Crop", url: "/document-auto-crop", bgColor: "from-indigo-600 to-fuchsia-600", cardDescription: "Auto-crop scanned documents neatly" } }),
+  f({ id: "45", permissionName: "Status Center", group: "Tools", icon: "clipboard-check",
+    description: toolDesc("Status Center (Status card)"), defaults: ON,
+    tool: { id: 12, name: "Status", url: "/status-center", bgColor: "from-blue-600 to-cyan-600", cardDescription: "Check application and certificate status" },
+    routes: ["/dashboard/status-center", "/dashboard/tools/aadhaar-status", "/dashboard/tools/pan-status",
+      "/dashboard/tools/passport-status", "/dashboard/tools/edistrict-certificate", "/dashboard/tools/kerala-gazette"] }),
+  f({ id: "46", permissionName: "DP Creator", group: "Tools", icon: "circle-user-round",
+    description: toolDesc("DP Creator"), defaults: ON,
+    tool: { id: "dp-creator", name: "DP Creator", url: "/dp-creator", bgColor: "from-fuchsia-600 to-pink-600", cardDescription: "Make the centre WhatsApp/Facebook DP", addedOn: "2026-12-29" } }),
+  f({ id: "47", permissionName: "AI Poster", group: "Tools", icon: "image-plus",
+    description: toolDesc("AI Poster"), defaults: ON,
+    tool: { id: "ai-poster", name: "AI Poster", url: "/ai-poster", bgColor: "from-amber-500 to-rose-600", cardDescription: "AI Malayalam poster in minutes", addedOn: "2026-12-29" } }),
+  f({ id: "48", permissionName: "PDF Signer", group: "Tools", icon: "file-signature",
+    description: toolDesc("PDF Signer"), defaults: ON,
+    tool: { id: "pdf-signer", name: "PDF Signer", url: "/pdf-signer", bgColor: "from-teal-500 to-emerald-600", cardDescription: "Place photo & signature on PDF pages", addedOn: "2026-12-29" } }),
+
+  // ---- Services -------------------------------------------------------
+  f({ id: "3", permissionName: "Service Entry", group: "Services", icon: "file-plus",
+    description: "Service Entry (billing) page in the sidebar.", defaults: [true, true, false],
+    sidebar: { label: "Service Entry", path: "/dashboard/service-entry", section: "Services", order: 4 } }),
+  f({ id: "4", permissionName: "Saved Bills", group: "Services", icon: "receipt",
+    description: "Saved Bills page in the sidebar.", defaults: [true, true, false],
+    sidebar: { label: "Saved Bills", path: "/dashboard/saved-bills", section: "Services", order: 6 } }),
+  f({ id: "6", permissionName: "Work Status", group: "Services", icon: "clipboard-list",
+    description: "Work Status page in the sidebar.", defaults: [true, true, false],
+    sidebar: { label: "Work Status", path: "/dashboard/work-status", section: "Services", order: 7 } }),
+  f({ id: "18", permissionName: "App Services", group: "Services", icon: "smartphone",
+    description: "App Services page in the sidebar.", defaults: OFF,
+    sidebar: { label: "App Services", path: "/dashboard/app-services", section: "Services", order: 8 } }),
+  f({ id: "14", permissionName: "Customer Details", group: "Services", icon: "user-check",
+    description: "Customer Details page in the sidebar.", defaults: [true, true, false],
+    sidebar: { label: "Customer Details", path: "/dashboard/customer-details", section: "System", order: 15 } }),
+  f({ id: "28", permissionName: "Print Station", group: "Services", icon: "printer",
+    description: "Print Station in the sidebar and its Live Jobs. Settings/Drive inside Print Station stay admin-only. The customer print page is never locked by this.",
+    defaults: OFF,
+    sidebar: { label: "Print Station", path: "/print-station-admin", section: "System", order: 19 },
+    routes: ["/dashboard/print-station"],
+    settingsCard: { key: "smartscan", title: "Smart Scan & Print Station", desc: "Customer scan tools and admin print workflow", sub: "Open Smart Scan", tone: "sky", order: 8, action: "route:/print-station-admin" } }),
+  f({ id: "24", permissionName: "TV Advertisement Management", group: "Services", icon: "tv",
+    description: "TV Advertisement page in the sidebar and TV display management in Settings. The TV display screen itself is never locked by this.",
+    defaults: OFF,
+    sidebar: { label: "TV Advertisement", path: "/dashboard/tv-advertisement-upload", section: "System", order: 18 },
+    routes: ["/dashboard/settings/tv-management"],
+    settingsCard: { key: "tv", title: "TV Management", desc: "Office TV slideshow, advertisements, poster validity and auto-delete", sub: "Manage TV display", tone: "indigo", order: 7, action: "route:/dashboard/settings/tv-management" } }),
+
+  // ---- Accounting & Credit -------------------------------------------
+  f({ id: "8", permissionName: "Billed Services", group: "Accounting & Credit", icon: "file-spreadsheet",
+    description: "Billed Services page in the sidebar.", defaults: [true, false, false],
+    sidebar: { label: "Billed Services", path: "/dashboard/billed-services", section: "Services", order: 5 } }),
+  f({ id: "7", permissionName: "Wallet Management", group: "Accounting & Credit", icon: "wallet",
+    description: "Wallet Management page in the sidebar.", defaults: [true, false, false],
+    sidebar: { label: "Wallet Management", path: "/dashboard/wallet-management", section: "Wallets", order: 9 } }),
+  f({ id: "9", permissionName: "Transaction History", group: "Accounting & Credit", icon: "history",
+    description: "Transaction History page in the sidebar.", defaults: [true, false, false],
+    sidebar: { label: "Transaction History", path: "/dashboard/transaction-history", section: "Finance", order: 10 } }),
+  f({ id: "10", permissionName: "Expenses", group: "Accounting & Credit", icon: "trending-down",
+    description: "Expenses page in the sidebar.", defaults: [true, false, false],
+    sidebar: { label: "Expenses", path: "/dashboard/expenses", section: "Finance", order: 11 } }),
+  f({ id: "11", permissionName: "Credit Details", group: "Accounting & Credit", icon: "credit-card",
+    description: "Credit Details page in the sidebar. Without the all-staff credit permission below, only own credits are shown.",
+    defaults: [true, false, false],
+    sidebar: { label: "Credit Details", path: "/dashboard/credit-details", section: "Finance", order: 12 } }),
+  f({ id: "29", permissionName: "Credit — View All Staff Credits & Verify", group: "Accounting & Credit", icon: "shield-check",
+    description: "First-open credit popup and Credit Details show every staff member's credits (with staff names) and Verify / Verify All works for all of them. Off = own credits only. Default off for every role.",
+    defaults: OFF }),
+
+  // ---- Extra Features --------------------------------------------------
+  f({ id: "49", permissionName: "Petty Service", group: "Extra Features", icon: "coins",
+    description: "Floating Petty quick-entry button on staff pages (Photostat/Print small entries).", defaults: ON }),
+  f({ id: "50", permissionName: "Staff AI Chatbot", group: "Extra Features", icon: "bot",
+    description: "Floating Staff AI assistant chatbot on staff pages.", defaults: ON }),
+  f({ id: "51", permissionName: "Malayalam Calendar & Reminders", group: "Extra Features", icon: "calendar-days",
+    description: "Malayalam calendar button and reminders on the dashboard home.", defaults: ON }),
+  f({ id: "53", permissionName: "Calculator", group: "Extra Features", icon: "calculator",
+    description: "Calculator page (direct link only — not a Tools page card).", defaults: ON,
+    routes: ["/calculator", "/dashboard/tools/calculator"] }),
+  f({ id: "54", permissionName: "Cash Counter", group: "Extra Features", icon: "banknote",
+    description: "Cash Counter page (direct link only — not a Tools page card).", defaults: ON,
+    routes: ["/cash-counter"] }),
+
+  // ---- Settings & Admin ------------------------------------------------
+  f({ id: "5", permissionName: "Service Management", group: "Settings & Admin", icon: "settings",
+    description: "Service Management page in the sidebar.", defaults: OFF,
+    sidebar: { label: "Service Management", path: "/dashboard/service-management", section: "System", order: 13 } }),
+  f({ id: "12", permissionName: "Staff Management", group: "Settings & Admin", icon: "users-round",
+    description: "Staff Management (staff accounts and logins) in Settings.", defaults: OFF,
+    routes: ["/dashboard/staff-management"],
+    settingsCard: { key: "staff", title: "Staff Management", desc: "Staff accounts, roles, salary and login", sub: "Open staff settings", tone: "violet", order: 2, action: "route:/dashboard/staff-management" } }),
+  f({ id: "13", permissionName: "Staff Performance", group: "Settings & Admin", icon: "award",
+    description: "Staff Performance page in the sidebar.", defaults: OFF,
+    sidebar: { label: "Staff Performance", path: "/dashboard/staff-performance", section: "System", order: 14 } }),
+  f({ id: "16", permissionName: "Feature Permissions", group: "Settings & Admin", icon: "shield-check",
+    description: "This Feature Permissions page. Saving permissions stays admin-only on the server.", defaults: OFF,
+    routes: ["/dashboard/feature-permissions"],
+    settingsCard: { key: "permissions", title: "Feature Permissions", desc: "Staff / Accounting / Online access for every part of the site", sub: "Open access settings", tone: "amber", order: 3, action: "route:/dashboard/feature-permissions" } }),
+  f({ id: "19", permissionName: "Settings", group: "Settings & Admin", icon: "settings-2",
+    description: "Settings in the sidebar. The Settings page itself stays admin-only.", defaults: OFF,
+    sidebar: { label: "Settings", path: "/dashboard/settings", section: "System", order: 20 } }),
+  f({ id: "20", permissionName: "Customer Homepage", group: "Settings & Admin", icon: "home",
+    description: "Customer Homepage settings section. The public homepage itself is never locked by this.", defaults: OFF,
+    settingsCard: { key: "home", title: "Customer Homepage", desc: "Homepage, contact numbers, email, address", sub: "Homepage settings", tone: "cyan", order: 1, action: "tab:home" } }),
+  f({ id: "21", permissionName: "Posters & Notices", group: "Settings & Admin", icon: "image-plus",
+    description: "Posters & Notices settings section.", defaults: OFF,
+    settingsCard: { key: "posters", title: "Posters & Notices", desc: "Homepage posters and new service notices", sub: "Manage posters", tone: "pink", order: 4, action: "tab:posters" } }),
+  f({ id: "22", permissionName: "Service Forms", group: "Settings & Admin", icon: "file-cog",
+    description: "Service Forms settings section.", defaults: OFF,
+    settingsCard: { key: "forms", title: "Service Forms", desc: "Customer fields and required documents", sub: "Manage service forms", tone: "blue", order: 5, action: "tab:forms" } }),
+  f({ id: "23", permissionName: "Appearance", group: "Settings & Admin", icon: "palette",
+    description: "Appearance / Theme Studio settings section.", defaults: OFF,
+    settingsCard: { key: "appearance", title: "Appearance", desc: "Homepage + staff dashboard colour themes & animation", sub: "Open Theme Studio", tone: "emerald", order: 6, action: "tab:appearance" } }),
+  f({ id: "52", permissionName: "Attendance QR", group: "Settings & Admin", icon: "qr-code",
+    description: "Attendance QR management page (office QR, geofence, device lock). The staff scan page is never locked by this.",
+    defaults: OFF,
+    routes: ["/dashboard/attendance-qr"] }),
+];
+
+/** Sidebar menu derived from the registry, in sidebar order. */
+export const sidebarFeatures = (registry: SiteFeature[] = FEATURE_REGISTRY) =>
+  registry
+    .filter((item) => item.sidebar)
+    .sort((a, b) => (a.sidebar!.order - b.sidebar!.order));
+
+/** Tools-page cards derived from the registry, in card order. */
+export const toolFeatures = (registry: SiteFeature[] = FEATURE_REGISTRY) =>
+  registry.filter((item) => item.tool);
+
+/** Settings overview cards derived from the registry, in card order. */
+export const settingsCardFeatures = (registry: SiteFeature[] = FEATURE_REGISTRY) =>
+  registry
+    .filter((item) => item.settingsCard)
+    .sort((a, b) => (a.settingsCard!.order - b.settingsCard!.order));

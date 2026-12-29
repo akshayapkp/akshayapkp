@@ -4,7 +4,9 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   ShieldCheck, RefreshCw, Search, Settings2, LayoutDashboard,
   Briefcase, Wallet, SlidersHorizontal, Save, CheckCircle2, AlertTriangle,
+  LayoutGrid, Sparkles,
 } from "lucide-react";
+import { featureIcon } from "@/app/components/feature-icons";
 import { supabase } from "@/lib/supabase";
 import {
   CREDIT_ACCESS_KEY, CREDIT_ACCESS_ROW_ID, CREDIT_ALL_STAFF_FEATURE,
@@ -20,9 +22,21 @@ const ROLES: Array<{ key: RoleAccessKey; label: string; note: string }> = [
 
 const GROUP_ICONS: Record<string, React.ReactNode> = {
   "Sidebar & Dashboard": <LayoutDashboard size={18} />,
+  Tools: <LayoutGrid size={18} />,
   Services: <Briefcase size={18} />,
   "Accounting & Credit": <Wallet size={18} />,
+  "Extra Features": <Sparkles size={18} />,
   "Settings & Admin": <SlidersHorizontal size={18} />,
+};
+
+/* Soft per-group tint for the small row icons. */
+const GROUP_TINTS: Record<string, string> = {
+  "Sidebar & Dashboard": "bg-cyan-50 text-cyan-700 dark:bg-cyan-950 dark:text-cyan-300",
+  Tools: "bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300",
+  Services: "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
+  "Accounting & Credit": "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
+  "Extra Features": "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
+  "Settings & Admin": "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
 };
 
 export default function FeaturePermissionsPage() {
@@ -172,7 +186,7 @@ export default function FeaturePermissionsPage() {
                 <ShieldCheck size={28} className="text-cyan-300" /> Feature Permissions
               </h1>
               <p className="mt-1 text-xs font-medium text-cyan-100/75 sm:text-sm">
-                Tick what each role can see and open. Unticked items leave the sidebar and cannot be opened by direct link.
+                Every part of the site is listed here — sidebar, each tool, settings and extra features. Tick what each role can see and open; unticked items disappear and cannot be opened by direct link.
               </p>
               <p className="mt-2 inline-flex rounded-full border border-amber-300/40 bg-amber-400/10 px-3 py-1 text-[11px] font-black text-amber-200">
                 Admin always has full access
@@ -258,7 +272,10 @@ export default function FeaturePermissionsPage() {
                   const isCreditAll = item.featureName === CREDIT_ALL_STAFF_FEATURE;
                   return (
                     <li key={item.id} className={`flex items-center justify-between gap-4 px-5 py-3.5 transition ${on ? "bg-cyan-50/30 dark:bg-cyan-950/20" : ""}`}>
-                      <div className="min-w-0">
+                      <span aria-hidden="true" className={`shrink-0 rounded-2xl p-2.5 ${GROUP_TINTS[group] || GROUP_TINTS["Settings & Admin"]} ${on ? "" : "opacity-45"}`}>
+                        {React.createElement(featureIcon(meta?.icon), { size: 19, strokeWidth: 2.2 })}
+                      </span>
+                      <div className="min-w-0 flex-1">
                         <p className="text-sm font-black text-slate-700 dark:text-slate-100">{item.featureName}</p>
                         <p className="mt-0.5 text-xs leading-5 text-slate-400 dark:text-slate-500">
                           {meta?.description || "Saved permission from an older version."}

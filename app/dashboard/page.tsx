@@ -69,6 +69,7 @@ import {
   canViewAllStaffCredits,
   mergePermissions,
 } from "@/lib/feature-permissions";
+import { useFeatureAccess } from "@/app/components/FeatureGate";
 
 interface WalletItem {
   id: string;
@@ -305,6 +306,9 @@ export default function DashboardPage() {
   // Release details are discovered automatically from GitHub commits.
 
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  /* Notices toggle also controls the bell + notices panel here. */
+  const canSeeNotices = useFeatureAccess("Notices") === true;
+  const canSeePortal = useFeatureAccess("Portal Websites") === true;
   const notificationRef = useRef<HTMLDivElement>(null);
   const notificationButtonRef = useRef<HTMLButtonElement>(null);
   const [notificationPopupPosition, setNotificationPopupPosition] = useState({ top: 0, left: 0 });
@@ -1211,7 +1215,7 @@ setServiceDirectory(filteredWithUrls);
 
           <div className="flex items-center gap-2" style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, position: "relative", zIndex: 50, visibility: "visible", opacity: 1 }}>
             <MalayalamCalendar buttonClassName={styles.iconButton} />
-            <div className="relative" ref={notificationRef}>
+            {canSeeNotices && (<div className="relative" ref={notificationRef}>
               <button
                 type="button"
                 ref={notificationButtonRef}
@@ -1340,7 +1344,7 @@ setServiceDirectory(filteredWithUrls);
               </div>,
               document.body
             )}
-            </div>
+            </div>)}
 
             {canViewLatestEntry && (
             <div className="relative z-[20]" ref={latestEntryRef}>
@@ -1356,7 +1360,7 @@ setServiceDirectory(filteredWithUrls);
               </button>
             </div>
             )}
-            <button type="button" onClick={() => router.push("/portal-websites")} className="relative flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-violet-200 bg-gradient-to-br from-violet-600 to-fuchsia-600 px-2.5 text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md" aria-label="Portal Websites" title="Portal Websites — all essential websites & documents"><Globe size={19} /><span className="hidden text-[11px] font-extrabold xl:inline">Portals</span></button>
+            {canSeePortal && (<button type="button" onClick={() => router.push("/portal-websites")} className="relative flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-violet-200 bg-gradient-to-br from-violet-600 to-fuchsia-600 px-2.5 text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md" aria-label="Portal Websites" title="Portal Websites — all essential websites & documents"><Globe size={19} /><span className="hidden text-[11px] font-extrabold xl:inline">Portals</span></button>)}
           </div>
         </div>
         <div className={`${styles.welcome} ${styles.rise} relative overflow-hidden px-5 py-4 text-white sm:px-6 sm:py-5`} style={{ "--delay": "70ms" } as React.CSSProperties}>
@@ -1663,7 +1667,7 @@ setServiceDirectory(filteredWithUrls);
           </section>
 
           {/* Notices — same active notices + staff announcements as the bell */}
-          <section className={`${styles.panel} ${styles.bentoPanel} lg:col-span-4`} data-reveal aria-label="Notices">
+          {canSeeNotices && (<section className={`${styles.panel} ${styles.bentoPanel} lg:col-span-4`} data-reveal aria-label="Notices">
             <div className={styles.panelHead}>
               <span className={styles.panelIcon} aria-hidden="true"><Megaphone size={19} /></span>
               <div className="min-w-0 flex-1">
@@ -1711,7 +1715,7 @@ setServiceDirectory(filteredWithUrls);
             <button type="button" onClick={() => router.push("/dashboard/notices")} className={styles.panelFooterButton}>
               എല്ലാ അറിയിപ്പുകളും കാണൂ
             </button>
-          </section>
+          </section>)}
 
           {/* Pending credit — same list + verify flow as the credit popup */}
           <section className={`${styles.panel} ${styles.bentoPanel} lg:col-span-3`} data-reveal aria-label="Pending credit">

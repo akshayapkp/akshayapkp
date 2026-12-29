@@ -17,6 +17,7 @@ import {
   Smartphone,
   X,
 } from "lucide-react";
+import { useFeatureAccess } from "@/app/components/FeatureGate";
 import {
   createPettyEntry,
   currentStaffName,
@@ -47,6 +48,7 @@ export default function PettyService({ positionClass = "left-6" }: { positionCla
     currentStaffName,
     () => "",
   );
+  const featureAccess = useFeatureAccess("Petty Service"); // Feature Permissions toggle
   const [service, setService] = useState<PettyServiceName>("Photostat");
   const [amount, setAmount] = useState("");
   const [payment, setPayment] = useState<PettyPayment>("cash");
@@ -142,7 +144,7 @@ export default function PettyService({ positionClass = "left-6" }: { positionCla
 
   // Staff pages only: dashboard layout is already login-gated, and we
   // additionally render nothing without a logged-in staff member.
-  if (!staffName) return null;
+  if (!staffName || featureAccess !== true) return null;
 
   const segmentBase =
     "flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[13px] font-bold transition-all active:scale-[0.97]";

@@ -3,8 +3,10 @@
 import { isSessionFromToday } from "@/lib/session-date";
 import { useEffect } from "react";
 import Link from "next/link";
+import { NoAccessScreen, usePathGate } from "@/app/components/FeatureGate";
 
 export default function ResumeBuilderStandalonePage() {
+  const gate = usePathGate(); // Feature Permissions direct-URL gate
   useEffect(() => {
     try {
       const user = JSON.parse(localStorage.getItem("loggedInUser") || "{}");
@@ -13,6 +15,17 @@ export default function ResumeBuilderStandalonePage() {
       window.location.replace("/login");
     }
   }, []);
+
+  if (gate.deniedFeature) {
+    return <NoAccessScreen feature={gate.deniedFeature} />;
+  }
+  if (gate.checking) {
+    return (
+      <main className="flex h-[100dvh] items-center justify-center bg-slate-100 text-sm font-semibold text-slate-600">
+        Opening Resume Builder…
+      </main>
+    );
+  }
 
   return (
     <main className="flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden bg-slate-100">

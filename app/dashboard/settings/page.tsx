@@ -2,7 +2,21 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteHomepagePoster, uploadHomepagePoster } from "@/lib/homepage-poster-storage";
-import { ArrowLeft, ImagePlus, Palette, Save, Settings2, Trash2, Upload, X, UsersRound, ShieldCheck, Home, LayoutGrid, FileCog, MonitorPlay, ScanLine } from "lucide-react";
+import { ArrowLeft, ImagePlus, Save, Settings2, Trash2, X, ArrowRight, ShieldCheck } from "lucide-react";
+import { featureIcon } from "@/app/components/feature-icons";
+import { settingsCardFeatures } from "@/lib/site-features";
+
+/* Soft gradient + tint per Settings card tone (registry `tone`). */
+const CARD_TONES: Record<string, { icon: string; chip: string; link: string; ring: string }> = {
+  cyan: { icon: "from-cyan-500 to-blue-600", chip: "bg-cyan-50 text-cyan-700 dark:bg-cyan-950 dark:text-cyan-300", link: "text-cyan-700 dark:text-cyan-300", ring: "hover:border-cyan-300 dark:hover:border-cyan-700" },
+  violet: { icon: "from-violet-500 to-fuchsia-600", chip: "bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300", link: "text-violet-700 dark:text-violet-300", ring: "hover:border-violet-300 dark:hover:border-violet-700" },
+  amber: { icon: "from-amber-500 to-orange-600", chip: "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300", link: "text-amber-700 dark:text-amber-300", ring: "hover:border-amber-300 dark:hover:border-amber-700" },
+  pink: { icon: "from-pink-500 to-rose-600", chip: "bg-pink-50 text-pink-700 dark:bg-pink-950 dark:text-pink-300", link: "text-pink-700 dark:text-pink-300", ring: "hover:border-pink-300 dark:hover:border-pink-700" },
+  blue: { icon: "from-blue-500 to-indigo-600", chip: "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300", link: "text-blue-700 dark:text-blue-300", ring: "hover:border-blue-300 dark:hover:border-blue-700" },
+  emerald: { icon: "from-emerald-500 to-teal-600", chip: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300", link: "text-emerald-700 dark:text-emerald-300", ring: "hover:border-emerald-300 dark:hover:border-emerald-700" },
+  indigo: { icon: "from-indigo-500 to-violet-600", chip: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300", link: "text-indigo-700 dark:text-indigo-300", ring: "hover:border-indigo-300 dark:hover:border-indigo-700" },
+  sky: { icon: "from-sky-500 to-cyan-600", chip: "bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300", link: "text-sky-700 dark:text-sky-300", ring: "hover:border-sky-300 dark:hover:border-sky-700" },
+};
 import { useRouter } from "next/navigation";
 import AppearanceStudio from "./AppearanceStudio";
 import { CENTRE_CONTACT_DEFAULTS, BOOKING_DEFAULTS, mergeContact, mergeBooking } from "@/app/lib/homepage-contact";
@@ -374,57 +388,57 @@ export default function SettingsPage() {
     setSettings(s => ({ ...s, serviceConfigs: { ...s.serviceConfigs, [selectedService]: { ...selectedConfig, documents: selectedConfig.documents.filter(d => d !== doc) } } }));
   }
 
-  if (!authChecked || !isAdmin) return <main className="min-h-screen bg-slate-50 p-8" />;
+  if (!authChecked || !isAdmin) return <main className="min-h-screen bg-slate-50 p-8 dark:bg-slate-950" />;
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-cyan-50/40 p-4 sm:p-6 lg:p-8">
+    <main className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-cyan-50/60 p-4 dark:from-slate-950 dark:via-slate-900 dark:to-cyan-950/40 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-[1450px]">
         <div className="mb-5 flex items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-cyan-50 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-cyan-700"><Settings2 size={13}/> Settings</div>
-            <h1 className="mt-2 text-3xl font-black text-slate-900">Website & Service Settings</h1>
-            <p className="mt-1 text-sm font-medium text-slate-500">Homepage, posters, service forms, contact details and theme — Admin only.</p>
+            <div className="inline-flex items-center gap-2 rounded-full bg-cyan-50 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-cyan-700 dark:bg-cyan-950 dark:text-cyan-300"><Settings2 size={13}/> Settings</div>
+            <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-900 dark:text-white">Website & Service Settings</h1>
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium text-slate-500 dark:text-slate-400">
+              Homepage, posters, service forms, contact details and theme
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300"><ShieldCheck size={11}/> Admin only</span>
+            </p>
           </div>
-          {tab !== "overview" && <button onClick={() => setTab("overview")} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-600"><ArrowLeft size={16}/> All Settings</button>}
+          {tab !== "overview" && <button onClick={() => setTab("overview")} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-600 shadow-sm transition hover:border-cyan-300 hover:text-cyan-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-cyan-700 dark:hover:text-cyan-300"><ArrowLeft size={16}/> All Settings</button>}
         </div>
 
         <div className="w-full">
           {tab === "overview" ? (
             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-              {[
-                ["home","Customer Homepage","Homepage, contact numbers, email, address","Homepage settings",Home,"cyan"],
-                ["staff","Staff Management","Staff accounts, roles, salary and login","Open staff settings",UsersRound,"violet"],
-                ["permissions","Feature Permissions","Staff / Accountant feature access","Open access settings",ShieldCheck,"amber"],
-                ["posters","Posters & Notices","Homepage posters and new service notices","Manage posters",ImagePlus,"pink"],
-                ["forms","Service Forms","Customer fields and required documents","Manage service forms",FileCog,"blue"],
-                ["appearance","Appearance","Homepage + staff dashboard colour themes & animation","Open Theme Studio",Palette,"emerald"],
-                ["tv","TV Management","Office TV slideshow, advertisements, poster validity and auto-delete","Manage TV display",MonitorPlay,"indigo"],
-                ["smartscan","Smart Scan & Print Station","Customer scan tools and admin print workflow","Open Smart Scan",ScanLine,"sky"],
-              ].map(([key,title,desc,sub,Icon,tone]) => (
+              {/* Cards derived from the central feature registry: a new
+                  Settings section registered there appears here AND in
+                  Feature Permissions automatically. */}
+              {settingsCardFeatures().map((feature) => {
+                const card = feature.settingsCard!;
+                const tone = CARD_TONES[card.tone] || CARD_TONES.cyan;
+                const Icon = featureIcon(feature.icon);
+                return (
                 <button
-                  key={String(key)}
+                  key={card.key}
                   type="button"
                   onClick={() => {
-                    if (key === "smartscan") router.push("/print-station-admin");
-                    else if (key === "tv") router.push("/dashboard/settings/tv-management");
-                    else if (key === "staff") router.push("/dashboard/staff-management");
-                    else if (key === "permissions") router.push("/dashboard/feature-permissions");
-                    else setTab(key as any);
+                    if (card.action.startsWith("route:")) router.push(card.action.slice("route:".length));
+                    else setTab(card.action.slice("tab:".length) as any);
                   }}
-                  className="group flex min-h-[190px] w-full flex-col rounded-3xl border border-slate-200 bg-white p-6 text-left shadow-sm transition hover:-translate-y-1 hover:border-cyan-200 hover:shadow-xl"
+                  className={`group relative flex min-h-[190px] w-full flex-col overflow-hidden rounded-3xl border border-slate-200/90 bg-white/95 p-6 text-left shadow-[0_10px_30px_rgba(15,23,42,0.05)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_45px_rgba(15,23,42,0.12)] dark:border-slate-700 dark:bg-slate-900/95 ${tone.ring}`}
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="rounded-2xl bg-slate-100 p-3 text-slate-700 transition group-hover:bg-cyan-50 group-hover:text-cyan-700"><Icon size={22}/></div>
-                    <span className="rounded-full bg-slate-50 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-slate-400">Settings</span>
+                  <span aria-hidden="true" className={`pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-gradient-to-br ${tone.icon} opacity-[0.08] blur-2xl transition group-hover:opacity-[0.16]`} />
+                  <div className="relative flex items-start justify-between gap-3">
+                    <div className={`rounded-2xl bg-gradient-to-br ${tone.icon} p-3 text-white shadow-lg transition duration-300 group-hover:-rotate-6 group-hover:scale-110`}><Icon size={22} strokeWidth={2.2}/></div>
+                    <span className={`rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-wider ${tone.chip}`}>Settings</span>
                   </div>
-                  <h2 className="mt-5 text-lg font-black text-slate-900">{String(title)}</h2>
-                  <p className="mt-1 min-h-10 flex-1 text-xs font-medium leading-5 text-slate-500">{String(desc)}</p>
-                  <div className="mt-4 flex items-center gap-2 text-xs font-black text-cyan-700">{String(sub)} <span className="transition group-hover:translate-x-1">→</span></div>
+                  <h2 className="relative mt-5 text-lg font-black tracking-tight text-slate-900 dark:text-white">{card.title}</h2>
+                  <p className="relative mt-1 min-h-10 flex-1 text-xs font-medium leading-5 text-slate-500 dark:text-slate-400">{card.desc}</p>
+                  <div className={`relative mt-4 flex items-center gap-2 text-xs font-black ${tone.link}`}>{card.sub} <ArrowRight size={14} className="transition group-hover:translate-x-1"/></div>
                 </button>
-              ))}
+                );
+              })}
             </div>
           ) : (
-            <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+            <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-7 [&_h2]:dark:text-white [&_h3]:dark:text-slate-100 [&_p]:dark:text-slate-400 [&_input]:dark:border-slate-700 [&_input]:dark:bg-slate-800 [&_input]:dark:text-slate-100 [&_select]:dark:border-slate-700 [&_select]:dark:bg-slate-800 [&_select]:dark:text-slate-100 [&_textarea]:dark:border-slate-700 [&_textarea]:dark:bg-slate-800 [&_textarea]:dark:text-slate-100 [&_label]:dark:border-slate-700">
 
             {tab==="home" && (
               <div>

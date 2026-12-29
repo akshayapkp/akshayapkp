@@ -99,3 +99,117 @@ check("direct URL gating + Smart Contacts exception", () => {
 });
 
 console.log(`\n${passed} checks passed`);
+
+/* ---- Round 2: every tool + extra feature + future-proofing ---- */
+import { existsSync, readdirSync } from "node:fs";
+import {
+  buildPermissionCatalog,
+  canAccessTool,
+  deniedFeatureForPath,
+  gatedRoutePrefixes,
+  toolPermissionForUrl,
+} from "../lib/feature-permissions.ts";
+import {
+  FEATURE_REGISTRY,
+  settingsCardFeatures,
+  sidebarFeatures,
+  toolFeatures,
+} from "../lib/site-features.ts";
+
+const TOOL_NAMES = ["SSLC Percentage","Photo Studio","Passport Size","Translator",
+  "Converter Tool","Image To Text","Resume Builder","Customer Forms",
+  "Affidavit & Form Writer","Application Writer","Aadhaar Enrollment",
+  "Portal Websites","Aadhaar Name Check","PDF Editor","Document Auto Crop",
+  "Status Center","DP Creator","AI Poster","PDF Signer"];
+
+check("round2: all 19 tools + extras in catalog, defaults preserve access", () => {
+  const merged = mergePermissions(oldSaved); // round-1 saved rows only
+  assert.equal(merged.length, 54);
+  for (const name of TOOL_NAMES) {
+    const item = merged.find((i) => i.featureName === name);
+    assert.ok(item, name);
+    // Tools were open to every staff role before: default ON for all.
+    assert.deepEqual([item.accountantAccess, item.staffAccess, item.onlineStaffAccess],
+      [true, true, true], name);
+  }
+  for (const name of ["Petty Service","Staff AI Chatbot","Malayalam Calendar & Reminders","Calculator","Cash Counter"]) {
+    const item = merged.find((i) => i.featureName === name);
+    assert.deepEqual([item.accountantAccess, item.staffAccess, item.onlineStaffAccess],
+      [true, true, true], name);
+  }
+  const qr = merged.find((i) => i.featureName === "Attendance QR");
+  assert.deepEqual([qr.accountantAccess, qr.staffAccess, qr.onlineStaffAccess], [false, false, false]);
+  // Print Station default unchanged from round 1 (Irfan undecided).
+  const ps = merged.find((i) => i.featureName === "Print Station");
+  assert.deepEqual([ps.accountantAccess, ps.staffAccess, ps.onlineStaffAccess], [false, false, false]);
+});
+
+check("round2: tool OFF hides card + blocks direct URL; master OFF blocks all", () => {
+  const base = mergePermissions(oldSaved);
+  // Card visibility rule used by Tools hub.
+  const cardVisible = (perms, url, role) => {
+    const permission = toolPermissionForUrl(url);
+    return !permission || canAccessTool(perms, permission, role);
+  };
+  assert.equal(cardVisible(base, "/resume-builder", "staff"), true);
+  const resumeOff = base.map((i) => i.featureName === "Resume Builder" ? { ...i, staffAccess: false } : i);
+  assert.equal(cardVisible(resumeOff, "/resume-builder", "staff"), false);
+  assert.equal(cardVisible(resumeOff, "/resume-builder", "accountant"), true);
+  assert.equal(deniedFeatureForPath(resumeOff, "/resume-builder", "staff"), "Resume Builder");
+  assert.equal(deniedFeatureForPath(resumeOff, "/dashboard/resume-builder", "staff"), "Resume Builder");
+  assert.equal(deniedFeatureForPath(resumeOff, "/resume-builder", "admin"), null);
+  // Tools master OFF: hub + every tool blocked, reported as Tools.
+  const masterOff = base.map((i) => i.featureName === "Tools" ? { ...i, staffAccess: false } : i);
+  assert.equal(deniedFeatureForPath(masterOff, "/dashboard/tools-hub", "staff"), "Tools");
+  assert.equal(deniedFeatureForPath(masterOff, "/photo-studio", "staff"), "Tools");
+  assert.equal(cardVisible(masterOff, "/photo-studio", "staff"), false);
+  // Customer Forms staff page gated, public fill links never gated.
+  const formsOff = base.map((i) => i.featureName === "Customer Forms" ? { ...i, staffAccess: false } : i);
+  assert.equal(deniedFeatureForPath(formsOff, "/customer-forms-staff", "staff"), "Customer Forms");
+  assert.equal(permissionForPath("/customer-forms/income"), null);
+  assert.equal(permissionForPath("/income-affidavit/customer"), null);
+  // Public surfaces stay open.
+  for (const path of ["/", "/smart-contacts", "/smart-scan", "/tv", "/tv/abc",
+    "/attendance/scan", "/dashboard", "/dashboard/smart-contacts"])
+    assert.equal(permissionForPath(path), null, path);
+  // TV management gated, TV screen not; attendance QR gated, scan not.
+  assert.equal(permissionForPath("/dashboard/settings/tv-management"), "TV Advertisement Management");
+  assert.equal(permissionForPath("/dashboard/attendance-qr"), "Attendance QR");
+  assert.equal(permissionForPath("/print-station-admin"), "Print Station");
+});
+
+check("future-proof: registering a dummy new tool auto-creates its toggle", () => {
+  const dummy = {
+    id: "900", permissionName: "Dummy New Tool", group: "Tools", icon: "sparkles",
+    description: "Dummy future tool.", defaults: [true, true, true],
+    tool: { id: "dummy", name: "Dummy New Tool", url: "/dummy-new-tool",
+      bgColor: "from-blue-500 to-cyan-600", cardDescription: "Dummy" },
+  };
+  const catalog = buildPermissionCatalog([...FEATURE_REGISTRY, dummy]);
+  const toggle = catalog.find((i) => i.featureName === "Dummy New Tool");
+  assert.ok(toggle, "toggle auto-created from registry entry");
+  assert.deepEqual([toggle.accountantAccess, toggle.staffAccess, toggle.onlineStaffAccess],
+    [true, true, true]);
+  assert.equal(toolFeatures([...FEATURE_REGISTRY, dummy]).length, 20);
+});
+
+check("future-proof guard: every staff route is registered or public", () => {
+  const gated = new Set(gatedRoutePrefixes());
+  const publicRoutes = new Set(["/login", "/smart-contacts", "/smart-scan", "/tv",
+    "/dashboard", "/dashboard/smart-contacts"]);
+  const pageDirs = (dir, prefix) => readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && existsSync(`${dir}/${e.name}/page.tsx`))
+    .map((e) => `${prefix}/${e.name}`);
+  const routes = [...pageDirs("app", ""), ...pageDirs("app/dashboard", "/dashboard")];
+  const unregistered = routes.filter((r) => !gated.has(r) && !publicRoutes.has(r));
+  assert.deepEqual(unregistered, [],
+    `Register these in lib/site-features.ts (or add to public allowlist): ${unregistered.join(", ")}`);
+  // Sidebar + Settings cards all derive from registry entries with toggles.
+  for (const item of [...sidebarFeatures(), ...settingsCardFeatures()])
+    assert.ok(PERMISSION_CATALOG.some((c) => c.featureName === item.permissionName), item.permissionName);
+  assert.equal(sidebarFeatures().length, 20);
+  assert.equal(settingsCardFeatures().length, 8);
+  assert.equal(toolFeatures().length, 19);
+});
+
+console.log(`\n${passed} checks passed (round 2 included)`);
