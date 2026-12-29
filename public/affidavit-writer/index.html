@@ -4,7 +4,8 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>Affidavit Writer - Akshaya ACE</title>
+	<title>Affidavit Writer - Akshaya POOKIPARAMB</title>
+	<script>if(new URLSearchParams(location.search).get('shell')==='1')document.documentElement.classList.add('in-shell');</script>
 	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.snow.min.css">
 	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 	<link rel="preconnect" href="https://fonts.googleapis.com">
@@ -74,6 +75,22 @@
 		.tb-title {
 			text-align: center;
 			flex: 1;
+			min-width: 0;
+		}
+
+		/* inside StaffToolPage the shell already shows Back to Tools + title */
+		html.in-shell .topbar {
+			display: none;
+		}
+
+		html.in-shell .pv-wrap {
+			top: 12px;
+		}
+
+		/* leave room for the shell's floating Petty button (bottom right)
+		   so it never covers the PDF button in the mobile action bar */
+		html.in-shell .mob-bar {
+			padding-right: 88px;
 		}
 
 		.tb-title h1 {
@@ -141,7 +158,7 @@
 
 		.chooser select {
 			flex: 1;
-			min-width: 260px;
+			min-width: min(260px, 100%);
 			max-width: 560px;
 			font-family: inherit;
 			font-size: 14.5px;
@@ -173,7 +190,12 @@
 			align-items: start;
 		}
 
+		.layout>* {
+			min-width: 0;
+		}
+
 		.panel {
+			min-width: 0;
 			background: var(--glass);
 			backdrop-filter: blur(22px) saturate(170%);
 			-webkit-backdrop-filter: blur(22px) saturate(170%);
@@ -326,6 +348,7 @@
 
 		.ff {
 			display: block;
+			min-width: 0;
 		}
 
 		.ff>span {
@@ -388,6 +411,8 @@
 			display: grid;
 			gap: 6px;
 			overflow-x: auto;
+			min-width: 0;
+			max-width: 100%;
 		}
 
 		.tr {
@@ -496,6 +521,7 @@
 			padding: 14px;
 			max-height: calc(100vh - 215px);
 			overflow-y: auto;
+			overflow-x: hidden;
 			background: rgba(60, 70, 110, .08);
 			border-radius: 0 0 20px 20px;
 		}
@@ -565,6 +591,7 @@
 
 		/* suggestion popup */
 		.ml-pop {
+			max-width: calc(100vw - 12px);
 			position: fixed;
 			z-index: 1000;
 			display: none;
@@ -650,6 +677,7 @@
 		.m-bar {
 			display: flex;
 			align-items: center;
+			flex-wrap: wrap;
 			gap: 8px;
 			padding: 10px 16px;
 			background: rgba(255, 255, 255, .9);
@@ -671,6 +699,8 @@
 		}
 
 		.toast {
+			max-width: calc(100vw - 24px);
+			text-align: center;
 			position: fixed;
 			left: 50%;
 			bottom: 22px;
@@ -722,6 +752,92 @@
 
 			.mob-bar {
 				display: flex !important;
+			}
+		}
+
+		@media (max-width: 640px) {
+			.topbar {
+				gap: 8px;
+				padding: 6px 10px;
+			}
+
+			.topbar img {
+				width: 40px;
+				height: 40px;
+			}
+
+			.tb-title h1 {
+				font-size: 16px;
+			}
+
+			.tb-title span {
+				font-size: 11px;
+			}
+
+			.back {
+				flex: none;
+				white-space: nowrap;
+				padding: 8px 12px;
+				font-size: 12px;
+			}
+
+			.wrap {
+				padding: 10px 8px 90px;
+			}
+
+			.chooser {
+				padding: 12px;
+				gap: 10px;
+			}
+
+			.chooser label,
+			.chooser small {
+				width: 100%;
+			}
+
+			.chooser select {
+				flex: 1 1 100%;
+				max-width: none;
+			}
+
+			.p-head {
+				padding: 12px;
+			}
+
+			.pv-bar {
+				width: 100%;
+			}
+
+			.pv-bar .btn {
+				flex: 1;
+				justify-content: center;
+				padding: 9px 8px;
+			}
+
+			#formBody {
+				padding: 10px 8px 14px;
+			}
+
+			.fs-b {
+				padding: 2px 10px 12px;
+				/* one column on phones: the 250px auto-fit tracks were
+				   forcing a ~505px-wide form clipped at 390px */
+				grid-template-columns: minmax(0, 1fr);
+			}
+
+			#pvPages {
+				padding: 10px 8px;
+			}
+
+			.mob-bar .btn {
+				min-width: 0;
+				padding: 9px 6px;
+				font-size: 12.5px;
+			}
+
+			.cf-editor .ql-toolbar.ql-snow {
+				display: flex;
+				flex-wrap: wrap;
 			}
 		}
 
@@ -801,7 +917,7 @@
 						<span>English → മലയാളം</span>
 					</label>
 				</div>
-				<p class="ml-hint" id="mlHint"><b>Malayalam typing is on.</b> Type the name in English (e.g. <i>sajin</i>) and pick one of the Malayalam spellings: click it, use <b>↑ ↓</b>, or just press <b>Space</b> for the first. To <b>keep the English as typed</b>, pick the <b>Aa</b> row at the bottom of the list or press <b>Ctrl+Enter</b> (that word is then remembered and stays English next time). Letters followed by a digit (<i>KL01</i>) stay English automatically. Numeric fields are not converted.</p>
+				<p class="ml-hint" id="mlHint"><b>Malayalam typing is on.</b> Type the name in English (e.g. <i>sajin</i>) and pick one of the Malayalam spellings: click it, use <b>↑ ↓</b>, or just press <b>Space</b> for the first. To <b>keep the English as typed</b>, pick the <b>Aa</b> row at the bottom of the list or press <b>Ctrl+Enter</b> (that word is then remembered and stays English next time). Letters followed by a digit (<i>KL01</i>) stay English automatically. Numeric fields are not converted. <b>Private:</b> Malayalam suggestions are made inside this browser only — typed names are not sent to Google or any other website.</p>
 				<p class="ml-hint" id="enHint" style="display:none"><b>English form.</b> Type in English. Fill the details on the left; the form text on the right fills in as you type. Words that do not apply (father / mother, he / she, I / We ...) are struck through, and reasons that do not apply get a cross mark.</p>
 				<div id="formBody"></div>
 			</section>
@@ -845,8 +961,9 @@
 	<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 	<script>
 		window.AFF_CFG = {
-			base: 'https://akshayaapp.com/assets/affidavit/',
-			translitUrl: 'https://akshayaapp.com/affidavit_generator/translit'
+			/* background scans only (non-creamy pages); no customer text
+			   is ever sent out — transliteration is fully in-browser. */
+			base: 'https://akshayaapp.com/assets/affidavit/'
 		};
 	</script>
 	<script src="/affidavit-writer/js/affidavit-defs.js"></script>
@@ -855,6 +972,7 @@
 	<script src="/affidavit-writer/js/official-pdf-forms.js"></script>
 	<script src="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.min.js"></script>
 	<script src="/affidavit-writer/js/custom-forms.js"></script>
+	<script src="/affidavit-writer/js/translit-ml.js"></script>
 	<script src="/affidavit-writer/js/affidavit-generator.js"></script>
 
 <script>if(!localStorage.getItem("loggedInUser")){location.href="/login";}</script>

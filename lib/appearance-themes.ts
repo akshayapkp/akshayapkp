@@ -606,6 +606,8 @@ const STAFF_PREFIXES = [
   "/tools",
   "/income-affidavit",
   "/customer-forms-staff",
+  "/dp-creator",
+  "/ai-poster",
 ];
 
 export type Surface = "home" | "staff";
@@ -743,7 +745,7 @@ var r=document.documentElement;
 for(var k in c.vars){r.style.setProperty(k,c.vars[k])}
 var p=location.pathname||'/';
 var home=['/print-station/customer','/customer-forms','/income-affidavit/customer','/income-update','/smart-scan','/tv'];
-var staff=['/login','/dashboard','/print-station-admin','/portal-websites','/pdf-editor','/pdf-tool','/passport-size','/photo-studio','/resume-builder','/status-center','/aadhaar-enrollment','/aadhaar-name-check','/affidavit-writer','/application-writer','/document-auto-crop','/service-document-generator','/smart-contacts','/image-to-text','/translator','/converter','/calculator','/cash-counter','/sslc-percentage','/attendance','/tools','/income-affidavit'];
+var staff=['/login','/dashboard','/print-station-admin','/portal-websites','/pdf-editor','/pdf-tool','/passport-size','/photo-studio','/resume-builder','/status-center','/aadhaar-enrollment','/aadhaar-name-check','/affidavit-writer','/application-writer','/document-auto-crop','/service-document-generator','/smart-contacts','/image-to-text','/translator','/converter','/calculator','/cash-counter','/sslc-percentage','/attendance','/tools','/income-affidavit','/customer-forms-staff','/dp-creator','/ai-poster'];
 function hit(list){for(var i=0;i<list.length;i++){if(p===list[i]||p.indexOf(list[i]+'/')===0)return true}return false}
 var surface=p==='/'?'home':(hit(home)?'home':(hit(staff)?'staff':'home'));
 r.dataset.surface=surface;

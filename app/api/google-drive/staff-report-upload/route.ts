@@ -65,7 +65,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Google Drive authorization expired. Connect Drive again." }, { status: 401 });
   }
 
-  const fileName = `Akshaya-PKP-Staff-Report-${month}-${new Date().toISOString().replace(/[:.]/g, "-")}.xlsx`;
+  const fileName = `Akshaya-Pookiparamb-Staff-Report-${month}-${new Date().toISOString().replace(/[:.]/g, "-")}.xlsx`;
   const metadata = {
     name: fileName,
     mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

@@ -475,7 +475,7 @@ export default function HomePage() {
         const items = Array.isArray(data?.advertisements) ? data.advertisements : [];
         setTvPosters(items.map((item: any) => ({
           id: "tv-" + String(item.id),
-          title: String(item.title || "Akshaya PKP Notice"),
+          title: String(item.title || "Akshaya Pookiparamb Notice"),
           subtitle: String(item.subtitle || ""),
           image: String(item.image_url || ""),
           serviceName: "",

@@ -24,6 +24,7 @@ import {
   OTHER_PORTAL_ID, PORTAL_CATEGORIES, sanitizePortalMaster, seedPortalMaster,
   type Portal, type PortalMaster, type PortalService,
 } from "./portalMaster";
+import { rankServices } from "./portalSearch";
 
 const LS_MASTER = "portalWebsitesMaster";
 const LS_FAV = "portalWebsitesFavourites";
@@ -164,23 +165,17 @@ export default function PortalWebsitesTool() {
   }, [master.portals, portalQuery, category, favourites, recent]);
 
   const portalServices = useMemo(() => {
-    const q = serviceQuery.trim().toLowerCase();
-    return servicesOf(portal.id).filter(
-      (s) => !q || (s.name + " " + s.ml).toLowerCase().includes(q)
-    );
+    // Name matches first (exact/start/contains), then document matches.
+    return rankServices(servicesOf(portal.id), serviceQuery);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [master.services, portal.id, serviceQuery]);
 
   const globalResults = useMemo(() => {
     const q = globalQuery.trim().toLowerCase();
     if (q.length < 2) return [];
-    return master.services
-      .filter(
-        (s) =>
-          (s.name + " " + s.ml).toLowerCase().includes(q) ||
-          s.docs.some((d) => (d.en + " " + d.ml).toLowerCase().includes(q))
-      )
-      .slice(0, 12);
+    // Ranked: exact/name-start/name-contains before document matches,
+    // so "income" puts INCOME CERTIFICATE on top.
+    return rankServices(master.services, q, 12);
   }, [master.services, globalQuery]);
 
   const activeService = master.services.find((s) => s.id === activeServiceId) || null;
@@ -563,7 +558,7 @@ export default function PortalWebsitesTool() {
                 <div
                   key={p.id}
                   onClick={() => selectPortal(p.id)}
-                  className={`group flex cursor-pointer items-center gap-2.5 rounded-2xl border p-2.5 transition ${active ? "border-violet-300 bg-violet-50 shadow-sm dark:bg-violet-500/15" : "border-transparent hover:bg-slate-50 dark:hover:bg-white/5"}`}
+                  className={`group flex cursor-pointer items-center gap-2.5 rounded-2xl border p-2.5 transition ${active ? "border-violet-300 bg-[var(--staff-surface)] shadow-sm dark:border-violet-400/50 dark:bg-violet-500/15" : "border-transparent hover:bg-slate-50 dark:hover:bg-white/5"}`}
                 >
                   <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${p.color} text-sm font-black text-white shadow`}>
                     {p.name.replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase() || "•"}
@@ -651,7 +646,7 @@ export default function PortalWebsitesTool() {
                     <div
                       key={s.id}
                       onClick={() => chooseService(s)}
-                      className={`cursor-pointer rounded-2xl border p-3 transition hover:-translate-y-0.5 hover:shadow-md ${isActive ? "border-violet-400 bg-violet-50 shadow dark:bg-violet-500/15" : "border-slate-200 bg-white dark:border-white/10 dark:bg-white/5"}`}
+                      className={`cursor-pointer rounded-2xl border p-3 transition hover:-translate-y-0.5 hover:shadow-md ${isActive ? "border-violet-400 bg-[var(--staff-surface)] shadow dark:bg-violet-500/15" : "border-slate-200 bg-white dark:border-white/10 dark:bg-white/5"}`}
                     >
                       <div className="flex items-start gap-2">
                         <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${inList ? "bg-emerald-500 text-white" : "bg-violet-50 text-violet-600 dark:bg-white/10"}`}>
@@ -781,7 +776,7 @@ export default function PortalWebsitesTool() {
                         return (
                           <div
                             key={docKey(doc)}
-                            className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${checked ? "border-sky-200 bg-sky-50 text-slate-800 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-white" : "border-slate-200 bg-white text-slate-400 dark:border-white/10 dark:bg-white/5"}`}
+                            className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${checked ? "border-sky-200 bg-[var(--staff-surface)] text-slate-800 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-white" : "border-slate-200 bg-white text-slate-400 dark:border-white/10 dark:bg-white/5"}`}
                           >
                             <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
                               <input type="checkbox" checked={checked} onChange={() => toggleDoc(doc)} className="h-4 w-4 shrink-0 accent-violet-600" />

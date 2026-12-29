@@ -14,7 +14,7 @@ type CommitNote = {
 
 function commitNote(item: any): CommitNote | null {
   const sha = String(item?.sha || "").slice(0, 40);
-  const message = String(item?.commit?.message || "Akshaya PKP update")
+  const message = String(item?.commit?.message || "Akshaya Pookiparamb update")
     .split("\n")[0]
     .trim()
     .slice(0, 180);

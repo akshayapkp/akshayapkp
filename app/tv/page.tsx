@@ -45,9 +45,9 @@ export default function PublicTVDisplayPage() {
     try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen(); } catch { /* Smart TV browser may not support fullscreen API. */ }
   };
 
-  if (!loaded) return <main className="grid min-h-screen place-items-center bg-[#07111f] text-white"><p className="text-sm text-white/70">Akshaya PKP TV Display loading…</p></main>;
-  if (!playlist?.active) return <main className="grid min-h-screen place-items-center bg-[#07111f] px-6 text-center text-white"><div><div className="text-2xl font-black">Akshaya PKP</div><p className="mt-2 text-sm text-white/60">TV display ഇപ്പോൾ ലഭ്യമല്ല.</p>{error && <p className="mt-3 text-xs text-amber-300">{error}</p>}</div></main>;
-  if (!current) return <main className="grid min-h-screen place-items-center bg-[#07111f] px-6 text-center text-white"><div><div className="text-2xl font-black">Akshaya PKP</div><p className="mt-2 text-sm text-white/60">ഇപ്പോൾ പ്രദർശിപ്പിക്കാൻ active posters ഇല്ല.</p>{error && <p className="mt-3 text-xs text-amber-300">{error}</p>}</div></main>;
+  if (!loaded) return <main className="grid min-h-screen place-items-center bg-[#07111f] text-white"><p className="text-sm text-white/70">Akshaya Pookiparamb TV Display loading…</p></main>;
+  if (!playlist?.active) return <main className="grid min-h-screen place-items-center bg-[#07111f] px-6 text-center text-white"><div><div className="text-2xl font-black">Akshaya Pookiparamb</div><p className="mt-2 text-sm text-white/60">TV display ഇപ്പോൾ ലഭ്യമല്ല.</p>{error && <p className="mt-3 text-xs text-amber-300">{error}</p>}</div></main>;
+  if (!current) return <main className="grid min-h-screen place-items-center bg-[#07111f] px-6 text-center text-white"><div><div className="text-2xl font-black">Akshaya Pookiparamb</div><p className="mt-2 text-sm text-white/60">ഇപ്പോൾ പ്രദർശിപ്പിക്കാൻ active posters ഇല്ല.</p>{error && <p className="mt-3 text-xs text-amber-300">{error}</p>}</div></main>;
 
   return (
     <main className="relative h-[100dvh] w-screen overflow-hidden bg-black text-white" onDoubleClick={enterFullscreen}>

@@ -1800,7 +1800,15 @@ html.reveal-armed [data-reveal]:not(.reveal-in) {
 
 
   /* ---- Staff tools: brand utilities follow the staff template ----
-     Generated mapping; semantic colours (green/red/amber) untouched.
+     Generated mapping. Gradient stops cover every colour family so a
+     remapped from-* (which forces --tw-gradient-to transparent) can
+     never fade a teal/amber/rose gradient end to white: teal/emerald/
+     green/lime follow --staff-accent, amber/orange/yellow follow
+     --staff-gold (darkened at mid shades, gold is a pale highlight),
+     and rose/red/pink plus neutrals (slate/white/black) keep
+     their exact colour. Order matters:
+     all from-* rules, then via-*, then to-* (equal specificity, later
+     wins), so to-* always beats the transparent default from from-*.
      The default Royal Violet template keeps today's exact colours. */
   html[data-surface="staff"]:not([data-staff-theme="royal-violet"]) {
   .bg-violet-50,
@@ -2940,23 +2948,23 @@ html.reveal-armed [data-reveal]:not(.reveal-in) {
   .from-indigo-400,
   .from-purple-400,
   .from-blue-400 {
-    --tw-gradient-from:color-mix(in srgb, var(--staff-primary) 62%, #ffffff) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-primary) 62%, #ffffff) 0%,transparent) !important;
+    --tw-gradient-from:color-mix(in srgb, var(--staff-primary) 85%, #ffffff) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-primary) 85%, #ffffff) 0%,transparent) !important;
   }
   .from-fuchsia-400,
   .from-cyan-400,
   .from-sky-400 {
-    --tw-gradient-from:color-mix(in srgb, var(--staff-accent) 62%, #ffffff) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-accent) 62%, #ffffff) 0%,transparent) !important;
+    --tw-gradient-from:color-mix(in srgb, var(--staff-accent) 85%, #ffffff) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-accent) 85%, #ffffff) 0%,transparent) !important;
   }
   .from-violet-500,
   .from-indigo-500,
   .from-purple-500,
   .from-blue-500 {
-    --tw-gradient-from:color-mix(in srgb, var(--staff-primary) 82%, #ffffff) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-primary) 82%, #ffffff) 0%,transparent) !important;
+    --tw-gradient-from:color-mix(in srgb, var(--staff-primary) 92%, #000000) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-primary) 92%, #000000) 0%,transparent) !important;
   }
   .from-fuchsia-500,
   .from-cyan-500,
   .from-sky-500 {
-    --tw-gradient-from:color-mix(in srgb, var(--staff-accent) 82%, #ffffff) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-accent) 82%, #ffffff) 0%,transparent) !important;
+    --tw-gradient-from:color-mix(in srgb, var(--staff-accent) 92%, #000000) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-accent) 92%, #000000) 0%,transparent) !important;
   }
   .from-violet-600,
   .from-indigo-600,
@@ -3013,6 +3021,265 @@ html.reveal-armed [data-reveal]:not(.reveal-in) {
   .from-sky-950 {
     --tw-gradient-from:color-mix(in srgb, var(--staff-accent) 42%, #000000) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-accent) 42%, #000000) 0%,transparent) !important;
   }
+  .from-teal-50,
+  .from-emerald-50,
+  .from-green-50,
+  .from-lime-50 {
+    --tw-gradient-from:color-mix(in srgb, var(--staff-accent) 6%, #ffffff) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-accent) 6%, #ffffff) 0%,transparent) !important;
+  }
+  .from-teal-100,
+  .from-emerald-100,
+  .from-green-100,
+  .from-lime-100 {
+    --tw-gradient-from:color-mix(in srgb, var(--staff-accent) 12%, #ffffff) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-accent) 12%, #ffffff) 0%,transparent) !important;
+  }
+  .from-teal-200,
+  .from-emerald-200,
+  .from-green-200,
+  .from-lime-200 {
+    --tw-gradient-from:color-mix(in srgb, var(--staff-accent) 24%, #ffffff) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-accent) 24%, #ffffff) 0%,transparent) !important;
+  }
+  .from-teal-300,
+  .from-emerald-300,
+  .from-green-300,
+  .from-lime-300 {
+    --tw-gradient-from:color-mix(in srgb, var(--staff-accent) 40%, #ffffff) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-accent) 40%, #ffffff) 0%,transparent) !important;
+  }
+  .from-teal-400,
+  .from-emerald-400,
+  .from-green-400,
+  .from-lime-400 {
+    --tw-gradient-from:color-mix(in srgb, var(--staff-accent) 85%, #ffffff) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-accent) 85%, #ffffff) 0%,transparent) !important;
+  }
+  .from-teal-500,
+  .from-emerald-500,
+  .from-green-500,
+  .from-lime-500 {
+    --tw-gradient-from:color-mix(in srgb, var(--staff-accent) 92%, #000000) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-accent) 92%, #000000) 0%,transparent) !important;
+  }
+  .from-teal-600,
+  .from-emerald-600,
+  .from-green-600,
+  .from-lime-600 {
+    --tw-gradient-from:var(--staff-accent) !important;--tw-gradient-to:color-mix(in srgb,var(--staff-accent) 0%,transparent) !important;
+  }
+  .from-teal-700,
+  .from-emerald-700,
+  .from-green-700,
+  .from-lime-700 {
+    --tw-gradient-from:color-mix(in srgb, var(--staff-accent) 85%, #000000) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-accent) 85%, #000000) 0%,transparent) !important;
+  }
+  .from-teal-800,
+  .from-emerald-800,
+  .from-green-800,
+  .from-lime-800 {
+    --tw-gradient-from:color-mix(in srgb, var(--staff-accent) 70%, #000000) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-accent) 70%, #000000) 0%,transparent) !important;
+  }
+  .from-teal-900,
+  .from-emerald-900,
+  .from-green-900,
+  .from-lime-900 {
+    --tw-gradient-from:color-mix(in srgb, var(--staff-accent) 55%, #000000) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-accent) 55%, #000000) 0%,transparent) !important;
+  }
+  .from-teal-950,
+  .from-emerald-950,
+  .from-green-950,
+  .from-lime-950 {
+    --tw-gradient-from:color-mix(in srgb, var(--staff-accent) 42%, #000000) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-accent) 42%, #000000) 0%,transparent) !important;
+  }
+  .from-amber-50,
+  .from-orange-50,
+  .from-yellow-50 {
+    --tw-gradient-from:color-mix(in srgb, var(--staff-gold) 6%, #ffffff) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-gold) 6%, #ffffff) 0%,transparent) !important;
+  }
+  .from-amber-100,
+  .from-orange-100,
+  .from-yellow-100 {
+    --tw-gradient-from:color-mix(in srgb, var(--staff-gold) 12%, #ffffff) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-gold) 12%, #ffffff) 0%,transparent) !important;
+  }
+  .from-amber-200,
+  .from-orange-200,
+  .from-yellow-200 {
+    --tw-gradient-from:color-mix(in srgb, var(--staff-gold) 24%, #ffffff) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-gold) 24%, #ffffff) 0%,transparent) !important;
+  }
+  .from-amber-300,
+  .from-orange-300,
+  .from-yellow-300 {
+    --tw-gradient-from:color-mix(in srgb, var(--staff-gold) 40%, #ffffff) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-gold) 40%, #ffffff) 0%,transparent) !important;
+  }
+  .from-amber-400,
+  .from-orange-400,
+  .from-yellow-400 {
+    --tw-gradient-from:color-mix(in srgb, var(--staff-gold) 92%, #000000) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-gold) 92%, #000000) 0%,transparent) !important;
+  }
+  .from-amber-500,
+  .from-orange-500,
+  .from-yellow-500 {
+    --tw-gradient-from:color-mix(in srgb, var(--staff-gold) 80%, #000000) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-gold) 80%, #000000) 0%,transparent) !important;
+  }
+  .from-amber-600,
+  .from-orange-600,
+  .from-yellow-600 {
+    --tw-gradient-from:color-mix(in srgb, var(--staff-gold) 68%, #000000) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-gold) 68%, #000000) 0%,transparent) !important;
+  }
+  .from-amber-700,
+  .from-orange-700,
+  .from-yellow-700 {
+    --tw-gradient-from:color-mix(in srgb, var(--staff-gold) 58%, #000000) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-gold) 58%, #000000) 0%,transparent) !important;
+  }
+  .from-amber-800,
+  .from-orange-800,
+  .from-yellow-800 {
+    --tw-gradient-from:color-mix(in srgb, var(--staff-gold) 48%, #000000) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-gold) 48%, #000000) 0%,transparent) !important;
+  }
+  .from-amber-900,
+  .from-orange-900,
+  .from-yellow-900 {
+    --tw-gradient-from:color-mix(in srgb, var(--staff-gold) 38%, #000000) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-gold) 38%, #000000) 0%,transparent) !important;
+  }
+  .from-amber-950,
+  .from-orange-950,
+  .from-yellow-950 {
+    --tw-gradient-from:color-mix(in srgb, var(--staff-gold) 30%, #000000) !important;--tw-gradient-to:color-mix(in srgb,color-mix(in srgb, var(--staff-gold) 30%, #000000) 0%,transparent) !important;
+  }
+  .from-rose-50 {
+    --tw-gradient-from:oklch(96.9% 0.015 12.422) !important;--tw-gradient-to:color-mix(in srgb,oklch(96.9% 0.015 12.422) 0%,transparent) !important;
+  }
+  .from-red-50 {
+    --tw-gradient-from:oklch(97.1% 0.013 17.38) !important;--tw-gradient-to:color-mix(in srgb,oklch(97.1% 0.013 17.38) 0%,transparent) !important;
+  }
+  .from-pink-50 {
+    --tw-gradient-from:oklch(97.1% 0.014 343.198) !important;--tw-gradient-to:color-mix(in srgb,oklch(97.1% 0.014 343.198) 0%,transparent) !important;
+  }
+  .from-rose-100 {
+    --tw-gradient-from:oklch(94.1% 0.03 12.58) !important;--tw-gradient-to:color-mix(in srgb,oklch(94.1% 0.03 12.58) 0%,transparent) !important;
+  }
+  .from-red-100 {
+    --tw-gradient-from:oklch(93.6% 0.032 17.717) !important;--tw-gradient-to:color-mix(in srgb,oklch(93.6% 0.032 17.717) 0%,transparent) !important;
+  }
+  .from-pink-100 {
+    --tw-gradient-from:oklch(94.8% 0.028 342.258) !important;--tw-gradient-to:color-mix(in srgb,oklch(94.8% 0.028 342.258) 0%,transparent) !important;
+  }
+  .from-rose-200 {
+    --tw-gradient-from:oklch(89.2% 0.058 10.001) !important;--tw-gradient-to:color-mix(in srgb,oklch(89.2% 0.058 10.001) 0%,transparent) !important;
+  }
+  .from-red-200 {
+    --tw-gradient-from:oklch(88.5% 0.062 18.334) !important;--tw-gradient-to:color-mix(in srgb,oklch(88.5% 0.062 18.334) 0%,transparent) !important;
+  }
+  .from-pink-200 {
+    --tw-gradient-from:oklch(89.9% 0.061 343.231) !important;--tw-gradient-to:color-mix(in srgb,oklch(89.9% 0.061 343.231) 0%,transparent) !important;
+  }
+  .from-rose-300 {
+    --tw-gradient-from:oklch(81% 0.117 11.638) !important;--tw-gradient-to:color-mix(in srgb,oklch(81% 0.117 11.638) 0%,transparent) !important;
+  }
+  .from-red-300 {
+    --tw-gradient-from:oklch(80.8% 0.114 19.571) !important;--tw-gradient-to:color-mix(in srgb,oklch(80.8% 0.114 19.571) 0%,transparent) !important;
+  }
+  .from-pink-300 {
+    --tw-gradient-from:oklch(82.3% 0.12 346.018) !important;--tw-gradient-to:color-mix(in srgb,oklch(82.3% 0.12 346.018) 0%,transparent) !important;
+  }
+  .from-rose-400 {
+    --tw-gradient-from:oklch(71.2% 0.194 13.428) !important;--tw-gradient-to:color-mix(in srgb,oklch(71.2% 0.194 13.428) 0%,transparent) !important;
+  }
+  .from-red-400 {
+    --tw-gradient-from:oklch(70.4% 0.191 22.216) !important;--tw-gradient-to:color-mix(in srgb,oklch(70.4% 0.191 22.216) 0%,transparent) !important;
+  }
+  .from-pink-400 {
+    --tw-gradient-from:oklch(71.8% 0.202 349.761) !important;--tw-gradient-to:color-mix(in srgb,oklch(71.8% 0.202 349.761) 0%,transparent) !important;
+  }
+  .from-rose-500 {
+    --tw-gradient-from:oklch(64.5% 0.246 16.439) !important;--tw-gradient-to:color-mix(in srgb,oklch(64.5% 0.246 16.439) 0%,transparent) !important;
+  }
+  .from-red-500 {
+    --tw-gradient-from:oklch(63.7% 0.237 25.331) !important;--tw-gradient-to:color-mix(in srgb,oklch(63.7% 0.237 25.331) 0%,transparent) !important;
+  }
+  .from-pink-500 {
+    --tw-gradient-from:oklch(65.6% 0.241 354.308) !important;--tw-gradient-to:color-mix(in srgb,oklch(65.6% 0.241 354.308) 0%,transparent) !important;
+  }
+  .from-rose-600 {
+    --tw-gradient-from:oklch(58.6% 0.253 17.585) !important;--tw-gradient-to:color-mix(in srgb,oklch(58.6% 0.253 17.585) 0%,transparent) !important;
+  }
+  .from-red-600 {
+    --tw-gradient-from:oklch(57.7% 0.245 27.325) !important;--tw-gradient-to:color-mix(in srgb,oklch(57.7% 0.245 27.325) 0%,transparent) !important;
+  }
+  .from-pink-600 {
+    --tw-gradient-from:oklch(59.2% 0.249 0.584) !important;--tw-gradient-to:color-mix(in srgb,oklch(59.2% 0.249 0.584) 0%,transparent) !important;
+  }
+  .from-rose-700 {
+    --tw-gradient-from:oklch(51.4% 0.222 16.935) !important;--tw-gradient-to:color-mix(in srgb,oklch(51.4% 0.222 16.935) 0%,transparent) !important;
+  }
+  .from-red-700 {
+    --tw-gradient-from:oklch(50.5% 0.213 27.518) !important;--tw-gradient-to:color-mix(in srgb,oklch(50.5% 0.213 27.518) 0%,transparent) !important;
+  }
+  .from-pink-700 {
+    --tw-gradient-from:oklch(52.5% 0.223 3.958) !important;--tw-gradient-to:color-mix(in srgb,oklch(52.5% 0.223 3.958) 0%,transparent) !important;
+  }
+  .from-rose-800 {
+    --tw-gradient-from:oklch(45.5% 0.188 13.697) !important;--tw-gradient-to:color-mix(in srgb,oklch(45.5% 0.188 13.697) 0%,transparent) !important;
+  }
+  .from-red-800 {
+    --tw-gradient-from:oklch(44.4% 0.177 26.899) !important;--tw-gradient-to:color-mix(in srgb,oklch(44.4% 0.177 26.899) 0%,transparent) !important;
+  }
+  .from-pink-800 {
+    --tw-gradient-from:oklch(45.9% 0.187 3.815) !important;--tw-gradient-to:color-mix(in srgb,oklch(45.9% 0.187 3.815) 0%,transparent) !important;
+  }
+  .from-rose-900 {
+    --tw-gradient-from:oklch(41% 0.159 10.272) !important;--tw-gradient-to:color-mix(in srgb,oklch(41% 0.159 10.272) 0%,transparent) !important;
+  }
+  .from-red-900 {
+    --tw-gradient-from:oklch(39.6% 0.141 25.723) !important;--tw-gradient-to:color-mix(in srgb,oklch(39.6% 0.141 25.723) 0%,transparent) !important;
+  }
+  .from-pink-900 {
+    --tw-gradient-from:oklch(40.8% 0.153 2.432) !important;--tw-gradient-to:color-mix(in srgb,oklch(40.8% 0.153 2.432) 0%,transparent) !important;
+  }
+  .from-rose-950 {
+    --tw-gradient-from:oklch(27.1% 0.105 12.094) !important;--tw-gradient-to:color-mix(in srgb,oklch(27.1% 0.105 12.094) 0%,transparent) !important;
+  }
+  .from-red-950 {
+    --tw-gradient-from:oklch(25.8% 0.092 26.042) !important;--tw-gradient-to:color-mix(in srgb,oklch(25.8% 0.092 26.042) 0%,transparent) !important;
+  }
+  .from-pink-950 {
+    --tw-gradient-from:oklch(28.4% 0.109 3.907) !important;--tw-gradient-to:color-mix(in srgb,oklch(28.4% 0.109 3.907) 0%,transparent) !important;
+  }
+  .from-slate-50 {
+    --tw-gradient-from:oklch(98.4% 0.003 247.858) !important;--tw-gradient-to:color-mix(in srgb,oklch(98.4% 0.003 247.858) 0%,transparent) !important;
+  }
+  .from-slate-100 {
+    --tw-gradient-from:oklch(96.8% 0.007 247.896) !important;--tw-gradient-to:color-mix(in srgb,oklch(96.8% 0.007 247.896) 0%,transparent) !important;
+  }
+  .from-slate-200 {
+    --tw-gradient-from:oklch(92.9% 0.013 255.508) !important;--tw-gradient-to:color-mix(in srgb,oklch(92.9% 0.013 255.508) 0%,transparent) !important;
+  }
+  .from-slate-300 {
+    --tw-gradient-from:oklch(86.9% 0.022 252.894) !important;--tw-gradient-to:color-mix(in srgb,oklch(86.9% 0.022 252.894) 0%,transparent) !important;
+  }
+  .from-slate-400 {
+    --tw-gradient-from:oklch(70.4% 0.04 256.788) !important;--tw-gradient-to:color-mix(in srgb,oklch(70.4% 0.04 256.788) 0%,transparent) !important;
+  }
+  .from-slate-500 {
+    --tw-gradient-from:oklch(55.4% 0.046 257.417) !important;--tw-gradient-to:color-mix(in srgb,oklch(55.4% 0.046 257.417) 0%,transparent) !important;
+  }
+  .from-slate-600 {
+    --tw-gradient-from:oklch(44.6% 0.043 257.281) !important;--tw-gradient-to:color-mix(in srgb,oklch(44.6% 0.043 257.281) 0%,transparent) !important;
+  }
+  .from-slate-700 {
+    --tw-gradient-from:oklch(37.2% 0.044 257.287) !important;--tw-gradient-to:color-mix(in srgb,oklch(37.2% 0.044 257.287) 0%,transparent) !important;
+  }
+  .from-slate-800 {
+    --tw-gradient-from:oklch(27.9% 0.041 260.031) !important;--tw-gradient-to:color-mix(in srgb,oklch(27.9% 0.041 260.031) 0%,transparent) !important;
+  }
+  .from-slate-900 {
+    --tw-gradient-from:oklch(20.8% 0.042 265.755) !important;--tw-gradient-to:color-mix(in srgb,oklch(20.8% 0.042 265.755) 0%,transparent) !important;
+  }
+  .from-slate-950 {
+    --tw-gradient-from:oklch(12.9% 0.042 264.695) !important;--tw-gradient-to:color-mix(in srgb,oklch(12.9% 0.042 264.695) 0%,transparent) !important;
+  }
+  .from-white {
+    --tw-gradient-from:#ffffff !important;--tw-gradient-to:color-mix(in srgb,#ffffff 0%,transparent) !important;
+  }
+  .from-black {
+    --tw-gradient-from:#000000 !important;--tw-gradient-to:color-mix(in srgb,#000000 0%,transparent) !important;
+  }
   .via-violet-50,
   .via-indigo-50,
   .via-purple-50,
@@ -3061,23 +3328,23 @@ html.reveal-armed [data-reveal]:not(.reveal-in) {
   .via-indigo-400,
   .via-purple-400,
   .via-blue-400 {
-    --tw-gradient-via:color-mix(in srgb, var(--staff-primary) 62%, #ffffff) !important;
+    --tw-gradient-via:color-mix(in srgb, var(--staff-primary) 85%, #ffffff) !important;
   }
   .via-fuchsia-400,
   .via-cyan-400,
   .via-sky-400 {
-    --tw-gradient-via:color-mix(in srgb, var(--staff-accent) 62%, #ffffff) !important;
+    --tw-gradient-via:color-mix(in srgb, var(--staff-accent) 85%, #ffffff) !important;
   }
   .via-violet-500,
   .via-indigo-500,
   .via-purple-500,
   .via-blue-500 {
-    --tw-gradient-via:color-mix(in srgb, var(--staff-primary) 82%, #ffffff) !important;
+    --tw-gradient-via:color-mix(in srgb, var(--staff-primary) 92%, #000000) !important;
   }
   .via-fuchsia-500,
   .via-cyan-500,
   .via-sky-500 {
-    --tw-gradient-via:color-mix(in srgb, var(--staff-accent) 82%, #ffffff) !important;
+    --tw-gradient-via:color-mix(in srgb, var(--staff-accent) 92%, #000000) !important;
   }
   .via-violet-600,
   .via-indigo-600,
@@ -3134,126 +3401,644 @@ html.reveal-armed [data-reveal]:not(.reveal-in) {
   .via-sky-950 {
     --tw-gradient-via:color-mix(in srgb, var(--staff-accent) 42%, #000000) !important;
   }
+  .via-teal-50,
+  .via-emerald-50,
+  .via-green-50,
+  .via-lime-50 {
+    --tw-gradient-via:color-mix(in srgb, var(--staff-accent) 6%, #ffffff) !important;
+  }
+  .via-teal-100,
+  .via-emerald-100,
+  .via-green-100,
+  .via-lime-100 {
+    --tw-gradient-via:color-mix(in srgb, var(--staff-accent) 12%, #ffffff) !important;
+  }
+  .via-teal-200,
+  .via-emerald-200,
+  .via-green-200,
+  .via-lime-200 {
+    --tw-gradient-via:color-mix(in srgb, var(--staff-accent) 24%, #ffffff) !important;
+  }
+  .via-teal-300,
+  .via-emerald-300,
+  .via-green-300,
+  .via-lime-300 {
+    --tw-gradient-via:color-mix(in srgb, var(--staff-accent) 40%, #ffffff) !important;
+  }
+  .via-teal-400,
+  .via-emerald-400,
+  .via-green-400,
+  .via-lime-400 {
+    --tw-gradient-via:color-mix(in srgb, var(--staff-accent) 85%, #ffffff) !important;
+  }
+  .via-teal-500,
+  .via-emerald-500,
+  .via-green-500,
+  .via-lime-500 {
+    --tw-gradient-via:color-mix(in srgb, var(--staff-accent) 92%, #000000) !important;
+  }
+  .via-teal-600,
+  .via-emerald-600,
+  .via-green-600,
+  .via-lime-600 {
+    --tw-gradient-via:var(--staff-accent) !important;
+  }
+  .via-teal-700,
+  .via-emerald-700,
+  .via-green-700,
+  .via-lime-700 {
+    --tw-gradient-via:color-mix(in srgb, var(--staff-accent) 85%, #000000) !important;
+  }
+  .via-teal-800,
+  .via-emerald-800,
+  .via-green-800,
+  .via-lime-800 {
+    --tw-gradient-via:color-mix(in srgb, var(--staff-accent) 70%, #000000) !important;
+  }
+  .via-teal-900,
+  .via-emerald-900,
+  .via-green-900,
+  .via-lime-900 {
+    --tw-gradient-via:color-mix(in srgb, var(--staff-accent) 55%, #000000) !important;
+  }
+  .via-teal-950,
+  .via-emerald-950,
+  .via-green-950,
+  .via-lime-950 {
+    --tw-gradient-via:color-mix(in srgb, var(--staff-accent) 42%, #000000) !important;
+  }
+  .via-amber-50,
+  .via-orange-50,
+  .via-yellow-50 {
+    --tw-gradient-via:color-mix(in srgb, var(--staff-gold) 6%, #ffffff) !important;
+  }
+  .via-amber-100,
+  .via-orange-100,
+  .via-yellow-100 {
+    --tw-gradient-via:color-mix(in srgb, var(--staff-gold) 12%, #ffffff) !important;
+  }
+  .via-amber-200,
+  .via-orange-200,
+  .via-yellow-200 {
+    --tw-gradient-via:color-mix(in srgb, var(--staff-gold) 24%, #ffffff) !important;
+  }
+  .via-amber-300,
+  .via-orange-300,
+  .via-yellow-300 {
+    --tw-gradient-via:color-mix(in srgb, var(--staff-gold) 40%, #ffffff) !important;
+  }
+  .via-amber-400,
+  .via-orange-400,
+  .via-yellow-400 {
+    --tw-gradient-via:color-mix(in srgb, var(--staff-gold) 92%, #000000) !important;
+  }
+  .via-amber-500,
+  .via-orange-500,
+  .via-yellow-500 {
+    --tw-gradient-via:color-mix(in srgb, var(--staff-gold) 80%, #000000) !important;
+  }
+  .via-amber-600,
+  .via-orange-600,
+  .via-yellow-600 {
+    --tw-gradient-via:color-mix(in srgb, var(--staff-gold) 68%, #000000) !important;
+  }
+  .via-amber-700,
+  .via-orange-700,
+  .via-yellow-700 {
+    --tw-gradient-via:color-mix(in srgb, var(--staff-gold) 58%, #000000) !important;
+  }
+  .via-amber-800,
+  .via-orange-800,
+  .via-yellow-800 {
+    --tw-gradient-via:color-mix(in srgb, var(--staff-gold) 48%, #000000) !important;
+  }
+  .via-amber-900,
+  .via-orange-900,
+  .via-yellow-900 {
+    --tw-gradient-via:color-mix(in srgb, var(--staff-gold) 38%, #000000) !important;
+  }
+  .via-amber-950,
+  .via-orange-950,
+  .via-yellow-950 {
+    --tw-gradient-via:color-mix(in srgb, var(--staff-gold) 30%, #000000) !important;
+  }
+  .via-rose-50 {
+    --tw-gradient-via:oklch(96.9% 0.015 12.422) !important;
+  }
+  .via-red-50 {
+    --tw-gradient-via:oklch(97.1% 0.013 17.38) !important;
+  }
+  .via-pink-50 {
+    --tw-gradient-via:oklch(97.1% 0.014 343.198) !important;
+  }
+  .via-rose-100 {
+    --tw-gradient-via:oklch(94.1% 0.03 12.58) !important;
+  }
+  .via-red-100 {
+    --tw-gradient-via:oklch(93.6% 0.032 17.717) !important;
+  }
+  .via-pink-100 {
+    --tw-gradient-via:oklch(94.8% 0.028 342.258) !important;
+  }
+  .via-rose-200 {
+    --tw-gradient-via:oklch(89.2% 0.058 10.001) !important;
+  }
+  .via-red-200 {
+    --tw-gradient-via:oklch(88.5% 0.062 18.334) !important;
+  }
+  .via-pink-200 {
+    --tw-gradient-via:oklch(89.9% 0.061 343.231) !important;
+  }
+  .via-rose-300 {
+    --tw-gradient-via:oklch(81% 0.117 11.638) !important;
+  }
+  .via-red-300 {
+    --tw-gradient-via:oklch(80.8% 0.114 19.571) !important;
+  }
+  .via-pink-300 {
+    --tw-gradient-via:oklch(82.3% 0.12 346.018) !important;
+  }
+  .via-rose-400 {
+    --tw-gradient-via:oklch(71.2% 0.194 13.428) !important;
+  }
+  .via-red-400 {
+    --tw-gradient-via:oklch(70.4% 0.191 22.216) !important;
+  }
+  .via-pink-400 {
+    --tw-gradient-via:oklch(71.8% 0.202 349.761) !important;
+  }
+  .via-rose-500 {
+    --tw-gradient-via:oklch(64.5% 0.246 16.439) !important;
+  }
+  .via-red-500 {
+    --tw-gradient-via:oklch(63.7% 0.237 25.331) !important;
+  }
+  .via-pink-500 {
+    --tw-gradient-via:oklch(65.6% 0.241 354.308) !important;
+  }
+  .via-rose-600 {
+    --tw-gradient-via:oklch(58.6% 0.253 17.585) !important;
+  }
+  .via-red-600 {
+    --tw-gradient-via:oklch(57.7% 0.245 27.325) !important;
+  }
+  .via-pink-600 {
+    --tw-gradient-via:oklch(59.2% 0.249 0.584) !important;
+  }
+  .via-rose-700 {
+    --tw-gradient-via:oklch(51.4% 0.222 16.935) !important;
+  }
+  .via-red-700 {
+    --tw-gradient-via:oklch(50.5% 0.213 27.518) !important;
+  }
+  .via-pink-700 {
+    --tw-gradient-via:oklch(52.5% 0.223 3.958) !important;
+  }
+  .via-rose-800 {
+    --tw-gradient-via:oklch(45.5% 0.188 13.697) !important;
+  }
+  .via-red-800 {
+    --tw-gradient-via:oklch(44.4% 0.177 26.899) !important;
+  }
+  .via-pink-800 {
+    --tw-gradient-via:oklch(45.9% 0.187 3.815) !important;
+  }
+  .via-rose-900 {
+    --tw-gradient-via:oklch(41% 0.159 10.272) !important;
+  }
+  .via-red-900 {
+    --tw-gradient-via:oklch(39.6% 0.141 25.723) !important;
+  }
+  .via-pink-900 {
+    --tw-gradient-via:oklch(40.8% 0.153 2.432) !important;
+  }
+  .via-rose-950 {
+    --tw-gradient-via:oklch(27.1% 0.105 12.094) !important;
+  }
+  .via-red-950 {
+    --tw-gradient-via:oklch(25.8% 0.092 26.042) !important;
+  }
+  .via-pink-950 {
+    --tw-gradient-via:oklch(28.4% 0.109 3.907) !important;
+  }
+  .via-slate-50 {
+    --tw-gradient-via:oklch(98.4% 0.003 247.858) !important;
+  }
+  .via-slate-100 {
+    --tw-gradient-via:oklch(96.8% 0.007 247.896) !important;
+  }
+  .via-slate-200 {
+    --tw-gradient-via:oklch(92.9% 0.013 255.508) !important;
+  }
+  .via-slate-300 {
+    --tw-gradient-via:oklch(86.9% 0.022 252.894) !important;
+  }
+  .via-slate-400 {
+    --tw-gradient-via:oklch(70.4% 0.04 256.788) !important;
+  }
+  .via-slate-500 {
+    --tw-gradient-via:oklch(55.4% 0.046 257.417) !important;
+  }
+  .via-slate-600 {
+    --tw-gradient-via:oklch(44.6% 0.043 257.281) !important;
+  }
+  .via-slate-700 {
+    --tw-gradient-via:oklch(37.2% 0.044 257.287) !important;
+  }
+  .via-slate-800 {
+    --tw-gradient-via:oklch(27.9% 0.041 260.031) !important;
+  }
+  .via-slate-900 {
+    --tw-gradient-via:oklch(20.8% 0.042 265.755) !important;
+  }
+  .via-slate-950 {
+    --tw-gradient-via:oklch(12.9% 0.042 264.695) !important;
+  }
+  .via-white {
+    --tw-gradient-via:#ffffff !important;
+  }
+  .via-black {
+    --tw-gradient-via:#000000 !important;
+  }
   .to-violet-50,
   .to-indigo-50,
   .to-purple-50,
   .to-blue-50 {
-    --tw-gradient-to:color-mix(in srgb, var(--staff-primary) 6%, #ffffff) var(--tw-gradient-to-position) !important;
+    --tw-gradient-to:color-mix(in srgb, var(--staff-primary) 6%, #ffffff) !important;
   }
   .to-fuchsia-50,
   .to-cyan-50,
   .to-sky-50 {
-    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 6%, #ffffff) var(--tw-gradient-to-position) !important;
+    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 6%, #ffffff) !important;
   }
   .to-violet-100,
   .to-indigo-100,
   .to-purple-100,
   .to-blue-100 {
-    --tw-gradient-to:color-mix(in srgb, var(--staff-primary) 12%, #ffffff) var(--tw-gradient-to-position) !important;
+    --tw-gradient-to:color-mix(in srgb, var(--staff-primary) 12%, #ffffff) !important;
   }
   .to-fuchsia-100,
   .to-cyan-100,
   .to-sky-100 {
-    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 12%, #ffffff) var(--tw-gradient-to-position) !important;
+    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 12%, #ffffff) !important;
   }
   .to-violet-200,
   .to-indigo-200,
   .to-purple-200,
   .to-blue-200 {
-    --tw-gradient-to:color-mix(in srgb, var(--staff-primary) 24%, #ffffff) var(--tw-gradient-to-position) !important;
+    --tw-gradient-to:color-mix(in srgb, var(--staff-primary) 24%, #ffffff) !important;
   }
   .to-fuchsia-200,
   .to-cyan-200,
   .to-sky-200 {
-    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 24%, #ffffff) var(--tw-gradient-to-position) !important;
+    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 24%, #ffffff) !important;
   }
   .to-violet-300,
   .to-indigo-300,
   .to-purple-300,
   .to-blue-300 {
-    --tw-gradient-to:color-mix(in srgb, var(--staff-primary) 40%, #ffffff) var(--tw-gradient-to-position) !important;
+    --tw-gradient-to:color-mix(in srgb, var(--staff-primary) 40%, #ffffff) !important;
   }
   .to-fuchsia-300,
   .to-cyan-300,
   .to-sky-300 {
-    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 40%, #ffffff) var(--tw-gradient-to-position) !important;
+    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 40%, #ffffff) !important;
   }
   .to-violet-400,
   .to-indigo-400,
   .to-purple-400,
   .to-blue-400 {
-    --tw-gradient-to:color-mix(in srgb, var(--staff-primary) 62%, #ffffff) var(--tw-gradient-to-position) !important;
+    --tw-gradient-to:color-mix(in srgb, var(--staff-primary) 85%, #ffffff) !important;
   }
   .to-fuchsia-400,
   .to-cyan-400,
   .to-sky-400 {
-    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 62%, #ffffff) var(--tw-gradient-to-position) !important;
+    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 85%, #ffffff) !important;
   }
   .to-violet-500,
   .to-indigo-500,
   .to-purple-500,
   .to-blue-500 {
-    --tw-gradient-to:color-mix(in srgb, var(--staff-primary) 82%, #ffffff) var(--tw-gradient-to-position) !important;
+    --tw-gradient-to:color-mix(in srgb, var(--staff-primary) 92%, #000000) !important;
   }
   .to-fuchsia-500,
   .to-cyan-500,
   .to-sky-500 {
-    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 82%, #ffffff) var(--tw-gradient-to-position) !important;
+    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 92%, #000000) !important;
   }
   .to-violet-600,
   .to-indigo-600,
   .to-purple-600,
   .to-blue-600 {
-    --tw-gradient-to:var(--staff-primary) var(--tw-gradient-to-position) !important;
+    --tw-gradient-to:var(--staff-primary) !important;
   }
   .to-fuchsia-600,
   .to-cyan-600,
   .to-sky-600 {
-    --tw-gradient-to:var(--staff-accent) var(--tw-gradient-to-position) !important;
+    --tw-gradient-to:var(--staff-accent) !important;
   }
   .to-violet-700,
   .to-indigo-700,
   .to-purple-700,
   .to-blue-700 {
-    --tw-gradient-to:color-mix(in srgb, var(--staff-primary) 85%, #000000) var(--tw-gradient-to-position) !important;
+    --tw-gradient-to:color-mix(in srgb, var(--staff-primary) 85%, #000000) !important;
   }
   .to-fuchsia-700,
   .to-cyan-700,
   .to-sky-700 {
-    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 85%, #000000) var(--tw-gradient-to-position) !important;
+    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 85%, #000000) !important;
   }
   .to-violet-800,
   .to-indigo-800,
   .to-purple-800,
   .to-blue-800 {
-    --tw-gradient-to:color-mix(in srgb, var(--staff-primary) 70%, #000000) var(--tw-gradient-to-position) !important;
+    --tw-gradient-to:color-mix(in srgb, var(--staff-primary) 70%, #000000) !important;
   }
   .to-fuchsia-800,
   .to-cyan-800,
   .to-sky-800 {
-    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 70%, #000000) var(--tw-gradient-to-position) !important;
+    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 70%, #000000) !important;
   }
   .to-violet-900,
   .to-indigo-900,
   .to-purple-900,
   .to-blue-900 {
-    --tw-gradient-to:color-mix(in srgb, var(--staff-primary) 55%, #000000) var(--tw-gradient-to-position) !important;
+    --tw-gradient-to:color-mix(in srgb, var(--staff-primary) 55%, #000000) !important;
   }
   .to-fuchsia-900,
   .to-cyan-900,
   .to-sky-900 {
-    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 55%, #000000) var(--tw-gradient-to-position) !important;
+    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 55%, #000000) !important;
   }
   .to-violet-950,
   .to-indigo-950,
   .to-purple-950,
   .to-blue-950 {
-    --tw-gradient-to:color-mix(in srgb, var(--staff-primary) 42%, #000000) var(--tw-gradient-to-position) !important;
+    --tw-gradient-to:color-mix(in srgb, var(--staff-primary) 42%, #000000) !important;
   }
   .to-fuchsia-950,
   .to-cyan-950,
   .to-sky-950 {
-    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 42%, #000000) var(--tw-gradient-to-position) !important;
+    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 42%, #000000) !important;
+  }
+  .to-teal-50,
+  .to-emerald-50,
+  .to-green-50,
+  .to-lime-50 {
+    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 6%, #ffffff) !important;
+  }
+  .to-teal-100,
+  .to-emerald-100,
+  .to-green-100,
+  .to-lime-100 {
+    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 12%, #ffffff) !important;
+  }
+  .to-teal-200,
+  .to-emerald-200,
+  .to-green-200,
+  .to-lime-200 {
+    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 24%, #ffffff) !important;
+  }
+  .to-teal-300,
+  .to-emerald-300,
+  .to-green-300,
+  .to-lime-300 {
+    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 40%, #ffffff) !important;
+  }
+  .to-teal-400,
+  .to-emerald-400,
+  .to-green-400,
+  .to-lime-400 {
+    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 85%, #ffffff) !important;
+  }
+  .to-teal-500,
+  .to-emerald-500,
+  .to-green-500,
+  .to-lime-500 {
+    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 92%, #000000) !important;
+  }
+  .to-teal-600,
+  .to-emerald-600,
+  .to-green-600,
+  .to-lime-600 {
+    --tw-gradient-to:var(--staff-accent) !important;
+  }
+  .to-teal-700,
+  .to-emerald-700,
+  .to-green-700,
+  .to-lime-700 {
+    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 85%, #000000) !important;
+  }
+  .to-teal-800,
+  .to-emerald-800,
+  .to-green-800,
+  .to-lime-800 {
+    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 70%, #000000) !important;
+  }
+  .to-teal-900,
+  .to-emerald-900,
+  .to-green-900,
+  .to-lime-900 {
+    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 55%, #000000) !important;
+  }
+  .to-teal-950,
+  .to-emerald-950,
+  .to-green-950,
+  .to-lime-950 {
+    --tw-gradient-to:color-mix(in srgb, var(--staff-accent) 42%, #000000) !important;
+  }
+  .to-amber-50,
+  .to-orange-50,
+  .to-yellow-50 {
+    --tw-gradient-to:color-mix(in srgb, var(--staff-gold) 6%, #ffffff) !important;
+  }
+  .to-amber-100,
+  .to-orange-100,
+  .to-yellow-100 {
+    --tw-gradient-to:color-mix(in srgb, var(--staff-gold) 12%, #ffffff) !important;
+  }
+  .to-amber-200,
+  .to-orange-200,
+  .to-yellow-200 {
+    --tw-gradient-to:color-mix(in srgb, var(--staff-gold) 24%, #ffffff) !important;
+  }
+  .to-amber-300,
+  .to-orange-300,
+  .to-yellow-300 {
+    --tw-gradient-to:color-mix(in srgb, var(--staff-gold) 40%, #ffffff) !important;
+  }
+  .to-amber-400,
+  .to-orange-400,
+  .to-yellow-400 {
+    --tw-gradient-to:color-mix(in srgb, var(--staff-gold) 92%, #000000) !important;
+  }
+  .to-amber-500,
+  .to-orange-500,
+  .to-yellow-500 {
+    --tw-gradient-to:color-mix(in srgb, var(--staff-gold) 80%, #000000) !important;
+  }
+  .to-amber-600,
+  .to-orange-600,
+  .to-yellow-600 {
+    --tw-gradient-to:color-mix(in srgb, var(--staff-gold) 68%, #000000) !important;
+  }
+  .to-amber-700,
+  .to-orange-700,
+  .to-yellow-700 {
+    --tw-gradient-to:color-mix(in srgb, var(--staff-gold) 58%, #000000) !important;
+  }
+  .to-amber-800,
+  .to-orange-800,
+  .to-yellow-800 {
+    --tw-gradient-to:color-mix(in srgb, var(--staff-gold) 48%, #000000) !important;
+  }
+  .to-amber-900,
+  .to-orange-900,
+  .to-yellow-900 {
+    --tw-gradient-to:color-mix(in srgb, var(--staff-gold) 38%, #000000) !important;
+  }
+  .to-amber-950,
+  .to-orange-950,
+  .to-yellow-950 {
+    --tw-gradient-to:color-mix(in srgb, var(--staff-gold) 30%, #000000) !important;
+  }
+  .to-rose-50 {
+    --tw-gradient-to:oklch(96.9% 0.015 12.422) !important;
+  }
+  .to-red-50 {
+    --tw-gradient-to:oklch(97.1% 0.013 17.38) !important;
+  }
+  .to-pink-50 {
+    --tw-gradient-to:oklch(97.1% 0.014 343.198) !important;
+  }
+  .to-rose-100 {
+    --tw-gradient-to:oklch(94.1% 0.03 12.58) !important;
+  }
+  .to-red-100 {
+    --tw-gradient-to:oklch(93.6% 0.032 17.717) !important;
+  }
+  .to-pink-100 {
+    --tw-gradient-to:oklch(94.8% 0.028 342.258) !important;
+  }
+  .to-rose-200 {
+    --tw-gradient-to:oklch(89.2% 0.058 10.001) !important;
+  }
+  .to-red-200 {
+    --tw-gradient-to:oklch(88.5% 0.062 18.334) !important;
+  }
+  .to-pink-200 {
+    --tw-gradient-to:oklch(89.9% 0.061 343.231) !important;
+  }
+  .to-rose-300 {
+    --tw-gradient-to:oklch(81% 0.117 11.638) !important;
+  }
+  .to-red-300 {
+    --tw-gradient-to:oklch(80.8% 0.114 19.571) !important;
+  }
+  .to-pink-300 {
+    --tw-gradient-to:oklch(82.3% 0.12 346.018) !important;
+  }
+  .to-rose-400 {
+    --tw-gradient-to:oklch(71.2% 0.194 13.428) !important;
+  }
+  .to-red-400 {
+    --tw-gradient-to:oklch(70.4% 0.191 22.216) !important;
+  }
+  .to-pink-400 {
+    --tw-gradient-to:oklch(71.8% 0.202 349.761) !important;
+  }
+  .to-rose-500 {
+    --tw-gradient-to:oklch(64.5% 0.246 16.439) !important;
+  }
+  .to-red-500 {
+    --tw-gradient-to:oklch(63.7% 0.237 25.331) !important;
+  }
+  .to-pink-500 {
+    --tw-gradient-to:oklch(65.6% 0.241 354.308) !important;
+  }
+  .to-rose-600 {
+    --tw-gradient-to:oklch(58.6% 0.253 17.585) !important;
+  }
+  .to-red-600 {
+    --tw-gradient-to:oklch(57.7% 0.245 27.325) !important;
+  }
+  .to-pink-600 {
+    --tw-gradient-to:oklch(59.2% 0.249 0.584) !important;
+  }
+  .to-rose-700 {
+    --tw-gradient-to:oklch(51.4% 0.222 16.935) !important;
+  }
+  .to-red-700 {
+    --tw-gradient-to:oklch(50.5% 0.213 27.518) !important;
+  }
+  .to-pink-700 {
+    --tw-gradient-to:oklch(52.5% 0.223 3.958) !important;
+  }
+  .to-rose-800 {
+    --tw-gradient-to:oklch(45.5% 0.188 13.697) !important;
+  }
+  .to-red-800 {
+    --tw-gradient-to:oklch(44.4% 0.177 26.899) !important;
+  }
+  .to-pink-800 {
+    --tw-gradient-to:oklch(45.9% 0.187 3.815) !important;
+  }
+  .to-rose-900 {
+    --tw-gradient-to:oklch(41% 0.159 10.272) !important;
+  }
+  .to-red-900 {
+    --tw-gradient-to:oklch(39.6% 0.141 25.723) !important;
+  }
+  .to-pink-900 {
+    --tw-gradient-to:oklch(40.8% 0.153 2.432) !important;
+  }
+  .to-rose-950 {
+    --tw-gradient-to:oklch(27.1% 0.105 12.094) !important;
+  }
+  .to-red-950 {
+    --tw-gradient-to:oklch(25.8% 0.092 26.042) !important;
+  }
+  .to-pink-950 {
+    --tw-gradient-to:oklch(28.4% 0.109 3.907) !important;
+  }
+  .to-slate-50 {
+    --tw-gradient-to:oklch(98.4% 0.003 247.858) !important;
+  }
+  .to-slate-100 {
+    --tw-gradient-to:oklch(96.8% 0.007 247.896) !important;
+  }
+  .to-slate-200 {
+    --tw-gradient-to:oklch(92.9% 0.013 255.508) !important;
+  }
+  .to-slate-300 {
+    --tw-gradient-to:oklch(86.9% 0.022 252.894) !important;
+  }
+  .to-slate-400 {
+    --tw-gradient-to:oklch(70.4% 0.04 256.788) !important;
+  }
+  .to-slate-500 {
+    --tw-gradient-to:oklch(55.4% 0.046 257.417) !important;
+  }
+  .to-slate-600 {
+    --tw-gradient-to:oklch(44.6% 0.043 257.281) !important;
+  }
+  .to-slate-700 {
+    --tw-gradient-to:oklch(37.2% 0.044 257.287) !important;
+  }
+  .to-slate-800 {
+    --tw-gradient-to:oklch(27.9% 0.041 260.031) !important;
+  }
+  .to-slate-900 {
+    --tw-gradient-to:oklch(20.8% 0.042 265.755) !important;
+  }
+  .to-slate-950 {
+    --tw-gradient-to:oklch(12.9% 0.042 264.695) !important;
+  }
+  .to-white {
+    --tw-gradient-to:#ffffff !important;
+  }
+  .to-black {
+    --tw-gradient-to:#000000 !important;
   }
   .shadow-violet-50,
   .shadow-indigo-50,

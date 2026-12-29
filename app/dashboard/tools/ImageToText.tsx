@@ -5,6 +5,7 @@ import { Copy, History, Trash2, Save, ArrowLeft, Sparkles } from "lucide-react";
 import Tesseract from "tesseract.js";
 import { extractWorkData } from "@/app/dashboard/work-status/parser";
 import { addWork } from "@/app/dashboard/work-status/storage";
+import { OCR_FIRST_USE_NOTE, friendlyOcrError, type FriendlyOcrError } from "./imageToTextCore";
 
 interface ImageToTextProps {
   onClose: () => void;
@@ -12,7 +13,9 @@ interface ImageToTextProps {
 }
 
 export default function ImageToTextTool({ onClose, standalone = false }: ImageToTextProps) {
-  const [, setOcrImage] = useState<File | null>(null);
+  const [ocrImage, setOcrImage] = useState<File | null>(null);
+  const [ocrError, setOcrError] = useState<FriendlyOcrError | null>(null);
+  const [copyMessage, setCopyMessage] = useState("");
   const [ocrText, setOcrText] = useState("");
   const [ocrLoading, setOcrLoading] = useState(false);
   const [ocrProgress, setOcrProgress] = useState(0);
@@ -80,6 +83,8 @@ export default function ImageToTextTool({ onClose, standalone = false }: ImageTo
 
   const handleFileToText = async (file: File) => {
     setOcrImage(file);
+    setOcrError(null);
+    setCopyMessage("");
     setOcrLoading(true);
     setOcrText("");
     setOcrProgress(0);
@@ -158,9 +163,10 @@ if (work) {
 }
         URL.revokeObjectURL(imageUrl);
       }
-    } catch (error: any) {
+    } catch (error) {
+      // Friendly inline error + Retry (never a raw JS alert / error JSON).
       console.error(error);
-      alert(error?.message || JSON.stringify(error) || "Failed to extract text.");
+      setOcrError(friendlyOcrError(error));
     } finally {
       setOcrLoading(false);
     }
@@ -187,6 +193,7 @@ if (work) {
               onClick={() => {
                 onClose();
                 setOcrImage(null);
+                setOcrError(null);
                 setOcrText("");
                 setOcrProgress(0);
               }}
@@ -208,7 +215,7 @@ if (work) {
             <div className="min-w-0">{selectedHistoryId ? <>
               <textarea value={historyText} onChange={e=>setHistoryText(e.target.value)} className="min-h-[260px] w-full rounded-xl border border-slate-200 p-3 text-sm text-slate-800 outline-none focus:border-indigo-400"/>
               <div className="mt-2 flex flex-wrap gap-2">
-                <button type="button" onClick={()=>{void navigator.clipboard.writeText(historyText);setHistoryMessage("Text copy ചെയ്തു.");}} className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white"><Copy size={15} className="mr-1 inline"/>Copy Text</button>
+                <button type="button" disabled={!historyText.trim()} onClick={()=>{if(!historyText.trim())return; void navigator.clipboard.writeText(historyText);setHistoryMessage("Text copy ചെയ്തു.");}} className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-40"><Copy size={15} className="mr-1 inline"/>Copy Text</button>
                 <button type="button" disabled={historyBusy} onClick={()=>void saveHistoryText()} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"><Save size={15} className="mr-1 inline"/>Save Changes</button>
               </div>
             </> : <p className="rounded-xl bg-slate-50 p-6 text-sm text-slate-500">ഒരു History item തിരഞ്ഞെടുക്കുക.</p>}</div>
@@ -233,6 +240,19 @@ if (work) {
                 />
               </label>
             </div>
+
+            <p className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs font-semibold leading-5 text-sky-800 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200">{OCR_FIRST_USE_NOTE}</p>
+
+            {ocrError && !ocrLoading && (
+              <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-500/30 dark:bg-amber-500/10">
+                <p className="text-sm font-black text-amber-800 dark:text-amber-200">{ocrError.title}</p>
+                <p className="mt-1 text-xs font-semibold leading-5 text-amber-700 dark:text-amber-300">{ocrError.message}</p>
+                <div className="mt-3 flex gap-2">
+                  {ocrImage && <button type="button" onClick={() => void handleFileToText(ocrImage)} className="rounded-xl bg-amber-500 px-4 py-2 text-xs font-black text-white hover:bg-amber-600">Retry</button>}
+                  <button type="button" onClick={() => setOcrError(null)} className="rounded-xl border border-amber-300 px-4 py-2 text-xs font-black text-amber-700 dark:border-amber-500/40 dark:text-amber-200">Dismiss</button>
+                </div>
+              </div>
+            )}
 
             {ocrLoading && (
               <div className="space-y-2 rounded-3xl border border-slate-200/80 bg-slate-50/70 p-4 shadow-sm">
@@ -262,11 +282,13 @@ if (work) {
             <div className="grid grid-cols-2 gap-3 sm:flex sm:justify-end">
               <button
                 type="button"
-                onClick={() => {
-                  navigator.clipboard.writeText(ocrText);
-                  alert("Text copied successfully.");
+                disabled={!ocrText.trim()}
+                onClick={async () => {
+                  if (!ocrText.trim()) return;
+                  try { await navigator.clipboard.writeText(ocrText); setCopyMessage("Text copy ചെയ്തു ✓"); }
+                  catch { setCopyMessage("Copy failed — text select ചെയ്ത് Ctrl+C അമർത്തുക."); }
                 }}
-                className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-teal-600 px-4 py-3 font-black sm:px-5 sm:py-3.5 text-white shadow-[0_12px_30px_rgba(79,70,229,0.2)] transition-all hover:-translate-y-0.5 hover:shadow-lg"
+                className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-teal-600 px-4 py-3 font-black sm:px-5 sm:py-3.5 text-white shadow-[0_12px_30px_rgba(79,70,229,0.2)] transition-all hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Copy size={18} />
                 Copy Text
@@ -274,7 +296,9 @@ if (work) {
 
               <button
                 type="button"
+                disabled={!ocrText.trim()}
                 onClick={() => {
+                  if (!ocrText.trim()) return;
                   const blob = new Blob([ocrText], { type: "text/plain;charset=utf-8" });
                   const url = URL.createObjectURL(blob);
                   const link = document.createElement("a");
@@ -285,11 +309,12 @@ if (work) {
                   document.body.removeChild(link);
                   URL.revokeObjectURL(url);
                 }}
-                className="rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 px-4 py-3 font-black sm:px-5 sm:py-3.5 text-white shadow-[0_12px_30px_rgba(16,185,129,0.2)] transition-all hover:-translate-y-0.5 hover:shadow-lg"
+                className="rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 px-4 py-3 font-black sm:px-5 sm:py-3.5 text-white shadow-[0_12px_30px_rgba(16,185,129,0.2)] transition-all hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Download TXT
               </button>
             </div>
+            {copyMessage && <p role="status" className="text-right text-xs font-bold text-emerald-600">{copyMessage}</p>}
           </div>
         </div>
       </div>

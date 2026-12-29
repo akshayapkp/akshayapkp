@@ -13,6 +13,8 @@ export default function TranslatorTool({ onClose, standalone = false }: { onClos
   const [input, setInput] = useState("");
   const [output, setOutput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [note, setNote] = useState("");
   const [auto, setAuto] = useState(true);
   const [history, setHistory] = useState<any[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -29,7 +31,7 @@ export default function TranslatorTool({ onClose, standalone = false }: { onClos
 
   const run = async (action: Action, text = input) => {
     if (!text.trim()) return;
-    setLoading(true);
+    setLoading(true); setError(""); setNote("");
     try {
       const r = await fetch("/api/text-assistant", {
         method: "POST",
@@ -38,9 +40,10 @@ export default function TranslatorTool({ onClose, standalone = false }: { onClos
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Text processing failed.");
-      setOutput(d.result); save({ input: text, output: d.result, action, sourceLanguage: source, targetLanguage: target });
+      setOutput(d.result); if (d.note) setNote(d.note);
+      save({ input: text, output: d.result, action, sourceLanguage: source, targetLanguage: target });
     } catch (e) {
-      setOutput(e instanceof Error ? e.message : "Text processing failed.");
+      setError(e instanceof Error ? e.message : "Text processing failed.");
     } finally { setLoading(false); }
   };
 
@@ -80,7 +83,7 @@ export default function TranslatorTool({ onClose, standalone = false }: { onClos
             <span className="premium-tilt flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20"><Languages size={19}/></span>
             <div>
               <h2 className="flex items-center gap-1.5 text-lg font-black">Smart Text Assistant <Sparkles size={14} className="text-amber-200"/></h2>
-              <p className="text-xs text-indigo-50/90">English ↔ Malayalam • Free Translation • No API Key</p>
+              <p className="text-xs text-indigo-50/90">English ↔ Malayalam • Translation + AI Text Tools</p>
             </div>
           </div>
           {!standalone && <button onClick={onClose} className="rounded-xl bg-white/10 px-3 py-2 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-white/20">Close</button>}
@@ -92,7 +95,7 @@ export default function TranslatorTool({ onClose, standalone = false }: { onClos
               <select value={source} onChange={e => setSource(e.target.value as Language)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
                 <option>English</option><option>Malayalam</option>
               </select>
-              <button onClick={() => { setSource(target); setTarget(source); setInput(output); setOutput(input); }} className="rounded-xl border border-indigo-100 bg-indigo-50 p-2.5 text-indigo-700 hover:bg-indigo-100"><ArrowLeftRight size={16}/></button>
+              <button onClick={() => { setSource(target); setTarget(source); setInput(output); setOutput(input); }} className="rounded-xl border border-indigo-100 bg-indigo-50 p-2.5 text-indigo-700 hover:bg-indigo-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"><ArrowLeftRight size={16}/></button>
               <select value={target} onChange={e => setTarget(e.target.value as Language)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
                 <option>Malayalam</option><option>English</option>
               </select>
@@ -107,16 +110,18 @@ export default function TranslatorTool({ onClose, standalone = false }: { onClos
               <div className="flex justify-between border-t border-slate-100 px-4 py-2 text-[11px] text-slate-400"><span>{input.length} chars</span><span>{input.trim()?input.trim().split(/\s+/).length:0} words</span></div>
             </div>
             <div className="premium-enter overflow-hidden rounded-2xl border border-slate-200 bg-white" style={{ animationDelay: "80ms" }}>
-              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3"><b className="text-sm text-slate-800">{target}</b><button onClick={copy} disabled={!output} className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 disabled:opacity-40"><Clipboard size={13}/> Copy</button></div>
+              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3"><b className="text-sm text-slate-800">{target}</b><button onClick={copy} disabled={!output} className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 disabled:opacity-40 dark:bg-slate-800 dark:text-slate-100"><Clipboard size={13}/> Copy</button></div>
               <div className="min-h-[260px] whitespace-pre-wrap p-4 text-sm leading-7 text-slate-800">{loading ? <div className="flex h-[220px] items-center justify-center gap-2 text-sm text-slate-400"><Loader2 size={18} className="animate-spin"/> Processing…</div> : output || <span className="text-slate-400">Your result will appear here…</span>}</div>
               <div className="flex justify-between border-t border-slate-100 px-4 py-2 text-[11px] text-slate-400"><span>{output.length} chars</span><span>{output.trim()?output.trim().split(/\s+/).length:0} words</span></div>
             </div>
           </div>
 
           <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
-            <div className="mb-2 text-xs font-black uppercase tracking-wider text-slate-500">Free Text Tools</div>
-            <div className="flex flex-wrap gap-2">{actions.map(([label, action, icon]) => <button key={action} onClick={()=>run(action)} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50">{icon}{label}</button>)}</div>
-            <p className="mt-2 text-[11px] text-slate-400">Translation uses a free public service. Grammar and other text tools use local processing and do not need an API key.</p>
+            <div className="mb-2 text-xs font-black uppercase tracking-wider text-slate-500">Text Tools</div>
+            <div className="flex flex-wrap gap-2">{actions.map(([label, action, icon]) => <button key={action} onClick={()=>run(action)} disabled={loading} className="inline-flex disabled:opacity-50 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50">{icon}{label}</button>)}</div>
+            <p className="mt-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">Privacy: translation text is sent to the MyMemory free translation service — it leaves this computer, so do not paste passwords or very private details. Fix Grammar / Improve / Formal / Simple / Explain / Summarize use Google Gemini AI (text is sent to Google); if AI is unavailable you will see a message, and Fix Grammar may use a basic local fix on this computer instead.</p>
+            {error && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">{error}</p>}
+            {note && <p role="status" className="mt-3 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-800 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200">{note}</p>}
           </div>
 
           <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
@@ -137,7 +142,7 @@ export default function TranslatorTool({ onClose, standalone = false }: { onClos
         </div>
 
         <style jsx>{`
-          .case-btn{border:1px solid #e2e8f0;background:#fff;border-radius:10px;padding:8px 11px;font-size:12px;font-weight:600;color:#475569;cursor:pointer}.case-btn:hover{background:#eef2ff;border-color:#a5b4fc}
+          .case-btn{border:1px solid #e2e8f0;background:#fff;border-radius:10px;padding:8px 11px;font-size:12px;font-weight:600;color:#475569;cursor:pointer}.case-btn:hover{background:#eef2ff;border-color:#a5b4fc}:global(html.dark) .case-btn{background:#1e293b;border-color:#334155;color:#e2e8f0}:global(html.dark) .case-btn:hover{background:#334155;border-color:#475569}
         `}</style>
       </div>
     </div>

@@ -72,7 +72,7 @@ export default function StandaloneDashboardToolPage() {
     <main className="standalone-tool-shell">
       <header className="standalone-tool-header">
         <button type="button" onClick={close} className="standalone-tool-back">← Back to Tools</button>
-        <h1>{TOOL_TITLES[tool] || "Akshaya PKP Tool"}</h1>
+        <h1>{TOOL_TITLES[tool] || "Akshaya Pookiparamb Tool"}</h1>
       </header>
       <section className="standalone-tool-stage">{content}</section>
     </main>

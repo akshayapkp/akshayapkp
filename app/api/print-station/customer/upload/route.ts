@@ -260,7 +260,7 @@ export async function POST(req: Request) {
         name: file.name,
         parents: [dateFolderId],
         description:
-          "Akshaya PKP Print Station order " +
+          "Akshaya Pookiparamb Print Station order " +
           orderId +
           " | " +
           name +

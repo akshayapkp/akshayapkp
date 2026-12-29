@@ -85,7 +85,7 @@ export default function TVAdvertisementUploadPage() {
         <section className="rounded-3xl border border-white bg-white/90 p-5 shadow-xl sm:p-7">
           <div className="flex items-center gap-3">
             <div className="rounded-2xl bg-cyan-50 p-3 text-cyan-700"><UploadCloud size={23}/></div>
-            <div><h1 className="text-2xl font-black text-slate-900">TV Poster Upload</h1><p className="mt-1 text-sm text-slate-500">Akshaya PKP Office TV-യിലേക്ക് പുതിയ പരസ്യം ചേർക്കുക.</p></div>
+            <div><h1 className="text-2xl font-black text-slate-900">TV Poster Upload</h1><p className="mt-1 text-sm text-slate-500">Akshaya Pookiparamb Office TV-യിലേക്ക് പുതിയ പരസ്യം ചേർക്കുക.</p></div>
           </div>
           {displays.length === 0 ? <div className="mt-6 rounded-2xl bg-amber-50 p-4 text-sm text-amber-800">ഇപ്പോൾ Active TV Display ഇല്ല. Admin-നെ ബന്ധപ്പെടുക.</div> : (
             <form onSubmit={upload} className="mt-6 space-y-4">

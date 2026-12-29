@@ -17,7 +17,7 @@ export default function TVManagementSettingsPage() {
   const [overview, setOverview] = useState<Overview>({ displays: [], advertisements: [], displaySettings: [] });
   const [displaySettings, setDisplaySettings] = useState({ transition: "fade", default_duration_seconds: 10, refresh_seconds: 45, grace_period_days: 3 });
   const [displayId, setDisplayId] = useState("");
-  const [displayName, setDisplayName] = useState("Akshaya PKP Office TV");
+  const [displayName, setDisplayName] = useState("Akshaya Pookiparamb Office TV");
   const [displayUrl, setDisplayUrl] = useState("");
   const [title, setTitle] = useState("");
   const [duration, setDuration] = useState("10");

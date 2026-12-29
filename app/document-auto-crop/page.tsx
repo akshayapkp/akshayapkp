@@ -62,14 +62,14 @@ export default function DocumentAutoCropPage() {
 
   if (!ready) {
     return (
-      <main className="flex h-[100dvh] items-center justify-center bg-slate-100 text-sm font-semibold text-slate-600">
+      <main className="flex h-[100dvh] items-center justify-center bg-slate-100 text-sm font-semibold text-slate-600 dark:bg-slate-950 dark:text-slate-300">
         Opening Document Auto Crop…
       </main>
     );
   }
 
   return (
-    <main className="h-[100dvh] w-full overflow-hidden bg-slate-100">
+    <main className="h-[100dvh] w-full overflow-hidden bg-slate-100 dark:bg-slate-950">
       <DocumentAutoCropTool onBack={() => router.push("/dashboard/tools-hub")} />
       <PettyService />
     </main>

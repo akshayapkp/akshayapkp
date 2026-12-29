@@ -1,16 +1,40 @@
 "use client";
-import { isSessionFromToday } from "@/lib/session-date";
-import { useEffect, useState } from "react";
+
+/* Staff shell (Back to Tools + Petty) around the iframe editor.
+   The editor's own app bar keeps its actions (theme / new letter /
+   saved letters) but its duplicate brand + Back button are hidden
+   same-origin on load, so the shell header is the single
+   back/title header. The A4 fit preview scales to the remaining
+   height inside the iframe, unchanged. */
+
+import StaffToolPage from "@/app/components/StaffToolPage";
+import type { SyntheticEvent } from "react";
+
+function hideDuplicateHeader(event: SyntheticEvent<HTMLIFrameElement>) {
+  try {
+    const doc = event.currentTarget.contentDocument;
+    if (!doc) return;
+    const style = doc.createElement("style");
+    style.textContent =
+      ".appbar .brand,#backTop{display:none!important}.appbar{justify-content:flex-end!important}";
+    doc.head.appendChild(style);
+  } catch {
+    /* editor still works with its own header */
+  }
+}
 
 export default function ApplicationWriterPage() {
-  const [authorized, setAuthorized] = useState(false);
-  useEffect(() => {
-    try {
-      const user = JSON.parse(localStorage.getItem("loggedInUser") || "{}");
-      if (!user?.username || !isSessionFromToday()) { window.location.replace("/login"); return; }
-      setAuthorized(true);
-    } catch { window.location.replace("/login"); }
-  }, []);
-  if (!authorized) return <main className="flex h-[100dvh] w-full items-center justify-center bg-slate-50 text-sm text-slate-500">Loading Application Writer…</main>;
-  return <main className="h-[100dvh] min-h-0 w-full overflow-hidden bg-slate-50"><iframe title="Akshaya PKP Application Writer" src="/application-writer/index.html" className="block h-full w-full border-0" referrerPolicy="same-origin" /></main>;
+  return (
+    <StaffToolPage title="Application Writer" backHref="/dashboard/tools-hub" backLabel="Back to Tools">
+      {() => (
+        <iframe
+          title="Application Writer"
+          src="/application-writer/index.html"
+          onLoad={hideDuplicateHeader}
+          className="block h-full w-full border-0"
+          referrerPolicy="same-origin"
+        />
+      )}
+    </StaffToolPage>
+  );
 }

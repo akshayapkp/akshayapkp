@@ -628,7 +628,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
 
   return (
     <div
-      className="flex h-full flex-col overflow-hidden bg-gradient-to-br from-indigo-50 via-white to-fuchsia-50 text-slate-800"
+      className="flex h-full flex-col overflow-hidden bg-gradient-to-br from-indigo-50 via-white to-fuchsia-50 text-slate-800 dark:bg-slate-950 dark:bg-none dark:text-slate-100"
       onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
       onDragLeave={() => setDragOver(false)}
       onDrop={(e) => { e.preventDefault(); setDragOver(false); void addFiles(e.dataTransfer.files); }}
@@ -716,7 +716,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
               );
             })}
           </div>
-          <p className="text-center text-xs font-extrabold text-violet-800">
+          <p className="text-center text-xs font-extrabold text-violet-800 dark:text-violet-300">
             ID Card · Passport · Ration Card · A4 Page — all automatic
           </p>
           <p className="text-center text-xs font-semibold text-slate-500">
@@ -965,7 +965,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
             <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-violet-300 bg-white/70 p-8 text-center">
               <Camera size={48} className="text-violet-400" />
               <p className="mt-3 text-lg font-extrabold text-slate-700">Add First Page photo</p>
-              <p className="mt-1 text-sm font-extrabold text-violet-800">ID Card · Passport · Ration Card · A4 Page — all automatic</p>
+              <p className="mt-1 text-sm font-extrabold text-violet-800 dark:text-violet-300">ID Card · Passport · Ration Card · A4 Page — all automatic</p>
               <p className="mt-1 text-sm font-semibold text-slate-500">Auto Crop ✓ &nbsp;·&nbsp; Auto Colour ✓ &nbsp;·&nbsp; Print ready</p>
             </div>
           ) : (

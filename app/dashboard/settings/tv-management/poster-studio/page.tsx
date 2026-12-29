@@ -17,7 +17,7 @@ export default function TVPosterStudioPage() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const [title, setTitle] = useState("അക്ഷയ കേന്ദ്രം പൂക്കിപ്പറമ്പ");
   const [subtitle, setSubtitle] = useState("നിങ്ങളുടെ എല്ലാ സർക്കാർ സേവനങ്ങളും ഇനി എളുപ്പത്തിൽ");
-  const [badge, setBadge] = useState("AKSHAYA PKP");
+  const [badge, setBadge] = useState("AKSHAYA POOKIPARAMB");
   const [footer, setFooter] = useState("AKSHAYA CENTRE POOKIPARAMBA | നിങ്ങളുടെ സേവനത്തിന് ഞങ്ങൾ ഒപ്പമുണ്ട്");
   const [themeIndex, setThemeIndex] = useState(0);
   const [backgroundImage, setBackgroundImage] = useState("");
@@ -46,7 +46,7 @@ export default function TVPosterStudioPage() {
       });
       const anchor = document.createElement("a");
       anchor.href = dataUrl;
-      anchor.download = "Akshaya-PKP-TV-Poster.png";
+      anchor.download = "Akshaya-Pookiparamb-TV-Poster.png";
       anchor.click();
     } catch (error) {
       console.error(error);
@@ -57,7 +57,7 @@ export default function TVPosterStudioPage() {
   function resetDesign() {
     setTitle("അക്ഷയ കേന്ദ്രം പൂക്കിപ്പറമ്പ");
     setSubtitle("നിങ്ങളുടെ എല്ലാ സർക്കാർ സേവനങ്ങളും ഇനി എളുപ്പത്തിൽ");
-    setBadge("AKSHAYA PKP");
+    setBadge("AKSHAYA POOKIPARAMB");
     setFooter("AKSHAYA CENTRE POOKIPARAMBA | നിങ്ങളുടെ സേവനത്തിന് ഞങ്ങൾ ഒപ്പമുണ്ട്");
     setThemeIndex(0); setBackgroundImage(""); setLogo("");
   }
@@ -91,9 +91,9 @@ export default function TVPosterStudioPage() {
                 {backgroundImage && <img src={backgroundImage} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30"/>}
                 <div className="absolute inset-0 bg-gradient-to-r from-black/55 via-black/20 to-transparent"/>
                 <div className="absolute inset-0 flex flex-col justify-between p-[6%]">
-                  <div className="flex items-start justify-between gap-5"><div className="rounded-full border border-white/30 bg-black/20 px-[2.2%] py-[1.1%] text-[clamp(8px,1.2vw,14px)] font-black tracking-[.22em] text-white">{badge || "AKSHAYA PKP"}</div>{logo && <img src={logo} alt="Logo" className="h-[12%] max-w-[18%] object-contain"/>}</div>
+                  <div className="flex items-start justify-between gap-5"><div className="rounded-full border border-white/30 bg-black/20 px-[2.2%] py-[1.1%] text-[clamp(8px,1.2vw,14px)] font-black tracking-[.22em] text-white">{badge || "AKSHAYA POOKIPARAMB"}</div>{logo && <img src={logo} alt="Logo" className="h-[12%] max-w-[18%] object-contain"/>}</div>
                   <div className="max-w-[78%]"><div className="mb-[2.5%] h-[5px] w-[13%] rounded-full" style={{background:theme.accent}}/><h2 className="whitespace-pre-wrap break-words text-[clamp(24px,5.1vw,64px)] font-black leading-[1.12] tracking-tight text-white drop-shadow-xl">{title}</h2><p className="mt-[2.5%] max-w-[90%] whitespace-pre-wrap break-words text-[clamp(12px,2vw,25px)] font-semibold leading-relaxed text-white/90">{subtitle}</p></div>
-                  <div className="flex items-end justify-between gap-4 border-t border-white/30 pt-[2%]"><span className="max-w-[85%] text-[clamp(8px,1.15vw,14px)] font-bold tracking-wide text-white/85">{footer}</span><span className="text-[clamp(9px,1.2vw,15px)] font-black" style={{color:theme.accent}}>PKP</span></div>
+                  <div className="flex items-end justify-between gap-4 border-t border-white/30 pt-[2%]"><span className="max-w-[85%] text-[clamp(8px,1.15vw,14px)] font-bold tracking-wide text-white/85">{footer}</span><span className="text-[clamp(9px,1.2vw,15px)] font-black" style={{color:theme.accent}}>POOKIPARAMB</span></div>
                 </div>
               </div>
             </div>

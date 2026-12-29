@@ -93,7 +93,7 @@ export async function POST(request: Request) {
       const body = await request.json();
       if (!auth.isAdmin) return NextResponse.json({ success: false, message: "Admin access required for TV settings changes." }, { status: 403 });
       if (body.action === "create-display") {
-        const displayName = String(body.displayName || "Akshaya PKP TV").trim().slice(0, 100);
+        const displayName = String(body.displayName || "Akshaya Pookiparamb TV").trim().slice(0, 100);
         if (!displayName) return NextResponse.json({ success: false, message: "TV name is required." }, { status: 400 });
         const token = randomBytes(32).toString("base64url");
         const { data: display, error } = await db.from("tv_displays").insert({ display_name: displayName, token_hash: hashToken(token) }).select("id,display_name,is_active,last_seen_at").single();

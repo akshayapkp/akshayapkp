@@ -1700,7 +1700,7 @@ export default function StatusCenterTool() {
           <button
             type="button"
             onClick={() => setView("edistrict")}
-            className="group min-h-[128px] rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-white p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
+            className="group min-h-[128px] rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-white p-4 dark:border-slate-700 dark:bg-slate-900 dark:bg-none text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
@@ -1716,7 +1716,7 @@ export default function StatusCenterTool() {
           <button
             type="button"
             onClick={() => setView("gazette")}
-            className="group min-h-[128px] rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50 to-white p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md"
+            className="group min-h-[128px] rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50 to-white p-4 dark:border-slate-700 dark:bg-slate-900 dark:bg-none text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-600 text-white shadow-sm">
@@ -1771,7 +1771,7 @@ export default function StatusCenterTool() {
               key={card.view}
               type="button"
               onClick={() => setView(card.view)}
-              className={`group min-h-[128px] rounded-2xl border bg-gradient-to-br p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${card.ring} ${card.bg}`}
+              className={`group min-h-[128px] rounded-2xl border bg-gradient-to-br p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700 dark:bg-slate-900 dark:bg-none ${card.ring} ${card.bg}`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className={`flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-sm ${card.chip}`}>

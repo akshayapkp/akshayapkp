@@ -164,7 +164,7 @@ export function idSheetSlots(
 
 /* ------------------------------------------------------------------ */
 /* Passport sheet geometry — EXACTLY the staff Passport Size tool     */
-/* (PassportPhotoEnhancements defaults): photo 31×41mm ("PKP Existing */
+/* (PassportPhotoEnhancements defaults): photo 31×41mm ("Existing */
 /* Size"), sheet margin 3mm, spacing 2mm, placement top-left, 6×4in   */
 /* landscape, filled column-first (1 above 2, then 3 above 4).        */
 /* Pack 4 therefore occupies only the left half (2 cols × 2 rows,     */

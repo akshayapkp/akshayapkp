@@ -24,7 +24,7 @@ type Orientation = "portrait" | "landscape" | "best";
 type Guides = "dashed" | "corners" | "none";
 
 const SIZES: Size[] = [
-  { label: "PKP Existing Size (31 × 41 mm)", width: 31, height: 41 },
+  { label: "Existing Size (31 × 41 mm)", width: 31, height: 41 },
   { label: "Passport Photo (35 × 45 mm)", width: 35, height: 45 },
   { label: "32 × 42 mm", width: 32, height: 42 },
   { label: "2 × 2 inch (51 × 51 mm)", width: 51, height: 51 },
@@ -363,7 +363,7 @@ export default function PassportPhotoEnhancements({
   };
 
   return (
-    <section className="rounded-3xl border border-indigo-100/80 bg-white/85/75 p-4 shadow-[0_22px_54px_rgba(79,70,229,0.12)] backdrop-blur-xl sm:p-6">
+    <section className="rounded-3xl border border-indigo-100/80 bg-white/85 p-4 dark:border-slate-700 dark:bg-slate-900/70 shadow-[0_22px_54px_rgba(79,70,229,0.12)] backdrop-blur-xl sm:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-black text-slate-900">Passport Photo Creator</h2>
@@ -377,24 +377,24 @@ export default function PassportPhotoEnhancements({
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0">
-          <div className="mb-3 flex items-center gap-1 rounded-xl bg-indigo-100/60 p-1">
-            <button type="button" onClick={() => setActiveTab("photo")} className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-bold transition ${activeTab === "photo" ? "bg-white/85 text-slate-900 shadow-sm" : "text-slate-500"}`}>Photo</button>
-            <button type="button" onClick={() => setActiveTab("sheet")} className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-bold transition ${activeTab === "sheet" ? "bg-white/85 text-slate-900 shadow-sm" : "text-slate-500"}`}>Print Sheet</button>
+          <div className="mb-3 flex items-center gap-1 rounded-xl bg-indigo-100/60 p-1 dark:bg-slate-800">
+            <button type="button" onClick={() => setActiveTab("photo")} className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-bold transition ${activeTab === "photo" ? "bg-white/85 text-slate-900 shadow-sm dark:bg-slate-900" : "text-slate-500"}`}>Photo</button>
+            <button type="button" onClick={() => setActiveTab("sheet")} className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-bold transition ${activeTab === "sheet" ? "bg-white/85 text-slate-900 shadow-sm dark:bg-slate-900" : "text-slate-500"}`}>Print Sheet</button>
           </div>
-          <div className="flex min-h-[520px] flex-col rounded-2xl border border-indigo-100 bg-indigo-50/70 p-3 sm:p-5">
+          <div className="flex min-h-[520px] flex-col rounded-2xl border border-indigo-100 bg-indigo-50/70 p-3 dark:border-slate-700 dark:bg-slate-900/60 sm:p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-black text-slate-900">{activeTab === "photo" ? "Photo Preview" : "Print Sheet Preview"}</h3>
                 <p className="mt-1 text-xs text-slate-500">{activeTab === "photo" ? `${selectedSize.width} × ${selectedSize.height} mm · ${dpi} DPI` : paper === "A4" ? `A4 · Landscape preview / Portrait print · ${pageH.toFixed(1)} × ${pageW.toFixed(1)} mm · ${actualCopies} copies` : `${paper} · ${pageW.toFixed(1)} × ${pageH.toFixed(1)} mm · ${actualCopies} copies`}</p>
               </div>
-              {image && <span className="rounded-full bg-white/85 px-3 py-1 text-[11px] font-semibold text-slate-600">{activeTab === "photo" ? "Single photo" : `Fits up to ${maxCopies} photos`}</span>}
+              {image && <span className="rounded-full bg-white/85 px-3 py-1 dark:bg-slate-800 text-[11px] font-semibold text-slate-600">{activeTab === "photo" ? "Single photo" : `Fits up to ${maxCopies} photos`}</span>}
             </div>
             {image ? (
-              <div className="flex flex-1 items-center justify-center overflow-auto rounded-xl bg-indigo-100/70 p-3">
+              <div className="flex flex-1 items-center justify-center overflow-auto rounded-xl bg-indigo-100/70 p-3 dark:bg-slate-800/60">
                 <canvas ref={previewRef} className="h-auto max-h-[650px] max-w-full border border-indigo-200 bg-white/85 shadow-[0_18px_45px_rgba(79,70,229,0.16)]" />
               </div>
             ) : (
-              <button type="button" onClick={onChoosePhoto} className="flex min-h-[430px] flex-1 flex-col items-center justify-center rounded-xl border-2 border-dashed border-indigo-200 bg-white/85 px-6 text-center hover:border-indigo-400">
+              <button type="button" onClick={onChoosePhoto} className="flex min-h-[430px] flex-1 flex-col items-center justify-center rounded-xl border-2 border-dashed border-indigo-200 bg-white/85 px-6 dark:border-slate-600 dark:bg-slate-900/60 text-center hover:border-indigo-400">
                 <FileImage size={48} className="mb-4 text-indigo-400" />
                 <span className="text-base font-bold text-slate-900">Upload your photo</span>
                 <span className="mt-2 max-w-sm text-sm text-slate-500">Choose a photo to open the crop tool and start creating your passport photo.</span>
@@ -413,7 +413,7 @@ export default function PassportPhotoEnhancements({
               </div>
             )}
           </div>
-          {busy && <p className="mt-3 rounded-lg bg-indigo-100/60 p-3 text-xs font-semibold text-slate-600">Preparing high-resolution output…</p>}
+          {busy && <p className="mt-3 rounded-lg bg-indigo-100/60 p-3 dark:bg-slate-800 text-xs font-semibold text-slate-600">Preparing high-resolution output…</p>}
           {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-xs text-red-700">{error}</p>}
         </div>
 

@@ -271,7 +271,7 @@ export default function DashboardPage() {
 
         setUpdateVersion(String(data.version || data.latestSha.slice(0, 7)));
         setUpdateCommit(String(data.latestSha));
-        setUpdateItems(messages.length ? messages : ["Akshaya PKP has received a new update."]);
+        setUpdateItems(messages.length ? messages : ["Akshaya Pookiparamb has received a new update."]);
         setShowUpdateBubble(true);
       } catch {
         // An unavailable release check must never affect normal dashboard use.

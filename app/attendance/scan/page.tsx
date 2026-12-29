@@ -83,7 +83,7 @@ export default function AttendanceScanPage() {
       <section className="w-full max-w-md overflow-hidden rounded-[28px] border border-white/20 bg-white shadow-2xl">
         <div className="bg-gradient-to-r from-indigo-700 via-teal-600 to-amber-500 px-6 py-7 text-center text-white">
           <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-white/80">Akshaya Centre Pookiparamba</p>
-          <h1 className="mt-2 text-2xl font-black tracking-tight">Akshaya PKP</h1>
+          <h1 className="mt-2 text-2xl font-black tracking-tight">Akshaya Pookiparamb</h1>
           <p className="mt-1 text-sm font-semibold text-white/90">Staff Attendance</p>
           <p className="mt-3 text-xs text-white/80">Office: 10:00 AM – 05:30 PM</p>
         </div>

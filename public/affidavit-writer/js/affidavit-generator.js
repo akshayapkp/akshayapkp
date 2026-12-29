@@ -1,5 +1,6 @@
 /* Affidavit writer – form, English→Malayalam typing, live preview, print and PDF download.
- * Needs: assets/js/affidavit-defs.js (window.AFF_DEFS) and window.AFF_CFG = {base, translitUrl}. */
+ * Needs: js/affidavit-defs.js (window.AFF_DEFS), js/translit-ml.js
+ * (window.AFF_TRANSLIT, fully client-side) and window.AFF_CFG = {base}. */
 (function() {
 	'use strict';
 
@@ -27,95 +28,16 @@
 	   ================================================================ */
 	var tCache = {};
 
-	function tlFallback(word) {
-		var IND = { a: 'അ', aa: 'ആ', i: 'ഇ', ee: 'ഈ', u: 'ഉ', oo: 'ഊ', e: 'എ', ae: 'ഏ', ai: 'ഐ', o: 'ഒ', oa: 'ഓ', au: 'ഔ' };
-		var MAT = { a: '', aa: 'ാ', i: 'ി', ee: 'ീ', u: 'ു', oo: 'ൂ', e: 'െ', ae: 'േ', ai: 'ൈ', o: 'ൊ', oa: 'ോ', au: 'ൗ' };
-		var VOW = ['aa', 'ee', 'oo', 'ae', 'ai', 'oa', 'au', 'a', 'i', 'u', 'e', 'o'];
-		var CON = {
-			'chh': 'ഛ', 'ksh': 'ക്ഷ', 'nj': 'ഞ', 'ng': 'ങ', 'ch': 'ച', 'kh': 'ഖ', 'gh': 'ഘ', 'jh': 'ഝ', 'th': 'ത', 'dh': 'ധ', 'bh': 'ഭ', 'ph': 'ഫ', 'zh': 'ഴ', 'sh': 'ശ',
-			'k': 'ക', 'g': 'ഗ', 'c': 'ക', 'j': 'ജ', 'T': 'ട', 't': 'ത', 'D': 'ഡ', 'd': 'ദ', 'N': 'ണ', 'n': 'ന', 'p': 'പ', 'f': 'ഫ', 'b': 'ബ', 'm': 'മ', 'y': 'യ',
-			'r': 'ര', 'R': 'റ', 'l': 'ല', 'L': 'ള', 'v': 'വ', 'w': 'വ', 'S': 'ഷ', 's': 'സ', 'h': 'ഹ', 'q': 'ക', 'x': 'ക്സ', 'z': 'സ'
-		};
-		var CONK = Object.keys(CON).sort(function(a, b) { return b.length - a.length; });
-		var CHILLU = { 'ന': 'ൻ', 'ല': 'ൽ', 'ര': 'ർ', 'ണ': 'ൺ', 'ള': 'ൾ' };
-		var out = '',
-			i = 0,
-			lastCon = false;
-		var w = word;
-
-		function vowelAt(pos) {
-			var low = w.substr(pos).toLowerCase();
-			for (var j = 0; j < VOW.length; j++)
-				if (low.indexOf(VOW[j]) === 0) return VOW[j];
-			return null;
-		}
-		while (i < w.length) {
-			var v = vowelAt(i);
-			if (v) {
-				out += lastCon ? MAT[v] : IND[v];
-				lastCon = false;
-				i += v.length;
-				continue;
-			}
-			var c = null;
-			for (var k = 0; k < CONK.length; k++) {
-				var seg = w.substr(i, CONK[k].length);
-				if (seg === CONK[k] || seg.toLowerCase() === CONK[k]) {
-					c = CONK[k];
-					break;
-				}
-			}
-			if (!c) {
-				out += w[i];
-				i++;
-				lastCon = false;
-				continue;
-			}
-			if (lastCon) out += '്';
-			var ch = CON[c];
-			i += c.length;
-			var nv = vowelAt(i);
-			if (!nv && i >= w.length) { // word-final consonant
-				if (CHILLU[ch]) out += CHILLU[ch];
-				else if (ch === 'മ') out += 'ം';
-				else out += ch + '്';
-				lastCon = false;
-			} else {
-				out += ch;
-				lastCon = true;
-			}
-		}
-		return out;
-	}
-
-	function fetchJson(url, ms) {
-		var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-		var t = setTimeout(function() { if (ctl) ctl.abort(); }, ms || 3500);
-		return fetch(url, { signal: ctl ? ctl.signal : undefined, credentials: url.indexOf(location.origin) === 0 ? 'same-origin' : 'omit' })
-			.then(function(r) { if (!r.ok) throw new Error('http'); return r.json(); })
-			.finally(function() { clearTimeout(t); });
-	}
-
-	function parseGoogle(j) {
-		if (j && j[0] === 'SUCCESS' && j[1] && j[1][0] && j[1][0][1]) return j[1][0][1].slice(0, 4);
-		throw new Error('bad');
-	}
-
+	/* Privacy: suggestions are computed in this browser only
+	   (js/translit-ml.js: built-in dictionary + phonetic rules).
+	   Customer text is never sent to Google, akshayaapp.com or any
+	   other server for transliteration. */
 	function suggest(word) {
 		if (tCache[word]) return Promise.resolve(tCache[word]);
-		var q = encodeURIComponent(word);
-		var direct = 'https://inputtools.google.com/request?text=' + q + '&itc=ml-t-i0-und&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8&app=jsapi';
-		return fetchJson(direct, 3000).then(parseGoogle)
-			.catch(function() {
-				if (!CFG.translitUrl) throw new Error('no proxy');
-				return fetchJson(CFG.translitUrl + '?q=' + q, 4000).then(parseGoogle);
-			})
-			.catch(function() { return [tlFallback(word)]; })
-			.then(function(list) {
-				list = list.filter(function(x, i) { return x && list.indexOf(x) === i; });
-				tCache[word] = list;
-				return list;
-			});
+		var list = (window.AFF_TRANSLIT && window.AFF_TRANSLIT.suggest(word)) || [word];
+		list = list.filter(function(x, i) { return x && list.indexOf(x) === i; });
+		tCache[word] = list;
+		return Promise.resolve(list);
 	}
 
 	/* ---- suggestion popup bound to one input at a time ---- */

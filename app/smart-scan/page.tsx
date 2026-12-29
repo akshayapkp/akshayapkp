@@ -113,7 +113,7 @@ export default function SmartScanPage() {
         @media(max-width:600px){.scan-shell{padding:20px 12px}.scan-panel{padding:16px}.scan-head{align-items:flex-start}}
       `}</style>
       <div className="scan-wrap">
-        <header className="scan-head"><div><div className="scan-brand">AKSHAYA PKP · DOCUMENT TOOLS</div><h1 className="scan-title">Smart Scan &amp; PDF</h1><p className="scan-sub">ചിത്രങ്ങളും PDF-കളും ചേർത്ത് ഒറ്റ PDF ആക്കാം; ചിത്രങ്ങളിൽ നിന്ന് എഴുത്തും തിരിച്ചറിയാം.</p></div></header>
+        <header className="scan-head"><div><div className="scan-brand">AKSHAYA POOKIPARAMB · DOCUMENT TOOLS</div><h1 className="scan-title">Smart Scan &amp; PDF</h1><p className="scan-sub">ചിത്രങ്ങളും PDF-കളും ചേർത്ത് ഒറ്റ PDF ആക്കാം; ചിത്രങ്ങളിൽ നിന്ന് എഴുത്തും തിരിച്ചറിയാം.</p></div></header>
         <section className="scan-panel">
           <div className="scan-drop"><FilePlus2 size={34} color="#2563eb" style={{margin:"0 auto 10px"}}/><h2 style={{fontSize:18,margin:"0 0 8px"}}>ഡോക്യുമെന്റുകൾ ചേർക്കുക</h2><p className="scan-sub">PDF, JPG, JPEG, PNG, WEBP ഫയലുകൾ പിന്തുണയ്ക്കുന്നു.</p>
             <div className="scan-actions" style={{justifyContent:"center"}}>
