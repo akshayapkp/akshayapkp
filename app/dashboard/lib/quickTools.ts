@@ -46,6 +46,7 @@ const TOOL_DESCRIPTIONS: Record<string, string> = {
   "/status-center": "Check application and certificate status",
   "/dp-creator": "Make the centre WhatsApp/Facebook DP",
   "/ai-poster": "AI Malayalam poster in minutes",
+  "/pdf-signer": "Place photo & signature on PDF pages",
 };
 
 export function toolDescriptionFor(tool: QuickLinkItem): string {
@@ -190,6 +191,16 @@ export const DEFAULT_QUICK_LINKS: QuickLinkItem[] = [
     name: "AI Poster",
     url: "/ai-poster",
     bgColor: "from-amber-500 to-rose-600",
+    isInternal: true,
+    addedOn: "2026-12-29",
+  },
+  // PDF Signer (added 2026-12-29) joins as the 19th tool; saved
+  // layouts merge it in via the newly-added-tools path below.
+  {
+    id: "pdf-signer",
+    name: "PDF Signer",
+    url: "/pdf-signer",
+    bgColor: "from-teal-500 to-emerald-600",
     isInternal: true,
     addedOn: "2026-12-29",
   },

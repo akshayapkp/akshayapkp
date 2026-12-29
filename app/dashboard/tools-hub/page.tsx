@@ -22,6 +22,7 @@ import {
   ContactRound,
   Crop,
   ExternalLink,
+  FileSignature,
   FileText,
   FileType2,
   FileUser,
@@ -61,6 +62,7 @@ function toolIconFor(tool: QuickLinkItem) {
   if (url === "/passport-size" || name.includes("passport")) return IdCard;
   if (url === "/translator" || name.includes("translator")) return Languages;
   if (url === "/document-auto-crop" || name.includes("auto crop")) return Crop;
+  if (url === "/pdf-signer" || name.includes("pdf signer")) return FileSignature;
   if (url === "/pdf-editor" || name.includes("pdf")) return FileType2;
   if (url === "/converter" || name.includes("converter")) return Ruler;
   if (url === "/image-to-text" || name.includes("image")) return ScanText;
