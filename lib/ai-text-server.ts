@@ -11,6 +11,7 @@ import "server-only";
  * Never returns or logs a key value. */
 
 import {
+  claudeTextModel,
   geminiTextModel,
   openaiTextModel,
   resolveToolAiKey,
@@ -52,6 +53,52 @@ export async function generateTextAi(
       providerMessage: "",
     };
   const timeoutMs = options.timeoutMs ?? 45000;
+
+  if (resolved.provider === "claude") {
+    const model = await claudeTextModel();
+    const upstream = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": resolved.apiKey,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: options.maxOutputTokens ?? 2048,
+        ...(options.temperature !== undefined
+          ? { temperature: options.temperature }
+          : {}),
+        messages: [{ role: "user", content: prompt }],
+      }),
+      signal: AbortSignal.timeout(timeoutMs),
+      cache: "no-store",
+    });
+    const data = await upstream.json().catch(() => ({}));
+    if (!upstream.ok)
+      return {
+        ok: false,
+        provider: "claude",
+        model,
+        status: upstream.status,
+        notConfigured: false,
+        providerMessage:
+          typeof data?.error?.message === "string" ? data.error.message : "",
+      };
+    const text = (Array.isArray(data?.content) ? data.content : [])
+      .filter((part: { type?: unknown }) => part?.type === "text")
+      .map((part: { text?: unknown }) =>
+        typeof part?.text === "string" ? part.text : "",
+      )
+      .join("\n");
+    return {
+      ok: true,
+      text,
+      provider: "claude",
+      model,
+      truncated: data?.stop_reason === "max_tokens",
+    };
+  }
 
   if (resolved.provider === "openai") {
     const model = await openaiTextModel();

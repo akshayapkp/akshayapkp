@@ -7,11 +7,12 @@
 
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 
-export type AiProviderId = "gemini" | "openai";
+export type AiProviderId = "gemini" | "openai" | "claude";
 
 export const AI_PROVIDER_LABEL: Record<AiProviderId, string> = {
   gemini: "Gemini",
   openai: "ChatGPT (OpenAI)",
+  claude: "Claude (Anthropic)",
 };
 
 /** Where each connection is used, shown on its Settings card. */
@@ -25,6 +26,10 @@ export const GEMINI_USED_IN = [
 export const OPENAI_USED_IN = [
   "Text tools when ChatGPT is chosen as main AI",
   "Any single tool set to ChatGPT below (incl. AI Poster picture)",
+];
+export const CLAUDE_USED_IN = [
+  "Text tools when Claude is chosen as main AI",
+  "Any single text tool set to Claude below (poster picture cannot use Claude)",
 ];
 export const DRIVE_MAIN_USED_IN = [
   "Print Station customer uploads",
@@ -43,6 +48,11 @@ export function validateApiKeyFormat(provider: AiProviderId, raw: unknown): stri
   const key = raw.trim();
   if (key.length < 20 || key.length > 300) return null;
   if (/\s/.test(key)) return null;
+  if (provider === "claude") {
+    if (!key.startsWith("sk-ant-")) return null;
+    if (!/^[A-Za-z0-9._-]+$/.test(key)) return null;
+    return key;
+  }
   if (provider === "openai") {
     if (!key.startsWith("sk-")) return null;
     if (!/^[A-Za-z0-9._-]+$/.test(key)) return null;
@@ -110,6 +120,8 @@ export function resolveTextAi(input: {
   geminiServer?: string | null;
   openaiStored?: string | null;
   openaiServer?: string | null;
+  claudeStored?: string | null;
+  claudeServer?: string | null;
 }): ResolvedAiKey | null {
   const gemini = input.geminiStored
     ? { provider: "gemini" as const, apiKey: input.geminiStored, source: "stored" as const }
@@ -121,8 +133,14 @@ export function resolveTextAi(input: {
     : input.openaiServer
       ? { provider: "openai" as const, apiKey: input.openaiServer, source: "server" as const }
       : null;
+  const claude = input.claudeStored
+    ? { provider: "claude" as const, apiKey: input.claudeStored, source: "stored" as const }
+    : input.claudeServer
+      ? { provider: "claude" as const, apiKey: input.claudeServer, source: "server" as const }
+      : null;
   if (input.preference === "openai" && openai) return openai;
-  return gemini ?? openai;
+  if (input.preference === "claude" && claude) return claude;
+  return gemini ?? openai ?? claude;
 }
 
 /** Gemini-only resolution (AI Poster text + image). */
@@ -159,12 +177,19 @@ export async function testAiConnection(
             cache: "no-store",
             signal: AbortSignal.timeout(20000),
           })
-        : await fetchFn("https://api.openai.com/v1/models", {
-            method: "GET",
-            headers: { Authorization: "Bearer " + apiKey },
-            cache: "no-store",
-            signal: AbortSignal.timeout(20000),
-          });
+        : provider === "claude"
+          ? await fetchFn("https://api.anthropic.com/v1/models", {
+              method: "GET",
+              headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+              cache: "no-store",
+              signal: AbortSignal.timeout(20000),
+            })
+          : await fetchFn("https://api.openai.com/v1/models", {
+              method: "GET",
+              headers: { Authorization: "Bearer " + apiKey },
+              cache: "no-store",
+              signal: AbortSignal.timeout(20000),
+            });
     if (response.ok)
       return { ok: true, status: response.status, message: label + " connection is working." };
     if (response.status === 401 || response.status === 403)
@@ -215,7 +240,7 @@ export function resolveToolAi(input: {
   if (
     input.toolMode === "own" &&
     input.toolKey &&
-    (input.toolProvider === "gemini" || input.toolProvider === "openai")
+    (input.toolProvider === "gemini" || input.toolProvider === "openai" || input.toolProvider === "claude")
   )
     return { provider: input.toolProvider, apiKey: input.toolKey, source: "tool" };
   return input.main;

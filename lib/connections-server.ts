@@ -131,6 +131,8 @@ export async function resolveTextAiKey(): Promise<ResolvedAiKey | null> {
     geminiServer: envKey("GEMINI_API_KEY"),
     openaiStored: decryptedKey(rows, "openai"),
     openaiServer: envKey("OPENAI_API_KEY"),
+    claudeStored: decryptedKey(rows, "claude"),
+    claudeServer: envKey("ANTHROPIC_API_KEY"),
   });
 }
 
@@ -150,8 +152,16 @@ export async function resolveAiProviderKey(
   const rows = await loadStoredConnections();
   const stored = decryptedKey(rows, provider);
   if (stored) return { provider, apiKey: stored, source: "stored" };
-  const server = envKey(provider === "gemini" ? "GEMINI_API_KEY" : "OPENAI_API_KEY");
+  const server = envKey(providerEnvName(provider));
   return server ? { provider, apiKey: server, source: "server" } : null;
+}
+
+export function providerEnvName(provider: AiProviderId): string {
+  return provider === "gemini"
+    ? "GEMINI_API_KEY"
+    : provider === "claude"
+      ? "ANTHROPIC_API_KEY"
+      : "OPENAI_API_KEY";
 }
 
 export function geminiTextModel(): string {
@@ -163,6 +173,13 @@ export async function openaiTextModel(): Promise<string> {
   const stored = rows?.get("openai")?.config?.model;
   if (typeof stored === "string" && stored.trim()) return stored.trim().slice(0, 100);
   return envKey("OPENAI_MODEL")?.slice(0, 100) || "gpt-4o-mini";
+}
+
+export async function claudeTextModel(): Promise<string> {
+  const rows = await loadStoredConnections();
+  const stored = rows?.get("claude")?.config?.model;
+  if (typeof stored === "string" && stored.trim()) return stored.trim().slice(0, 100);
+  return envKey("ANTHROPIC_MODEL")?.slice(0, 100) || "claude-haiku-5-5";
 }
 
 /** Legacy Drive (Application Forms / staff reports) allowed email:
@@ -327,7 +344,7 @@ export function aiStatus(
       updatedBy: row.updated_by,
       updatedAt: row.updated_at,
     };
-  const server = envKey(provider === "gemini" ? "GEMINI_API_KEY" : "OPENAI_API_KEY");
+  const server = envKey(providerEnvName(provider));
   if (server)
     return {
       connected: true,
@@ -393,7 +410,12 @@ export async function resolveToolAiKey(
           geminiServer: envKey("GEMINI_API_KEY"),
           openaiStored: decryptedKey(rows, "openai"),
           openaiServer: envKey("OPENAI_API_KEY"),
+          claudeStored: decryptedKey(rows, "claude"),
+          claudeServer: envKey("ANTHROPIC_API_KEY"),
         });
+  // Claude cannot draw pictures: an image tool never resolves to
+  // Claude, even if an old saved row says so — main Gemini is used.
+  if (kind === "image" && row?.config?.provider === "claude") return main;
   return resolveToolAi({
     toolMode: typeof row?.config?.mode === "string" ? row.config.mode : null,
     toolProvider:
@@ -411,6 +433,13 @@ export async function saveToolConnectionKey(
 ): Promise<SaveResult> {
   if (!isRegisteredAiTool(toolId))
     return { ok: false, status: 400, message: "Unknown AI tool." };
+  const kind = aiConnectionFeatures().find((ai) => ai.toolId === toolId)?.kind;
+  if (kind === "image" && provider === "claude")
+    return {
+      ok: false,
+      status: 400,
+      message: "Claude cannot draw pictures. Poster picture stays on Gemini or ChatGPT.",
+    };
   const secret = connectionsEncryptionSecret();
   if (!secret)
     return {
@@ -505,7 +534,7 @@ export async function toolAiStatuses(
       help: ai.help,
       mode: own ? "own" : "main",
       provider:
-        own && (row?.config?.provider === "gemini" || row?.config?.provider === "openai")
+        own && (row?.config?.provider === "gemini" || row?.config?.provider === "openai" || row?.config?.provider === "claude")
           ? (row.config.provider as AiProviderId)
           : null,
       maskedHint: own ? row?.masked_hint ?? null : null,

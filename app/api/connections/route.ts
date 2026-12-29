@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import {
   aiStatus,
+  claudeTextModel,
   connectionsEncryptionSecret,
   geminiTextModel,
   loadStoredConnections,
@@ -22,6 +23,7 @@ import {
   DRIVE_LEGACY_USED_IN,
   DRIVE_MAIN_CHANGE_ACCOUNT_PATH,
   DRIVE_MAIN_USED_IN,
+  CLAUDE_USED_IN,
   GEMINI_USED_IN,
   OPENAI_USED_IN,
   testAiConnection,
@@ -51,10 +53,8 @@ function rateLimited(username: string) {
 
 async function statusPayload() {
   const rows = await loadStoredConnections();
-  const preference =
-    rows?.get("preferences")?.config?.textAiProvider === "openai"
-      ? "openai"
-      : "gemini";
+  const pref = rows?.get("preferences")?.config?.textAiProvider;
+  const preference = pref === "openai" || pref === "claude" ? pref : "gemini";
 
   let driveMain: Record<string, unknown> = {
     connected: false,
@@ -97,6 +97,11 @@ async function statusPayload() {
       model: await openaiTextModel(),
       usedIn: OPENAI_USED_IN,
     },
+    claude: {
+      ...aiStatus(rows, "claude"),
+      model: await claudeTextModel(),
+      usedIn: CLAUDE_USED_IN,
+    },
     driveMain,
     driveLegacy: {
       connectedInThisBrowser: legacyCookie,
@@ -136,7 +141,7 @@ export async function GET() {
 }
 
 const isProvider = (v: unknown): v is AiProviderId =>
-  v === "gemini" || v === "openai";
+  v === "gemini" || v === "openai" || v === "claude";
 
 export async function POST(request: Request) {
   const session = await requireConnectionsAdmin();
@@ -233,28 +238,29 @@ export async function POST(request: Request) {
           message:
             "Text AI tools now use " +
             AI_PROVIDER_LABEL[body.provider as AiProviderId] +
-            ". AI Poster stays on Gemini.",
+            ". Poster picture stays on Gemini/ChatGPT (Claude cannot draw pictures).",
           status: await statusPayload(),
         },
         noStore,
       );
     }
 
-    if (action === "set-openai-model") {
+    if (action === "set-openai-model" || action === "set-claude-model") {
+      const modelProvider = action === "set-claude-model" ? "claude" : "openai";
       const model =
         typeof body?.model === "string" ? body.model.trim().slice(0, 100) : "";
       if (model && !/^[A-Za-z0-9._-]+$/.test(model))
         return NextResponse.json({ error: "Model name looks invalid." }, { status: 400, ...noStore });
       const saved = await saveConnectionConfig(
-        "openai",
+        modelProvider,
         { model },
         session.username,
-        "openai_model_changed",
+        modelProvider + "_model_changed",
       );
       if (!saved.ok)
         return NextResponse.json({ error: saved.message }, { status: saved.status, ...noStore });
       return NextResponse.json(
-        { success: true, message: "ChatGPT model saved.", status: await statusPayload() },
+        { success: true, message: AI_PROVIDER_LABEL[modelProvider] + " model saved.", status: await statusPayload() },
         noStore,
       );
     }
@@ -298,7 +304,7 @@ export async function POST(request: Request) {
         );
       }
       if (!isProvider(body?.provider))
-        return NextResponse.json({ error: "Choose Gemini or ChatGPT first." }, { status: 400, ...noStore });
+        return NextResponse.json({ error: "Choose Gemini, ChatGPT or Claude first." }, { status: 400, ...noStore });
       const provider: AiProviderId = body.provider;
       const provided = validateApiKeyFormat(provider, body?.apiKey);
       if (body?.apiKey && !provided)

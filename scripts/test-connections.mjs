@@ -26,6 +26,7 @@ const check = (name, fn) => { const r = fn(); if (r?.then) return r.then(() => {
 
 const DUMMY_GEMINI = "AIzaDummyKeyForTestsOnly1234567890abcd";
 const DUMMY_OPENAI = "sk-dummykeyfortestsonly1234567890";
+const DUMMY_CLAUDE = "sk-ant-DummyClaudeKeyForTestsOnly1234567890";
 const SECRET = "dummy-encryption-secret-for-tests-0123456789";
 
 check("key format validation", () => {
@@ -36,6 +37,9 @@ check("key format validation", () => {
   assert.equal(validateApiKeyFormat("openai", DUMMY_OPENAI), DUMMY_OPENAI);
   assert.equal(validateApiKeyFormat("openai", DUMMY_GEMINI), null);
   assert.equal(validateApiKeyFormat("openai", 42), null);
+  assert.equal(validateApiKeyFormat("claude", DUMMY_CLAUDE), DUMMY_CLAUDE);
+  assert.equal(validateApiKeyFormat("claude", DUMMY_OPENAI), null);
+  assert.equal(validateApiKeyFormat("claude", DUMMY_GEMINI), null);
 });
 
 check("mask shows last 4 only", () => {
@@ -71,6 +75,13 @@ check("provider resolution: stored beats server, remove falls back", () => {
   assert.deepEqual(
     resolveTextAi({ preference: "openai", geminiServer: "server-g" }),
     { provider: "gemini", apiKey: "server-g", source: "server" });
+  // Claude chosen + connected -> Claude; no Claude key -> Gemini.
+  assert.deepEqual(
+    resolveTextAi({ preference: "claude", geminiServer: "server-g", claudeStored: "stored-c" }),
+    { provider: "claude", apiKey: "stored-c", source: "stored" });
+  assert.deepEqual(
+    resolveTextAi({ preference: "claude", geminiServer: "server-g" }),
+    { provider: "gemini", apiKey: "server-g", source: "server" });
   // Nothing connected -> null (honest not-configured, no fake AI).
   assert.equal(resolveTextAi({ preference: "gemini" }), null);
   // Poster resolution is Gemini-only.
@@ -92,6 +103,12 @@ await check("test connection (mock): key in header only, never in result", async
   assert.equal(o.ok, true);
   assert.equal(seen[1].init.headers.Authorization, "Bearer " + DUMMY_OPENAI);
   assert.ok(!JSON.stringify(o).includes(DUMMY_OPENAI));
+  const c = await testAiConnection("claude", DUMMY_CLAUDE, mockOk);
+  assert.equal(c.ok, true);
+  assert.match(seen[2].url, /api\.anthropic\.com\/v1\/models/);
+  assert.equal(seen[2].init.headers["x-api-key"], DUMMY_CLAUDE);
+  assert.ok(seen[2].init.headers["anthropic-version"]);
+  assert.ok(!JSON.stringify(c).includes(DUMMY_CLAUDE));
 
   const mock401 = async () => ({ ok: false, status: 401, json: async () => ({}) });
   const bad = await testAiConnection("gemini", DUMMY_GEMINI, mock401);
@@ -168,6 +185,55 @@ check("per-tool: own key wins for that tool only, main otherwise", () => {
     main);
   assert.deepEqual(resolveToolAi({ toolMode: "own", toolProvider: "openai", toolKey: null, main }), main);
   assert.equal(resolveToolAi({ toolMode: "main", main: null }), null);
+});
+
+check("two Gemini accounts: different tools hold different Gemini keys at once", () => {
+  const main = { provider: "gemini", apiKey: "main-gemini-key", source: "stored" };
+  // Irfan has two Gemini accounts (two emails): Resume Builder gets the
+  // first account's Gemini key, AI Poster the second account's — same
+  // provider, different keys, resolved independently at the same time.
+  const resume = resolveToolAi({
+    toolMode: "own", toolProvider: "gemini", toolKey: "gemini-key-account-1-1111", main,
+  });
+  const poster = resolveToolAi({
+    toolMode: "own", toolProvider: "gemini", toolKey: "gemini-key-account-2-2222", main,
+  });
+  assert.deepEqual(resume, { provider: "gemini", apiKey: "gemini-key-account-1-1111", source: "tool" });
+  assert.deepEqual(poster, { provider: "gemini", apiKey: "gemini-key-account-2-2222", source: "tool" });
+  assert.notEqual(resume.apiKey, poster.apiKey);
+  // A third tool left on "Use main key" still gets the shared main key.
+  assert.deepEqual(resolveToolAi({ toolMode: "main", main }), main);
+});
+
+check("staff chatbot has its own Connections card and resolves per-tool", () => {
+  const rows = aiConnectionFeatures();
+  const chatbot = rows.find((r) => r.toolId === "staff-chatbot");
+  assert.ok(chatbot, "staff-chatbot row exists");
+  assert.match(chatbot.label, /Chatbot/);
+  assert.match(chatbot.help, /Ask AI/);
+  const route = readFileSync("app/api/staff-assistant/route.ts", "utf8");
+  assert.match(route, /generateTextAi\("staff-chatbot"/);
+});
+
+check("claude per-tool: text tool own Claude key, image never Claude", () => {
+  const main = { provider: "gemini", apiKey: "main-g", source: "stored" };
+  assert.deepEqual(
+    resolveToolAi({ toolMode: "own", toolProvider: "claude", toolKey: "tool-c", main }),
+    { provider: "claude", apiKey: "tool-c", source: "tool" });
+  // Server guard + UI honesty are in code: image tool rejects Claude.
+  const server = readFileSync("lib/connections-server.ts", "utf8");
+  assert.match(server, /Claude cannot draw pictures/);
+  assert.match(server, /kind === "image" && row\?\.config\?\.provider === "claude"/);
+  const page = readFileSync("app/dashboard/settings/connections/page.tsx", "utf8");
+  assert.match(page, /How to get the key/);
+  assert.match(page, /aistudio\.google\.com\/apikey/);
+  assert.match(page, /platform\.openai\.com\/api-keys/);
+  assert.match(page, /platform\.claude\.com\/settings\/keys/);
+  assert.match(page, /never share it or send it in chat/);
+  assert.match(page, /no AI API key to get from Instinct/);
+  assert.match(readFileSync("lib/site-features.ts", "utf8"), /Staff AI Chatbot \(Ask AI\)/);
+  const textServer = readFileSync("lib/ai-text-server.ts", "utf8");
+  assert.match(textServer, /api\.anthropic\.com\/v1\/messages/);
 });
 
 check("chatgpt image helpers", () => {

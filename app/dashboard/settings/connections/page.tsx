@@ -2,7 +2,8 @@
 
 /* Settings → Connections (2026-12-30, admin only).
  * One place to see and change every external connection:
- * Gemini key, ChatGPT (OpenAI) key + text-AI choice, Google Drive
+ * Gemini, ChatGPT (OpenAI) and Claude (Anthropic) keys + text-AI
+ * choice, Google Drive
  * accounts. Keys are pasted into a password field, sent once to the
  * admin server API, stored encrypted, and only ever shown back as a
  * masked last-4 hint. Instinct token + database stay server-only. */
@@ -24,12 +25,55 @@ type AiStatus = {
   imageModel?: string;
   usedIn: string[];
 };
+type Provider = "gemini" | "openai" | "claude";
+const PROVIDER_LABEL: Record<Provider, string> = {
+  gemini: "Gemini",
+  openai: "ChatGPT",
+  claude: "Claude",
+};
+/** Simple "how to get the key" steps, shown on each main key card. */
+const KEY_HELP: Record<Provider, { url: string; linkLabel: string; steps: string[]; ml: string }> = {
+  gemini: {
+    url: "https://aistudio.google.com/apikey",
+    linkLabel: "aistudio.google.com/apikey",
+    steps: [
+      "Open the link and sign in with the Google account you want.",
+      "Press Create API key and copy the key.",
+      "Paste it here, press Test key — check it works, then Save.",
+    ],
+    ml: "രണ്ട് Gemini account ഉണ്ടെങ്കിൽ ഓരോ email-നും വെവ്വേറെ key ഉണ്ടാക്കി ഓരോ tool-നും കൊടുക്കാം.",
+  },
+  openai: {
+    url: "https://platform.openai.com/api-keys",
+    linkLabel: "platform.openai.com → API keys",
+    steps: [
+      "Open the link and sign in (or create an account).",
+      "Add credits first: Settings → Billing → Add to credit balance.",
+      "API keys → Create new secret key, copy it (shown only once).",
+      "Paste it here, press Test key — check it works, then Save.",
+    ],
+    ml: "ChatGPT Plus subscription വേറെ, API credit വേറെ — API-ക്ക് പ്രത്യേകം credit വാങ്ങണം.",
+  },
+  claude: {
+    url: "https://platform.claude.com/settings/keys",
+    linkLabel: "platform.claude.com → API keys",
+    steps: [
+      "Open the link and sign in (or create an account).",
+      "Buy credits first: Billing → Buy credits.",
+      "API keys → Create key, copy it (starts with sk-ant-, shown only once).",
+      "Paste it here, press Test key — check it works, then Save.",
+    ],
+    ml: "Claude chat subscription വേറെ, API credit വേറെ. Claude-ന് picture വരയ്ക്കാൻ പറ്റില്ല — text tool-കൾക്ക് മാത്രം.",
+  },
+};
+
 type Status = {
   storageReady: boolean;
   encryptionReady: boolean;
-  textAiProvider: "gemini" | "openai";
+  textAiProvider: Provider;
   gemini: AiStatus;
   openai: AiStatus;
+  claude: AiStatus;
   driveMain: {
     connected: boolean;
     email: string | null;
@@ -56,11 +100,11 @@ type ToolStatus = {
   kind: "text" | "image";
   help: string;
   mode: "main" | "own";
-  provider: "gemini" | "openai" | null;
+  provider: Provider | null;
   maskedHint: string | null;
   updatedBy: string | null;
   updatedAt: string | null;
-  effective: { provider: "gemini" | "openai"; source: string } | null;
+  effective: { provider: Provider; source: string } | null;
 };
 
 const card =
@@ -108,10 +152,12 @@ export default function ConnectionsPage() {
   const [busy, setBusy] = useState("");
   const [geminiKey, setGeminiKey] = useState("");
   const [openaiKey, setOpenaiKey] = useState("");
+  const [claudeKey, setClaudeKey] = useState("");
   const [openaiModel, setOpenaiModel] = useState("");
+  const [claudeModel, setClaudeModel] = useState("");
   const [allowedEmail, setAllowedEmail] = useState("");
   const [toolKeys, setToolKeys] = useState<Record<string, string>>({});
-  const [toolProviders, setToolProviders] = useState<Record<string, "gemini" | "openai">>({});
+  const [toolProviders, setToolProviders] = useState<Record<string, Provider>>({});
   const [openTool, setOpenTool] = useState<string>("");
 
   const load = useCallback(async () => {
@@ -124,6 +170,7 @@ export default function ConnectionsPage() {
     if (data) {
       setStatus(data);
       setOpenaiModel(data.openai?.model || "");
+      setClaudeModel(data.claude?.model || "");
       setAllowedEmail(data.driveLegacy?.allowedEmail || "");
     }
   }, []);
@@ -202,7 +249,7 @@ export default function ConnectionsPage() {
     );
 
   const aiCard = (
-    provider: "gemini" | "openai",
+    provider: Provider,
     title: string,
     icon: React.ReactNode,
     ai: AiStatus | undefined,
@@ -248,6 +295,31 @@ export default function ConnectionsPage() {
       )}
       <UsedIn items={ai?.usedIn || []} />
       <p className="mt-3 text-xs font-semibold leading-5 text-slate-500 dark:text-slate-400">{help}</p>
+      <div className="mt-3 rounded-2xl bg-teal-50 p-3.5 dark:bg-teal-950/60">
+        <p className="text-[11px] font-black uppercase tracking-wide text-teal-700 dark:text-teal-300">
+          How to get the key — key എങ്ങനെ കിട്ടും
+        </p>
+        <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-xs font-semibold leading-5 text-slate-600 dark:text-slate-300">
+          {KEY_HELP[provider].steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+        <a
+          href={KEY_HELP[provider].url}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-2 inline-block text-xs font-extrabold text-teal-700 underline dark:text-teal-300"
+        >
+          Open {KEY_HELP[provider].linkLabel} ↗
+        </a>
+        <p className="mt-1.5 text-xs font-bold leading-5 text-teal-700 dark:text-teal-300">
+          {KEY_HELP[provider].ml}
+        </p>
+        <p className="mt-1 text-[11px] font-bold leading-5 text-rose-600 dark:text-rose-300">
+          Key is like a password — never share it or send it in chat. Paste it only here.
+          App subscription (ChatGPT Plus / Gemini app / Claude chat) is separate from API billing.
+        </p>
+      </div>
 
       <label className="mt-4 block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
         New API key
@@ -266,7 +338,7 @@ export default function ConnectionsPage() {
           disabled={busy !== ""}
           onClick={() => act("test-key", { provider, apiKey: keyValue || undefined }, provider + "-test")}
         >
-          <RefreshCw size={14} /> {busy === provider + "-test" ? "Testing…" : keyValue ? "Test this key" : "Test current key"}
+          <RefreshCw size={14} /> {busy === provider + "-test" ? "Checking…" : keyValue ? "Test key — check it works" : "Test saved key — check it works"}
         </button>
         <button
           className={btn + " bg-teal-600 text-white hover:bg-teal-500"}
@@ -291,7 +363,10 @@ export default function ConnectionsPage() {
           </button>
         )}
       </div>
-      <p className="mt-3 text-[11px] font-semibold text-slate-400">
+      <p className="mt-3 text-[11px] font-semibold leading-5 text-slate-400">
+        <strong>Test</strong> only checks the key works — nothing changes until you press{" "}
+        <strong>Save key</strong>. Test = key work ചെയ്യുമോ എന്ന് check ചെയ്യൽ മാത്രം; Save അമർത്തിയാലേ മാറൂ.
+        <br />
         The key is stored encrypted on the server. The full key is never shown again — only the last 4 characters.
       </p>
     </section>
@@ -316,7 +391,7 @@ export default function ConnectionsPage() {
             AI keys and Google Drive accounts — change them here when a limit ends or an account changes.
           </p>
           <p className="mt-1 text-sm font-bold text-teal-700 dark:text-teal-300">
-            ഓരോ tool-നും വെവ്വേറെ AI കൊടുക്കാം. മാറ്റം വേണ്ട tool-ന്റെ card തുറന്ന് key paste ചെയ്ത് Test, Save — മറ്റുള്ളവ മാറില്ല.
+            ഓരോ tool-നും വെവ്വേറെ AI കൊടുക്കാം. മാറ്റം വേണ്ട tool-ന്റെ card തുറന്ന് key paste ചെയ്യൂ, Test അമർത്തി key work ചെയ്യുന്നുണ്ടോ എന്ന് check ചെയ്യൂ, പിന്നെ Save — മറ്റുള്ളവ മാറില്ല.
           </p>
         </div>
         <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
@@ -348,32 +423,42 @@ export default function ConnectionsPage() {
       <div className="mt-6 grid gap-5 lg:grid-cols-2">
         {aiCard(
           "gemini",
-          "Main Gemini key",
+          "Main Gemini key (shared default)",
           <Sparkles size={22} />,
           status?.gemini,
           geminiKey,
           setGeminiKey,
-          "This is the default key for every tool set to \"Use main key\". When the Gemini limit or billing ends: get a key from the other Google account (Google AI Studio), paste it here, Test, then Save. No redeploy needed.",
+          "The \"main key\" is ONE shared Gemini key. Every tool set to \"Use main key\" uses this one. When its limit or billing ends: get a key from the other Google account (Google AI Studio), paste it here, press \"Test key — check it works\", then Save. No redeploy needed. Tools with their own key below are not affected.",
         )}
         {aiCard(
           "openai",
-          "Main ChatGPT (OpenAI) key",
+          "Main ChatGPT (OpenAI) key (shared default)",
           <Bot size={22} />,
           status?.openai,
           openaiKey,
           setOpenaiKey,
           "Optional main ChatGPT key. Choose it below for text tools, or give ChatGPT to one tool only in the next section.",
         )}
+        {aiCard(
+          "claude",
+          "Main Claude (Anthropic) key (shared default)",
+          <Bot size={22} />,
+          status?.claude,
+          claudeKey,
+          setClaudeKey,
+          "Optional main Claude key for text tools (Resume, Application Writer, Translator, Chatbot, Poster text). Claude cannot draw pictures, so poster picture stays on Gemini/ChatGPT.",
+        )}
       </div>
 
       <section className={card + " mt-5"}>
         <h2 className="text-lg font-black text-slate-900 dark:text-white">Main AI for text tools</h2>
         <p className="mt-1 text-xs font-semibold leading-5 text-slate-500 dark:text-slate-400">
-          Resume Builder, Application Writer, Translator and Staff Chatbot follow this choice.
-          If ChatGPT is chosen but no ChatGPT key is connected, Gemini is used so tools never break.
+          Resume Builder, Application Writer, Translator, Staff Chatbot and AI Poster text
+          follow this choice. If the chosen AI has no key connected, Gemini is used so tools
+          never break. Poster picture is never Claude — Claude cannot draw pictures.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
-          {(["gemini", "openai"] as const).map((provider) => (
+          {(["gemini", "openai", "claude"] as const).map((provider) => (
             <button
               key={provider}
               disabled={busy !== ""}
@@ -385,7 +470,11 @@ export default function ConnectionsPage() {
                   : " bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200")
               }
             >
-              {provider === "gemini" ? "Gemini (default)" : "ChatGPT (OpenAI)"}
+              {provider === "gemini"
+                ? "Gemini (default)"
+                : provider === "openai"
+                  ? "ChatGPT (OpenAI)"
+                  : "Claude (Anthropic)"}
               {status?.textAiProvider === provider ? " ✓" : ""}
             </button>
           ))}
@@ -409,6 +498,24 @@ export default function ConnectionsPage() {
           >
             Save model
           </button>
+          <div className="min-w-56 flex-1">
+            <label className="block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Claude model name
+            </label>
+            <input
+              value={claudeModel}
+              onChange={(e) => setClaudeModel(e.target.value)}
+              placeholder="claude-haiku-5-5"
+              className={input + " mt-1.5"}
+            />
+          </div>
+          <button
+            className={btn + " bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"}
+            disabled={busy !== ""}
+            onClick={() => act("set-claude-model", { model: claudeModel }, "claude-model")}
+          >
+            Save model
+          </button>
         </div>
       </section>
 
@@ -417,12 +524,16 @@ export default function ConnectionsPage() {
           Each tool separately
         </h2>
         <p className="mt-1 max-w-3xl text-sm font-semibold leading-6 text-slate-500 dark:text-slate-400">
-          Every AI tool below uses the <strong>main key</strong> unless you give it its own.
-          Example: give AI Poster picture its own ChatGPT key — only the poster changes,
-          Resume Builder and everything else stay as they are.
+          Every AI tool below uses the <strong>main key</strong> (the one shared default key
+          above) unless you give it its own. Two different Gemini accounts also work at the
+          same time — example: Resume Builder on Gemini key ••••1111 (first email) and
+          AI Poster on Gemini key ••••2222 (second email). Or give AI Poster picture its own
+          ChatGPT key — only the poster changes, everything else stays as it is.
         </p>
-        <p className="mt-1 text-sm font-bold text-teal-700 dark:text-teal-300">
-          ഉദാഹരണം: AI Poster picture-ന് മാത്രം ChatGPT കൊടുക്കാം — ബാക്കി എല്ലാം പഴയതുപോലെ.
+        <p className="mt-1 text-sm font-bold leading-6 text-teal-700 dark:text-teal-300">
+          ഉദാഹരണം: രണ്ട് Gemini account ഉണ്ടെങ്കിൽ Resume Builder-ന് ഒന്നാമത്തെ email-ന്റെ key-യും
+          AI Poster-ന് രണ്ടാമത്തെ email-ന്റെ key-യും ഒരേ സമയം കൊടുക്കാം — ഓരോ tool-ഉം അതിന്റെ
+          സ്വന്തം key തന്നെ ഉപയോഗിക്കും.
         </p>
 
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -433,8 +544,8 @@ export default function ConnectionsPage() {
             const nowUsing = !tool.effective
               ? "No AI key connected yet"
               : tool.mode === "own"
-                ? "Own " + (tool.provider === "openai" ? "ChatGPT" : "Gemini") + " key " + (tool.maskedHint || "")
-                : "Main " + (tool.effective.provider === "openai" ? "ChatGPT" : "Gemini") + " key";
+                ? "Own " + PROVIDER_LABEL[tool.provider || "gemini"] + " key " + (tool.maskedHint || "")
+                : "Main " + PROVIDER_LABEL[tool.effective.provider] + " key (shared)";
             return (
               <section key={tool.toolId} className={card}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -459,7 +570,7 @@ export default function ConnectionsPage() {
                         disabled={busy !== ""}
                         onClick={() => act("remove-tool-key", { toolId: tool.toolId }, tool.toolId + "-main")}
                       >
-                        Use main key
+                        Use main key (shared default)
                       </button>
                     )}
                   </div>
@@ -469,7 +580,10 @@ export default function ConnectionsPage() {
                       Step 1 — Choose AI
                     </p>
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {(["gemini", "openai"] as const).map((p) => (
+                      {(tool.kind === "image"
+                        ? (["gemini", "openai"] as const)
+                        : (["gemini", "openai", "claude"] as const)
+                      ).map((p) => (
                         <button
                           key={p}
                           onClick={() => setToolProviders({ ...toolProviders, [tool.toolId]: p })}
@@ -480,11 +594,21 @@ export default function ConnectionsPage() {
                               : " bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700")
                           }
                         >
-                          {p === "gemini" ? "Gemini" : "ChatGPT (OpenAI)"}
+                          {p === "gemini"
+                            ? "Gemini"
+                            : p === "openai"
+                              ? "ChatGPT (OpenAI)"
+                              : "Claude (Anthropic)"}
                           {provider === p ? " ✓" : ""}
                         </button>
                       ))}
                     </div>
+                    {tool.kind === "image" && (
+                      <p className="mt-2 text-[11px] font-bold leading-5 text-amber-700 dark:text-amber-300">
+                        Claude cannot draw pictures, so poster picture stays on Gemini or
+                        ChatGPT. Claude-ന് picture വരയ്ക്കാൻ പറ്റില്ല.
+                      </p>
+                    )}
                     <p className="mt-4 text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
                       Step 2 — Paste that account&apos;s API key
                     </p>
@@ -497,7 +621,11 @@ export default function ConnectionsPage() {
                       className={input + " mt-1.5"}
                     />
                     <p className="mt-4 text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                      Step 3 — Test, then Save
+                      Step 3 — Test the key (check it works), then Save
+                    </p>
+                    <p className="mt-1 text-[11px] font-semibold leading-5 text-slate-400">
+                      Test only checks the pasted key works — nothing changes until you press
+                      Save. Test = key work ചെയ്യുമോ എന്ന് check ചെയ്യൽ മാത്രം; Save അമർത്തിയാലേ ഈ tool മാറൂ.
                     </p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       <button
@@ -507,7 +635,7 @@ export default function ConnectionsPage() {
                           act("test-tool-key", { toolId: tool.toolId, provider, apiKey: keyValue || undefined }, tool.toolId + "-test")
                         }
                       >
-                        <RefreshCw size={14} /> {busy === tool.toolId + "-test" ? "Testing…" : "Test"}
+                        <RefreshCw size={14} /> {busy === tool.toolId + "-test" ? "Checking…" : "Test key — check it works"}
                       </button>
                       <button
                         className={btn + " bg-teal-600 text-white hover:bg-teal-500"}
@@ -654,8 +782,9 @@ export default function ConnectionsPage() {
             />
           </div>
           <p className="mt-2 text-xs font-semibold leading-5 text-slate-500 dark:text-slate-400">
-            Status only. The Instinct token stays in Vercel + Instinct&apos;s Vault by design —
-            it is never shown or typed on this site.
+            Status only. There is no AI API key to get from Instinct for tools — Instinct
+            only updates the notices list with a token that stays in Vercel + Instinct&apos;s
+            Vault by design, never shown or typed on this site.
           </p>
         </section>
         <section className={card}>

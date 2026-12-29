@@ -250,7 +250,7 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
     description: "Floating Petty quick-entry button on staff pages (Photostat/Print small entries).", defaults: ON }),
   f({ id: "50", permissionName: "Staff AI Chatbot", group: "Extra Features", icon: "bot",
     description: "Floating Staff AI assistant chatbot on staff pages.", defaults: ON,
-    aiConnections: [{ toolId: "staff-chatbot", label: "Staff AI Chatbot", kind: "text", help: "Ask AI button answers for staff." }] }),
+    aiConnections: [{ toolId: "staff-chatbot", label: "Staff AI Chatbot (Ask AI)", kind: "text", help: "The Ask AI chatbot button on staff pages — staff ask questions, the chatbot answers." }] }),
   f({ id: "51", permissionName: "Malayalam Calendar & Reminders", group: "Extra Features", icon: "calendar-days",
     description: "Malayalam calendar button and reminders on the dashboard home.", defaults: ON }),
   f({ id: "53", permissionName: "Calculator", group: "Extra Features", icon: "calculator",

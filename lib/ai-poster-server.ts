@@ -6,7 +6,7 @@
 import { NextResponse } from "next/server";
 import { getResumeSession } from "@/lib/resume-auth";
 import { AI_UNAVAILABLE_MESSAGE, mapAiError } from "@/app/ai-poster/posterCore";
-import { openaiTextModel, resolveToolAiKey } from "@/lib/connections-server";
+import { claudeTextModel, openaiTextModel, resolveToolAiKey } from "@/lib/connections-server";
 import {
   openAiImageSize,
   parseOpenAiImage,
@@ -161,6 +161,50 @@ export async function generatePosterText(
   apiKey: string,
   prompt: string,
 ) {
+  if (provider === "claude") {
+    const model = await claudeTextModel();
+    const upstream = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 2048,
+        temperature: 0.4,
+        messages: [{ role: "user", content: prompt }],
+      }),
+      signal: AbortSignal.timeout(45000),
+      cache: "no-store",
+    });
+    const data = await upstream.json().catch(() => ({}));
+    if (!upstream.ok)
+      return {
+        ok: false as const,
+        response: errorResponse(
+          "content",
+          model,
+          {
+            ok: false,
+            status: upstream.status,
+            data,
+            providerMessage:
+              typeof data?.error?.message === "string" ? data.error.message : "",
+          },
+          "claude",
+        ),
+      };
+    const text = (Array.isArray(data?.content) ? data.content : [])
+      .filter((part: { type?: unknown }) => part?.type === "text")
+      .map((part: { text?: unknown }) =>
+        typeof part?.text === "string" ? part.text : "",
+      )
+      .join("\n")
+      .trim();
+    return { ok: true as const, text };
+  }
   if (provider === "openai") {
     const model = await openaiTextModel();
     const upstream = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -236,6 +280,21 @@ export async function generatePosterImage(
   aspect: string,
   reference?: ReferenceImage
 ) {
+  if (provider === "claude") {
+    // Claude cannot draw pictures — resolution should never send
+    // the image tool here; say so honestly instead of faking.
+    return {
+      ok: false as const,
+      response: NextResponse.json(
+        {
+          success: false,
+          message:
+            "Claude cannot draw pictures. Poster picture stays on Gemini or ChatGPT — change it in Settings → Connections.",
+        },
+        { status: 400 },
+      ),
+    };
+  }
   if (provider === "openai") {
     // ChatGPT image AI (gpt-image). Reference photo goes through
     // the edits endpoint; without one, plain generation.
