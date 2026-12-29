@@ -4,10 +4,15 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { deleteBillEverywhere } from '@/app/dashboard/lib/billingLedger';
-import { 
-  Search, Download, Briefcase, ChevronDown, ChevronUp, 
-  Pencil, Trash2, Calendar, RefreshCw, Phone
+import {
+  Search, Download, ChevronDown, ChevronUp, ChevronLeft, ChevronRight,
+  Pencil, Trash2, Calendar, RefreshCw, Phone, Printer, Lock, ReceiptText,
+  Wallet, BadgeIndianRupee, HandCoins, CircleAlert
 } from "lucide-react";
+import {
+  billTotals, summarizeBills, windowState, paginate, buildBillPrintHtml,
+  itemDeptFee, itemServiceFee, itemLineTotal, itemQty, PAGE_SIZE,
+} from './invoiceLogic';
 
 const CENTRAL_STORAGE_ROW_ID = 999999;
 const CENTRAL_STORAGE_VERSION = 1;
@@ -213,7 +218,14 @@ export default function BilledServicesPage() {
   const [appliedEndDate, setAppliedEndDate] = useState(() => getTodayDateKey());
   const [isCustomDateFilter, setIsCustomDateFilter] = useState(false);
   const [dateFilterError, setDateFilterError] = useState('');
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'completed' | 'credit'>('ALL');
+  const [page, setPage] = useState(1);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
   const [currentStaff, setCurrentStaff] = useState('');
   const [currentRole, setCurrentRole] = useState('');
   const [selectedStaff, setSelectedStaff] = useState('ALL');
@@ -299,6 +311,11 @@ export default function BilledServicesPage() {
         ) || 0,
         staffName: record?.staffName || record?.staff || 'Admin',
         status: record?.status || 'completed',
+        wallet: record?.wallet || '',
+        walletChg: Number(record?.walletChg ?? record?.deptChg ?? record?.deptFee ?? record?.departmentFee ?? 0) || 0,
+        srvChg: Number(record?.srvChg ?? record?.srvCharge ?? record?.serviceCharge ?? 0) || 0,
+        remark: record?.remark || record?.remarks || '',
+        followUp: record?.followUp || record?.follow_up || record?.followUpDate || '',
       }));
 
       // IMPORTANT: do not combine performanceRecords with the same bill from
@@ -851,21 +868,40 @@ export default function BilledServicesPage() {
     };
   };
 
-  const canModifyService = (item: BilledServiceItem) => {
-    if (isAdmin) return true;
+  const billCreatedMs = (item: BilledServiceItem) =>
+    parseStoredDate(item.createdAt) || parseBillDateTime(item.dateTime);
 
-    const createdAt = parseStoredDate(item.createdAt) || parseBillDateTime(item.dateTime);
-    if (!Number.isFinite(createdAt)) return false;
+  // Staff: 5 minutes (existing rule). Admin: edit 3 days / delete 7 days,
+  // matching the reference Centre Invoices form. This restricts the previous
+  // unlimited admin override — flagged for Irfan's choice in the demo report.
+  const editWindow = (item: BilledServiceItem) =>
+    windowState(isAdmin, 'edit', billCreatedMs(item), nowMs);
+  const deleteWindow = (item: BilledServiceItem) =>
+    windowState(isAdmin, 'delete', billCreatedMs(item), nowMs);
 
-    return Date.now() - createdAt <= 5 * 60 * 1000;
+  const handlePrintBill = (item: BilledServiceItem) => {
+    const printWindow = window.open('', '_blank', 'width=800,height=900');
+    if (!printWindow) {
+      alert('Print window blocked. Please allow pop-ups for this site and try again.');
+      return;
+    }
+    printWindow.document.write(buildBillPrintHtml(item, currentStaff));
+    printWindow.document.close();
+    printWindow.focus();
+    setTimeout(() => {
+      printWindow.print();
+      printWindow.close();
+    }, 300);
   };
 
   const handleDelete = async (id: string) => {
     const item = services.find((service) => service.id === id);
     if (!item) return;
 
-    if (!isAdmin && !canModifyService(item)) {
-      alert('The 5-minute edit/delete time limit has expired. Only Admin can modify this entry now.');
+    if (!deleteWindow(item).allowed) {
+      alert(isAdmin
+        ? 'The 7-day admin delete window for this bill has expired.'
+        : 'The 5-minute delete time limit has expired. Only Admin can delete this entry now (within 7 days).');
       return;
     }
 
@@ -904,8 +940,10 @@ export default function BilledServicesPage() {
   // department/wallet charges, payment method and credit status all
   // recalculate together.
   const handleOpenEdit = (item: BilledServiceItem) => {
-    if (!isAdmin && !canModifyService(item)) {
-      alert('The 5-minute edit time limit has expired. Only Admin can edit this entry now.');
+    if (!editWindow(item).allowed) {
+      alert(isAdmin
+        ? 'The 3-day admin edit window for this bill has expired.'
+        : 'The 5-minute edit time limit has expired. Only Admin can edit this entry now (within 3 days).');
       return;
     }
 
@@ -956,11 +994,14 @@ export default function BilledServicesPage() {
 
   const handleExportExcel = () => {
     const rows = filteredServices.map((item) => ({
+      'Bill ID': item.billId || item.id,
       'Date / Time': item.dateTime,
       Customer: item.customerName,
       Mobile: item.customerPhone,
       Service: item.serviceName,
       Quantity: item.quantity,
+      'Dept Fee': billTotals(item).deptFee,
+      'Service Charge': billTotals(item).serviceCharge,
       Total: item.totalAmount,
       Received: item.receivedAmount,
       Cash: item.cashReceived,
@@ -971,11 +1012,14 @@ export default function BilledServicesPage() {
     }));
 
     const headers = Object.keys(rows[0] || {
+      'Bill ID': '',
       'Date / Time': '',
       Customer: '',
       Mobile: '',
       Service: '',
       Quantity: '',
+      'Dept Fee': '',
+      'Service Charge': '',
       Total: '',
       Received: '',
       Cash: '',
@@ -1042,6 +1086,10 @@ export default function BilledServicesPage() {
     setAppliedEndDate(today);
     setIsCustomDateFilter(false);
     setDateFilterError('');
+    setSearchTerm('');
+    setStatusFilter('ALL');
+    if (isAdmin) setSelectedStaff('ALL');
+    setPage(1);
   };
 
   const getBillDateKey = (value: unknown): string => {
@@ -1112,6 +1160,8 @@ export default function BilledServicesPage() {
       return false;
     }
 
+    if (statusFilter !== 'ALL' && s.status !== statusFilter) return false;
+
     const search = searchTerm.trim().toLowerCase();
 
     if (!search) {
@@ -1134,385 +1184,383 @@ export default function BilledServicesPage() {
       customerName.includes(search) ||
       customerPhone.includes(search) ||
       serviceName.includes(search) ||
+      String(s.billId || s.id || '').toLowerCase().includes(search) ||
+      String(s.staffName || '').toLowerCase().includes(search) ||
       matchesOriginalService
     );
   });
 
-  // Summary Calculations
-  const totalRevenue = filteredServices.reduce((sum, s) => sum + s.totalAmount, 0);
-  const totalReceived = filteredServices.reduce((sum, s) => sum + Math.abs(s.receivedAmount), 0);
-  const totalPending = filteredServices.reduce((sum, s) => sum + s.pendingAmount, 0);
-  const completedCount = filteredServices.filter(s => s.status === 'completed' || s.status === 'paid').length;
-  // Reconcile each displayed bill total against its saved detailed service lines.
-  // This is a read-only warning: legacy bills may include a previous balance or
-  // have incomplete item details, so never silently rewrite financial records.
+  // Summary follows the applied filters (reference cards ignored them).
+  const summary = summarizeBills(filteredServices);
+  const totalRevenue = summary.totalAmount;
   const componentTotalFromDetails = filteredServices.reduce((sum, bill) => {
-    const details = Array.isArray(bill.originalData) ? bill.originalData : [];
-    return sum + details.reduce((lineSum: number, entry: any) => {
-      const departmentFee = Number(entry?.walletChg ?? entry?.deptChg ?? entry?.deptFee ?? entry?.departmentFee ?? 0) || 0;
-      const serviceCharge = Number(entry?.srvChg ?? entry?.srvCharge ?? entry?.serviceCharge ?? 0) || 0;
-      return lineSum + departmentFee + serviceCharge;
-    }, 0);
+    const totals = billTotals(bill);
+    return sum + totals.deptFee + totals.serviceCharge;
   }, 0);
   const totalReconciliationDifference = Number((totalRevenue - componentTotalFromDetails).toFixed(2));
   const hasTotalReconciliationWarning = filteredServices.some(bill => Array.isArray(bill.originalData) && bill.originalData.length > 0) && Math.abs(totalReconciliationDifference) >= 0.01;
 
+  const pageSlice = paginate(filteredServices, page, PAGE_SIZE);
+  const paginatedServices = pageSlice.pageItems;
+
+  const filterRangeLabel = (() => {
+    const today = getTodayDateKey();
+    if (appliedStartDate === today && appliedEndDate === today) return 'Today';
+    if (appliedStartDate && appliedEndDate && appliedStartDate === appliedEndDate) return appliedStartDate;
+    return `${appliedStartDate || '…'} to ${appliedEndDate || '…'}`;
+  })();
+
+  const toggleExpanded = (id: string) => {
+    setExpandedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const money = (value: number) =>
+    `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const moneyOrDash = (value: number) => (Number(value || 0) === 0 ? '–' : money(value));
+
+  const summaryCards = [
+    { label: 'Total Bills', value: String(summary.totalBills), icon: ReceiptText, tone: 'text-violet-600 bg-violet-50 border-violet-100 dark:bg-violet-500/10 dark:border-violet-400/20' },
+    { label: 'Dept Fee', value: money(summary.deptFee), icon: Wallet, tone: 'text-orange-600 bg-orange-50 border-orange-100 dark:bg-orange-500/10 dark:border-orange-400/20' },
+    { label: 'Service Charge', value: money(summary.serviceCharge), icon: BadgeIndianRupee, tone: 'text-emerald-600 bg-emerald-50 border-emerald-100 dark:bg-emerald-500/10 dark:border-emerald-400/20' },
+    { label: 'Collected', value: money(summary.collected), icon: HandCoins, tone: 'text-blue-600 bg-blue-50 border-blue-100 dark:bg-blue-500/10 dark:border-blue-400/20' },
+    { label: 'Due', value: money(summary.due), icon: CircleAlert, tone: 'text-rose-600 bg-rose-50 border-rose-100 dark:bg-rose-500/10 dark:border-rose-400/20' },
+  ];
+
   return (
-    <div className="luxury-portal p-6 max-w-7xl mx-auto space-y-6 min-h-screen">
-      
+    <div className="luxury-portal p-4 sm:p-6 max-w-[1600px] mx-auto space-y-5 min-h-screen">
       {/* Page Header */}
-      <div className="flex justify-between items-center">
-        <h1 className="text-xl font-bold text-slate-800">Billed Services</h1>
-        <button onClick={loadBilledData} className="text-slate-500 hover:text-slate-700 transition flex items-center gap-1.5 text-xs font-semibold bg-white border px-3 py-1.5 rounded-lg shadow-xs">
-          <RefreshCw size={14} /> Sync Data
-        </button>
+      <div className="flex flex-wrap justify-between items-center gap-3">
+        <div>
+          <h1 className="text-xl font-black text-slate-800 dark:text-white">Centre Invoices</h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Billed Services · {filterRangeLabel} · Showing {pageSlice.from}–{pageSlice.to} of {filteredServices.length} bills
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={loadBilledData} className="text-slate-600 dark:text-slate-300 hover:text-slate-800 transition flex items-center gap-1.5 text-xs font-semibold bg-white dark:bg-white/10 border border-slate-200 dark:border-white/10 px-3 py-2 rounded-xl shadow-xs">
+            <RefreshCw size={14} /> Sync Data
+          </button>
+          <button onClick={handleExportExcel} className="border border-slate-200 dark:border-white/10 bg-white dark:bg-white/10 hover:bg-slate-50 text-slate-700 dark:text-slate-200 font-semibold text-xs px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-xs">
+            <Download size={14} /> Export Excel
+          </button>
+        </div>
       </div>
 
       {hasTotalReconciliationWarning && (
-        <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-400/30 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
           <p className="font-bold">Bill total reconciliation needs review</p>
           <p className="mt-1">Displayed bill totals and the saved department/service-charge details differ by ₹{totalReconciliationDifference.toFixed(2)} for the selected filters. No records were changed. Review the original bill details before editing or deleting anything.</p>
         </div>
       )}
 
-      {/* TOP BLUE BANNER */}
-      <div className="bg-blue-600 rounded-2xl p-6 text-white shadow-md flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-        <div className="flex flex-wrap items-center gap-8 md:gap-12">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-blue-200">TOTAL REVENUE</p>
-            <h2 className="text-3xl sm:text-4xl font-extrabold mt-1">₹{totalRevenue.toFixed(2)}</h2>
-          </div>
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-blue-200">RECEIVED</p>
-            <p className="text-xl font-bold mt-1">₹{totalReceived.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
-          </div>
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-blue-200">PENDING</p>
-            <p className="text-xl font-bold mt-1">₹{totalPending.toFixed(2)}</p>
-          </div>
-        </div>
-
-        <div className="bg-blue-500/50 border border-blue-400/30 rounded-xl px-5 py-3 flex items-center gap-3">
-          <div className="p-2 bg-blue-400/30 rounded-lg">
-            <Briefcase size={22} className="text-white" />
-          </div>
-          <div>
-            <p className="text-2xl font-black leading-none">{completedCount}</p>
-            <p className="text-[10px] uppercase font-bold text-blue-200 tracking-wider mt-1">COMPLETED SERVICES</p>
-          </div>
-        </div>
+      {/* Summary cards — follow the applied filters */}
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+        {summaryCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <div key={card.label} className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 p-4 shadow-xs">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">{card.label}</p>
+                <span className={`flex h-8 w-8 items-center justify-center rounded-xl border ${card.tone}`}>
+                  <Icon size={16} />
+                </span>
+              </div>
+              <p className="mt-2 text-2xl font-black text-slate-800 dark:text-white">{card.value}</p>
+              <p className="mt-1 text-[10px] font-semibold text-slate-400">{filterRangeLabel}</p>
+            </div>
+          );
+        })}
       </div>
 
-      {/* CONTROLS */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
-        <h2 className="text-lg font-bold text-slate-800">Service Entries</h2>
-
+      {/* Filter bar */}
+      <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 p-4 shadow-xs">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center border border-slate-200 rounded-xl px-3 py-2 bg-white text-xs w-full sm:w-64 focus-within:ring-2 focus-within:ring-blue-500 shadow-xs">
-            <Search size={16} className="text-slate-400 mr-2 shrink-0" />
-            <input 
-              type="text" 
-              placeholder="Search name, mobile, service..." 
-              className="bg-transparent outline-none w-full text-slate-700"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
-
-          <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 py-1.5 bg-white text-xs text-slate-500 shadow-xs">
+          <div className="flex items-center gap-2 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 bg-white dark:bg-white/5 text-xs text-slate-500 dark:text-slate-300 shadow-xs">
             <Calendar size={14} className="text-slate-400" />
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => {
-                setStartDate(e.target.value);
-                setDateFilterError('');
-              }}
-              className="outline-none bg-transparent"
-              aria-label="From Date"
-            />
+            <label className="font-semibold">From</label>
+            <input type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setDateFilterError(''); }} className="outline-none bg-transparent" aria-label="From Date" />
             <span>→</span>
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => {
-                setEndDate(e.target.value);
-                setDateFilterError('');
-              }}
-              className="outline-none bg-transparent"
-              aria-label="To Date"
-            />
+            <label className="font-semibold">To</label>
+            <input type="date" value={endDate} onChange={(e) => { setEndDate(e.target.value); setDateFilterError(''); }} className="outline-none bg-transparent" aria-label="To Date" />
           </div>
 
-          <button
-            type="button"
-            onClick={handleDateSearch}
-            className="border border-blue-600 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-xs"
-          >
+          <button type="button" onClick={() => { handleDateSearch(); setPage(1); }} className="border border-violet-600 bg-violet-600 hover:bg-violet-700 text-white font-semibold text-xs px-4 py-2.5 rounded-xl transition flex items-center gap-1.5 shadow-xs">
             <Search size={14} /> Search
           </button>
+          <button type="button" onClick={handleClearDateFilter} className="border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-slate-50 text-slate-700 dark:text-slate-200 font-semibold text-xs px-4 py-2.5 rounded-xl transition shadow-xs">
+            Reset
+          </button>
 
-          {(appliedStartDate || appliedEndDate || dateFilterError) && (
-            <button
-              type="button"
-              onClick={handleClearDateFilter}
-              className="border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs px-4 py-2 rounded-xl transition shadow-xs"
-            >
-              Clear
-            </button>
-          )}
+          <div className="flex items-center border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2.5 bg-white dark:bg-white/5 text-xs w-full sm:w-72 focus-within:ring-2 focus-within:ring-violet-500 shadow-xs">
+            <Search size={16} className="text-slate-400 mr-2 shrink-0" />
+            <input
+              type="text"
+              placeholder="Search customer, mobile, bill ID, staff, service..."
+              className="bg-transparent outline-none w-full text-slate-700 dark:text-slate-200"
+              value={searchTerm}
+              onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
+              aria-label="Search bills"
+            />
+          </div>
 
-          <div className="flex items-center gap-2 rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-xs shadow-xs">
-            <span className="font-semibold text-blue-500">Staff</span>
+          <select
+            value={statusFilter}
+            onChange={(e) => { setStatusFilter(e.target.value as 'ALL' | 'completed' | 'credit'); setPage(1); }}
+            className="border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2.5 bg-white dark:bg-white/5 text-xs font-semibold text-slate-700 dark:text-slate-200 outline-none cursor-pointer shadow-xs"
+            aria-label="Filter by status"
+          >
+            <option value="ALL">All Status</option>
+            <option value="completed">Completed</option>
+            <option value="credit">Credit / Due</option>
+          </select>
 
+          <div className="flex items-center gap-2 rounded-xl border border-violet-100 dark:border-violet-400/20 bg-violet-50 dark:bg-violet-500/10 px-3 py-2 text-xs shadow-xs">
+            <span className="font-semibold text-violet-500">Staff</span>
             {isAdmin ? (
               <select
                 value={selectedStaff}
-                onChange={(e) => setSelectedStaff(e.target.value)}
-                className="bg-transparent font-bold text-blue-800 outline-none cursor-pointer"
+                onChange={(e) => { setSelectedStaff(e.target.value); setPage(1); }}
+                className="bg-transparent font-bold text-violet-800 dark:text-violet-200 outline-none cursor-pointer"
                 aria-label="Filter billed services by staff"
               >
                 <option value="ALL">All Staff</option>
                 {staffList
                   .filter((name) => name.trim().toLowerCase() !== 'admin user')
                   .map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
+                    <option key={name} value={name}>{name}</option>
                   ))}
               </select>
             ) : (
-              <span className="font-bold text-blue-800">
-                {currentStaff || 'Current Staff'}
-              </span>
+              <span className="font-bold text-violet-800 dark:text-violet-200">{currentStaff || 'Current Staff'}</span>
             )}
           </div>
 
-          <button onClick={handleExportExcel} className="border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-xs">
-            <Download size={14} /> Export Excel
-          </button>
+          <span className="ml-auto text-xs font-semibold text-slate-500 dark:text-slate-400">
+            Showing {filteredServices.length} bill{filteredServices.length === 1 ? '' : 's'}
+          </span>
         </div>
+        {dateFilterError && (
+          <p role="alert" className="mt-3 text-xs font-semibold text-rose-600">{dateFilterError}</p>
+        )}
       </div>
 
-      {/* TABLE — Staff Performance style */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="hidden md:grid grid-cols-12 bg-slate-50/80 border-b border-slate-200 py-3 px-6 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-          <div className="col-span-2">DATE / TIME</div>
-          <div className="col-span-2">CUSTOMER DETAILS</div>
-          <div className="col-span-1">STAFF NAME</div>
-          <div className="col-span-1 text-right">SERVICE CHG.</div>
-          <div className="col-span-1 text-right">DEPT FEE</div>
-          <div className="col-span-1 text-right">TOTAL AMOUNT</div>
-          <div className="col-span-1 text-right">RECEIVED</div>
-          <div className="col-span-1 text-center">STATUS</div>
-          <div className="col-span-2 text-right">ACTIONS</div>
+      {/* Bill table */}
+      <div className="bg-white dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10 shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[1080px] text-xs">
+            <thead>
+              <tr className="bg-slate-50/80 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                <th className="py-3 px-2 text-left">#</th>
+                <th className="py-3 px-2 text-left">Bill ID</th>
+                <th className="py-3 px-2 text-left">Customer</th>
+                <th className="py-3 px-2 text-left">Staff</th>
+                <th className="py-3 px-2 text-right">Dept Fee</th>
+                <th className="py-3 px-2 text-right">Svc Charge</th>
+                <th className="py-3 px-2 text-right">Total</th>
+                <th className="py-3 px-2 text-right">GPay</th>
+                <th className="py-3 px-2 text-right">Cash</th>
+                <th className="py-3 px-2 text-right">Balance</th>
+                <th className="py-3 px-2 text-center">Status</th>
+                <th className="py-3 px-2 text-left">Date &amp; Time</th>
+                <th className="py-3 px-2 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+              {paginatedServices.length === 0 ? (
+                <tr>
+                  <td colSpan={13} className="p-8 text-center text-slate-400 text-sm">No billed services found.</td>
+                </tr>
+              ) : paginatedServices.map((item, rowIndex) => {
+                const isExpanded = expandedIds.has(item.id);
+                const originalEntries = Array.isArray(item.originalData) ? item.originalData : [];
+                const totals = billTotals(item);
+                const isDue = Number(item.pendingAmount) > 0 || String(item.status).toLowerCase() === 'credit';
+                const editWin = editWindow(item);
+                const deleteWin = deleteWindow(item);
+                const display = formatDisplayDateTime(item.dateTime);
+                return (
+                  <React.Fragment key={item.id}>
+                    <tr
+                      onClick={() => toggleExpanded(item.id)}
+                      className={`cursor-pointer transition text-slate-700 dark:text-slate-200 ${isExpanded ? 'bg-violet-50/60 dark:bg-violet-500/10' : 'hover:bg-slate-50 dark:hover:bg-white/5'}`}
+                      title="Click this bill to view its services"
+                    >
+                      <td className="py-3 px-2 text-slate-400 font-semibold">
+                        <span className="flex items-center gap-1.5">
+                          {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                          {pageSlice.from + rowIndex}
+                        </span>
+                      </td>
+                      <td className="py-3 px-2 font-bold text-slate-800 dark:text-white whitespace-nowrap">{item.billId || item.id}</td>
+                      <td className="py-3 px-2 min-w-[120px]">
+                        <p className="font-bold text-slate-800 dark:text-white">{item.customerName}</p>
+                        <p className="flex items-center gap-1 text-[11px] text-slate-400">
+                          <Phone size={11} className="text-violet-500 shrink-0" />
+                          {item.customerPhone || 'N/A'}
+                        </p>
+                      </td>
+                      <td className="py-3 px-2">
+                        <span className="inline-flex max-w-[130px] truncate rounded-full border border-indigo-100 dark:border-indigo-400/20 bg-indigo-50 dark:bg-indigo-500/10 px-2 py-1 text-[10px] font-bold text-indigo-700 dark:text-indigo-300" title={item.staffName || 'Not Assigned'}>
+                          {item.staffName || 'Not Assigned'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-2 text-right font-bold text-orange-500">{money(totals.deptFee)}</td>
+                      <td className="py-3 px-2 text-right font-bold text-emerald-600">{money(totals.serviceCharge)}</td>
+                      <td className="py-3 px-2 text-right font-black text-slate-800 dark:text-white">{money(item.totalAmount)}</td>
+                      <td className="py-3 px-2 text-right font-semibold">{moneyOrDash(item.gpayAmount)}</td>
+                      <td className="py-3 px-2 text-right font-semibold">{moneyOrDash(item.cashReceived)}</td>
+                      <td className={`py-3 px-2 text-right font-bold ${isDue ? 'text-rose-600' : 'text-slate-400'}`}>{isDue ? money(item.pendingAmount) : '–'}</td>
+                      <td className="py-3 px-2 text-center">
+                        {isDue ? (
+                          <span className="inline-flex text-[10px] font-black uppercase text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/10 px-2 py-1 rounded-full border border-rose-200 dark:border-rose-400/30 whitespace-nowrap">Credit / Due</span>
+                        ) : (
+                          <span className="inline-flex text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-1 rounded-full border border-emerald-200 dark:border-emerald-400/30 whitespace-nowrap">Completed</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-2 whitespace-nowrap text-slate-500 dark:text-slate-400">
+                        <span className="block font-medium">{display.date}</span>
+                        <span className="block text-[10px] text-slate-400">{display.time}</span>
+                      </td>
+                      <td className="py-3 px-2">
+                        <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            onClick={() => handlePrintBill(item)}
+                            title="Print this bill"
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] whitespace-nowrap font-bold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-200 border border-slate-200 dark:border-white/10 transition"
+                          >
+                            <Printer size={13} /> Print
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!editWin.allowed}
+                            onClick={() => handleOpenEdit(item)}
+                            title={editWin.allowed ? `Edit (${editWin.label})` : isAdmin ? 'Edit locked — 3-day admin window expired' : 'Edit locked — 5 minutes over, Admin only (within 3 days)'}
+                            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] whitespace-nowrap font-bold transition border ${editWin.allowed ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-300 hover:bg-blue-100 border-blue-100 dark:border-blue-400/20' : 'bg-slate-50 dark:bg-white/5 text-slate-300 dark:text-slate-600 border-slate-100 dark:border-white/5 cursor-not-allowed'}`}
+                          >
+                            {editWin.allowed ? <Pencil size={13} /> : <Lock size={13} />}
+                            Edit{editWin.allowed ? ` (${editWin.label})` : ''}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!deleteWin.allowed}
+                            onClick={() => handleDelete(item.id)}
+                            title={deleteWin.allowed ? `Delete (${deleteWin.label})` : isAdmin ? 'Delete locked — 7-day admin window expired' : 'Delete locked — 5 minutes over, Admin only (within 7 days)'}
+                            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] whitespace-nowrap font-bold transition border ${deleteWin.allowed ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-300 hover:bg-rose-100 border-rose-100 dark:border-rose-400/20' : 'bg-slate-50 dark:bg-white/5 text-slate-300 dark:text-slate-600 border-slate-100 dark:border-white/5 cursor-not-allowed'}`}
+                          >
+                            {deleteWin.allowed ? <Trash2 size={13} /> : <Lock size={13} />}
+                            Delete{deleteWin.allowed ? ` (${deleteWin.label})` : ''}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                    {isExpanded && (
+                      <tr className="bg-slate-50/70 dark:bg-white/[0.03]">
+                        <td colSpan={13} className="px-4 py-4">
+                          <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 overflow-hidden">
+                            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-100 dark:border-white/10">
+                              <p className="text-[10px] font-black uppercase tracking-wider text-violet-600 dark:text-violet-300">
+                                Bill {item.billId || item.id} · {item.customerName} · {item.staffName}
+                              </p>
+                              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                Dept {money(totals.deptFee)} · Service {money(totals.serviceCharge)} · Total {money(item.totalAmount)}
+                                {isDue ? ` · Due ${money(item.pendingAmount)}` : ''}
+                              </p>
+                            </div>
+                            <div className="overflow-x-auto">
+                              <table className="w-full min-w-[900px] text-[11px]">
+                                <thead>
+                                  <tr className="bg-slate-50 dark:bg-white/5 text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                                    <th className="py-2 px-2 text-left">#</th>
+                                    <th className="py-2 px-2 text-left">Service Name</th>
+                                    <th className="py-2 px-2 text-left">Wallet</th>
+                                    <th className="py-2 px-2 text-right">Dept Fee</th>
+                                    <th className="py-2 px-2 text-right">Svc Fee</th>
+                                    <th className="py-2 px-2 text-right">Qty</th>
+                                    <th className="py-2 px-2 text-right">Total</th>
+                                    <th className="py-2 px-2 text-center">Status</th>
+                                    <th className="py-2 px-2 text-left">Remark</th>
+                                    <th className="py-2 px-2 text-left">Follow-up</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                                  {originalEntries.length === 0 ? (
+                                    <tr><td colSpan={10} className="px-3 py-3 text-slate-400">No service details available.</td></tr>
+                                  ) : originalEntries.map((entry: any, serviceIndex: number) => (
+                                    <tr key={`${item.id}-service-${serviceIndex}`} className="text-slate-700 dark:text-slate-200">
+                                      <td className="py-2 px-2 text-slate-400">{serviceIndex + 1}</td>
+                                      <td className="py-2 px-2 font-semibold">{entry.serviceName || entry.service || 'Service'}</td>
+                                      <td className="py-2 px-2">{entry.wallet || entry.defaultWallet || '–'}</td>
+                                      <td className="py-2 px-2 text-right">{money(itemDeptFee(entry))}</td>
+                                      <td className="py-2 px-2 text-right">{money(itemServiceFee(entry))}</td>
+                                      <td className="py-2 px-2 text-right">{itemQty(entry)}</td>
+                                      <td className="py-2 px-2 text-right font-bold">{money(itemLineTotal(entry))}</td>
+                                      <td className="py-2 px-2 text-center">{String(entry.status || '').trim() || (isDue ? 'Credit' : 'Completed')}</td>
+                                      <td className="py-2 px-2">{entry.remark || entry.remarks || '–'}</td>
+                                      <td className="py-2 px-2">{entry.followUp || entry.follow_up || entry.followUpDate || '–'}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                                {originalEntries.length > 0 && (
+                                  <tfoot>
+                                    <tr className="border-t border-slate-200 dark:border-white/10 font-black text-slate-800 dark:text-white">
+                                      <td colSpan={3} className="py-2 px-2 text-right">Items total</td>
+                                      <td className="py-2 px-2 text-right">{money(totals.deptFee)}</td>
+                                      <td className="py-2 px-2 text-right">{money(totals.serviceCharge)}</td>
+                                      <td className="py-2 px-2" />
+                                      <td className="py-2 px-2 text-right">{money(totals.itemsTotal)}</td>
+                                      <td colSpan={3} className="py-2 px-2 text-left">
+                                        {Math.abs(totals.reconciliationDifference) >= 0.01 ? (
+                                          <span className="text-amber-600 dark:text-amber-300">Differs from bill total by {money(totals.reconciliationDifference)} — review, no records changed.</span>
+                                        ) : (
+                                          <span className="text-emerald-600">Matches bill total.</span>
+                                        )}
+                                      </td>
+                                    </tr>
+                                  </tfoot>
+                                )}
+                              </table>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
 
-        {filteredServices.length === 0 ? (
-          <div className="p-8 text-center text-slate-400 text-sm">No billed services found.</div>
-        ) : (
-          <div className="divide-y divide-slate-100">
-            {filteredServices.map((item) => {
-              const isExpanded = expandedId === item.id;
-              const originalEntries = Array.isArray(item.originalData) ? item.originalData : [];
-              const serviceCharge = originalEntries.reduce(
-                (sum: number, entry: any) =>
-                  sum + Number(entry?.srvChg ?? entry?.srvCharge ?? entry?.serviceCharge ?? 0),
-                0
-              );
-              const departmentFee = originalEntries.reduce(
-                (sum: number, entry: any) =>
-                  sum + Number(entry?.walletChg ?? entry?.deptChg ?? entry?.deptFee ?? 0),
-                0
-              );
-
-              return (
-                <div key={item.id} className="transition">
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => setExpandedId(isExpanded ? null : item.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setExpandedId(isExpanded ? null : item.id);
-                      }
-                    }}
-                    className={`grid grid-cols-1 md:grid-cols-12 items-center py-3.5 px-6 text-xs text-slate-700 gap-2 md:gap-0 cursor-pointer transition ${
-                      isExpanded ? 'bg-blue-50/50' : 'hover:bg-slate-50'
-                    }`}
-                    title="Click this bill to view details"
-                  >
-                    <div className="col-span-2 text-slate-500 font-medium flex items-center gap-2">
-                      <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${isExpanded ? 'border-blue-200 bg-blue-100 text-blue-600' : 'border-transparent text-slate-300'}`}>
-                        {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                      </span>
-                      <span className="flex flex-col leading-tight">
-                        <span>{formatDisplayDateTime(item.dateTime).date}</span>
-                        <span className="text-[10px] text-slate-400">{formatDisplayDateTime(item.dateTime).time}</span>
-                      </span>
-                    </div>
-
-                    <div className="col-span-2 min-w-0">
-                      <p className="font-bold text-slate-800 truncate">{item.customerName}</p>
-                      <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
-                        <Phone size={11} className="text-blue-500 shrink-0" />
-                        <span className="truncate">{item.customerPhone || 'N/A'}</span>
-                      </div>
-                    </div>
-
-                    <div className="col-span-1 min-w-0">
-                      <span
-                        className="inline-flex max-w-full truncate rounded-full border border-indigo-100 bg-indigo-50 px-2 py-1 text-[10px] font-bold text-indigo-700"
-                        title={item.staffName || 'Not Assigned'}
-                      >
-                        {item.staffName || 'Not Assigned'}
-                      </span>
-                    </div>
-
-                    <div className="col-span-1 text-right font-bold text-emerald-600">
-                      ₹{serviceCharge.toFixed(2)}
-                    </div>
-
-                    <div className="col-span-1 text-right font-bold text-orange-500">
-                      ₹{departmentFee.toFixed(2)}
-                    </div>
-
-                    <div className="col-span-1 text-right font-black text-slate-800">
-                      ₹{item.totalAmount.toFixed(2)}
-                    </div>
-
-                    <div className="col-span-1 text-right font-bold text-emerald-600">
-                      ₹{item.receivedAmount.toFixed(2)}
-                    </div>
-
-                    <div className="col-span-1 text-center">
-                      {Number(item.pendingAmount) > 0 || String(item.status).toLowerCase() === 'credit' ? (
-                        <span className="inline-flex items-center justify-center text-[10px] font-black uppercase text-rose-700 bg-rose-50 px-2 py-1 rounded-full border border-rose-200 whitespace-nowrap">
-                          CREDIT
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center justify-center text-[10px] font-black uppercase text-emerald-700 bg-emerald-50 px-2 py-1 rounded-full border border-emerald-200 whitespace-nowrap">
-                          PAID
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="col-span-2 flex items-center justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleOpenEdit(item);
-                        }}
-                        title={isAdmin ? 'Edit (Admin)' : canModifyService(item) ? 'Edit (available for 5 minutes)' : 'Edit time expired - Admin only'}
-                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${
-                          isAdmin || canModifyService(item)
-                            ? 'bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-100'
-                            : 'bg-slate-50 text-slate-300 border border-slate-100 cursor-not-allowed'
-                        }`}
-                      >
-                        <Pencil size={13} />
-                        <span className="hidden xl:inline">Edit</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDelete(item.id);
-                        }}
-                        title={isAdmin ? 'Delete (Admin)' : canModifyService(item) ? 'Delete (available for 5 minutes)' : 'Delete time expired - Admin only'}
-                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${
-                          isAdmin || canModifyService(item)
-                            ? 'bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-100'
-                            : 'bg-slate-50 text-slate-300 border border-slate-100 cursor-not-allowed'
-                        }`}
-                      >
-                        <Trash2 size={13} />
-                        <span className="hidden xl:inline">Delete</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {isExpanded && (
-                    <div className="bg-slate-50/70 border-t border-b border-blue-100 p-4 mx-4 my-2 rounded-xl grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
-                      {/* Bill information */}
-                      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-                        <p className="text-[10px] font-bold text-blue-600 uppercase tracking-wider mb-3">BILL INFORMATION</p>
-                        <div className="space-y-2">
-                          <div className="flex justify-between gap-3">
-                            <span className="text-slate-500">Bill No</span>
-                            <strong className="text-slate-800 text-right">{item.billId || item.id}</strong>
-                          </div>
-                          <div className="flex justify-between gap-3">
-                            <span className="text-slate-500">Date &amp; Time</span>
-                            <strong className="text-slate-800 text-right">{item.dateTime}</strong>
-                          </div>
-                          <div className="flex justify-between gap-3">
-                            <span className="text-slate-500">Customer</span>
-                            <strong className="text-slate-800 text-right">{item.customerName} ({item.customerPhone || 'N/A'})</strong>
-                          </div>
-                          <div className="flex justify-between gap-3">
-                            <span className="text-slate-500">Staff</span>
-                            <strong className="text-indigo-600 text-right">{item.staffName}</strong>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Services */}
-                      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-                        <p className="text-[10px] font-bold text-blue-600 uppercase tracking-wider mb-3">SERVICES</p>
-                        <div className="overflow-hidden rounded-lg border border-slate-100">
-                          <div className="grid grid-cols-12 bg-slate-50 px-3 py-2 text-[10px] font-bold text-slate-400 uppercase">
-                            <span className="col-span-1">#</span>
-                            <span className="col-span-6">SERVICE NAME</span>
-                            <span className="col-span-2 text-right">QTY</span>
-                            <span className="col-span-3 text-right">AMOUNT</span>
-                          </div>
-                          {originalEntries.length > 0 ? (
-                            originalEntries.map((entry: any, serviceIndex: number) => (
-                              <div key={`${item.id}-service-${serviceIndex}`} className="grid grid-cols-12 px-3 py-2 border-t border-slate-100 text-[11px] text-slate-700">
-                                <span className="col-span-1 text-slate-400">{serviceIndex + 1}</span>
-                                <span className="col-span-6 font-medium">{entry.serviceName || entry.service || 'Service'}</span>
-                                <span className="col-span-2 text-right">{Number(entry.quantity ?? entry.qty ?? 1) || 1}</span>
-                                <span className="col-span-3 text-right font-bold">₹{Number(entry.totalAmount ?? entry.total ?? 0).toFixed(2)}</span>
-                              </div>
-                            ))
-                          ) : (
-                            <div className="px-3 py-3 text-slate-400">No service details available.</div>
-                          )}
-                        </div>
-                        <div className="mt-3 space-y-1.5 text-[11px]">
-                          <div className="flex justify-between"><span className="text-slate-500">Service Charge</span><strong className="text-emerald-600">₹{serviceCharge.toFixed(2)}</strong></div>
-                          <div className="flex justify-between"><span className="text-slate-500">Dept Fee</span><strong className="text-orange-500">₹{departmentFee.toFixed(2)}</strong></div>
-                          <div className="border-t border-slate-200 pt-2 flex justify-between"><span className="font-bold text-slate-700">Total Amount</span><strong className="text-blue-600">₹{item.totalAmount.toFixed(2)}</strong></div>
-                        </div>
-                      </div>
-
-                      {/* Transaction details */}
-                      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-                        <p className="text-[10px] font-bold text-blue-600 uppercase tracking-wider mb-3">TRANSACTION DETAILS</p>
-                        <div className="space-y-2.5">
-                          <div className="flex justify-between"><span className="text-slate-500">Cash Received</span><strong className="text-slate-800">₹{item.cashReceived.toFixed(2)}</strong></div>
-                          <div className="flex justify-between"><span className="text-slate-500">GPay/UPI</span><strong className="text-slate-800">₹{item.gpayAmount.toFixed(2)}</strong></div>
-                          <div className="flex justify-between"><span className="text-slate-500">Pending / Credit</span><strong className={item.pendingAmount > 0 ? 'text-rose-600' : 'text-emerald-600'}>₹{item.pendingAmount.toFixed(2)}</strong></div>
-                          <div className="border-t border-slate-200 pt-3 flex items-center justify-between">
-                            <span className="font-bold text-slate-700">Payment Status</span>
-                            {Number(item.pendingAmount) > 0 || String(item.status).toLowerCase() === 'credit' ? (
-                              <span className="rounded-full bg-rose-50 border border-rose-200 px-2.5 py-1 text-[10px] font-black text-rose-700">CREDIT</span>
-                            ) : (
-                              <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[10px] font-black text-emerald-700">PAID</span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+        {/* Pagination — no silent 30-bill cap */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 dark:border-white/10 px-4 py-3 text-xs">
+          <span className="font-semibold text-slate-500 dark:text-slate-400">
+            Showing {pageSlice.from}–{pageSlice.to} of {filteredServices.length} bills · {PAGE_SIZE} per page
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={pageSlice.page <= 1}
+              onClick={() => setPage(pageSlice.page - 1)}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 px-3 py-1.5 font-bold text-slate-700 dark:text-slate-200 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <ChevronLeft size={14} /> Prev
+            </button>
+            <span className="font-bold text-slate-600 dark:text-slate-300">Page {pageSlice.page} of {pageSlice.pageCount}</span>
+            <button
+              type="button"
+              disabled={pageSlice.page >= pageSlice.pageCount}
+              onClick={() => setPage(pageSlice.page + 1)}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 px-3 py-1.5 font-bold text-slate-700 dark:text-slate-200 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Next <ChevronRight size={14} />
+            </button>
           </div>
-        )}
+        </div>
       </div>
     </div>
   );
