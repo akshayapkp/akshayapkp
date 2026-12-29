@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getResumeSession } from "@/lib/resume-auth";
+import { generateTextAi } from "@/lib/ai-text-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,8 +38,6 @@ export async function POST(request: Request) {
   }
   if (!session) return NextResponse.json({ success:false, message:"ലോഗിൻ കാലാവധി കഴിഞ്ഞു. വീണ്ടും ലോഗിൻ ചെയ്ത് ശ്രമിക്കുക." }, { status:401 });
   if (rateLimited(session.username)) return NextResponse.json({ success:false, message:"കുറച്ച് സമയത്തിനുള്ളിൽ ഒരുപാട് AI അപേക്ഷകൾ ഉണ്ടാക്കി. കുറച്ച് കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക, അല്ലെങ്കിൽ തയ്യാറാക്കിയ അപേക്ഷ ഉപയോഗിക്കുക." }, { status:429 });
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) { console.error("Application Writer: GEMINI_API_KEY missing"); return NextResponse.json({ success:false, message:"AI സേവനം ഇപ്പോൾ ലഭ്യമല്ല (സെറ്റിംഗ് പ്രശ്നം). തയ്യാറാക്കിയ അപേക്ഷ ഉപയോഗിക്കുക." }, { status:503 }); }
 
   try {
     const body = await request.json();
@@ -95,20 +94,15 @@ export async function POST(request: Request) {
       "Do NOT include a letterhead, centre contact details, place, date, closing words such as വിശ്വസ്തതയോടെ / Yours faithfully, signature line, applicant name at the end, markdown, or commentary — the place/date/signature block is added separately by the tool. End with the final request paragraph."
     ].join("\n");
 
-    const model = clean(process.env.GEMINI_MODEL, 100) || "gemini-3.5-flash-lite";
-    const upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
-      method:"POST", headers:{"Content-Type":"application/json","x-goog-api-key":apiKey},
-      body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.3,maxOutputTokens:4096}}),
-      signal:AbortSignal.timeout(45000),cache:"no-store"
-    });
-    const data = await upstream.json().catch(()=>({}));
-    if (!upstream.ok) {
-      const message = typeof data?.error?.message === "string" ? data.error.message : "No provider detail";
-      console.error("Application Writer Gemini failure",{status:upstream.status,model,message});
-      return NextResponse.json({success:false,message:publicError(upstream.status,message)},{status:upstream.status===429?429:502});
+    const result = await generateTextAi("application-writer", prompt, { temperature: 0.3, maxOutputTokens: 4096, timeoutMs: 45000 });
+    if (!result.ok) {
+      if (result.notConfigured) { console.error("Application Writer: AI key not configured (Settings > Connections or server)"); return NextResponse.json({success:false,message:"AI സേവനം ഇപ്പോൾ ലഭ്യമല്ല (സെറ്റിംഗ് പ്രശ്നം). തയ്യാറാക്കിയ അപേക്ഷ ഉപയോഗിക്കുക."},{status:503}); }
+      const message = result.providerMessage || "No provider detail";
+      console.error("Application Writer AI failure",{status:result.status,provider:result.provider,model:result.model,message});
+      return NextResponse.json({success:false,message:publicError(result.status,message)},{status:result.status===429?429:502});
     }
-    const content = (data?.candidates?.[0]?.content?.parts ?? []).map((p:{text?:string})=>typeof p?.text==="string"?p.text:"").join("\n").trim().slice(0,10000);
-    const truncated = data?.candidates?.[0]?.finishReason === "MAX_TOKENS";
+    const content = result.text.trim().slice(0,10000);
+    const truncated = result.truncated;
     if (!content) return NextResponse.json({success:false,message:"AI ഒഴിഞ്ഞ മറുപടിയാണ് നൽകിയത്. വിവരങ്ങൾ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക."},{status:502});
     const headingMap:Record<string,string>={application:language==="Malayalam"?"അപേക്ഷ":"APPLICATION",complaint:language==="Malayalam"?"പരാതി":"COMPLAINT",affidavit:language==="Malayalam"?"സത്യവാങ്മൂലം":"AFFIDAVIT",request:language==="Malayalam"?"അഭ്യർത്ഥനാകത്ത്":"REQUEST LETTER",declaration:language==="Malayalam"?"സ്വയം പ്രഖ്യാപനം":"SELF DECLARATION",undertaking:language==="Malayalam"?"ഉത്തരവാദിത്ത പ്രഖ്യാപനം":"UNDERTAKING",consent:language==="Malayalam"?"സമ്മതപത്രം":"CONSENT LETTER",explanation:language==="Malayalam"?"വിശദീകരണക്കത്ത്":"EXPLANATION",appeal:language==="Malayalam"?"അപ്പീൽ":"APPEAL"};
     return NextResponse.json({success:true,content,heading:headingMap[type] || (language==="Malayalam"?"രേഖ":"DOCUMENT"),truncated});

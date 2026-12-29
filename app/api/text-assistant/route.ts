@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getResumeSession } from "@/lib/resume-auth";
+import { generateTextAi } from "@/lib/ai-text-server";
 import {
   AI_UNAVAILABLE_MESSAGE,
   LOCAL_GRAMMAR_NOTE,
   buildAiPrompt,
   friendlyAiError,
   localGrammarFix,
-  parseGeminiText,
   type AiAction,
 } from "./textAssistantCore";
 
@@ -103,35 +103,25 @@ async function translateWithMyMemory(text: string, sourceLanguage: string, targe
    no key is configured so the caller can be honest instead of
    faking a result. */
 async function runAiAction(action: AiAction, text: string) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return null;
-  const model =
-    (typeof process.env.GEMINI_MODEL === "string" && process.env.GEMINI_MODEL.trim().slice(0, 100)) ||
-    "gemini-3.5-flash-lite";
-  const upstream = await fetch(
-    "https://generativelanguage.googleapis.com/v1beta/models/" +
-      encodeURIComponent(model) +
-      ":generateContent",
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: buildAiPrompt(action, text) }] }],
-        generationConfig: { temperature: 0.3, maxOutputTokens: 4096 },
-      }),
-      signal: AbortSignal.timeout(45000),
-      cache: "no-store",
-    }
-  );
-  const data = await upstream.json().catch(() => ({}));
-  if (!upstream.ok) {
-    const message = typeof data?.error?.message === "string" ? data.error.message : "No provider detail";
-    console.error("Text Assistant Gemini failure", { status: upstream.status, model, message });
-    throw Object.assign(new Error(friendlyAiError(upstream.status, message)), {
-      status: upstream.status === 429 ? 429 : 502,
+  const result = await generateTextAi("translator", buildAiPrompt(action, text), {
+    temperature: 0.3,
+    maxOutputTokens: 4096,
+    timeoutMs: 45000,
+  });
+  if (!result.ok) {
+    if (result.notConfigured) return null;
+    const message = result.providerMessage || "No provider detail";
+    console.error("Text Assistant AI failure", {
+      status: result.status,
+      provider: result.provider,
+      model: result.model,
+      message,
+    });
+    throw Object.assign(new Error(friendlyAiError(result.status, message)), {
+      status: result.status === 429 ? 429 : 502,
     });
   }
-  const content = parseGeminiText(data);
+  const content = result.text.trim().slice(0, 20000);
   if (!content) throw Object.assign(new Error(AI_UNAVAILABLE_MESSAGE), { status: 502 });
   return content;
 }
@@ -209,7 +199,7 @@ export async function POST(req: NextRequest) {
     try {
       const result = await runAiAction(action as AiAction, text);
       if (result !== null) return NextResponse.json({ result, mode: "ai" });
-      // No Gemini key configured: never fake Improve/Formal/etc.
+      // No AI key configured: never fake Improve/Formal/etc.
       if (action === "grammar") {
         return NextResponse.json({
           result: localGrammarFix(text),
@@ -217,7 +207,7 @@ export async function POST(req: NextRequest) {
           note: LOCAL_GRAMMAR_NOTE,
         });
       }
-      console.error("Text Assistant: GEMINI_API_KEY missing");
+      console.error("Text Assistant: AI key not configured (Settings > Connections or server)");
       return NextResponse.json({ error: AI_UNAVAILABLE_MESSAGE }, { status: 503 });
     } catch (error) {
       const status = (error as { status?: number })?.status;

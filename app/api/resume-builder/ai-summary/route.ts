@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getResumeSession } from "@/lib/resume-auth";
+import { generateTextAi } from "@/lib/ai-text-server";
+import { AI_PROVIDER_LABEL } from "@/lib/connections-core";
 import {
   SUMMARY_VALIDATION_MESSAGE,
   checkSummary,
@@ -48,11 +50,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, message: SUMMARY_VALIDATION_MESSAGE }, { status: 400 });
     }
 
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      return NextResponse.json({ success: false, message: "AI is not configured yet. Add GEMINI_API_KEY to Vercel Production Environment Variables, then redeploy." }, { status: 503 });
-    }
-
     const facts = {
       jobTitle: jobTitle || undefined,
       education: education.length ? education : undefined,
@@ -78,46 +75,31 @@ export async function POST(request: Request) {
     // Current low-cost Flash-Lite model is the intended choice for a new free-tier project.
     // Avoid legacy 2.5 models, which may be restricted to projects that used them previously.
     const callGemini = async (promptText: string) => {
-      const response = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": apiKey,
-          },
-          body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: promptText }] }],
-            generationConfig: { maxOutputTokens: 300, temperature: 0.9 },
-          }),
-          signal: AbortSignal.timeout(30000),
-        },
-      );
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        const upstreamMessage = typeof result?.error?.message === "string" ? result.error.message : "";
-        console.error("Gemini API request failed", { status: response.status, message: upstreamMessage });
-        if (response.status === 429) {
-          return { error: NextResponse.json({ success: false, message: "Gemini API free-tier rate limit or quota reached. Check Google AI Studio → Rate limit, wait for the quota to reset, then try again." }, { status: 429 }) };
+      const result = await generateTextAi("resume-builder", promptText, {
+        maxOutputTokens: 300,
+        temperature: 0.9,
+        timeoutMs: 30000,
+        geminiModel: "gemini-3.5-flash-lite",
+      });
+      if (!result.ok) {
+        if (result.notConfigured) {
+          return { error: NextResponse.json({ success: false, message: "AI is not configured yet. Connect Gemini or ChatGPT in Settings \u2192 Connections." }, { status: 503 }) };
         }
-        if (response.status === 401 || response.status === 403) {
-          return { error: NextResponse.json({ success: false, message: "Gemini API key was rejected or API access is not enabled. Verify GEMINI_API_KEY in Vercel and that it belongs to a Google AI Studio project with Gemini API access." }, { status: 502 }) };
+        const label = result.provider ? AI_PROVIDER_LABEL[result.provider] : "AI";
+        console.error("Resume AI summary request failed", { status: result.status, provider: result.provider, message: result.providerMessage });
+        if (result.status === 429) {
+          return { error: NextResponse.json({ success: false, message: label + " limit/quota reached. Wait for the quota to reset, or change the key in Settings \u2192 Connections, then try again." }, { status: 429 }) };
         }
-        if (response.status === 400 || response.status === 404) {
-          return { error: NextResponse.json({ success: false, message: "Gemini rejected the model/request (HTTP " + response.status + "). Confirm the current model is available to this API key in Google AI Studio; check Vercel function logs for the exact provider message." }, { status: 502 }) };
+        if (result.status === 401 || result.status === 403) {
+          return { error: NextResponse.json({ success: false, message: label + " API key was rejected or API access is not enabled. Check the key in Settings \u2192 Connections." }, { status: 502 }) };
         }
-        return { error: NextResponse.json({ success: false, message: "Gemini returned HTTP " + response.status + ". Check Vercel function logs for details and try again." }, { status: 502 }) };
+        if (result.status === 400 || result.status === 404) {
+          return { error: NextResponse.json({ success: false, message: label + " rejected the model/request (HTTP " + result.status + "). Confirm the model is available to this API key." }, { status: 502 }) };
+        }
+        return { error: NextResponse.json({ success: false, message: label + " returned HTTP " + result.status + ". Please try again." }, { status: 502 }) };
       }
-      const text = (result?.candidates?.[0]?.content?.parts ?? [])
-        .map((part: { text?: unknown }) => (typeof part?.text === "string" ? part.text : ""))
-        .join("\n");
-      if (!text.trim()) {
-        console.error("Gemini returned no summary", {
-          blockReason: result?.promptFeedback?.blockReason,
-          finishReason: result?.candidates?.[0]?.finishReason,
-        });
-      }
-      return { text };
+      if (!result.text.trim()) console.error("AI returned no summary", { provider: result.provider });
+      return { text: result.text };
     };
 
     const first = await callGemini(prompt);

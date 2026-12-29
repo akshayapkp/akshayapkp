@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { getAllowedDriveEmail } from "@/lib/connections-server";
 
 export const runtime = "nodejs";
 
@@ -12,7 +13,7 @@ export async function DELETE(request: Request) {
 
   const clientId = process.env.GOOGLE_DRIVE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_DRIVE_CLIENT_SECRET;
-  const allowedEmail = process.env.GOOGLE_DRIVE_ALLOWED_EMAIL?.trim().toLowerCase();
+  const allowedEmail = await getAllowedDriveEmail();
   if (!clientId || !clientSecret || !allowedEmail) {
     return NextResponse.json({ error: "Google Drive OAuth environment variables are not configured." }, { status: 500 });
   }

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getResumeSession } from "@/lib/resume-auth";
+import { generateTextAi } from "@/lib/ai-text-server";
+import { AI_PROVIDER_LABEL } from "@/lib/connections-core";
 import { SKILLS_VALIDATION_MESSAGE, normalizeSkills } from "@/lib/resume-ai-text";
 
 export const runtime = "nodejs";
@@ -79,40 +81,27 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, message: "Unsupported AI tool." }, { status: 400 });
     }
 
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      return NextResponse.json(
-        { success: false, message: "AI is not configured yet. Add GEMINI_API_KEY to Vercel Production Environment Variables, then redeploy." },
-        { status: 503 },
-      );
-    }
-
-    const response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: mode === "suggest-skills"
-            ? { maxOutputTokens: 100, temperature: 0.8 }
-            : { maxOutputTokens: 1200 },
-        }),
-        signal: AbortSignal.timeout(30000),
-      },
-    );
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      console.error("Gemini AI tools request failed", { status: response.status });
-      const message = response.status === 429
-        ? "Gemini API free-tier rate limit or quota reached. Wait for the quota to reset, then try again."
-        : "Gemini request failed (HTTP " + response.status + "). Check Vercel function logs.";
+    const result = await generateTextAi("resume-builder", prompt, {
+      maxOutputTokens: mode === "suggest-skills" ? 100 : 1200,
+      ...(mode === "suggest-skills" ? { temperature: 0.8 } : {}),
+      timeoutMs: 30000,
+      geminiModel: "gemini-3.5-flash-lite",
+    });
+    if (!result.ok) {
+      if (result.notConfigured) {
+        return NextResponse.json(
+          { success: false, message: "AI is not configured yet. Connect Gemini or ChatGPT in Settings \u2192 Connections." },
+          { status: 503 },
+        );
+      }
+      console.error("Resume AI tools request failed", { status: result.status, provider: result.provider });
+      const label = result.provider ? AI_PROVIDER_LABEL[result.provider] : "AI";
+      const message = result.status === 429
+        ? label + " limit/quota reached. Wait for the quota to reset, or change the key in Settings \u2192 Connections."
+        : label + " request failed (HTTP " + result.status + "). Check Settings \u2192 Connections.";
       return NextResponse.json({ success: false, message }, { status: 502 });
     }
-    const text = (result?.candidates?.[0]?.content?.parts ?? [])
-      .map((part: { text?: unknown }) => (typeof part?.text === "string" ? part.text : ""))
-      .join("\n")
-      .trim();
+    const text = result.text.trim();
     if (!text) {
       return NextResponse.json({ success: false, message: "AI did not return text. Please try again." }, { status: 502 });
     }

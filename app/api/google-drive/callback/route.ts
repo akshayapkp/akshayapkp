@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getAllowedDriveEmail } from "@/lib/connections-server";
 
 export const runtime = "nodejs";
 
@@ -19,9 +20,9 @@ export async function GET(request: Request) {
 
   const clientId = process.env.GOOGLE_DRIVE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_DRIVE_CLIENT_SECRET;
-  const allowedEmail = process.env.GOOGLE_DRIVE_ALLOWED_EMAIL?.trim().toLowerCase();
+  const allowedEmail = await getAllowedDriveEmail();
   if (!clientId || !clientSecret || !allowedEmail) {
-    return fail("Set GOOGLE_DRIVE_CLIENT_ID, GOOGLE_DRIVE_CLIENT_SECRET and GOOGLE_DRIVE_ALLOWED_EMAIL in Vercel Environment Variables.", 500);
+    return fail("Drive OAuth is not fully set up. Set the allowed Google account in Settings > Connections (or GOOGLE_DRIVE_ALLOWED_EMAIL in Vercel).", 500);
   }
 
   const redirectUri = `${requestUrl.origin}/api/google-drive/callback`;

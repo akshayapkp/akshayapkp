@@ -62,7 +62,7 @@ export async function POST(request: Request) {
       suggestion,
     });
 
-    const result = await generatePosterText(gate.apiKey, prompt);
+    const result = await generatePosterText(gate.provider, gate.apiKey, prompt);
     if (!result.ok) return result.response;
 
     const parsed = parseContentReply(result.text);

@@ -66,7 +66,7 @@ export async function POST(request: Request) {
       hasReference: Boolean(reference),
     });
 
-    const result = await generatePosterImage(gate.apiKey, prompt, size.aspect, reference);
+    const result = await generatePosterImage(gate.provider, gate.apiKey, prompt, size.aspect, reference);
     if (!result.ok) return result.response;
 
     return NextResponse.json({

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getResumeSession } from "@/lib/resume-auth";
+import { generateTextAi } from "@/lib/ai-text-server";
 import { seedPortalMaster } from "@/app/portal-websites/portalMaster";
 import {
   buildAssistantPrompt,
@@ -14,8 +15,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /* Staff-only AI assistant. Grounding = Portal Websites catalogue.
-   Gemini Flash-Lite when GEMINI_API_KEY is set; otherwise (and on
-   Gemini failure) a local catalogue answer so staff still get the
+   Text AI (Gemini/ChatGPT via Settings > Connections) when a key
+   is set; otherwise (and on AI failure) a local catalogue answer
+   so staff still get the
    document list. Never fakes an AI reply. */
 
 const rateBuckets = new Map<string, number[]>();
@@ -42,40 +44,22 @@ function catalogueServices(): AssistantService[] {
 }
 
 async function askGemini(prompt: string): Promise<string | null> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return null;
-  const model =
-    (typeof process.env.GEMINI_MODEL === "string" && process.env.GEMINI_MODEL.trim().slice(0, 100)) ||
-    "gemini-3.5-flash-lite";
-  const upstream = await fetch(
-    "https://generativelanguage.googleapis.com/v1beta/models/" +
-      encodeURIComponent(model) +
-      ":generateContent",
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.3, maxOutputTokens: 1500 },
-      }),
-      signal: AbortSignal.timeout(40000),
-      cache: "no-store",
-    },
-  );
-  const data = await upstream.json().catch(() => ({}));
-  if (!upstream.ok) {
-    console.error("Staff Assistant Gemini failure", {
-      status: upstream.status,
-      model,
-      message: typeof data?.error?.message === "string" ? data.error.message : "No provider detail",
-    });
+  const result = await generateTextAi("staff-chatbot", prompt, {
+    temperature: 0.3,
+    maxOutputTokens: 1500,
+    timeoutMs: 40000,
+  });
+  if (!result.ok) {
+    if (!result.notConfigured)
+      console.error("Staff Assistant AI failure", {
+        status: result.status,
+        provider: result.provider,
+        model: result.model,
+        message: result.providerMessage || "No provider detail",
+      });
     return null;
   }
-  const parts = data?.candidates?.[0]?.content?.parts;
-  const text = Array.isArray(parts)
-    ? parts.map((p: { text?: string }) => p?.text || "").join("").trim()
-    : "";
-  return text || null;
+  return result.text.trim() || null;
 }
 
 export async function POST(req: NextRequest) {

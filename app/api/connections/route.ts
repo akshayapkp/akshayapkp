@@ -1,0 +1,345 @@
+import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import {
+  aiStatus,
+  connectionsEncryptionSecret,
+  geminiTextModel,
+  loadStoredConnections,
+  openaiTextModel,
+  removeConnectionKey,
+  removeToolConnectionKey,
+  requireConnectionsAdmin,
+  resolveAiProviderKey,
+  resolveToolAiKey,
+  saveConnectionConfig,
+  saveConnectionKey,
+  saveToolConnectionKey,
+  toolAiStatuses,
+} from "@/lib/connections-server";
+import {
+  AI_PROVIDER_LABEL,
+  DRIVE_LEGACY_CHANGE_ACCOUNT_PATH,
+  DRIVE_LEGACY_USED_IN,
+  DRIVE_MAIN_CHANGE_ACCOUNT_PATH,
+  DRIVE_MAIN_USED_IN,
+  GEMINI_USED_IN,
+  OPENAI_USED_IN,
+  testAiConnection,
+  validateApiKeyFormat,
+  type AiProviderId,
+} from "@/lib/connections-core";
+import { getDriveConnection } from "@/lib/print-station-drive";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/* Settings → Connections API. Admin-only on every method. Responses
+ * contain masked last-4 hints and status only — never a full key,
+ * token, or secret value. */
+
+const noStore = { headers: { "Cache-Control": "no-store, max-age=0" } };
+
+const rateBuckets = new Map<string, number[]>();
+function rateLimited(username: string) {
+  const now = Date.now();
+  const hits = (rateBuckets.get(username) || []).filter((t) => now - t < 10 * 60 * 1000);
+  if (hits.length >= 30) return true;
+  hits.push(now);
+  rateBuckets.set(username, hits);
+  return false;
+}
+
+async function statusPayload() {
+  const rows = await loadStoredConnections();
+  const preference =
+    rows?.get("preferences")?.config?.textAiProvider === "openai"
+      ? "openai"
+      : "gemini";
+
+  let driveMain: Record<string, unknown> = {
+    connected: false,
+    email: null,
+    folderName: null,
+    usedIn: DRIVE_MAIN_USED_IN,
+    changeAccountPath: DRIVE_MAIN_CHANGE_ACCOUNT_PATH,
+  };
+  try {
+    const connection = await getDriveConnection();
+    if (connection)
+      driveMain = {
+        ...driveMain,
+        connected: true,
+        email: connection.google_email,
+        folderName: connection.drive_folder_name,
+      };
+  } catch {
+    driveMain = { ...driveMain, statusError: "Could not read Drive status." };
+  }
+
+  const jar = await cookies();
+  const legacyCookie = !!jar.get("gdrive_refresh_token")?.value;
+  const storedAllowed = rows?.get("drive_legacy")?.config?.allowedEmail;
+  const envAllowed = process.env.GOOGLE_DRIVE_ALLOWED_EMAIL?.trim().toLowerCase();
+
+  return {
+    storageReady: rows !== null,
+    encryptionReady: !!connectionsEncryptionSecret(),
+    textAiProvider: preference,
+    gemini: {
+      ...aiStatus(rows, "gemini"),
+      model: geminiTextModel(),
+      imageModel:
+        process.env.GEMINI_IMAGE_MODEL?.trim().slice(0, 100) || "gemini-nano-banana-3",
+      usedIn: GEMINI_USED_IN,
+    },
+    openai: {
+      ...aiStatus(rows, "openai"),
+      model: await openaiTextModel(),
+      usedIn: OPENAI_USED_IN,
+    },
+    driveMain,
+    driveLegacy: {
+      connectedInThisBrowser: legacyCookie,
+      allowedEmail:
+        typeof storedAllowed === "string" && storedAllowed.trim()
+          ? storedAllowed.trim().toLowerCase()
+          : envAllowed || null,
+      allowedEmailSource:
+        typeof storedAllowed === "string" && storedAllowed.trim()
+          ? "settings"
+          : envAllowed
+            ? "server"
+            : "none",
+      usedIn: DRIVE_LEGACY_USED_IN,
+      changeAccountPath: DRIVE_LEGACY_CHANGE_ACCOUNT_PATH,
+    },
+    tools: await toolAiStatuses(rows),
+    instinct: {
+      configured:
+        !!process.env.NOTICES_UPDATE_TOKEN &&
+        process.env.NOTICES_UPDATE_TOKEN.length >= 16,
+    },
+    database: {
+      configured: !!(
+        process.env.NEXT_PUBLIC_SUPABASE_URL &&
+        (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY)
+      ),
+    },
+  };
+}
+
+export async function GET() {
+  const session = await requireConnectionsAdmin();
+  if (!session)
+    return NextResponse.json({ error: "Admin access required." }, { status: 403, ...noStore });
+  return NextResponse.json(await statusPayload(), noStore);
+}
+
+const isProvider = (v: unknown): v is AiProviderId =>
+  v === "gemini" || v === "openai";
+
+export async function POST(request: Request) {
+  const session = await requireConnectionsAdmin();
+  if (!session)
+    return NextResponse.json({ error: "Admin access required." }, { status: 403, ...noStore });
+  if (rateLimited(session.username))
+    return NextResponse.json(
+      { error: "Too many connection changes. Wait a little and try again." },
+      { status: 429, ...noStore },
+    );
+
+  const body = await request.json().catch(() => ({}));
+  const action = typeof body?.action === "string" ? body.action : "";
+
+  try {
+    if (action === "test-key" || action === "save-key") {
+      if (!isProvider(body?.provider))
+        return NextResponse.json({ error: "Unknown provider." }, { status: 400, ...noStore });
+      const provider: AiProviderId = body.provider;
+      const provided = validateApiKeyFormat(provider, body?.apiKey);
+      if (body?.apiKey && !provided)
+        return NextResponse.json(
+          {
+            error:
+              "That does not look like a complete " +
+              AI_PROVIDER_LABEL[provider] +
+              " API key. Paste the full key, with no spaces.",
+          },
+          { status: 400, ...noStore },
+        );
+      if (action === "test-key") {
+        const key =
+          provided ?? (await resolveAiProviderKey(provider))?.apiKey ?? null;
+        if (!key)
+          return NextResponse.json(
+            { ok: false, message: "No " + AI_PROVIDER_LABEL[provider] + " key is connected yet. Paste a key first." },
+            noStore,
+          );
+        const result = await testAiConnection(provider, key);
+        return NextResponse.json(result, noStore);
+      }
+      if (!provided)
+        return NextResponse.json({ error: "Paste the new API key first." }, { status: 400, ...noStore });
+      const saved = await saveConnectionKey(provider, provided, session.username);
+      if (!saved.ok)
+        return NextResponse.json({ error: saved.message }, { status: saved.status, ...noStore });
+      return NextResponse.json(
+        {
+          success: true,
+          message:
+            AI_PROVIDER_LABEL[provider] +
+            " key saved (" +
+            saved.maskedHint +
+            "). It is used from now on; the full key is never shown again.",
+          status: await statusPayload(),
+        },
+        noStore,
+      );
+    }
+
+    if (action === "remove-key") {
+      if (!isProvider(body?.provider))
+        return NextResponse.json({ error: "Unknown provider." }, { status: 400, ...noStore });
+      const removed = await removeConnectionKey(body.provider, session.username);
+      if (!removed.ok)
+        return NextResponse.json({ error: removed.message }, { status: removed.status, ...noStore });
+      return NextResponse.json(
+        {
+          success: true,
+          message:
+            "Saved " +
+            AI_PROVIDER_LABEL[body.provider as AiProviderId] +
+            " key removed. The server key (if any) is used again.",
+          status: await statusPayload(),
+        },
+        noStore,
+      );
+    }
+
+    if (action === "set-provider") {
+      if (!isProvider(body?.provider))
+        return NextResponse.json({ error: "Unknown provider." }, { status: 400, ...noStore });
+      const saved = await saveConnectionConfig(
+        "preferences",
+        { textAiProvider: body.provider },
+        session.username,
+        "provider_changed",
+      );
+      if (!saved.ok)
+        return NextResponse.json({ error: saved.message }, { status: saved.status, ...noStore });
+      return NextResponse.json(
+        {
+          success: true,
+          message:
+            "Text AI tools now use " +
+            AI_PROVIDER_LABEL[body.provider as AiProviderId] +
+            ". AI Poster stays on Gemini.",
+          status: await statusPayload(),
+        },
+        noStore,
+      );
+    }
+
+    if (action === "set-openai-model") {
+      const model =
+        typeof body?.model === "string" ? body.model.trim().slice(0, 100) : "";
+      if (model && !/^[A-Za-z0-9._-]+$/.test(model))
+        return NextResponse.json({ error: "Model name looks invalid." }, { status: 400, ...noStore });
+      const saved = await saveConnectionConfig(
+        "openai",
+        { model },
+        session.username,
+        "openai_model_changed",
+      );
+      if (!saved.ok)
+        return NextResponse.json({ error: saved.message }, { status: saved.status, ...noStore });
+      return NextResponse.json(
+        { success: true, message: "ChatGPT model saved.", status: await statusPayload() },
+        noStore,
+      );
+    }
+
+    if (action === "set-drive-allowed-email") {
+      const email =
+        typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+        return NextResponse.json({ error: "Enter a valid Google account email." }, { status: 400, ...noStore });
+      const saved = await saveConnectionConfig(
+        "drive_legacy",
+        { allowedEmail: email },
+        session.username,
+        "drive_allowed_email_changed",
+      );
+      if (!saved.ok)
+        return NextResponse.json({ error: saved.message }, { status: saved.status, ...noStore });
+      return NextResponse.json(
+        {
+          success: true,
+          message: email
+            ? "Application Forms Drive will accept " + email + ". Now use Change Google account to connect it."
+            : "Allowed email cleared; the server setting is used again.",
+          status: await statusPayload(),
+        },
+        noStore,
+      );
+    }
+
+    if (action === "save-tool-key" || action === "test-tool-key" || action === "remove-tool-key") {
+      const toolId = typeof body?.toolId === "string" ? body.toolId : "";
+      if (!toolId)
+        return NextResponse.json({ error: "Unknown AI tool." }, { status: 400, ...noStore });
+      if (action === "remove-tool-key") {
+        const removed = await removeToolConnectionKey(toolId, session.username);
+        if (!removed.ok)
+          return NextResponse.json({ error: removed.message }, { status: removed.status, ...noStore });
+        return NextResponse.json(
+          { success: true, message: "This tool now uses the main key again.", status: await statusPayload() },
+          noStore,
+        );
+      }
+      if (!isProvider(body?.provider))
+        return NextResponse.json({ error: "Choose Gemini or ChatGPT first." }, { status: 400, ...noStore });
+      const provider: AiProviderId = body.provider;
+      const provided = validateApiKeyFormat(provider, body?.apiKey);
+      if (body?.apiKey && !provided)
+        return NextResponse.json(
+          { error: "That does not look like a complete " + AI_PROVIDER_LABEL[provider] + " API key. Paste the full key, with no spaces." },
+          { status: 400, ...noStore },
+        );
+      if (action === "test-tool-key") {
+        const key = provided ?? (await resolveToolAiKey(toolId))?.apiKey ?? null;
+        if (!key)
+          return NextResponse.json(
+            { ok: false, message: "No key is connected for this tool yet. Paste a key first." },
+            noStore,
+          );
+        // Test with the provider that owns the key being tested.
+        const testProvider = provided ? provider : (await resolveToolAiKey(toolId))!.provider;
+        return NextResponse.json(await testAiConnection(testProvider, key), noStore);
+      }
+      if (!provided)
+        return NextResponse.json({ error: "Paste the new API key first." }, { status: 400, ...noStore });
+      const saved = await saveToolConnectionKey(toolId, provider, provided, session.username);
+      if (!saved.ok)
+        return NextResponse.json({ error: saved.message }, { status: saved.status, ...noStore });
+      return NextResponse.json(
+        {
+          success: true,
+          message:
+            "Saved (" + saved.maskedHint + "). Only this tool uses this " +
+            AI_PROVIDER_LABEL[provider] + " key now; other tools are unchanged.",
+          status: await statusPayload(),
+        },
+        noStore,
+      );
+    }
+
+    return NextResponse.json({ error: "Unknown action." }, { status: 400, ...noStore });
+  } catch (error) {
+    console.error("Connections API failed", error instanceof Error ? error.message : "unknown");
+    return NextResponse.json(
+      { error: "Connection change failed. Try again." },
+      { status: 500, ...noStore },
+    );
+  }
+}

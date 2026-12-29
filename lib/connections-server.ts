@@ -1,0 +1,520 @@
+import "server-only";
+
+/* Settings → Connections server side (2026-12-30).
+ *
+ * One place that resolves every external-connection secret:
+ *   stored key (Settings, encrypted in site_connections)
+ *   → server key (env) fallback, so removing a stored key or not
+ *     having run the migration yet never breaks a tool.
+ *
+ * Encryption secret: CONNECTIONS_ENCRYPTION_SECRET if set, else the
+ * existing RESUME_SESSION_SECRET (already required server-side for
+ * sessions + Drive tokens). If neither is set (>=32 chars), saving
+ * a key is refused with a setup-needed state — never plaintext.
+ *
+ * Full keys never leave this module except to the provider call
+ * itself: status helpers return masked last-4 hints only, and
+ * nothing here logs a key value. */
+
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { getResumeSession } from "@/lib/resume-auth";
+import { aiConnectionFeatures } from "@/lib/site-features";
+import {
+  decryptConnectionSecret,
+  encryptConnectionSecret,
+  maskApiKey,
+  resolveGeminiKey,
+  resolveTextAi,
+  resolveToolAi,
+  type ToolAiResolution,
+  type AiProviderId,
+  type ResolvedAiKey,
+} from "@/lib/connections-core";
+
+export async function requireConnectionsAdmin() {
+  const session = await getResumeSession();
+  if (!session || session.role.toLowerCase() !== "admin") return null;
+  return session;
+}
+
+export function connectionsEncryptionSecret(): string | null {
+  const dedicated = process.env.CONNECTIONS_ENCRYPTION_SECRET;
+  if (dedicated && dedicated.length >= 32) return dedicated;
+  const session = process.env.RESUME_SESSION_SECRET;
+  if (session && session.length >= 32) return session;
+  return null;
+}
+
+function db(): SupabaseClient | null {
+  const url =
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    process.env.SUPABASE_URL ||
+    process.env.PRINT_STATION_SUPABASE_URL;
+  const key =
+    process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key) return null;
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+export interface StoredConnection {
+  id: string;
+  secret_ciphertext: string | null;
+  masked_hint: string | null;
+  config: Record<string, unknown>;
+  updated_by: string | null;
+  updated_at: string | null;
+}
+
+/** All stored rows, or null when storage is not ready (no DB config
+ *  or migration not run yet). Callers fall back to env keys. */
+export async function loadStoredConnections(): Promise<
+  Map<string, StoredConnection> | null
+> {
+  const client = db();
+  if (!client) return null;
+  try {
+    const { data, error } = await client
+      .from("site_connections")
+      .select("id,secret_ciphertext,masked_hint,config,updated_by,updated_at");
+    if (error) return null;
+    const map = new Map<string, StoredConnection>();
+    for (const row of data ?? []) {
+      map.set(row.id, {
+        ...row,
+        config:
+          row.config && typeof row.config === "object" && !Array.isArray(row.config)
+            ? (row.config as Record<string, unknown>)
+            : {},
+      });
+    }
+    return map;
+  } catch {
+    return null;
+  }
+}
+
+function decryptedKey(
+  rows: Map<string, StoredConnection> | null,
+  id: AiProviderId,
+): string | null {
+  const ciphertext = rows?.get(id)?.secret_ciphertext;
+  if (!ciphertext) return null;
+  const secret = connectionsEncryptionSecret();
+  if (!secret) return null;
+  try {
+    return decryptConnectionSecret(ciphertext, secret);
+  } catch {
+    // Wrong/rotated encryption secret: fall back to the server key
+    // rather than breaking every AI tool. Admin re-saves the key in
+    // Settings → Connections to repair.
+    console.error("Connections: stored " + id + " key could not be decrypted; using server key.");
+    return null;
+  }
+}
+
+const envKey = (name: string) => {
+  const value = process.env[name];
+  return value && value.trim() ? value.trim() : null;
+};
+
+/** Key for text AI tools, honouring the provider choice in Settings. */
+export async function resolveTextAiKey(): Promise<ResolvedAiKey | null> {
+  const rows = await loadStoredConnections();
+  return resolveTextAi({
+    preference:
+      typeof rows?.get("preferences")?.config?.textAiProvider === "string"
+        ? (rows.get("preferences")!.config.textAiProvider as string)
+        : null,
+    geminiStored: decryptedKey(rows, "gemini"),
+    geminiServer: envKey("GEMINI_API_KEY"),
+    openaiStored: decryptedKey(rows, "openai"),
+    openaiServer: envKey("OPENAI_API_KEY"),
+  });
+}
+
+/** Gemini key for AI Poster (text + image stay on Gemini). */
+export async function resolveGeminiApiKey(): Promise<ResolvedAiKey | null> {
+  const rows = await loadStoredConnections();
+  return resolveGeminiKey({
+    stored: decryptedKey(rows, "gemini"),
+    server: envKey("GEMINI_API_KEY"),
+  });
+}
+
+/** Current key for one provider (stored -> server), for Test. */
+export async function resolveAiProviderKey(
+  provider: AiProviderId,
+): Promise<ResolvedAiKey | null> {
+  const rows = await loadStoredConnections();
+  const stored = decryptedKey(rows, provider);
+  if (stored) return { provider, apiKey: stored, source: "stored" };
+  const server = envKey(provider === "gemini" ? "GEMINI_API_KEY" : "OPENAI_API_KEY");
+  return server ? { provider, apiKey: server, source: "server" } : null;
+}
+
+export function geminiTextModel(): string {
+  return envKey("GEMINI_MODEL")?.slice(0, 100) || "gemini-3.5-flash-lite";
+}
+
+export async function openaiTextModel(): Promise<string> {
+  const rows = await loadStoredConnections();
+  const stored = rows?.get("openai")?.config?.model;
+  if (typeof stored === "string" && stored.trim()) return stored.trim().slice(0, 100);
+  return envKey("OPENAI_MODEL")?.slice(0, 100) || "gpt-4o-mini";
+}
+
+/** Legacy Drive (Application Forms / staff reports) allowed email:
+ *  admin-set value in Settings wins, env is the fallback. */
+export async function getAllowedDriveEmail(): Promise<string | null> {
+  const rows = await loadStoredConnections();
+  const stored = rows?.get("drive_legacy")?.config?.allowedEmail;
+  if (typeof stored === "string" && stored.trim())
+    return stored.trim().toLowerCase();
+  return envKey("GOOGLE_DRIVE_ALLOWED_EMAIL")?.toLowerCase() ?? null;
+}
+
+async function audit(
+  client: SupabaseClient,
+  connectionId: string,
+  action: string,
+  actor: string,
+  details: Record<string, unknown> = {},
+) {
+  try {
+    await client.from("site_connection_audit").insert({
+      connection_id: connectionId,
+      action,
+      actor,
+      details,
+    });
+  } catch {
+    /* audit must never block the change itself */
+  }
+}
+
+export type SaveResult =
+  | { ok: true; maskedHint: string }
+  | { ok: false; status: number; message: string };
+
+export async function saveConnectionKey(
+  provider: AiProviderId,
+  apiKey: string,
+  actor: string,
+): Promise<SaveResult> {
+  const secret = connectionsEncryptionSecret();
+  if (!secret)
+    return {
+      ok: false,
+      status: 503,
+      message:
+        "Setup needed: set CONNECTIONS_ENCRYPTION_SECRET (or RESUME_SESSION_SECRET) in Vercel before saving keys. Keys are never stored unencrypted.",
+    };
+  const client = db();
+  if (!client)
+    return { ok: false, status: 503, message: "Settings database is not configured." };
+  const maskedHint = maskApiKey(apiKey);
+  const existing = await loadStoredConnections();
+  if (existing === null)
+    return {
+      ok: false,
+      status: 503,
+      message:
+        "Setup needed: run the site_connections migration in Supabase first (Jan 1 manual step), then save the key again.",
+    };
+  const config = { ...(existing.get(provider)?.config ?? {}) };
+  const { error } = await client.from("site_connections").upsert(
+    {
+      id: provider,
+      secret_ciphertext: encryptConnectionSecret(apiKey, secret),
+      masked_hint: maskedHint,
+      config,
+      updated_by: actor,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "id" },
+  );
+  if (error)
+    return { ok: false, status: 500, message: "Could not save the key. Try again." };
+  await audit(client, provider, "key_saved", actor, { maskedHint });
+  return { ok: true, maskedHint };
+}
+
+export async function removeConnectionKey(
+  provider: AiProviderId,
+  actor: string,
+): Promise<SaveResult> {
+  const client = db();
+  if (!client)
+    return { ok: false, status: 503, message: "Settings database is not configured." };
+  const existing = await loadStoredConnections();
+  if (existing === null)
+    return { ok: false, status: 503, message: "Connections storage is not set up yet." };
+  const config = { ...(existing.get(provider)?.config ?? {}) };
+  const { error } = await client.from("site_connections").upsert(
+    {
+      id: provider,
+      secret_ciphertext: null,
+      masked_hint: null,
+      config,
+      updated_by: actor,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "id" },
+  );
+  if (error)
+    return { ok: false, status: 500, message: "Could not remove the key. Try again." };
+  await audit(client, provider, "key_removed", actor);
+  return { ok: true, maskedHint: "" };
+}
+
+/** Non-secret config (provider choice, OpenAI model, Drive allowed
+ *  email). Merges into the row's config, keeping any stored key. */
+export async function saveConnectionConfig(
+  id: string,
+  patch: Record<string, unknown>,
+  actor: string,
+  action: string,
+): Promise<SaveResult> {
+  const client = db();
+  if (!client)
+    return { ok: false, status: 503, message: "Settings database is not configured." };
+  const existing = await loadStoredConnections();
+  if (existing === null)
+    return {
+      ok: false,
+      status: 503,
+      message:
+        "Setup needed: run the site_connections migration in Supabase first (Jan 1 manual step).",
+    };
+  const row = existing.get(id);
+  const { error } = await client.from("site_connections").upsert(
+    {
+      id,
+      secret_ciphertext: row?.secret_ciphertext ?? null,
+      masked_hint: row?.masked_hint ?? null,
+      config: { ...(row?.config ?? {}), ...patch },
+      updated_by: actor,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "id" },
+  );
+  if (error)
+    return { ok: false, status: 500, message: "Could not save. Try again." };
+  await audit(client, id, action, actor, patch);
+  return { ok: true, maskedHint: row?.masked_hint ?? "" };
+}
+
+export interface AiConnectionStatus {
+  connected: boolean;
+  source: "stored" | "server" | "none";
+  maskedHint: string | null;
+  updatedBy: string | null;
+  updatedAt: string | null;
+}
+
+export function aiStatus(
+  rows: Map<string, StoredConnection> | null,
+  provider: AiProviderId,
+): AiConnectionStatus {
+  const row = rows?.get(provider);
+  if (row?.secret_ciphertext)
+    return {
+      connected: true,
+      source: "stored",
+      maskedHint: row.masked_hint,
+      updatedBy: row.updated_by,
+      updatedAt: row.updated_at,
+    };
+  const server = envKey(provider === "gemini" ? "GEMINI_API_KEY" : "OPENAI_API_KEY");
+  if (server)
+    return {
+      connected: true,
+      source: "server",
+      maskedHint: maskApiKey(server),
+      updatedBy: null,
+      updatedAt: null,
+    };
+  return { connected: false, source: "none", maskedHint: null, updatedBy: null, updatedAt: null };
+}
+
+/* ---- Per-tool AI connections ---------------------------------------
+ * Each AI part (registry aiConnections) may carry its OWN provider +
+ * key in row id "ai:<toolId>" (config {mode, provider}). Default is
+ * mode "main": the tool uses the main connection above. Saving an
+ * own key switches only that tool; removing it returns to main. */
+
+export function isRegisteredAiTool(toolId: string): boolean {
+  return aiConnectionFeatures().some((ai) => ai.toolId === toolId);
+}
+
+function toolRow(rows: Map<string, StoredConnection> | null, toolId: string) {
+  return rows?.get("ai:" + toolId);
+}
+
+function decryptedToolKey(
+  rows: Map<string, StoredConnection> | null,
+  toolId: string,
+): string | null {
+  const ciphertext = toolRow(rows, toolId)?.secret_ciphertext;
+  if (!ciphertext) return null;
+  const secret = connectionsEncryptionSecret();
+  if (!secret) return null;
+  try {
+    return decryptConnectionSecret(ciphertext, secret);
+  } catch {
+    console.error("Connections: stored key for " + toolId + " could not be decrypted; using main key.");
+    return null;
+  }
+}
+
+/** Effective provider+key for one AI tool. Text tools fall back to
+ *  the main text-AI choice; the poster image falls back to main
+ *  Gemini (image), unless its own row says ChatGPT. */
+export async function resolveToolAiKey(
+  toolId: string,
+): Promise<ToolAiResolution | null> {
+  const rows = await loadStoredConnections();
+  const row = toolRow(rows, toolId);
+  const kind = aiConnectionFeatures().find((ai) => ai.toolId === toolId)?.kind;
+  const main =
+    kind === "image"
+      ? resolveGeminiKey({
+          stored: decryptedKey(rows, "gemini"),
+          server: envKey("GEMINI_API_KEY"),
+        })
+      : resolveTextAi({
+          preference:
+            typeof rows?.get("preferences")?.config?.textAiProvider === "string"
+              ? (rows.get("preferences")!.config.textAiProvider as string)
+              : null,
+          geminiStored: decryptedKey(rows, "gemini"),
+          geminiServer: envKey("GEMINI_API_KEY"),
+          openaiStored: decryptedKey(rows, "openai"),
+          openaiServer: envKey("OPENAI_API_KEY"),
+        });
+  return resolveToolAi({
+    toolMode: typeof row?.config?.mode === "string" ? row.config.mode : null,
+    toolProvider:
+      typeof row?.config?.provider === "string" ? row.config.provider : null,
+    toolKey: decryptedToolKey(rows, toolId),
+    main,
+  });
+}
+
+export async function saveToolConnectionKey(
+  toolId: string,
+  provider: AiProviderId,
+  apiKey: string,
+  actor: string,
+): Promise<SaveResult> {
+  if (!isRegisteredAiTool(toolId))
+    return { ok: false, status: 400, message: "Unknown AI tool." };
+  const secret = connectionsEncryptionSecret();
+  if (!secret)
+    return {
+      ok: false,
+      status: 503,
+      message:
+        "Setup needed: set CONNECTIONS_ENCRYPTION_SECRET (or RESUME_SESSION_SECRET) in Vercel before saving keys. Keys are never stored unencrypted.",
+    };
+  const client = db();
+  if (!client)
+    return { ok: false, status: 503, message: "Settings database is not configured." };
+  if ((await loadStoredConnections()) === null)
+    return {
+      ok: false,
+      status: 503,
+      message:
+        "Setup needed: run the site_connections migration in Supabase first (Jan 1 manual step), then save the key again.",
+    };
+  const maskedHint = maskApiKey(apiKey);
+  const { error } = await client.from("site_connections").upsert(
+    {
+      id: "ai:" + toolId,
+      secret_ciphertext: encryptConnectionSecret(apiKey, secret),
+      masked_hint: maskedHint,
+      config: { mode: "own", provider },
+      updated_by: actor,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "id" },
+  );
+  if (error)
+    return { ok: false, status: 500, message: "Could not save the key. Try again." };
+  await audit(client, "ai:" + toolId, "tool_key_saved", actor, { provider, maskedHint });
+  return { ok: true, maskedHint };
+}
+
+/** Back to "Use main key": own key deleted, mode main. */
+export async function removeToolConnectionKey(
+  toolId: string,
+  actor: string,
+): Promise<SaveResult> {
+  if (!isRegisteredAiTool(toolId))
+    return { ok: false, status: 400, message: "Unknown AI tool." };
+  const client = db();
+  if (!client)
+    return { ok: false, status: 503, message: "Settings database is not configured." };
+  if ((await loadStoredConnections()) === null)
+    return { ok: false, status: 503, message: "Connections storage is not set up yet." };
+  const { error } = await client.from("site_connections").upsert(
+    {
+      id: "ai:" + toolId,
+      secret_ciphertext: null,
+      masked_hint: null,
+      config: { mode: "main" },
+      updated_by: actor,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "id" },
+  );
+  if (error)
+    return { ok: false, status: 500, message: "Could not remove the key. Try again." };
+  await audit(client, "ai:" + toolId, "tool_key_removed_use_main", actor);
+  return { ok: true, maskedHint: "" };
+}
+
+export interface ToolAiStatus {
+  toolId: string;
+  label: string;
+  kind: "text" | "image";
+  help: string;
+  mode: "main" | "own";
+  provider: AiProviderId | null;
+  maskedHint: string | null;
+  updatedBy: string | null;
+  updatedAt: string | null;
+  /** What will actually be used right now, in plain terms. */
+  effective: { provider: AiProviderId; source: string } | null;
+}
+
+export async function toolAiStatuses(
+  rows: Map<string, StoredConnection> | null,
+): Promise<ToolAiStatus[]> {
+  const out: ToolAiStatus[] = [];
+  for (const ai of aiConnectionFeatures()) {
+    const row = toolRow(rows, ai.toolId);
+    const own = row?.config?.mode === "own" && !!row?.secret_ciphertext;
+    const effective = await resolveToolAiKey(ai.toolId);
+    out.push({
+      toolId: ai.toolId,
+      label: ai.label,
+      kind: ai.kind,
+      help: ai.help,
+      mode: own ? "own" : "main",
+      provider:
+        own && (row?.config?.provider === "gemini" || row?.config?.provider === "openai")
+          ? (row.config.provider as AiProviderId)
+          : null,
+      maskedHint: own ? row?.masked_hint ?? null : null,
+      updatedBy: own ? row?.updated_by ?? null : null,
+      updatedAt: own ? row?.updated_at ?? null : null,
+      effective: effective
+        ? { provider: effective.provider, source: effective.source }
+        : null,
+    });
+  }
+  return out;
+}

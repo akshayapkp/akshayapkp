@@ -65,6 +65,17 @@ export interface SiteFeature {
   };
   /** Extra gated routes (legacy/alias paths) for this permission. */
   routes?: string[];
+  /** AI parts of this feature. Each entry automatically becomes its
+   *  own row in Settings → Connections with its own provider + key
+   *  choice ("Use main key" by default). A future AI feature MUST
+   *  register here — scripts/test-connections.mjs fails if an AI
+   *  call site uses a tool id that is not registered. */
+  aiConnections?: {
+    toolId: string;
+    label: string;
+    kind: "text" | "image";
+    help: string;
+  }[];
 }
 
 const f = (feature: SiteFeature): SiteFeature => feature;
@@ -117,6 +128,7 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
     routes: ["/tools/passport-size", "/dashboard/tools/passport-size"] }),
   f({ id: "33", permissionName: "Translator", group: "Tools", icon: "languages",
     description: toolDesc("Translator"), defaults: ON,
+    aiConnections: [{ toolId: "translator", label: "Translator — AI actions", kind: "text", help: "Improve / Formal / Simple / Explain / Summarize / Grammar buttons. Normal translation needs no key." }],
     tool: { id: 8, name: "Translator", url: "/translator", bgColor: "from-blue-600 to-cyan-600", cardDescription: "Translate text between Malayalam and English" },
     routes: ["/tools/translator", "/dashboard/tools/translator"] }),
   f({ id: "34", permissionName: "Converter Tool", group: "Tools", icon: "ruler",
@@ -128,6 +140,7 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
     routes: ["/tools/image-to-text", "/dashboard/tools/image-to-text"] }),
   f({ id: "36", permissionName: "Resume Builder", group: "Tools", icon: "file-user",
     description: toolDesc("Resume Builder"), defaults: ON,
+    aiConnections: [{ toolId: "resume-builder", label: "Resume Builder — AI summary & skills", kind: "text", help: "Generate Summary (AI), Suggest Skills, cover letter and polish." }],
     tool: { id: 11, name: "Resume Builder", url: "/resume-builder", bgColor: "from-cyan-500 to-blue-600", cardDescription: "Create a one-page A4 resume in minutes" },
     routes: ["/dashboard/resume-builder"] }),
   f({ id: "37", permissionName: "Customer Forms", group: "Tools", icon: "contact-round",
@@ -141,6 +154,7 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
     routes: ["/dashboard/affidavit-writer"] }),
   f({ id: "39", permissionName: "Application Writer", group: "Tools", icon: "file-pen",
     description: toolDesc("Application Writer"), defaults: ON,
+    aiConnections: [{ toolId: "application-writer", label: "Application Writer — AI letters", kind: "text", help: "AI application / complaint / affidavit letter writing and revise/translate." }],
     tool: { id: "application-writer", name: "Application Writer", url: "/application-writer", bgColor: "from-sky-500 to-violet-600", cardDescription: "Write applications in the correct format" } }),
   f({ id: "40", permissionName: "Aadhaar Enrollment", group: "Tools", icon: "badge-check",
     description: toolDesc("Aadhaar Enrollment"), defaults: ON,
@@ -172,6 +186,10 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
     tool: { id: "dp-creator", name: "DP Creator", url: "/dp-creator", bgColor: "from-fuchsia-600 to-pink-600", cardDescription: "Make the centre WhatsApp/Facebook DP", addedOn: "2026-12-29" } }),
   f({ id: "47", permissionName: "AI Poster", group: "Tools", icon: "image-plus",
     description: toolDesc("AI Poster"), defaults: ON,
+    aiConnections: [
+      { toolId: "ai-poster-text", label: "AI Poster — heading & content (text)", kind: "text", help: "Writes the poster heading and Malayalam content." },
+      { toolId: "ai-poster-image", label: "AI Poster — poster picture (image)", kind: "image", help: "Draws the poster picture. Gemini or ChatGPT image AI." },
+    ],
     tool: { id: "ai-poster", name: "AI Poster", url: "/ai-poster", bgColor: "from-amber-500 to-rose-600", cardDescription: "AI Malayalam poster in minutes", addedOn: "2026-12-29" } }),
   f({ id: "48", permissionName: "PDF Signer", group: "Tools", icon: "file-signature",
     description: toolDesc("PDF Signer"), defaults: ON,
@@ -231,7 +249,8 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
   f({ id: "49", permissionName: "Petty Service", group: "Extra Features", icon: "coins",
     description: "Floating Petty quick-entry button on staff pages (Photostat/Print small entries).", defaults: ON }),
   f({ id: "50", permissionName: "Staff AI Chatbot", group: "Extra Features", icon: "bot",
-    description: "Floating Staff AI assistant chatbot on staff pages.", defaults: ON }),
+    description: "Floating Staff AI assistant chatbot on staff pages.", defaults: ON,
+    aiConnections: [{ toolId: "staff-chatbot", label: "Staff AI Chatbot", kind: "text", help: "Ask AI button answers for staff." }] }),
   f({ id: "51", permissionName: "Malayalam Calendar & Reminders", group: "Extra Features", icon: "calendar-days",
     description: "Malayalam calendar button and reminders on the dashboard home.", defaults: ON }),
   f({ id: "53", permissionName: "Calculator", group: "Extra Features", icon: "calculator",
@@ -277,6 +296,11 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
     defaults: OFF,
     routes: ["/dashboard/settings/attendance-qr", "/dashboard/attendance-qr"],
     settingsCard: { key: "attendance-qr", title: "Attendance QR Settings", desc: "Office GPS geofence, shift time, QR poster and staff phone-lock PIN", sub: "Open QR settings", tone: "violet", group: "Staff & Access", order: 7, action: "route:/dashboard/settings/attendance-qr" } }),
+  f({ id: "55", permissionName: "Connections", group: "Settings & Admin", icon: "plug-zap",
+    description: "Connections settings: Gemini / ChatGPT API keys and Google Drive accounts. Admin-only — keys are encrypted and never shown in full.",
+    defaults: OFF,
+    routes: ["/dashboard/settings/connections"],
+    settingsCard: { key: "connections", title: "Connections", desc: "Gemini / ChatGPT AI keys and Google Drive accounts — change them here when a limit ends or account changes", sub: "Open connections", tone: "teal", group: "Staff & Access", order: 15, action: "route:/dashboard/settings/connections" } }),
 ];
 
 /** Sidebar menu derived from the registry, in sidebar order. */
@@ -288,6 +312,13 @@ export const sidebarFeatures = (registry: SiteFeature[] = FEATURE_REGISTRY) =>
 /** Tools-page cards derived from the registry, in card order. */
 export const toolFeatures = (registry: SiteFeature[] = FEATURE_REGISTRY) =>
   registry.filter((item) => item.tool);
+
+/** Every AI-using part, derived from the registry — one Settings →
+ *  Connections row each, automatically for future AI features. */
+export const aiConnectionFeatures = (registry: SiteFeature[] = FEATURE_REGISTRY) =>
+  registry.flatMap((item) =>
+    (item.aiConnections ?? []).map((ai) => ({ ...ai, featureName: item.permissionName, icon: item.icon })),
+  );
 
 /** Settings overview cards derived from the registry, in card order. */
 export const settingsCardFeatures = (registry: SiteFeature[] = FEATURE_REGISTRY) =>
