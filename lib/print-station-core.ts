@@ -17,6 +17,37 @@ export const A4_H_MM = 297;
 export const A4_W_PX = Math.round(A4_W_MM * MM_TO_PX); // 2480
 export const A4_H_PX = Math.round(A4_H_MM * MM_TO_PX); // 3508
 
+/** A4 image sheet geometry (Document Auto Crop form): a landscape photo
+ *  gets a landscape A4 sheet, portrait/square a portrait sheet; the
+ *  straightened image is fitted inside a small print margin, centred,
+ *  never squashed. Returns sheet + placement in 300dpi px. */
+export function a4ImageSheetGeometry(
+  imgW: number,
+  imgH: number,
+  marginMm = 5,
+  fitToPage = true,
+) {
+  const landscape = imgW > imgH;
+  const sheetW = landscape ? A4_H_PX : A4_W_PX;
+  const sheetH = landscape ? A4_W_PX : A4_H_PX;
+  const margin = Math.round(marginMm * MM_TO_PX);
+  const innerW = sheetW - margin * 2;
+  const innerH = sheetH - margin * 2;
+  let scale = Math.min(innerW / Math.max(1, imgW), innerH / Math.max(1, imgH));
+  if (!fitToPage) scale = Math.min(1, scale);
+  const w = Math.round(imgW * scale);
+  const h = Math.round(imgH * scale);
+  return {
+    orientation: landscape ? ("landscape" as const) : ("portrait" as const),
+    sheetW,
+    sheetH,
+    x: Math.round((sheetW - w) / 2),
+    y: Math.round((sheetH - h) / 2),
+    w,
+    h,
+  };
+}
+
 export const CANONICAL_CUSTOMER_URL =
   "https://akshayapkp.vercel.app/print-station/customer";
 
@@ -545,6 +576,8 @@ const OPTION_KEYS = [
   "idSize",
   "idSizeCm",
   "composedSheet",
+  "autoCrop",
+  "sheetOrientation",
   "hasBack",
   "pvcQuantity",
   "pvcShape",
@@ -635,6 +668,11 @@ export function describeOptions(
         : serviceIdOrName === "mini"
           ? "Print-ready A4 collage sheet"
           : "Print-ready A4 sheet",
+    );
+  }
+  if (o.autoCrop) {
+    lines.push(
+      `Auto crop${o.sheetOrientation ? ` · A4 ${o.sheetOrientation}` : ""}`,
     );
   }
   if (o.cardSide) lines.push(`Card ${o.cardSide}`);

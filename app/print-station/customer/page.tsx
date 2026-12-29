@@ -34,6 +34,7 @@ import {
   normalizePaymentSettings,
   passportAmount,
   passportSheetSlots,
+  a4ImageSheetGeometry,
   pvcAmount,
   selectPages,
   type IdLayout,
@@ -53,6 +54,7 @@ import {
   Trash2,
   CheckCircle2,
   RotateCw,
+  RotateCcw,
   Crop,
   ShieldCheck,
   Loader2,
@@ -86,6 +88,10 @@ type Doc = {
   pageRange?: string;
   meta?: { name?: string; date?: string; showNameDate?: boolean };
   background?: string;
+  /** A4 image / card side that went through the auto-crop editor. */
+  autoCropped?: boolean;
+  /** Auto-crop editor already shown for this image (queue marker). */
+  cropChecked?: boolean;
 };
 const defaults: Service[] = [
   { id: "a4", name: "A4", price: 0.8, unit: "page", group: "PRINT DOCUMENTS" },
@@ -334,7 +340,10 @@ export default function CustomerPrintPortal() {
         pageMode: "all",
         pageRange: "",
         rotate: 0,
-        filter: "original",
+        filter:
+          (cardSide || isA4) && file.type.startsWith("image/")
+            ? "auto"
+            : "original",
         ...(cardSide ? { cardSide } : {}),
       });
     }
@@ -350,6 +359,25 @@ export default function CustomerPrintPortal() {
       return;
     }
     setDocs((v) => [...v, ...next]);
+    if (isA4) {
+      const firstImage = next.find((d) => d.file.type.startsWith("image/"));
+      if (firstImage) setEditor(firstImage.id);
+    }
+  }
+  /** After an A4 image's auto-crop editor closes, open the next
+   *  not-yet-edited A4 image so every photo is auto-cropped in turn. */
+  function advanceA4Editor(currentId: string) {
+    if (!isA4) {
+      setEditor(null);
+      return;
+    }
+    const nextDoc = docs.find(
+      (d) =>
+        d.id !== currentId &&
+        d.file.type.startsWith("image/") &&
+        !d.cropChecked,
+    );
+    setEditor(nextDoc ? nextDoc.id : null);
   }
   function patch(id: string, changes: Partial<Doc>) {
     setDocs((v) => v.map((d) => (d.id === id ? { ...d, ...changes } : d)));
@@ -357,9 +385,13 @@ export default function CustomerPrintPortal() {
   function applyAll(changes: Partial<Doc>) {
     setDocs((v) => v.map((d) => ({ ...d, ...changes })));
   }
-  function rotateDoc(id: string) {
+  function rotateDoc(id: string, direction: 1 | -1 = 1) {
     setDocs((v) =>
-      v.map((d) => (d.id === id ? { ...d, rotate: (d.rotate + 90) % 360 } : d)),
+      v.map((d) =>
+        d.id === id
+          ? { ...d, rotate: (d.rotate + direction * 90 + 360) % 360 }
+          : d,
+      ),
     );
   }
   const pageTotal = docs.reduce((n, d) => n + d.selected.length * d.copies, 0);
@@ -587,6 +619,46 @@ export default function CustomerPrintPortal() {
     return files;
   }
 
+  /** Composed print-ready A4 sheet for an auto-cropped A4 image
+   *  (Document Auto Crop form): landscape photo -> landscape sheet,
+   *  fitted inside a 5mm margin, centred, never squashed. */
+  async function composeA4ImageSheet(
+    doc: Doc,
+  ): Promise<{ file: File; orientation: "portrait" | "landscape" }> {
+    const img = await fileToCanvas(doc.file);
+    const geo = a4ImageSheetGeometry(
+      img.width,
+      img.height,
+      5,
+      doc.fitToPage !== false,
+    );
+    const canvas = document.createElement("canvas");
+    canvas.width = geo.sheetW;
+    canvas.height = geo.sheetH;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Sheet ഉണ്ടാക്കാൻ കഴിഞ്ഞില്ല.");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (doc.colour === "bw") ctx.filter = "grayscale(1)";
+    ctx.drawImage(img, geo.x, geo.y, geo.w, geo.h);
+    ctx.filter = "none";
+    const blob = await new Promise<Blob>((res, rej) =>
+      canvas.toBlob(
+        (b) => (b ? res(b) : rej(new Error("Sheet save failed."))),
+        "image/jpeg",
+        0.92,
+      ),
+    );
+    return {
+      file: new File(
+        [blob],
+        doc.file.name.replace(/\.[^.]+$/, "") + "_A4_Sheet.jpg",
+        { type: "image/jpeg" },
+      ),
+      orientation: geo.orientation,
+    };
+  }
+
   async function submit() {
     if (busy || submitted) return;
     if (!docs.length) {
@@ -674,10 +746,19 @@ export default function CustomerPrintPortal() {
         const orderedDocs = docs;
         for (let i = 0; i < orderedDocs.length; i++) {
           const d = orderedDocs[i];
-          const uploadFile = d.file;
+          const isA4Image = isA4 && d.file.type.startsWith("image/");
+          const composed = isA4Image ? await composeA4ImageSheet(d) : null;
+          const uploadFile = composed ? composed.file : d.file;
           form.append("files", uploadFile);
           const opt: Record<string, unknown> = {
-            fileName: d.file.name,
+            fileName: uploadFile.name,
+            ...(isA4Image
+              ? {
+                  composedSheet: true,
+                  autoCrop: !!d.cropChecked,
+                  sheetOrientation: composed?.orientation,
+                }
+              : {}),
             cardSide: d.cardSide || null,
             pages: d.selected,
             pageSelection: d.pageMode || "all",
@@ -1226,6 +1307,9 @@ export default function CustomerPrintPortal() {
           <div className="mx-auto max-w-3xl space-y-4 px-4 pt-4">
             <div className={card + " p-4"}>
               <b className="text-sm">1. എത്ര photo? · Select pack</b>
+              <p className="mt-1 text-xs font-semibold text-violet-700">
+                6×4 inch paper-ൽ മാത്രം print ചെയ്യും
+              </p>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 {(["4", "8"] as const).map((p) => (
                   <button
@@ -1671,11 +1755,17 @@ export default function CustomerPrintPortal() {
       {editor && (
         <PhotoEditor
           doc={docs.find((d) => d.id === editor)!}
-          close={() => setEditor(null)}
-          skip={() => setEditor(null)}
+          close={() => {
+            patch(editor, { cropChecked: true });
+            advanceA4Editor(editor);
+          }}
+          skip={() => {
+            patch(editor, { cropChecked: true });
+            advanceA4Editor(editor);
+          }}
           save={(changes) => {
             patch(editor, changes);
-            setEditor(null);
+            advanceA4Editor(editor);
           }}
         />
       )}
@@ -1818,6 +1908,10 @@ function A4Upload({
         >
           <CloudUpload className="mx-auto mb-2 text-violet-600" />
           <b className="text-sm">ഇവിടെ തൊട്ട് file തിരഞ്ഞെടുക്കൂ (ഓരോന്നും 50MB വരെ)</b>
+          <p className="mt-1 text-xs font-semibold text-violet-700">
+            Photo ആണെങ്കിൽ automatic crop + straighten + auto colour
+            നടക്കും — corner ശരിയാക്കാം, PDF അതേപടി
+          </p>
           <p className="mt-2 flex items-center justify-center gap-1 text-xs text-emerald-700">
             <ShieldCheck size={14} /> AKSHAYA POOKIPARAMB Google Drive-ലേക്ക്
             സുരക്ഷിതമായി അയക്കും
@@ -2042,7 +2136,8 @@ function A4Review({
                 onClick={() => setEditor(d.id)}
                 className="mt-3 rounded-xl border border-violet-300 bg-violet-50 px-3 py-2 text-xs font-bold"
               >
-                <Crop size={14} className="mr-1 inline" /> Crop / Edit photo
+                <Crop size={14} className="mr-1 inline" /> Auto crop / Edit
+                photo{d.autoCropped ? " ✓" : ""}
               </button>
             )}
           </article>
@@ -2130,7 +2225,7 @@ function MiniSheetLayout({
   setSwapPick: (id: string | null) => void;
   setStep: (n: number) => void;
   setDocs: React.Dispatch<React.SetStateAction<Doc[]>>;
-  rotateDoc: (id: string) => void;
+  rotateDoc: (id: string, direction?: 1 | -1) => void;
   galleryRef: React.RefObject<HTMLInputElement | null>;
   miniCopies: number;
   setMiniCopies: (n: number) => void;
@@ -2227,7 +2322,7 @@ function MiniSheetLayout({
           </b>
           <p className="text-xs text-slate-500">
             രണ്ട് photo തൊട്ടാൽ സ്ഥാനം മാറും (1↔2) · ഓരോന്നും വെവ്വേറെ
-            rotate ചെയ്യാം
+            ഇടത്തോട്ടും വലത്തോട്ടും rotate ചെയ്യാം
           </p>
           <input
             ref={replaceRef}
@@ -2303,10 +2398,18 @@ function MiniSheetLayout({
                 </button>
                 <div className="flex gap-1">
                   <button
-                    onClick={() => rotateDoc(d.id)}
+                    onClick={() => rotateDoc(d.id, -1)}
                     className="rounded-full bg-violet-100 p-1.5 text-violet-800"
-                    aria-label={`Rotate photo ${i + 1}`}
-                    title="Rotate"
+                    aria-label={`Rotate photo ${i + 1} left`}
+                    title="Rotate left · ഇടത്തോട്ട്"
+                  >
+                    <RotateCcw size={13} />
+                  </button>
+                  <button
+                    onClick={() => rotateDoc(d.id, 1)}
+                    className="rounded-full bg-violet-100 p-1.5 text-violet-800"
+                    aria-label={`Rotate photo ${i + 1} right`}
+                    title="Rotate right · വലത്തോട്ട്"
                   >
                     <RotateCw size={13} />
                   </button>
@@ -3108,6 +3211,8 @@ function PhotoEditor({
         }),
         rotate: 0,
         filter,
+        autoCropped: true,
+        cropChecked: true,
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Photo ശരിയാക്കാൻ കഴിഞ്ഞില്ല.");
@@ -3124,8 +3229,8 @@ function PhotoEditor({
           : "Photo ശരിയാക്കൂ"}
         <p className="mt-1 text-xs font-semibold text-slate-500">
           {detected
-            ? "Card-ന്റെ അരികുകൾ കണ്ടെത്തി ✓ Corner വലിച്ച് ശരിയാക്കാം"
-            : "Corner-കൾ card-ന്റെ മൂലകളിലേക്ക് വലിക്കൂ"}
+            ? `${isCard ? "Card" : "രേഖ"}-യുടെ അരികുകൾ automatic ആയി കണ്ടെത്തി ✓ Corner വലിച്ച് ശരിയാക്കാം`
+            : `Corner-കൾ ${isCard ? "card" : "രേഖ"}-യുടെ മൂലകളിലേക്ക് വലിക്കൂ`}
         </p>
       </header>
       <div className="flex min-h-0 flex-1 items-center justify-center bg-slate-900 p-3">
