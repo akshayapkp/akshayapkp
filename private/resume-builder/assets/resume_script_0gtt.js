@@ -1554,12 +1554,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const targetEl = document.getElementById(targetId);
             if (targetEl) {
                 if (targetId === 'prev-dob' && val) {
-                    const dob = new Date(val + 'T00:00:00');
-                    const now = new Date();
-                    let age = now.getFullYear() - dob.getFullYear();
-                    if (now < new Date(now.getFullYear(), dob.getMonth(), dob.getDate())) age--;
-                    targetEl.textContent = dob.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) +
-                        (age >= 0 && age < 120 ? ' (' + age + ' years)' : '');
+                    // Numeric dd/mm/yyyy only (Irfan, 2026-12-29): no month
+                    // name and no age. Parse the ISO parts directly so the
+                    // day never shifts with timezone.
+                    const parts = val.split('-');
+                    targetEl.textContent = parts.length === 3
+                        ? parts[2].padStart(2, '0') + '/' + parts[1].padStart(2, '0') + '/' + parts[0]
+                        : val;
                 } else if (targetId === 'prev-passport-expiry' && val) {
                     targetEl.textContent = window.formatResumeMonth(val);
                 } else {
