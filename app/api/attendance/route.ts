@@ -49,8 +49,8 @@ function present(row: any) {
   };
 }
 
-// The public QR screen only receives the staff choices needed for its dropdown.
-// No passwords, contact information, or salary fields are exposed.
+// Attendance records for the signed-in dashboard. Admin sees everyone,
+// a staff login sees only their own rows.
 export async function GET() {
   const session = await getResumeSession();
   if (!session) {
@@ -77,43 +77,34 @@ export async function GET() {
   return NextResponse.json({ attendance: (data ?? []).map(present) });
 }
 
+/* Signed-in dashboard marking only (own attendance). QR attendance must go
+   through POST /api/attendance/scan, which requires the office QR token and
+   passes the server GPS geofence. There is deliberately NO staffId path
+   here: the old unauthenticated { staffId } POST let anyone mark anyone's
+   attendance from anywhere, bypassing the centre-only rule entirely. */
 export async function POST(request: Request) {
+  const session = await getResumeSession();
+  if (!session)
+    return NextResponse.json(
+      { error: "Please log in, or scan the office Attendance QR at the centre.", code: "login_required" },
+      { status: 401 }
+    );
+  let body: any = {};
+  try { body = await request.json(); } catch {}
+  if (body?.staffId)
+    return NextResponse.json(
+      { error: "QR attendance must be marked by scanning the office QR at the centre.", code: "use_qr_scan" },
+      { status: 400 }
+    );
   const db = database();
   if (!db) return NextResponse.json({ error: "Attendance database is not configured." }, { status: 503 });
 
-  let body: any = {};
-  try { body = await request.json(); } catch {}
-  const requestedStaffId = String(body?.staffId ?? "").trim();
-  let staffKey = "";
-  let staffName = "";
-  let staffRole = "staff";
-
-  if (requestedStaffId) {
-    // QR attendance deliberately does not require a staff login. The chosen ID
-    // is checked against the staff table, and only public profile fields are used.
-    const { data: staff, error } = await db.from("staff")
-      .select("id, staff_id, name, role")
-      .eq("id", requestedStaffId)
-      .maybeSingle();
-    if (error) {
-      console.error("[attendance-api] staff lookup failed", error.code, error.message);
-      return NextResponse.json({ error: "Unable to verify the selected staff member." }, { status: 503 });
-    }
-    if (!staff) return NextResponse.json({ error: "Please select a valid staff name." }, { status: 400 });
-    staffKey = String(staff.id);
-    staffName = String(staff.name);
-    staffRole = String(staff.role || "staff");
-  } else {
-    // Keep the existing signed-in dashboard attendance button working.
-    const session = await getResumeSession();
-    if (!session) return NextResponse.json({ error: "Select your name before marking attendance." }, { status: 400 });
-    const normalizedName = session.username.trim().replace(/\s+/g, " ").toLowerCase();
-    const { data: staff } = await db.from("staff").select("id, name, role")
-      .ilike("name", session.username).maybeSingle();
-    staffKey = staff?.id ? String(staff.id) : normalizedName;
-    staffName = String(staff?.name || session.username);
-    staffRole = String(staff?.role || session.role);
-  }
+  const normalizedName = session.username.trim().replace(/\s+/g, " ").toLowerCase();
+  const { data: staff } = await db.from("staff").select("id, name, role")
+    .ilike("name", session.username).maybeSingle();
+  const staffKey = staff?.id ? String(staff.id) : normalizedName;
+  const staffName = String(staff?.name || session.username);
+  const staffRole = String(staff?.role || session.role);
 
   const attendanceDate = todayInKerala();
   const { data: existing, error: lookupError } = await db.from("staff_attendance")
@@ -132,7 +123,7 @@ export async function POST(request: Request) {
     staff_role: staffRole,
     attendance_date: attendanceDate,
     login_at: new Date().toISOString(),
-    source: requestedStaffId ? "qr" : "dashboard",
+    source: "dashboard",
   }).select("*").single();
 
   if (error) {

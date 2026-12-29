@@ -977,22 +977,37 @@ setServiceDirectory(filteredWithUrls);
     setStaffUniverse([...names.values()].sort((a, b) => a.localeCompare(b)));
 
     let cancelled = false;
-    fetch("/api/attendance", { cache: "no-store" })
-      .then(async (response) => (response.ok ? response.json() : null))
-      .then((payload) => {
-        if (cancelled || !Array.isArray(payload?.attendance)) return;
-        setAttendanceLogs([...payload.attendance, ...localLogs]);
-        setStaffUniverse((prev) => {
-          const merged = new Map(prev.map((n) => [normStaff(n), n]));
-          for (const l of payload.attendance) {
-            const name = String(l?.staffName || l?.staff || "").trim().replace(/\s+/g, " ");
-            if (name && !merged.has(normStaff(name))) merged.set(normStaff(name), name);
-          }
-          return [...merged.values()].sort((a, b) => a.localeCompare(b));
-        });
-      })
-      .catch(() => { /* local logs remain, same fallback as Staff Performance page */ });
-    return () => { cancelled = true; };
+    /* QR marks made on staff phones should appear here without a reload:
+       refresh every 60 s and whenever the dashboard regains focus. */
+    const loadAttendance = () => {
+      fetch("/api/attendance", { cache: "no-store" })
+        .then(async (response) => (response.ok ? response.json() : null))
+        .then((payload) => {
+          if (cancelled || !Array.isArray(payload?.attendance)) return;
+          setAttendanceLogs([...payload.attendance, ...readLocalArray("staff_attendance_logs")]);
+          setStaffUniverse((prev) => {
+            const merged = new Map(prev.map((n) => [normStaff(n), n]));
+            for (const l of payload.attendance) {
+              const name = String(l?.staffName || l?.staff || "").trim().replace(/\s+/g, " ");
+              if (name && !merged.has(normStaff(name))) merged.set(normStaff(name), name);
+            }
+            return [...merged.values()].sort((a, b) => a.localeCompare(b));
+          });
+        })
+        .catch(() => { /* local logs remain, same fallback as Staff Performance page */ });
+    };
+    loadAttendance();
+    const refreshTimer = setInterval(loadAttendance, 60000);
+    const onFocus = () => loadAttendance();
+    const onVisibility = () => { if (document.visibilityState === "visible") loadAttendance(); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      cancelled = true;
+      clearInterval(refreshTimer);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   const perfToday = todayKey();

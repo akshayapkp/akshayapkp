@@ -184,6 +184,37 @@ export default function StaffPerformancePage() {
       loadStaffMembers();
     }
   }, []);
+
+  /* QR marks made on staff phones should appear without a reload:
+     refresh shared attendance every 60 s and on window focus. */
+  useEffect(() => {
+    let cancelled = false;
+    const loadAttendance = () => {
+      fetch("/api/attendance", { cache: "no-store" })
+        .then(async (response) => (response.ok ? response.json() : null))
+        .then((payload) => {
+          if (cancelled || !Array.isArray(payload?.attendance)) return;
+          let localLogs: any[] = [];
+          try {
+            const saved = JSON.parse(localStorage.getItem("staff_attendance_logs") || "[]");
+            if (Array.isArray(saved)) localLogs = saved;
+          } catch {}
+          setAttendanceLogs([...payload.attendance, ...localLogs]);
+        })
+        .catch(() => { /* keep current logs on a transient failure */ });
+    };
+    const refreshTimer = setInterval(loadAttendance, 60000);
+    const onFocus = () => loadAttendance();
+    const onVisibility = () => { if (document.visibilityState === "visible") loadAttendance(); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      cancelled = true;
+      clearInterval(refreshTimer);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
     /* ---------------- LOAD STAFF MEMBERS ---------------- */
 
   const loadStaffMembers = () => {

@@ -10,10 +10,15 @@ function db() {
 }
 
 export async function GET() {
+  // Admin only: these settings include the exact office GPS coordinates,
+  // which must never be readable without a login.
+  const session = await getResumeSession();
+  if (!session || session.role.toLowerCase() !== "admin")
+    return NextResponse.json({ error: "Admin login required." }, { status: 401 });
   const client = db();
   if (!client) return NextResponse.json({ error: "Attendance database is not configured." }, { status: 503 });
   const { data, error } = await client.from("staff_attendance_settings")
-    .select("office_latitude, office_longitude, radius_meters, opening_time, closing_time")
+    .select("office_latitude, office_longitude, radius_meters, opening_time, closing_time, qr_validity_seconds")
     .eq("id", true).single();
   if (error) return NextResponse.json({ error: "Attendance settings are unavailable. Apply the latest migration." }, { status: 503 });
   return NextResponse.json({ settings: data });
@@ -42,7 +47,9 @@ export async function PUT(request: Request) {
   const { data, error } = await client.from("staff_attendance_settings").update({
     id: true, office_latitude: lat, office_longitude: lng, radius_meters: radius,
     opening_time: opening, closing_time: closing, updated_at: new Date().toISOString(),
-  }).eq("id", true).select().single();
+  }).eq("id", true)
+    .select("office_latitude, office_longitude, radius_meters, opening_time, closing_time, qr_validity_seconds")
+    .single();
   if (error) return NextResponse.json({ error: "Unable to save attendance settings." }, { status: 503 });
   return NextResponse.json({ success: true, settings: data });
 }
