@@ -1,10 +1,13 @@
-/* Resume Builder Phase 6 outputs: WhatsApp share, Word (.docx) export,
-   cover letter (template + AI), AI experience polish,
-   ATS keyword check, passport/ID expiry reminders.
+/* Resume Builder Phase 6 outputs: WhatsApp Web chat + Copy Image,
+   Word (.docx) export, cover letter (template + AI), AI experience
+   polish, ATS keyword check, passport/ID expiry reminders.
    Loaded after resume-extras.js.
-   Note: WhatsApp cannot receive a PDF attachment from a web link — the
-   flow downloads/prints the PDF first, then opens WhatsApp chat so staff
-   attach the file. This limitation is shown to staff in the UI. */
+   Note: the centre uses WhatsApp Web in the browser (no installed
+   app), so the chat button opens web.whatsapp.com directly — never
+   wa.me / whatsapp://, which try to hand off to an installed app.
+   WhatsApp cannot receive a file attachment from a web link: staff
+   Copy Image and paste (Ctrl+V) for checking, or Download PDF and
+   attach it in the same chat. */
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
@@ -164,19 +167,62 @@
       return btn;
     };
 
-    /* WhatsApp */
-    mkBtn('rbWhatsAppBtn', 'fa-brands fa-whatsapp', 'WhatsApp PDF',
-      'Download the PDF first, then attach it in the WhatsApp chat (WhatsApp links cannot attach files automatically)')
-      .addEventListener('click', () => {
-        const row = document.querySelector('#contactList .dynamic-item');
-        const code = row?.querySelector('.contact-country')?.value || '+91';
-        const num = row?.querySelector('.contact-num')?.value.replace(/\D/g, '') || '';
-        if (!num) { toast('Add the candidate mobile number first.'); return; }
-        const full = (code + num).replace(/\D/g, '');
-        const message = 'Hello ' + candidateName() + ', your resume from AKSHAYA POOKIPARAMB is ready. Please find the PDF attached.';
-        toast('Opening WhatsApp — attach the downloaded PDF (' + fileBase() + '.pdf) in the chat.');
-        window.open('https://wa.me/' + full + '?text=' + encodeURIComponent(message), '_blank');
-      });
+    /* WhatsApp Web chat with the candidate number from the CV.
+       Created after Copy Image so the row reads:
+       Download PDF | Copy Image | WhatsApp Chat | Word | ...
+       Workflow: Copy Image -> WhatsApp Chat -> Ctrl+V -> send for
+       checking; later Download PDF -> attach in the same chat. */
+    // National (subscriber) number lengths per calling code in the
+    // contact country select, used to tell a national number apart
+    // from one already typed with its country code.
+    const NATIONAL_LENGTHS = {
+      '91': [10, 10], '971': [9, 9], '966': [9, 9], '974': [8, 8],
+      '968': [8, 8], '965': [8, 8], '973': [8, 8], '1': [10, 10],
+      '44': [10, 10], '61': [9, 9], '64': [8, 10], '65': [8, 8],
+      '60': [9, 10], '94': [9, 9], '977': [10, 10], '880': [10, 10],
+      '92': [10, 10], '63': [10, 10], '27': [9, 9], '49': [10, 11],
+      '33': [9, 9], '39': [9, 10], '34': [9, 9], '353': [9, 9],
+      '81': [10, 10],
+    };
+    const inRange = (len, range) => !!range && len >= range[0] && len <= range[1];
+    // Full international digits (no +) for WhatsApp, or '' if the
+    // number is missing/implausible. Handles spaces, a leading trunk
+    // 0, a 00 international prefix, and a number already typed with
+    // its country code (selected or another known code, e.g. Gulf).
+    const candidateWhatsAppNumber = () => {
+      const rows = Array.from(document.querySelectorAll('#contactList .dynamic-item'));
+      const row = rows.find(r => (r.querySelector('.contact-num')?.value || '').replace(/\D/g, '')) || rows[0];
+      const code = (row?.querySelector('.contact-country')?.value || '+91').replace(/\D/g, '');
+      let num = (row?.querySelector('.contact-num')?.value || '').replace(/\D/g, '');
+      if (!num) return '';
+      let full = '';
+      if (num.startsWith('00')) {
+        full = num.slice(2); // 0091... / 00971... is already international
+      } else {
+        if (num.startsWith('0')) num = num.slice(1); // trunk 0: 098765... / 050...
+        if (inRange(num.length, NATIONAL_LENGTHS[code])) {
+          full = code + num;
+        } else if (num.startsWith(code) && inRange(num.length - code.length, NATIONAL_LENGTHS[code])) {
+          full = num; // already includes the selected country code
+        } else {
+          const known = Object.keys(NATIONAL_LENGTHS)
+            .filter(c => num.startsWith(c) && inRange(num.length - c.length, NATIONAL_LENGTHS[c]))
+            .sort((a, b) => b.length - a.length)[0];
+          full = known ? num : code + num;
+        }
+      }
+      return full.length >= 8 && full.length <= 15 ? full : '';
+    };
+    const addWhatsAppChatBtn = () => {
+      mkBtn('rbWhatsAppBtn', 'fa-brands fa-whatsapp', 'WhatsApp Chat',
+        'Open WhatsApp Web chat with the candidate number — paste the copied image (Ctrl+V) or attach the PDF')
+        .addEventListener('click', () => {
+          const full = candidateWhatsAppNumber();
+          if (!full) { toast('Add the candidate mobile/WhatsApp number first.'); return; }
+          toast('Opening WhatsApp Web chat — paste the copied image (Ctrl+V) or attach the PDF.');
+          window.open('https://web.whatsapp.com/send?phone=' + full, '_blank', 'noopener');
+        });
+    };
 
     /* Copy preview image for WhatsApp checking: captures ONLY the A4
        resume page (no editor/toolbar/highlight/page guide) as a PNG
@@ -263,6 +309,8 @@
         copyBtn.disabled = false;
       }
     });
+
+    addWhatsAppChatBtn();
 
     /* Word export */
     mkBtn('rbDocxBtn', 'fa-file-word', 'Word').addEventListener('click', () => {
