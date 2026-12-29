@@ -1,5 +1,6 @@
 "use client";
 
+import { isSessionFromToday } from "@/lib/session-date";
 import { useEffect, useState } from "react";
 
 export default function AffidavitWriterPage() {
@@ -8,7 +9,7 @@ export default function AffidavitWriterPage() {
   useEffect(() => {
     try {
       const user = JSON.parse(localStorage.getItem("loggedInUser") || "{}");
-      if (!user?.username) {
+      if (!user?.username || !isSessionFromToday()) {
         window.location.replace("/login");
         return;
       }

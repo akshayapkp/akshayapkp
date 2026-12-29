@@ -1,5 +1,6 @@
 "use client";
 
+import { isSessionFromToday } from "@/lib/session-date";
 import { useEffect } from "react";
 import Link from "next/link";
 
@@ -7,7 +8,7 @@ export default function ResumeBuilderStandalonePage() {
   useEffect(() => {
     try {
       const user = JSON.parse(localStorage.getItem("loggedInUser") || "{}");
-      if (!user?.username) window.location.replace("/login");
+      if (!user?.username || !isSessionFromToday()) window.location.replace("/login");
     } catch {
       window.location.replace("/login");
     }

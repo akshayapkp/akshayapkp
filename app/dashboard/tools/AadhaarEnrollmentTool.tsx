@@ -532,7 +532,7 @@ export default function AadhaarEnrollmentTool({ onBack }: { onBack?: () => void 
           <div className="flex items-center gap-2">
             {onBack && (
               <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200">
-                <ArrowLeft size={14} /> Dashboard
+                <ArrowLeft size={14} /> Back to Tools
               </button>
             )}
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-red-600 text-white">

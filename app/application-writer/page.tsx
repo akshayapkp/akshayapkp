@@ -1,4 +1,5 @@
 "use client";
+import { isSessionFromToday } from "@/lib/session-date";
 import { useEffect, useState } from "react";
 
 export default function ApplicationWriterPage() {
@@ -6,7 +7,7 @@ export default function ApplicationWriterPage() {
   useEffect(() => {
     try {
       const user = JSON.parse(localStorage.getItem("loggedInUser") || "{}");
-      if (!user?.username) { window.location.replace("/login"); return; }
+      if (!user?.username || !isSessionFromToday()) { window.location.replace("/login"); return; }
       setAuthorized(true);
     } catch { window.location.replace("/login"); }
   }, []);

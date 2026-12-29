@@ -4,5 +4,5 @@ import { redirect } from "next/navigation";
 // (Income). The public customer QR page at /income-affidavit/customer
 // is unchanged.
 export default function Page() {
-  redirect("/dashboard/customer-forms");
+  redirect("/customer-forms-staff");
 }

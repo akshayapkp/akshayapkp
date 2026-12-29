@@ -1164,7 +1164,7 @@ function GovShell({
 }) {
   return (
     <main className="bg-[#f3f9ff] p-4 text-[#16324f] sm:p-6">
-      <div className="mx-auto max-w-[1050px]">
+      <div className="w-full">
         <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
         <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
         <section className="mt-4 rounded-2xl border border-blue-100 bg-white p-4 shadow-sm sm:p-5">
@@ -1655,8 +1655,8 @@ export default function StatusCenterTool() {
 
   if (view !== "center") {
     return (
-      <div className="h-full overflow-y-auto bg-slate-50">
-        <div className="mx-auto w-full max-w-6xl px-3 py-4 sm:px-5">
+      <div className="h-full overflow-y-auto bg-[var(--staff-background,#f7f3ff)] dark:bg-slate-950">
+        <div className="w-full px-4 py-4 sm:px-6">
           <button
             type="button"
             onClick={() => setView("center")}
@@ -1685,8 +1685,8 @@ export default function StatusCenterTool() {
   }
 
   return (
-    <div className="h-full overflow-y-auto bg-gradient-to-br from-slate-50 via-white to-blue-50">
-      <div className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5">
+    <div className="h-full overflow-y-auto bg-[var(--staff-background,#f7f3ff)] dark:bg-slate-950">
+      <div className="w-full px-4 py-5 sm:px-6">
         <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-blue-600">
           Available Services
         </p>

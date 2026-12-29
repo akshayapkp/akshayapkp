@@ -30,8 +30,19 @@ export default function StandaloneDashboardToolPage() {
   const tool = String(params.tool || "");
 
   useEffect(() => {
-    if (tool === "pdf-toolkit") { router.replace("/pdf-editor"); return; }
-    if (tool === "service-document-generator") { router.replace("/portal-websites"); return; }
+    /* Legacy popup-era routes now redirect to the true full-page tools. */
+    const canonical: Record<string, string> = {
+      "pdf-toolkit": "/pdf-editor",
+      "service-document-generator": "/portal-websites",
+      "sslc-calculator": "/sslc-percentage",
+      "land-area-converter": "/converter",
+      "photo-studio": "/photo-studio",
+      "passport-size": "/passport-size",
+      translator: "/translator",
+      "image-to-text": "/image-to-text",
+      "aadhaar-name-check": "/aadhaar-name-check",
+    };
+    if (canonical[tool]) { router.replace(canonical[tool]); return; }
     try {
       const user = JSON.parse(localStorage.getItem("loggedInUser") || "{}");
       if (!user?.username) window.location.replace("/login");

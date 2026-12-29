@@ -35,7 +35,7 @@ const TOOL_DESCRIPTIONS: Record<string, string> = {
   "/converter": "Convert land area and other units",
   "/image-to-text": "Extract text from images and PDFs",
   "/resume-builder": "Create a one-page A4 resume in minutes",
-  "/dashboard/customer-forms": "Send one-time form links to customers",
+  "/customer-forms-staff": "Send one-time form links to customers",
   "/affidavit-writer": "Prepare affidavits and official forms",
   "/application-writer": "Write applications in the correct format",
   "/aadhaar-enrollment": "Aadhaar enrolment and update help",
@@ -116,7 +116,7 @@ export const DEFAULT_QUICK_LINKS: QuickLinkItem[] = [
   {
     id: "customer-forms",
     name: "Customer Forms",
-    url: "/dashboard/customer-forms",
+    url: "/customer-forms-staff",
     bgColor: "from-violet-600 to-fuchsia-600",
     isInternal: true,
   },
@@ -229,10 +229,10 @@ export function loadQuickTools(): QuickLinkItem[] {
           "converter-modal": "/converter",
           "image-to-text-modal": "/image-to-text",
           "resume-builder-modal": "/resume-builder",
-          "income-affidavit-modal": "/dashboard/customer-forms",
-          "/income-affidavit": "/dashboard/customer-forms",
-          "/income-update": "/dashboard/customer-forms",
-          "customer-forms-modal": "/dashboard/customer-forms",
+          "income-affidavit-modal": "/customer-forms-staff",
+          "/income-affidavit": "/customer-forms-staff",
+          "/income-update": "/customer-forms-staff",
+          "customer-forms-modal": "/customer-forms-staff",
           "service-document-generator-modal": "/portal-websites",
           "/service-document-generator": "/portal-websites",
           "aadhaar-name-check-modal": "/aadhaar-name-check",
@@ -294,10 +294,10 @@ export function loadQuickTools(): QuickLinkItem[] {
             normalizedOrder.push({ ...item, name, url, isInternal: true });
           };
           if (legacyUrl === "customer-forms-modal" || legacyUrl === "/dashboard/customer-forms" || legacyName === "customer forms") {
-            pushMigrated("Customer Forms", "/dashboard/customer-forms"); continue;
+            pushMigrated("Customer Forms", "/customer-forms-staff"); continue;
           }
           if (legacyUrl === "income-affidavit-modal" || legacyUrl === "/income-affidavit" || legacyUrl === "/income-update" || legacyName === "income affidavit" || legacyName === "income update") {
-            pushMigrated("Customer Forms", "/dashboard/customer-forms"); continue;
+            pushMigrated("Customer Forms", "/customer-forms-staff"); continue;
           }
           if (legacyUrl === "pdf-toolkit-modal" || legacyUrl === "/pdf-tool" || legacyUrl === "/tools/pdf-toolkit" || legacyUrl === "/dashboard/pdf-editor" || legacyUrl === "/pdf-editor" || legacyName === "pdf tool" || legacyName === "pdf editor") {
             pushMigrated("PDF Editor", "/pdf-editor"); continue;

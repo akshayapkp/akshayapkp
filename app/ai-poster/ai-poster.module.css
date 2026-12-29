@@ -22,7 +22,7 @@
   --staff-border: #3b256e;
 }
 
-.shell { max-width: 980px; margin: 0 auto; display: grid; gap: 16px; }
+.shell { max-width:none;width:100%; margin: 0 auto; display: grid; gap: 16px; }
 
 .hero {
   display: flex; flex-wrap: wrap; gap: 14px; align-items: center;

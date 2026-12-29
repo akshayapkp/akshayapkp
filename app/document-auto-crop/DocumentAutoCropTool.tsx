@@ -636,7 +636,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
       {/* Header */}
       <header className="flex shrink-0 flex-wrap items-center gap-3 bg-gradient-to-r from-indigo-700 via-violet-700 to-fuchsia-700 px-4 py-3 text-white shadow">
         <button onClick={onBack} className="inline-flex items-center gap-2 rounded-lg bg-white/15 px-3 py-2 text-sm font-semibold backdrop-blur transition hover:bg-white/25">
-          <ArrowLeft size={16} /> Dashboard
+          <ArrowLeft size={16} /> Back to Tools
         </button>
         <div className="min-w-0">
           <h1 className="flex items-center gap-2 text-lg font-extrabold leading-tight">

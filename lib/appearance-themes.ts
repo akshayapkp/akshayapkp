@@ -605,6 +605,7 @@ const STAFF_PREFIXES = [
   "/attendance",
   "/tools",
   "/income-affidavit",
+  "/customer-forms-staff",
 ];
 
 export type Surface = "home" | "staff";

@@ -65,7 +65,7 @@ function toolIconFor(tool: QuickLinkItem) {
   if (url === "/converter" || name.includes("converter")) return Ruler;
   if (url === "/image-to-text" || name.includes("image")) return ScanText;
   if (url === "/resume-builder" || name.includes("resume")) return FileUser;
-  if (url === "/dashboard/customer-forms" || name.includes("customer forms")) return ContactRound;
+  if (url === "/customer-forms-staff" || name.includes("customer forms")) return ContactRound;
   if (url === "/affidavit-writer" || url === "/application-writer" || name.includes("affidavit") || name.includes("writer")) return PenLine;
   if (url === "/aadhaar-enrollment") return BadgeCheck;
   if (url === "/aadhaar-name-check" || name.includes("name check")) return UserCheck;
