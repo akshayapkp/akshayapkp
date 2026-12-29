@@ -128,18 +128,15 @@ export const summarizeBills = (bills: InvoiceBillLike[]): InvoiceSummary => {
   };
 };
 
-/* Edit/delete windows.
+/* Edit/delete windows (Irfan's decision, 2026-12-29).
    Staff: 5 minutes from bill creation (existing rule, unchanged).
-   Admin: edit 3 days, delete 7 days (reference Centre Invoices form).
-   NOTE: the admin windows restrict the previous unlimited admin override. */
+   Admin: unlimited — edit/delete always allowed regardless of bill age. */
 export const STAFF_WINDOW_MS = 5 * 60 * 1000;
-export const ADMIN_EDIT_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
-export const ADMIN_DELETE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface WindowState {
   allowed: boolean;
   msLeft: number;
-  /** e.g. "4m left", "3d left", "5h left", "Locked" */
+  /** e.g. "4m left", "Unlimited", "Locked" (not shown on the buttons) */
   label: string;
 }
 
@@ -149,24 +146,16 @@ export const windowState = (
   createdMs: number,
   nowMs: number,
 ): WindowState => {
+  void action; // edit and delete share the same window rule
+  if (isAdmin) {
+    return { allowed: true, msLeft: Number.POSITIVE_INFINITY, label: 'Unlimited' };
+  }
   if (!Number.isFinite(createdMs) || createdMs <= 0) {
     return { allowed: false, msLeft: 0, label: 'Locked' };
   }
-  const windowMs = isAdmin
-    ? action === 'edit'
-      ? ADMIN_EDIT_WINDOW_MS
-      : ADMIN_DELETE_WINDOW_MS
-    : STAFF_WINDOW_MS;
-  const msLeft = createdMs + windowMs - nowMs;
+  const msLeft = createdMs + STAFF_WINDOW_MS - nowMs;
   if (msLeft < 0) return { allowed: false, msLeft: 0, label: 'Locked' };
-  let label: string;
-  if (msLeft >= 24 * 60 * 60 * 1000) {
-    label = `${Math.ceil(msLeft / (24 * 60 * 60 * 1000))}d left`;
-  } else if (msLeft >= 60 * 60 * 1000) {
-    label = `${Math.ceil(msLeft / (60 * 60 * 1000))}h left`;
-  } else {
-    label = `${Math.max(1, Math.ceil(msLeft / (60 * 1000)))}m left`;
-  }
+  const label = `${Math.max(1, Math.ceil(msLeft / (60 * 1000)))}m left`;
   return { allowed: true, msLeft, label };
 };
 

@@ -879,9 +879,8 @@ export default function BilledServicesPage() {
   const billCreatedMs = (item: BilledServiceItem) =>
     parseStoredDate(item.createdAt) || parseBillDateTime(item.dateTime);
 
-  // Staff: 5 minutes (existing rule). Admin: edit 3 days / delete 7 days,
-  // matching the reference Centre Invoices form. This restricts the previous
-  // unlimited admin override — flagged for Irfan's choice in the demo report.
+  // Staff: 5 minutes (existing rule). Admin: unlimited edit/delete
+  // regardless of bill age (Irfan's decision, 2026-12-29).
   const editWindow = (item: BilledServiceItem) =>
     windowState(isAdmin, 'edit', billCreatedMs(item), nowMs);
   const deleteWindow = (item: BilledServiceItem) =>
@@ -907,9 +906,7 @@ export default function BilledServicesPage() {
     if (!item) return;
 
     if (!deleteWindow(item).allowed) {
-      alert(isAdmin
-        ? 'The 7-day admin delete window for this bill has expired.'
-        : 'The 5-minute delete time limit has expired. Only Admin can delete this entry now (within 7 days).');
+      alert('The 5-minute delete time limit has expired. Only Admin can delete this entry now.');
       return;
     }
 
@@ -949,9 +946,7 @@ export default function BilledServicesPage() {
   // recalculate together.
   const handleOpenEdit = (item: BilledServiceItem) => {
     if (!editWindow(item).allowed) {
-      alert(isAdmin
-        ? 'The 3-day admin edit window for this bill has expired.'
-        : 'The 5-minute edit time limit has expired. Only Admin can edit this entry now (within 3 days).');
+      alert('The 5-minute edit time limit has expired. Only Admin can edit this entry now.');
       return;
     }
 
@@ -1450,7 +1445,7 @@ export default function BilledServicesPage() {
                             type="button"
                             disabled={!editWin.allowed}
                             onClick={() => handleOpenEdit(item)}
-                            title={editWin.allowed ? 'Edit this bill' : isAdmin ? 'Edit locked — admin edit window expired' : 'Edit locked — 5 minutes over, Admin only'}
+                            title={editWin.allowed ? 'Edit this bill' : 'Edit locked — 5 minutes over, Admin only'}
                             className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] whitespace-nowrap font-bold transition border ${editWin.allowed ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-300 hover:bg-blue-100 border-blue-100 dark:border-blue-400/20' : 'bg-slate-50 dark:bg-white/5 text-slate-300 dark:text-slate-600 border-slate-100 dark:border-white/5 cursor-not-allowed'}`}
                           >
                             {editWin.allowed ? <Pencil size={13} /> : <Lock size={13} />}
@@ -1460,7 +1455,7 @@ export default function BilledServicesPage() {
                             type="button"
                             disabled={!deleteWin.allowed}
                             onClick={() => handleDelete(item.id)}
-                            title={deleteWin.allowed ? 'Delete this bill' : isAdmin ? 'Delete locked — admin delete window expired' : 'Delete locked — 5 minutes over, Admin only'}
+                            title={deleteWin.allowed ? 'Delete this bill' : 'Delete locked — 5 minutes over, Admin only'}
                             className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] whitespace-nowrap font-bold transition border ${deleteWin.allowed ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-300 hover:bg-rose-100 border-rose-100 dark:border-rose-400/20' : 'bg-slate-50 dark:bg-white/5 text-slate-300 dark:text-slate-600 border-slate-100 dark:border-white/5 cursor-not-allowed'}`}
                           >
                             {deleteWin.allowed ? <Trash2 size={13} /> : <Lock size={13} />}
