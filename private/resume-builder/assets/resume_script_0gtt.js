@@ -2617,7 +2617,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const target = event.target;
         if (!target || target.id === 'historySearchInput') return;
         if (target.id === 'rbSelectedSection') return;
-        if (target.closest && target.closest('#aiSummaryModal, #historyModal')) return;
+        if (target.closest && target.closest('#historyModal')) return;
         const inForm = target.closest && target.closest('#bioDataForm');
         if (!inForm && target.id !== 'templateSelector') return;
         unsavedEdits = true;

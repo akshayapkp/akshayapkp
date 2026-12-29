@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getResumeSession } from "@/lib/resume-auth";
+import { SKILLS_VALIDATION_MESSAGE, normalizeSkills } from "@/lib/resume-ai-text";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,23 +9,16 @@ function clean(value: unknown, max = 2000): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
-// AI helpers for the Resume Builder: cover letter + experience polish.
-// Same server-side Gemini pattern as ai-summary; the key never reaches
-// the browser. ATS keyword checking is done client-side (no AI needed).
+// AI helpers for the Resume Builder: skills suggestion + cover letter +
+// experience polish. Same server-side Gemini pattern as ai-summary; the
+// key never reaches the browser. ATS keyword checking is client-side.
 export async function POST(request: Request) {
   const session = await getResumeSession();
   if (!session) {
     return NextResponse.json({ success: false, message: "Please sign in to use AI tools." }, { status: 401 });
   }
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return NextResponse.json(
-      { success: false, message: "Gemini is not configured. Add GEMINI_API_KEY to Vercel Production Environment Variables, then redeploy." },
-      { status: 503 },
-    );
-  }
   try {
-    const body = await request.json();
+    const body = await request.json().catch(() => ({}));
     const mode = clean(body?.mode, 40);
     const name = clean(body?.name, 120);
     const title = clean(body?.title, 160);
@@ -35,7 +29,25 @@ export async function POST(request: Request) {
     const company = clean(body?.company, 160);
 
     let prompt = "";
-    if (mode === "cover-letter") {
+    if (mode === "suggest-skills") {
+      // One-click skills, matching the reference editor: exactly 4 skills
+      // from the job title + experience, replacing the skills field.
+      // Skills are role suggestions (generic role skills allowed), but the
+      // output is English only even for a Malayalam job title (CV rule).
+      const roleTitle = title || jobTitle;
+      if (!roleTitle && !experience) {
+        return NextResponse.json({ success: false, message: SKILLS_VALIDATION_MESSAGE }, { status: 400 });
+      }
+      prompt = [
+        "Suggest exactly 4 resume skills, in English only.",
+        "Base them on the job title and experience below; typical skills for that role are fine.",
+        "Each skill is a short noun phrase of at most 4 words. No duplicates.",
+        "If the job title is in Malayalam or another language, understand it and still answer in English.",
+        roleTitle ? "Job title: " + roleTitle : "",
+        experience ? "Experience: " + experience : "",
+        "Return only the 4 skills as one comma-separated line, with no numbering, bullets or explanation.",
+      ].filter(Boolean).join("\n");
+    } else if (mode === "cover-letter") {
       if (!name && !title && !summary) {
         return NextResponse.json({ success: false, message: "Add candidate name, job title or summary first." }, { status: 400 });
       }
@@ -67,6 +79,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, message: "Unsupported AI tool." }, { status: 400 });
     }
 
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json(
+        { success: false, message: "AI is not configured yet. Add GEMINI_API_KEY to Vercel Production Environment Variables, then redeploy." },
+        { status: 503 },
+      );
+    }
+
     const response = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
       {
@@ -74,7 +94,9 @@ export async function POST(request: Request) {
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: { maxOutputTokens: 1200 },
+          generationConfig: mode === "suggest-skills"
+            ? { maxOutputTokens: 100, temperature: 0.8 }
+            : { maxOutputTokens: 1200 },
         }),
         signal: AbortSignal.timeout(30000),
       },
@@ -88,11 +110,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, message }, { status: 502 });
     }
     const text = (result?.candidates?.[0]?.content?.parts ?? [])
-      .map((part: any) => (typeof part?.text === "string" ? part.text : ""))
+      .map((part: { text?: unknown }) => (typeof part?.text === "string" ? part.text : ""))
       .join("\n")
       .trim();
     if (!text) {
       return NextResponse.json({ success: false, message: "AI did not return text. Please try again." }, { status: 502 });
+    }
+    if (mode === "suggest-skills") {
+      const skills = normalizeSkills(text);
+      if (!skills) {
+        return NextResponse.json({ success: false, message: "AI did not return enough skills. Please try again." }, { status: 502 });
+      }
+      const joined = skills.join(", ");
+      return NextResponse.json({ success: true, skills: joined, text: joined });
     }
     return NextResponse.json({ success: true, text });
   } catch (error) {
