@@ -208,10 +208,10 @@
   display:block;object-fit:cover;object-position:50% 50%;box-sizing:border-box;
   max-width:100%;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 /* Sidebar layouts (most templates): centred in the side box */
-#resumePreview[data-photo-shape="circle"] .profile-pic-container img,
-#resumePreview:not([data-photo-shape]) .profile-pic-container img{
+#resumePreview[data-photo-shape="circle"] .profile-pic-container img{
   width:min(calc(132px*var(--rb-fit-scale)),72%);aspect-ratio:1/1;height:auto;border-radius:50%}
-#resumePreview[data-photo-shape="square"] .profile-pic-container img{
+#resumePreview[data-photo-shape="square"] .profile-pic-container img,
+#resumePreview:not([data-photo-shape]) .profile-pic-container img{
   width:min(calc(116px*var(--rb-fit-scale)),64%);aspect-ratio:3/4;height:auto;border-radius:10px}
 /* Top-header layouts (3,4,14,17): smaller photo at left of the header band,
    contact details take the remaining width */
@@ -223,16 +223,16 @@
 #resumePreview.template-3[data-photo-shape="circle"] .profile-pic-container img,
 #resumePreview.template-4[data-photo-shape="circle"] .profile-pic-container img,
 #resumePreview.template-14[data-photo-shape="circle"] .profile-pic-container img,
-#resumePreview.template-17[data-photo-shape="circle"] .profile-pic-container img,
-#resumePreview.template-3:not([data-photo-shape]) .profile-pic-container img,
-#resumePreview.template-4:not([data-photo-shape]) .profile-pic-container img,
-#resumePreview.template-14:not([data-photo-shape]) .profile-pic-container img,
-#resumePreview.template-17:not([data-photo-shape]) .profile-pic-container img{
+#resumePreview.template-17[data-photo-shape="circle"] .profile-pic-container img{
   width:calc(108px*var(--rb-fit-scale));aspect-ratio:1/1;border-radius:50%}
 #resumePreview.template-3[data-photo-shape="square"] .profile-pic-container img,
 #resumePreview.template-4[data-photo-shape="square"] .profile-pic-container img,
 #resumePreview.template-14[data-photo-shape="square"] .profile-pic-container img,
-#resumePreview.template-17[data-photo-shape="square"] .profile-pic-container img{
+#resumePreview.template-17[data-photo-shape="square"] .profile-pic-container img,
+#resumePreview.template-3:not([data-photo-shape]) .profile-pic-container img,
+#resumePreview.template-4:not([data-photo-shape]) .profile-pic-container img,
+#resumePreview.template-14:not([data-photo-shape]) .profile-pic-container img,
+#resumePreview.template-17:not([data-photo-shape]) .profile-pic-container img{
   width:calc(96px*var(--rb-fit-scale));aspect-ratio:3/4;border-radius:10px}
 /* Template 3/17 are white headers: photo needs a visible edge */
 #resumePreview.template-3 .profile-pic-container img{border:2px solid #111827;box-shadow:0 4px 12px rgba(15,23,42,.14)}

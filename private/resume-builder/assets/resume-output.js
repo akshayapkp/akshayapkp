@@ -97,7 +97,10 @@
     const runXml = list.map(r => {
       const size = r.size || opts.size || 20;
       const color = r.color || opts.color;
-      return '<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>' +
+      // Arial, not Calibri: Calibri is missing on iOS, where viewers
+      // substituted a serif. Arial exists in Word and maps to
+      // Helvetica-metric sans on iOS, so no serif substitution.
+      return '<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>' +
         (r.bold || opts.bold ? '<w:b/>' : '') + (r.italic ? '<w:i/>' : '') +
         (opts.caps ? '<w:caps/>' : '') +
         (color ? `<w:color w:val="${color}"/>` : '') +
@@ -208,20 +211,64 @@
     }) + body;
   };
   // Photo as a real embedded Word image (media part), or null.
-  const photoPart = () => {
+  // Round photos are pre-cropped to a circle with transparent corners
+  // on canvas: some viewers (iOS) ignore prstGeom ellipse and showed
+  // the photo square. The white ring is drawn into the PNG too.
+  const photoPart = async () => {
     const img = $('prev-photo');
     if (!img || !isVisible($('wrap-photo'))) return null;
     let src = img.getAttribute('src') || '';
     if (!src.startsWith('data:image/')) return null;
+    // Selected shape wins (Box/Passport is the new-resume default;
+    // saved resumes restore their saved shape into the select).
+    const shapeValue = document.getElementById('profilePhotoShape')?.value ||
+      document.getElementById('resumePreview')?.dataset.photoShape || 'square';
+    const round = shapeValue === 'circle';
     let mime = (src.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/) || [])[1] || '';
-    if (!['image/png', 'image/jpeg', 'image/gif'].includes(mime)) {
-      // Word cannot rely on webp/bmp: re-encode through canvas.
+    // Re-encode through canvas: always for round (circle crop), and
+    // for formats Word cannot rely on (webp/bmp).
+    if (true) {
       try {
+        if (!img.naturalWidth) await img.decode();
+        const nw = img.naturalWidth || 300, nh = img.naturalHeight || 300;
         const c = document.createElement('canvas');
-        c.width = img.naturalWidth || 300; c.height = img.naturalHeight || 300;
-        c.getContext('2d').drawImage(img, 0, 0);
+        const ctx = c.getContext('2d');
+        if (round) {
+          const side = Math.min(600, nw, nh) || 300;
+          c.width = side; c.height = side;
+          const crop = Math.min(nw, nh);
+          ctx.beginPath();
+          ctx.arc(side / 2, side / 2, side / 2, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.drawImage(img, (nw - crop) / 2, (nh - crop) / 2, crop, crop, 0, 0, side, side);
+          // White ring just inside the circle edge.
+          ctx.beginPath();
+          ctx.arc(side / 2, side / 2, side / 2 - Math.max(2, side * 0.012), 0, Math.PI * 2);
+          ctx.lineWidth = Math.max(3, side * 0.02);
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.stroke();
+        } else {
+          // Box / Passport: centre-crop to 3:4 with rounded corners
+          // baked into alpha (preview radius), white ring drawn in.
+          const W = 450, H = 600, R = 38;
+          c.width = W; c.height = H;
+          const cropW = Math.min(nw, nh * 0.75), cropH = cropW / 0.75;
+          ctx.beginPath();
+          ctx.roundRect(0, 0, W, H, R);
+          ctx.clip();
+          ctx.drawImage(img, (nw - cropW) / 2, (nh - cropH) / 2, cropW, cropH, 0, 0, W, H);
+          ctx.beginPath();
+          ctx.roundRect(3, 3, W - 6, H - 6, R - 3);
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.stroke();
+        }
         src = c.toDataURL('image/png'); mime = 'image/png';
-      } catch (e) { return null; }
+      } catch (e) {
+        // Fall back to the original bytes if canvas fails; a square
+        // photo is better than no photo. Unsupported mime = no photo.
+        if (!['image/png', 'image/jpeg', 'image/gif'].includes(mime)) return null;
+      }
     }
     try {
       const binary = atob(src.split(',')[1] || '');
@@ -229,11 +276,8 @@
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
       if (!bytes.length) return null;
       const ext = mime === 'image/jpeg' ? 'jpg' : mime.split('/')[1];
-      const ratio = (img.naturalWidth && img.naturalHeight)
-        ? img.naturalHeight / img.naturalWidth : 1;
-      const cx = 1238400; // 1.35 inch wide
-      const cy = Math.min(1645920, Math.max(685800, Math.round(cx * ratio)));
-      const round = getComputedStyle(img).borderRadius.includes('50%');
+      const cx = round ? 1238400 : 1097280; // 1.35in round / 1.2in box
+      const cy = round ? cx : 1463040; // box exactly 3:4 (1.2 x 1.6in)
       const xml = '<w:p><w:pPr><w:spacing w:before="0" w:after="180"/><w:jc w:val="center"/></w:pPr>' +
         '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">' +
         `<wp:extent cx="${cx}" cy="${cy}"/>` +
@@ -244,18 +288,20 @@
         '<pic:nvPicPr><pic:cNvPr id="0" name="photo.' + ext + '"/><pic:cNvPicPr/></pic:nvPicPr>' +
         '<pic:blipFill><a:blip r:embed="rIdPhoto"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>' +
         `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>` +
-        `<a:prstGeom prst="${round ? 'ellipse' : 'roundRect'}"><a:avLst/></a:prstGeom>` +
-        '<a:ln w="19050"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln>' +
+        // Plain rect geometry: roundness is in the PNG alpha itself,
+        // so viewers that ignore ellipse geometry still show a circle.
+        '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>' +
+        '' +
         '</pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
       return { bytes, ext, mime, xml };
     } catch (e) { return null; }
   };
-  window.__rbBuildDocx = () => {
+  window.__rbBuildDocx = async () => {
     const name = candidateName();
     const title = fieldVal('input[data-preview="prev-title"]');
     const side = sidebarColours();
     const headColour = headingColour();
-    const photo = photoPart();
+    const photo = await photoPart();
 
     /* ---- sidebar cell ---- */
     let sidebar = photo ? photo.xml : '';
@@ -348,11 +394,15 @@
       `<w:top w:w="${top}" w:type="dxa"/><w:left w:w="${left}" w:type="dxa"/>` +
       `<w:bottom w:w="${bottom}" w:type="dxa"/><w:right w:w="${right}" w:type="dxa"/>`;
     const table = '<w:tbl><w:tblPr><w:tblW w:w="11906" w:type="dxa"/>' +
+      '<w:tblInd w:w="0" w:type="dxa"/><w:tblCellSpacing w:w="0" w:type="dxa"/>' +
       '<w:tblBorders>' + ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
         .map(edge => `<w:${edge} w:val="nil" w:sz="0" w:space="0" w:color="auto"/>`).join('') +
       '</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr>' +
       '<w:tblGrid><w:gridCol w:w="3700"/><w:gridCol w:w="8206"/></w:tblGrid>' +
-      '<w:tr><w:trPr><w:trHeight w:val="16780" w:hRule="atLeast"/></w:trPr>' +
+      // Exact row height (not atLeast): some viewers sized the row to
+      // content and left white below the sidebar. 16780 twips leaves
+      // room for the 1pt final paragraph inside the A4 page height.
+      '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="16780" w:hRule="exact"/></w:trPr>' +
       cell(3700, side.bg, mar(420, 300, 420, 300), sidebar) +
       cell(8206, 'FFFFFF', mar(480, 460, 420, 460), main) +
       '</w:tr></w:tbl>';
@@ -374,20 +424,34 @@
       '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
       '<Default Extension="xml" ContentType="application/xml"/>' +
       (photo ? `<Default Extension="${photo.ext}" ContentType="${photo.mime}"/>` : '') +
-      '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
+      '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+      '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>';
+    // Document defaults + Normal style in Arial, so no viewer falls
+    // back to a serif default (iOS substituted Calibri with serif).
+    const stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+      '<w:docDefaults><w:rPrDefault><w:rPr>' +
+      '<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>' +
+      '<w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr></w:rPrDefault>' +
+      '<w:pPrDefault><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr></w:pPrDefault></w:docDefaults>' +
+      '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/>' +
+      '<w:qFormat/><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>' +
+      '<w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr></w:style></w:styles>';
     const files = [
       { name: '[Content_Types].xml', content: contentTypes },
       { name: '_rels/.rels', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>' },
       { name: 'word/document.xml', content: documentXml },
-    ];
-    if (photo) {
-      files.push({
+      { name: 'word/styles.xml', content: stylesXml },
+      {
         name: 'word/_rels/document.xml.rels',
         content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
           '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-          `<Relationship Id="rIdPhoto" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/photo.${photo.ext}"/>` +
+          '<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+          (photo ? `<Relationship Id="rIdPhoto" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/photo.${photo.ext}"/>` : '') +
           '</Relationships>',
-      });
+      },
+    ];
+    if (photo) {
       files.push({ name: 'word/media/photo.' + photo.ext, content: photo.bytes });
     }
     return zipStore(files);
@@ -564,14 +628,19 @@
     addWhatsAppChatBtn();
 
     /* Word export */
-    mkBtn('rbDocxBtn', 'fa-file-word', 'Word').addEventListener('click', () => {
-      const blob = window.__rbBuildDocx();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = fileBase() + '.docx';
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
-      toast('Word file downloaded: ' + fileBase() + '.docx');
+    mkBtn('rbDocxBtn', 'fa-file-word', 'Word').addEventListener('click', async () => {
+      try {
+        const blob = await window.__rbBuildDocx();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = fileBase() + '.docx';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        toast('Word file downloaded: ' + fileBase() + '.docx');
+      } catch (e) {
+        console.error('Word export failed', e);
+        toast('Word file could not be created. Please try Download PDF instead.');
+      }
     });
 
     /* Cover letter + AI polish + ATS modal */

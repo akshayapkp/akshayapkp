@@ -1923,7 +1923,7 @@ document.addEventListener('DOMContentLoaded', () => {
             category: document.getElementById('resumeCategory')?.value || 'general',
             language: 'en',
             design: (window.__rbDesign && window.__rbDesign.get) ? window.__rbDesign.get() : null,
-            photoShape: document.getElementById('profilePhotoShape')?.value || 'circle',
+            photoShape: document.getElementById('profilePhotoShape')?.value || 'square',
             sectionOrder: Array.from(document.querySelectorAll('#resumePreview .content-section, #resumePreview .sidebar-section')).map(el => el.id).filter(Boolean),
             headings: Object.fromEntries(Array.from(document.querySelectorAll('#resumePreview .content-section, #resumePreview .sidebar-section'))
                 .filter(el => el.id && el.querySelector('h4'))
