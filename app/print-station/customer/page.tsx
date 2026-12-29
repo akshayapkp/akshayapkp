@@ -15,6 +15,7 @@ import {
   computeFaceFraming,
 } from "@/app/dashboard/lib/photoEnhance";
 import { detectFaceBox } from "@/app/dashboard/lib/faceCentre";
+import DocumentScanner from "./DocumentScanner";
 import {
   A4_W_PX,
   A4_H_PX,
@@ -62,6 +63,7 @@ import {
   FlipHorizontal,
   Eye,
   Grid3X3,
+  ScanLine,
 } from "lucide-react";
 
 type Service = {
@@ -161,6 +163,11 @@ export default function CustomerPrintPortal() {
   const [passportPack, setPassportPack] = useState<"4" | "8">("4"),
     [passportDone, setPassportDone] = useState(false);
   const [uniform, setUniform] = useState(false),
+    [scanner, setScanner] = useState<
+      | { mode: "a4" }
+      | { mode: "id"; side: CardSide }
+      | null
+    >(null),
     [editor, setEditor] = useState<string | null>(null),
     [passportEditorOpen, setPassportEditorOpen] = useState(false);
   const [sheetFit, setSheetFit] = useState<"fit" | "fill">("fit"),
@@ -252,9 +259,13 @@ export default function CustomerPrintPortal() {
     setSheetIndex(0);
     setMessage("");
     setSubmitted(false);
+    setScanner(null);
   }
 
-  async function addFiles(list: FileList | null, cardSide?: CardSide) {
+  async function addFiles(
+    list: FileList | File[] | null,
+    cardSide?: CardSide,
+  ) {
     if (!list) return;
     const incoming = Array.from(list).filter(
       (f) =>
@@ -936,6 +947,7 @@ export default function CustomerPrintPortal() {
           galleryRef={galleryRef}
           setMessage={setMessage}
           pageTotal={pageTotal}
+          onScan={() => setScanner({ mode: "a4" })}
         />
       )}
 
@@ -1009,7 +1021,22 @@ export default function CustomerPrintPortal() {
                         </button>
                       </div>
                     ) : (
-                      <div className="mt-2 grid grid-cols-2 gap-2">
+                      <div className="mt-2 space-y-2">
+                        <button
+                          onClick={() => {
+                            setPvcSide(side);
+                            setScanner({ mode: "id", side });
+                          }}
+                          className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-green-600 to-green-500 py-2.5 text-sm font-black text-white shadow-sm active:scale-[.98]"
+                        >
+                          <span className="grid h-6 w-6 place-items-center rounded-md bg-white/25">
+                            <ScanLine size={15} />
+                          </span>
+                          {side === "front"
+                            ? "Front Scan ചെയ്യൂ"
+                            : "Back Scan ചെയ്യൂ"}
+                        </button>
+                        <div className="grid grid-cols-2 gap-2">
                         <button
                           onClick={() => {
                             setPvcSide(side);
@@ -1029,6 +1056,7 @@ export default function CustomerPrintPortal() {
                         >
                           Gallery
                         </button>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1752,6 +1780,41 @@ export default function CustomerPrintPortal() {
         </>
       )}
 
+      {scanner && (
+        <DocumentScanner
+          mode={scanner.mode}
+          title={
+            scanner.mode === "a4"
+              ? "രേഖ Scan ചെയ്യൂ"
+              : scanner.side === "front"
+                ? "ID Front Scan"
+                : "ID Back Scan"
+          }
+          completeFileName={
+            scanner.mode === "id"
+              ? scanner.side === "front"
+                ? "ID_Front_Scan.jpg"
+                : "ID_Back_Scan.jpg"
+              : undefined
+          }
+          onClose={() => setScanner(null)}
+          onFallbackCamera={() => {
+            setScanner(null);
+            window.setTimeout(() => cameraRef.current?.click(), 60);
+          }}
+          onComplete={(file) => {
+            const current = scanner;
+            setScanner(null);
+            if (current.mode === "a4") {
+              void addFiles([file]);
+              setMessage("Scan PDF ചേർത്തു ✓");
+            } else {
+              setPvcSide(current.side);
+              void addFiles([file], current.side);
+            }
+          }}
+        />
+      )}
       {editor && (
         <PhotoEditor
           doc={docs.find((d) => d.id === editor)!}
@@ -1824,12 +1887,13 @@ function A4Upload({
   galleryRef,
   setMessage,
   pageTotal,
+  onScan,
 }: {
   docs: Doc[];
   setDocs: React.Dispatch<React.SetStateAction<Doc[]>>;
   uniform: boolean;
   setUniform: (v: boolean) => void;
-  addFiles: (l: FileList | null) => void;
+  addFiles: (l: FileList | File[] | null) => void;
   setStep: (n: number) => void;
   selectedService: Service;
   inputRef: React.RefObject<HTMLInputElement | null>;
@@ -1837,6 +1901,7 @@ function A4Upload({
   galleryRef: React.RefObject<HTMLInputElement | null>;
   setMessage: (s: string) => void;
   pageTotal: number;
+  onScan: () => void;
 }) {
   return (
     <>
@@ -1847,6 +1912,22 @@ function A4Upload({
         step={1}
       />
       <div className="mx-auto max-w-3xl space-y-3 px-4 pt-4">
+        <button
+          onClick={onScan}
+          className="flex w-full items-center gap-3 rounded-3xl bg-gradient-to-r from-green-700 via-green-600 to-green-500 p-4 text-left text-white shadow-lg shadow-green-600/25 active:scale-[.99]"
+        >
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white text-green-700 shadow">
+            <ScanLine size={30} />
+          </span>
+          <span className="min-w-0">
+            <b className="block text-base">Scan Document · രേഖ scan ചെയ്യൂ</b>
+            <small className="mt-0.5 block text-xs font-semibold text-green-50">
+              Camera കാണിച്ചാൽ automatic ആയി capture ചെയ്ത് PDF ആക്കും ·
+              പല page-ഉം ഒരുമിച്ച്
+            </small>
+          </span>
+          <ArrowRight className="ml-auto shrink-0" size={20} />
+        </button>
         <div className="grid grid-cols-2 gap-3">
           <Pick
             title="Camera"
