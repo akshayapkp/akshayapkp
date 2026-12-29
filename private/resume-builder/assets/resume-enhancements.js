@@ -1,17 +1,39 @@
-/* Resume Builder: editable suggestions for common fields.
-   Load this file AFTER resume_script_0gtt.js. */
+/* Resume Builder: editable suggestion lists for common fields.
+   Load this file AFTER resume_script_0gtt.js.
+
+   Why a custom dropdown instead of native <datalist>: a native datalist
+   filters its options by the input's CURRENT value, so a field already
+   filled by category Auto Fill (e.g. qualification "SSLC", a chosen
+   University/Board) offers no alternatives on click — staff had to delete
+   the row and add a fresh empty one to get the list back. This dropdown
+   always opens the FULL list on click/focus, filters only while typing,
+   and still allows free-text custom values. Event delegation means rows
+   created later (Add Education, category Auto Fill replacing innerHTML,
+   saved-resume/draft load rebuilding rows) work with no re-binding. */
 (() => {
   const storeKey = 'resume-builder-custom-suggestions-v1';
+  const educationStoreKey = 'resume-builder-education-suggestions';
 
   const lists = {
     marital: ['Married', 'Unmarried', 'Divorced', 'Widowed', 'Separated'],
     country: ['India', 'United Arab Emirates', 'Saudi Arabia', 'Qatar', 'Kuwait', 'Oman', 'Bahrain', 'United Kingdom', 'United States', 'Canada', 'Australia', 'Germany', 'Singapore', 'Malaysia'],
-    guardian: ['Father', 'Mother', 'Husband', 'Wife', 'Son', 'Daughter', 'Brother', 'Sister', 'Guardian'],
     skill: ['Communication', 'Customer Service', 'MS Office', 'Excel', 'Tally', 'Data Entry', 'Typing', 'Accounting', 'Sales', 'HTML', 'CSS', 'JavaScript', 'React', 'PHP', 'Python', 'Photoshop'],
     language: ['English', 'Malayalam', 'Hindi', 'Arabic', 'Tamil', 'Urdu', 'Kannada', 'Telugu', 'Bengali', 'French', 'German'],
     hobby: ['Reading', 'Travelling', 'Music', 'Sports', 'Cooking', 'Photography', 'Drawing', 'Gardening', 'Movies', 'Volunteering'],
     education: ['SSLC', 'Plus Two', 'VHSE', 'ITI', 'Diploma', 'Bachelor Degree', 'BCom', 'BBA', 'BSc', 'BA', 'BCA', 'BTech', 'Master Degree', 'MCom', 'MBA', 'MSc', 'MA', 'MCA', 'MTech', 'PhD'],
+    board: [],
+    semester: [],
     job: ['Salesman', 'Sales Executive', 'Accountant', 'Cashier', 'Teacher', 'Office Assistant', 'Data Entry Operator', 'Customer Service Executive', 'Receptionist', 'Driver', 'Electrician', 'Plumber', 'Nurse', 'Chef', 'Store Keeper', 'Computer Operator']
+  };
+
+  // Suggestion contents already declared as <datalist> in the page are kept
+  // as source data and merged in (degree list, Kerala universities/boards,
+  // semester list, the long job-title list).
+  const datalistFor = {
+    education: 'resumeDegreeOptions',
+    board: 'resumeUniversityOptions',
+    semester: 'resumeSemesterOptions',
+    job: 'resumeJobTitleOptions'
   };
 
   const custom = () => {
@@ -19,91 +41,287 @@
     catch { return {}; }
   };
 
-  const saveCustom = (key, rawValue) => {
-    const values = String(rawValue || '').split(',').map(value => value.trim()).filter(Boolean);
+  const savedEducation = () => {
+    try { return JSON.parse(localStorage.getItem(educationStoreKey) || '{"degrees":[],"schools":[]}'); }
+    catch { return { degrees: [], schools: [] }; }
+  };
+
+  const optionsFor = key => {
+    const fromDatalist = datalistFor[key]
+      ? Array.from(document.getElementById(datalistFor[key])?.querySelectorAll('option') || []).map(option => option.value)
+      : [];
+    const saved = savedEducation();
+    const fromSavedEducation = key === 'education' ? (saved.degrees || [])
+      : key === 'board' ? (saved.schools || []) : [];
+    const seen = new Set();
+    return [...(lists[key] || []), ...fromDatalist, ...fromSavedEducation, ...(custom()[key] || [])]
+      .map(value => String(value || '').trim())
+      .filter(value => {
+        if (!value) return false;
+        const lower = value.toLowerCase();
+        if (seen.has(lower)) return false;
+        seen.add(lower);
+        return true;
+      });
+  };
+
+  const saveCustom = (key, rawValue, splitOnComma) => {
+    const values = (splitOnComma ? String(rawValue || '').split(',') : [String(rawValue || '')])
+      .map(value => value.trim()).filter(Boolean);
     if (!values.length) return;
-    const saved = custom();
-    const known = new Set([...(lists[key] || []), ...(saved[key] || [])].map(value => value.toLowerCase()));
+    const known = new Set(optionsFor(key).map(value => value.toLowerCase()));
     const additions = values.filter(value => !known.has(value.toLowerCase()));
     if (!additions.length) return;
+    const saved = custom();
     saved[key] = [...(saved[key] || []), ...additions];
-    localStorage.setItem(storeKey, JSON.stringify(saved));
-    refreshList(key);
+    try { localStorage.setItem(storeKey, JSON.stringify(saved)); } catch { /* storage full/blocked: suggestions still work */ }
   };
 
-  const idFor = key => `resume-suggestions-${key}`;
-  const refreshList = key => {
-    const list = document.getElementById(idFor(key));
-    if (!list) return;
-    const unique = [...new Set([...(lists[key] || []), ...(custom()[key] || [])].map(value => value.trim()).filter(Boolean))];
-    list.replaceChildren(...unique.map(value => {
-      const option = document.createElement('option');
-      option.value = value;
-      return option;
-    }));
+  // Field -> suggestion list. `multi` fields are comma-separated: picking
+  // replaces only the segment being typed, never the whole field.
+  // Guardian relation (.g-rel) is a hidden input with its own menu — skipped.
+  const fieldConfig = input => {
+    if (!input || input.tagName !== 'INPUT' || input.type === 'hidden') return null;
+    if (input.matches('#educationList .edu-degree')) return { key: 'education', multi: false };
+    if (input.matches('#educationList .edu-school')) return { key: 'board', multi: false };
+    if (input.matches('#educationList .edu-date')) return { key: 'semester', multi: false };
+    if (input.matches('input[data-preview="prev-title"], #experienceList .exp-title')) return { key: 'job', multi: false };
+    if (input.matches('#languagesList .lang-name')) return { key: 'language', multi: false };
+    if (input.matches('input[data-preview="prev-marital"]')) return { key: 'marital', multi: false };
+    if (input.matches('input[data-preview="prev-nationality"]')) return { key: 'country', multi: false };
+    if (input.id === 'skills') return { key: 'skill', multi: true };
+    if (input.id === 'hobbies') return { key: 'hobby', multi: true };
+    return null;
   };
 
-  const ensureList = key => {
-    let list = document.getElementById(idFor(key));
-    if (!list) {
-      list = document.createElement('datalist');
-      list.id = idFor(key);
-      document.body.appendChild(list);
+  const prepare = input => {
+    // Drop the native datalist so its value-filtered popup cannot compete.
+    if (input.hasAttribute('list')) input.removeAttribute('list');
+    input.setAttribute('autocomplete', 'off');
+    input.setAttribute('aria-haspopup', 'listbox');
+    if (!input.hasAttribute('aria-expanded')) input.setAttribute('aria-expanded', 'false');
+  };
+
+  const style = document.createElement('style');
+  style.textContent = `
+    .rb-suggest-menu{position:fixed;z-index:99999;overflow-y:auto;background:#fff;color:#0f172a;
+      border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 14px 36px rgba(15,23,42,.22);
+      padding:5px;box-sizing:border-box;font-family:inherit}
+    .rb-suggest-menu[hidden]{display:none}
+    .rb-suggest-option{display:block;width:100%;box-sizing:border-box;border:0;background:transparent;
+      color:inherit;text-align:left;padding:8px 10px;border-radius:7px;font:inherit;font-size:13.5px;
+      line-height:1.35;cursor:pointer;white-space:normal;overflow-wrap:anywhere}
+    .rb-suggest-option.rb-active{background:#e0f2fe;color:#075985}
+    .rb-suggest-option.rb-current{font-weight:700}
+    .rb-suggest-empty{padding:9px 10px;color:#64748b;font-size:13px}
+    @media (prefers-color-scheme:dark){
+      .rb-suggest-menu{background:#1e293b;color:#f1f5f9;border-color:#475569}
+      .rb-suggest-option.rb-active{background:#0c4a6e;color:#e0f2fe}
+      .rb-suggest-empty{color:#94a3b8}
     }
-    refreshList(key);
-    return list.id;
+    body.dark .rb-suggest-menu,[data-theme="dark"] .rb-suggest-menu{background:#1e293b;color:#f1f5f9;border-color:#475569}
+    body.dark .rb-suggest-option.rb-active,[data-theme="dark"] .rb-suggest-option.rb-active{background:#0c4a6e;color:#e0f2fe}`;
+  document.head.appendChild(style);
+
+  const menu = document.createElement('div');
+  menu.className = 'rb-suggest-menu';
+  menu.setAttribute('role', 'listbox');
+  menu.hidden = true;
+  document.body.appendChild(menu);
+
+  let activeInput = null;
+  let activeConfig = null;
+  let visibleOptions = [];
+  let highlightIndex = -1;
+  let suppressOpen = false; // while dispatching input/change for a picked option
+
+  const queryFor = (input, config) => {
+    const raw = config.multi ? (input.value.split(',').pop() || '') : input.value;
+    return raw.trim().toLowerCase();
   };
 
-  const enhance = (input, key) => {
-    if (!input) return;
-    input.setAttribute('list', ensureList(key));
-    if (input.dataset.resumeSuggestionReady === 'true') return;
-    input.dataset.resumeSuggestionReady = 'true';
-    input.addEventListener('change', () => saveCustom(key, input.value));
-    input.addEventListener('blur', () => saveCustom(key, input.value));
-    input.addEventListener('keydown', event => {
-      if (event.key === 'Enter') saveCustom(key, input.value);
+  const positionMenu = () => {
+    if (!activeInput || menu.hidden) return;
+    if (!activeInput.isConnected) { closeMenu(); return; }
+    const rect = activeInput.getBoundingClientRect();
+    const width = Math.min(Math.max(rect.width, 230), window.innerWidth - 16);
+    menu.style.width = width + 'px';
+    menu.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) + 'px';
+    const spaceBelow = window.innerHeight - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+    if (spaceBelow < 190 && spaceAbove > spaceBelow) {
+      const maxHeight = Math.min(290, spaceAbove);
+      menu.style.maxHeight = maxHeight + 'px';
+      menu.style.top = Math.max(8, rect.top - Math.min(menu.scrollHeight, maxHeight) - 5) + 'px';
+    } else {
+      menu.style.maxHeight = Math.min(290, Math.max(120, spaceBelow)) + 'px';
+      menu.style.top = (rect.bottom + 5) + 'px';
+    }
+  };
+
+  const setHighlight = (index, scroll = true) => {
+    highlightIndex = index;
+    menu.querySelectorAll('.rb-suggest-option').forEach((option, i) => {
+      option.classList.toggle('rb-active', i === index);
+      option.setAttribute('aria-selected', i === index ? 'true' : 'false');
+      if (scroll && i === index) option.scrollIntoView({ block: 'nearest' });
     });
   };
 
-  const enhanceDynamicFields = () => {
-    document.querySelectorAll('#guardianList .g-rel').forEach(input => enhance(input, 'guardian'));
-    document.querySelectorAll('#languagesList .lang-name').forEach(input => enhance(input, 'language'));
-    document.querySelectorAll('#educationList .edu-degree').forEach(input => enhance(input, 'education'));
-    document.querySelectorAll('#experienceList .exp-title').forEach(input => enhance(input, 'job'));
+  function closeMenu() {
+    menu.hidden = true;
+    if (activeInput) activeInput.setAttribute('aria-expanded', 'false');
+    activeInput = null;
+    activeConfig = null;
+    visibleOptions = [];
+    highlightIndex = -1;
+  }
+
+  const selectOption = value => {
+    if (!activeInput || !activeConfig) return;
+    const input = activeInput;
+    const config = activeConfig;
+    if (config.multi) {
+      const parts = input.value.split(',').map(part => part.trim());
+      parts[parts.length - 1] = value;
+      input.value = parts.filter(Boolean).join(', ');
+    } else {
+      input.value = value;
+    }
+    saveCustom(config.key, value, false);
+    closeMenu();
+    suppressOpen = true;
+    try {
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    } finally {
+      suppressOpen = false;
+    }
+    // No input.focus() here: focus never left the field (option mousedown is
+    // prevented / Enter keeps focus), and re-focusing would reopen the menu.
   };
 
+  const openMenu = (input, showAll) => {
+    const config = fieldConfig(input);
+    if (!config) return;
+    prepare(input);
+    activeInput = input;
+    activeConfig = config;
+    const query = showAll ? '' : queryFor(input, config);
+    visibleOptions = optionsFor(config.key)
+      .filter(value => !query || value.toLowerCase().includes(query));
+    if (!visibleOptions.length) { closeMenu(); return; }
+    const current = config.multi ? '' : input.value.trim().toLowerCase();
+    menu.replaceChildren(...visibleOptions.map((value, index) => {
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'rb-suggest-option' + (value.toLowerCase() === current ? ' rb-current' : '');
+      option.dataset.value = value;
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', 'false');
+      option.textContent = value;
+      option.addEventListener('mousedown', event => {
+        event.preventDefault();
+        selectOption(value);
+      });
+      option.addEventListener('mouseenter', () => setHighlight(index));
+      return option;
+    }));
+    menu.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+    positionMenu();
+    const currentIndex = visibleOptions.findIndex(value => value.toLowerCase() === current);
+    // Highlight the current value without scrolling: the list opens at the
+    // top so staff see the full list from the start.
+    setHighlight(currentIndex, false);
+  };
+
+  // Delegation: covers initial rows, Add-row buttons, Auto Fill innerHTML
+  // replacement and saved-resume/draft row rebuilds alike.
+  document.addEventListener('mousedown', event => {
+    const config = fieldConfig(event.target);
+    if (config) {
+      prepare(event.target); // before any native popup could appear
+    } else if (!menu.contains(event.target)) {
+      closeMenu();
+    }
+  }, true);
+
+  document.addEventListener('focusin', event => {
+    if (fieldConfig(event.target)) openMenu(event.target, true);
+  });
+
+  document.addEventListener('click', event => {
+    if (fieldConfig(event.target)) openMenu(event.target, true);
+  });
+
+  document.addEventListener('input', event => {
+    // Only filter while staff are actually typing in the field; programmatic
+    // fills (Auto Fill, AI skills) dispatch input too and must not pop open.
+    if (!suppressOpen && fieldConfig(event.target) && document.activeElement === event.target) {
+      openMenu(event.target, false);
+    }
+  });
+
+  document.addEventListener('keydown', event => {
+    const config = fieldConfig(event.target);
+    if (!config) return;
+    if (event.key === 'Escape') {
+      if (!menu.hidden) { closeMenu(); event.preventDefault(); }
+      return;
+    }
+    if (event.key === 'Tab') { closeMenu(); return; }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (menu.hidden || activeInput !== event.target) {
+        openMenu(event.target, true);
+        if (!menu.hidden && highlightIndex < 0) setHighlight(0);
+        return;
+      }
+      const next = event.key === 'ArrowDown'
+        ? Math.min(visibleOptions.length - 1, highlightIndex + 1)
+        : Math.max(0, highlightIndex - 1);
+      setHighlight(next);
+      return;
+    }
+    if (event.key === 'Enter') {
+      if (!menu.hidden && activeInput === event.target && highlightIndex >= 0) {
+        event.preventDefault();
+        selectOption(visibleOptions[highlightIndex]);
+      } else {
+        saveCustom(config.key, event.target.value, config.multi);
+      }
+    }
+  });
+
+  document.addEventListener('change', event => {
+    const config = fieldConfig(event.target);
+    if (config) saveCustom(config.key, event.target.value, config.multi);
+  });
+  document.addEventListener('blur', event => {
+    const config = fieldConfig(event.target);
+    if (config) saveCustom(config.key, event.target.value, config.multi);
+  }, true);
+
+  window.addEventListener('resize', positionMenu);
+  window.addEventListener('scroll', positionMenu, true);
+
   const setup = () => {
-    const marital = document.querySelector('input[data-preview="prev-marital"]');
+    document.querySelectorAll(
+      '#educationList .edu-degree, #educationList .edu-school, #educationList .edu-date, ' +
+      '#experienceList .exp-title, #languagesList .lang-name, ' +
+      'input[data-preview="prev-title"], input[data-preview="prev-marital"], ' +
+      'input[data-preview="prev-nationality"], #skills, #hobbies'
+    ).forEach(prepare);
+
     const nationality = document.querySelector('input[data-preview="prev-nationality"]');
-    const skills = document.getElementById('skills');
-    const hobbies = document.getElementById('hobbies');
-
-    enhance(marital, 'marital');
-    enhance(nationality, 'country');
-    enhance(skills, 'skill');
-    enhance(hobbies, 'hobby');
-    enhanceDynamicFields();
-
     if (nationality && !nationality.value.trim()) {
       nationality.value = 'India';
       nationality.dispatchEvent(new Event('input', { bubbles: true }));
     }
-
     const countryLabel = nationality?.closest('.form-group')?.querySelector('label');
     if (countryLabel) countryLabel.textContent = 'Country / Nationality';
   };
-
-  // New repeatable rows get the same editable suggestion lists.
-  ['addGuardian', 'addLanguage', 'addEducation', 'addExperience'].forEach(name => {
-    const original = window[name];
-    if (typeof original !== 'function') return;
-    window[name] = function (...args) {
-      const result = original.apply(this, args);
-      requestAnimationFrame(enhanceDynamicFields);
-      return result;
-    };
-  });
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', setup);
