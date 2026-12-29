@@ -63,6 +63,12 @@ import {
   isEmptyShellCreditBill,
   isOutstandingCreditBill,
 } from "@/lib/credit-bills";
+import {
+  CREDIT_ACCESS_KEY,
+  CREDIT_ACCESS_ROW_ID,
+  canViewAllStaffCredits,
+  mergePermissions,
+} from "@/lib/feature-permissions";
 
 interface WalletItem {
   id: string;
@@ -289,6 +295,9 @@ export default function DashboardPage() {
   // Pending credit summary shown in the credit-verification popup for the
   // currently logged-in staff/accountant.
   const [pendingCreditBills, setPendingCreditBills] = useState<any[]>([]);
+  // Admin, or a role granted "Credit — View All Staff Credits & Verify"
+  // in Feature Permissions, sees every staff member's credits.
+  const [canViewAllCredits, setCanViewAllCredits] = useState(false);
   const [showAllCreditBills, setShowAllCreditBills] = useState(false);
 
   // Every tool opens as a standalone full page (no popup/modal).
@@ -430,6 +439,7 @@ setServiceDirectory(filteredWithUrls);
     updateDateTime();
     const timer = setInterval(updateDateTime, 1000);
 
+    void (async () => {
     const storedUser = localStorage.getItem("loggedInUser");
     if (storedUser) {
       try {
@@ -559,6 +569,32 @@ setServiceDirectory(filteredWithUrls);
               .toLowerCase();
 
           const isAdminUser = String(parsed.role || "").trim().toLowerCase() === "admin";
+          // Resolve the all-staff credit grant before filtering:
+          // Feature Permissions row + the older Credit Details
+          // accountant toggle, with the local cache as fallback.
+          let viewAllCredits = isAdminUser;
+          if (!isAdminUser) {
+            try {
+              const [permRow, legacyRow] = await Promise.all([
+                supabase.from("feature_permissions").select("permissions").eq("id", 1).maybeSingle(),
+                supabase.from("feature_permissions").select("permissions").eq("id", CREDIT_ACCESS_ROW_ID).maybeSingle(),
+              ]);
+              const legacy = legacyRow.data?.permissions as any;
+              viewAllCredits = canViewAllStaffCredits(
+                mergePermissions(permRow.data?.permissions),
+                parsed.role,
+                legacy?.storageKey === CREDIT_ACCESS_KEY && legacy?.data?.accountantCanViewAll === true
+              );
+            } catch {
+              try {
+                viewAllCredits = canViewAllStaffCredits(
+                  mergePermissions(JSON.parse(localStorage.getItem("role_feature_permissions") || "[]")),
+                  parsed.role
+                );
+              } catch { viewAllCredits = false; }
+            }
+          }
+          setCanViewAllCredits(viewAllCredits);
           const loggedInUserValues = [
             parsed.username,
             parsed.name,
@@ -571,7 +607,7 @@ setServiceDirectory(filteredWithUrls);
             const outstandingCredits = savedCreditBills
               .filter((bill: any) => isOutstandingCreditBill(bill))
               .filter((bill: any) => {
-                if (isAdminUser) return true;
+                if (viewAllCredits) return true;
                 const billStaffValues = creditStaffValues(bill)
                   .map(normalizeStaffValue).filter(Boolean);
                 return billStaffValues.some((billStaff: string) => loggedInUserValues.includes(billStaff));
@@ -586,7 +622,7 @@ setServiceDirectory(filteredWithUrls);
             setShowAllCreditBills(false);
             setCreditVerifyMessage("");
             // Show the popup only when this account has outstanding credits
-            // that have not yet been verified. Admin sees all staff credits.
+            // that have not yet been verified. Admin / granted roles see all staff credits.
             if (outstandingCredits.some((bill: any) => bill?.creditVerified !== true)) {
               setShowCreditVerificationPopup(true);
             } else {
@@ -617,6 +653,8 @@ setServiceDirectory(filteredWithUrls);
         }
       } catch (err) {}
     }
+
+    })();
 
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Node;
@@ -1067,14 +1105,14 @@ setServiceDirectory(filteredWithUrls);
           <section role='dialog' aria-modal='true' aria-labelledby='staff-credit-title' className='premium-enter relative w-full max-w-md overflow-hidden rounded-[26px] border border-white/80 bg-white/95 shadow-[0_30px_80px_rgba(15,23,42,0.32)]'>
             <header className='relative bg-gradient-to-br from-indigo-600 via-teal-600 to-amber-500 px-5 py-5 pr-14 text-white'>
               <button type='button' aria-label='Close credit verification' title='Close' onClick={() => setShowCreditVerificationPopup(false)} className='absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border border-white/30 bg-white/15 text-xl font-bold text-white transition hover:bg-white/25'>×</button>
-              <p className='text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/75'>{String(currentUser.role).toLowerCase() === 'admin' ? 'All Staff Credit Summary' : 'Staff Credit Summary'}</p>
-              <h2 id='staff-credit-title' className='mt-1 text-xl font-black tracking-tight'>{String(currentUser.role).toLowerCase() === 'admin' ? 'All Staff Credit List' : 'Your Credit List'}</h2>
-              <p className='mt-1 text-xs font-medium text-white/85'>{String(currentUser.role).toLowerCase() === 'admin' ? 'All staff' : currentUser.username} · {pendingCreditBills.length} pending credit bill{pendingCreditBills.length === 1 ? '' : 's'}</p>
+              <p className='text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/75'>{canViewAllCredits ? 'All Staff Credit Summary' : 'Staff Credit Summary'}</p>
+              <h2 id='staff-credit-title' className='mt-1 text-xl font-black tracking-tight'>{canViewAllCredits ? 'All Staff Credit List' : 'Your Credit List'}</h2>
+              <p className='mt-1 text-xs font-medium text-white/85'>{canViewAllCredits ? 'All staff' : currentUser.username} · {pendingCreditBills.length} pending credit bill{pendingCreditBills.length === 1 ? '' : 's'}</p>
             </header>
             <div className='max-h-[58vh] space-y-3 overflow-y-auto p-4 sm:p-5'>
               {pendingCreditBills.slice(0, showAllCreditBills ? pendingCreditBills.length : 3).map((bill: any, index: number) => {
                 const billKey = creditBillRef(bill) || [creditCustomerName(bill), creditMobile(bill), bill?.date || bill?.dateTime || '', index].join('|');
-                const isAdminView = String(currentUser.role).toLowerCase() === 'admin';
+                const isAdminView = canViewAllCredits;
                 const staffName = creditStaffDisplayName(bill);
                 const billDate = bill?.date || (bill?.dateTime ? String(bill.dateTime).slice(0, 10) : '') || (bill?.createdAt ? String(bill.createdAt).slice(0, 10) : '');
                 return (
@@ -1680,7 +1718,7 @@ setServiceDirectory(filteredWithUrls);
             <div className={styles.panelHead}>
               <span className={styles.panelIcon} aria-hidden="true"><ShieldCheck size={19} /></span>
               <div className="min-w-0 flex-1">
-                <h4 className={styles.panelTitle}>{isAdmin ? "All Staff Credit" : "Your Credit"}</h4>
+                <h4 className={styles.panelTitle}>{canViewAllCredits ? "All Staff Credit" : "Your Credit"}</h4>
                 <p className={styles.panelSub}>{pendingCreditBills.length} pending bill{pendingCreditBills.length === 1 ? "" : "s"}</p>
               </div>
             </div>
@@ -1697,7 +1735,7 @@ setServiceDirectory(filteredWithUrls);
                     <li key={creditBillRef(bill) || index} className={styles.rowItem}>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[13px] font-bold">{creditCustomerName(bill) || "Customer"}</p>
-                        {isAdmin && <p className={`${styles.mutedText} truncate text-[11px]`}>Staff: {creditStaffDisplayName(bill) || "Not recorded"}</p>}
+                        {canViewAllCredits && <p className={`${styles.mutedText} truncate text-[11px]`}>Staff: {creditStaffDisplayName(bill) || "Not recorded"}</p>}
                       </div>
                       <span className="shrink-0 text-[13px] font-black text-rose-600">
                         ₹{Number(bill?.owedAmount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}

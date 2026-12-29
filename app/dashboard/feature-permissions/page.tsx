@@ -1,405 +1,287 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
-import { ShieldAlert, RefreshCw, Check, Settings2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  ShieldCheck, RefreshCw, Search, Settings2, LayoutDashboard,
+  Briefcase, Wallet, SlidersHorizontal, Save, CheckCircle2, AlertTriangle,
+} from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import {
+  CREDIT_ACCESS_KEY, CREDIT_ACCESS_ROW_ID, CREDIT_ALL_STAFF_FEATURE,
+  PERMISSION_CATALOG, PERMISSION_GROUPS, catalogEntry, defaultPermissions,
+  mergePermissions, type PermissionItem, type RoleAccessKey,
+} from "@/lib/feature-permissions";
 
-interface PermissionItem {
-  id: string;
-  featureName: string;
-  accountantAccess: boolean;
-  staffAccess: boolean;
-  onlineStaffAccess: boolean;
-}
-
-const initialPermissions: PermissionItem[] = [
-{
-  id: "1",
-  featureName: "Dashboard",
-  accountantAccess: true,
-  staffAccess: true,
-  onlineStaffAccess: false,
-},
-{
-  id: "2",
-  featureName: "Application Forms",
-  accountantAccess: true,
-  staffAccess: true,
-  onlineStaffAccess: false,
-},
-{
-  id: "3",
-  featureName: "Service Entry",
-  accountantAccess: true,
-  staffAccess: true,
-  onlineStaffAccess: false,
-},
-{
-  id: "4",
-  featureName: "Saved Bills",
-  accountantAccess: true,
-  staffAccess: true,
-  onlineStaffAccess: false,
-},
-{
-  id: "5",
-  featureName: "Service Management",
-  accountantAccess: false,
-  staffAccess: false,
-  onlineStaffAccess: false,
-},
-{
-  id: "6",
-  featureName: "Work Status",
-  accountantAccess: true,
-  staffAccess: true,
-  onlineStaffAccess: false,
-},
-{
-  id: "7",
-  featureName: "Wallet Management",
-  accountantAccess: true,
-  staffAccess: false,
-  onlineStaffAccess: false,
-},
-{
-  id: "8",
-  featureName: "Billed Services",
-  accountantAccess: true,
-  staffAccess: false,
-  onlineStaffAccess: false,
-},
-{
-  id: "9",
-  featureName: "Transaction History",
-  accountantAccess: true,
-  staffAccess: false,
-  onlineStaffAccess: false,
-},
-{
-  id: "10",
-  featureName: "Expenses",
-  accountantAccess: true,
-  staffAccess: false,
-  onlineStaffAccess: false,
-},
-{
-  id: "11",
-  featureName: "Credit Details",
-  accountantAccess: true,
-  staffAccess: false,
-  onlineStaffAccess: false,
-},
-{
-  id: "12",
-  featureName: "Staff Management",
-  accountantAccess: false,
-  staffAccess: false,
-  onlineStaffAccess: false,
-},
-{
-  id: "13",
-  featureName: "Staff Performance",
-  accountantAccess: false,
-  staffAccess: false,
-  onlineStaffAccess: false,
-},
-{
-  id: "14",
-  featureName: "Customer Details",
-  accountantAccess: true,
-  staffAccess: true,
-  onlineStaffAccess: false,
-},
-{
-  id: "15",
-  featureName: "Quick Hub",
-  accountantAccess: true,
-  staffAccess: true,
-  onlineStaffAccess: false,
-},
-{
-  id: "16",
-  featureName: "Feature Permissions",
-  accountantAccess: false,
-  staffAccess: false,
-  onlineStaffAccess: false,
-},
-{
-  id: "17",
-  featureName: "Latest Billed Entry",
-  accountantAccess: true,
-  staffAccess: true,
-  onlineStaffAccess: false,
-},
-{
-  id: "18",
-  featureName: "App Services",
-  accountantAccess: false,
-  staffAccess: false,
-  onlineStaffAccess: false,
-},
-{
-  id: "19",
-  featureName: "Settings",
-  accountantAccess: false,
-  staffAccess: false,
-  onlineStaffAccess: false,
-},
-{
-  id: "20",
-  featureName: "Customer Homepage",
-  accountantAccess: false,
-  staffAccess: false,
-  onlineStaffAccess: false,
-},
-{
-  id: "21",
-  featureName: "Posters & Notices",
-  accountantAccess: false,
-  staffAccess: false,
-  onlineStaffAccess: false,
-},
-{
-  id: "22",
-  featureName: "Service Forms",
-  accountantAccess: false,
-  staffAccess: false,
-  onlineStaffAccess: false,
-},
-{
-  id: "23",
-  featureName: "Appearance",
-  accountantAccess: false,
-  staffAccess: false,
-  onlineStaffAccess: false,
-},
-{
-  id: "24",
-  featureName: "TV Advertisement Management",
-  accountantAccess: false,
-  staffAccess: false,
-  onlineStaffAccess: false,
-},
-{
-  id: "25",
-  featureName: "Notices",
-  accountantAccess: true,
-  staffAccess: true,
-  onlineStaffAccess: true,
-},
+const ROLES: Array<{ key: RoleAccessKey; label: string; note: string }> = [
+  { key: "staffAccess", label: "Staff", note: "Regular staff logins" },
+  { key: "accountantAccess", label: "Accounting Staff", note: "Accountant logins" },
+  { key: "onlineStaffAccess", label: "Online Staff", note: "Online staff logins" },
 ];
 
-export default function FeaturePermissionsPage() {
-  const [permissions, setPermissions] = useState<PermissionItem[]>(initialPermissions);
+const GROUP_ICONS: Record<string, React.ReactNode> = {
+  "Sidebar & Dashboard": <LayoutDashboard size={18} />,
+  Services: <Briefcase size={18} />,
+  "Accounting & Credit": <Wallet size={18} />,
+  "Settings & Admin": <SlidersHorizontal size={18} />,
+};
 
-  // Permissions are read and saved through an admin-only server API.
-  // The service-role key never reaches the browser.
-  const persistPermissions = async (nextPermissions: PermissionItem[]) => {
-    const response = await fetch("/api/feature-permissions", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify({ permissions: nextPermissions }),
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error(result.error || "Could not save feature permissions.");
-    }
-  };
+export default function FeaturePermissionsPage() {
+  const [permissions, setPermissions] = useState<PermissionItem[]>(defaultPermissions);
+  const [savedSnapshot, setSavedSnapshot] = useState("");
+  const [role, setRole] = useState<RoleAccessKey>("staffAccess");
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [legacyCreditGrant, setLegacyCreditGrant] = useState(false);
+
+  const dirty = savedSnapshot !== "" && JSON.stringify(permissions) !== savedSnapshot;
 
   useEffect(() => {
     let cancelled = false;
-
-    const loadPermissions = async () => {
+    (async () => {
       try {
         const response = await fetch("/api/feature-permissions", {
-          method: "GET",
-          credentials: "same-origin",
-          cache: "no-store",
+          credentials: "same-origin", cache: "no-store",
         });
         const result = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          throw new Error(result.error || "Could not load feature permissions.");
-        }
+        if (!response.ok) throw new Error(result.error || "Could not load feature permissions.");
+        let merged = mergePermissions(result.permissions);
 
-        const storedPermissions = Array.isArray(result.permissions)
-          ? (result.permissions as PermissionItem[])
-          : [];
-
-        const savedPermissions = storedPermissions.length
-          ? initialPermissions.map((defaultItem) => {
-              const existingItem = storedPermissions.find(
-                (item) =>
-                  String(item.featureName || "").trim().toLowerCase() ===
-                  defaultItem.featureName.trim().toLowerCase()
-              );
-              return existingItem
-                ? { ...defaultItem, ...existingItem, featureName: defaultItem.featureName }
-                : defaultItem;
-            })
-          : initialPermissions;
+        // Older Credit Details-only accountant toggle: show it as the
+        // new all-staff credit permission so the grant is not lost.
+        try {
+          const { data } = await supabase
+            .from("feature_permissions").select("permissions")
+            .eq("id", CREDIT_ACCESS_ROW_ID).maybeSingle();
+          const settings = data?.permissions as { storageKey?: string; data?: { accountantCanViewAll?: boolean } } | null;
+          if (settings?.storageKey === CREDIT_ACCESS_KEY && settings?.data?.accountantCanViewAll === true) {
+            if (!cancelled) setLegacyCreditGrant(true);
+            merged = merged.map((item) =>
+              item.featureName === CREDIT_ALL_STAFF_FEATURE
+                ? { ...item, accountantAccess: true } : item);
+          }
+        } catch { /* legacy row is optional */ }
 
         if (cancelled) return;
-        setPermissions(savedPermissions);
-        localStorage.setItem("role_feature_permissions", JSON.stringify(savedPermissions));
-
-        // Create the central row on first use and persist newly added features.
-        if (!storedPermissions.length || storedPermissions.length !== savedPermissions.length) {
-          await persistPermissions(savedPermissions);
+        setPermissions(merged);
+        setSavedSnapshot(JSON.stringify(merged));
+        localStorage.setItem("role_feature_permissions", JSON.stringify(merged));
+        // Persist newly added features so every device reads the full list.
+        const storedCount = Array.isArray(result.permissions) ? result.permissions.length : 0;
+        if (storedCount !== merged.length) {
+          await fetch("/api/feature-permissions", {
+            method: "PUT", headers: { "Content-Type": "application/json" },
+            credentials: "same-origin", body: JSON.stringify({ permissions: merged }),
+          }).catch(() => {});
         }
-      } catch (error) {
-        console.error("Error loading central feature permissions:", error);
+      } catch (e) {
         if (!cancelled) {
+          setError(e instanceof Error ? e.message : "Could not load feature permissions.");
           try {
-            const cached = localStorage.getItem("role_feature_permissions");
-            setPermissions(cached ? JSON.parse(cached) : initialPermissions);
-          } catch {
-            setPermissions(initialPermissions);
-          }
+            const cached = JSON.parse(localStorage.getItem("role_feature_permissions") || "[]");
+            const merged = mergePermissions(cached);
+            setPermissions(merged);
+            setSavedSnapshot(JSON.stringify(merged));
+          } catch { /* defaults already shown */ }
         }
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-    };
-
-    loadPermissions();
-    return () => {
-      cancelled = true;
-    };
+    })();
+    return () => { cancelled = true; };
   }, []);
 
-  const handleToggle = async (
-    id: string,
-    roleType: 'accountantAccess' | 'staffAccess' | 'onlineStaffAccess'
-  ) => {
-    const previous = permissions;
-    const updated = permissions.map((item) =>
-      item.id === id ? { ...item, [roleType]: !item[roleType] } : item
-    );
-
-    setPermissions(updated);
-    localStorage.setItem("role_feature_permissions", JSON.stringify(updated));
-
-    try {
-      await persistPermissions(updated);
-    } catch (error) {
-      console.error("Error saving central feature permissions:", error);
-      setPermissions(previous);
-      localStorage.setItem("role_feature_permissions", JSON.stringify(previous));
-      alert(error instanceof Error ? error.message : "Permissions could not be saved.");
-    }
+  const toggle = (id: string) => {
+    setMessage("");
+    setPermissions((items) => items.map((item) =>
+      item.id === id ? { ...item, [role]: !item[role] } : item));
   };
 
-  const handleReset = async () => {
-    const previous = permissions;
-    setPermissions(initialPermissions);
-    localStorage.setItem("role_feature_permissions", JSON.stringify(initialPermissions));
-
-    try {
-      await persistPermissions(initialPermissions);
-    } catch (error) {
-      console.error("Error resetting central feature permissions:", error);
-      setPermissions(previous);
-      localStorage.setItem("role_feature_permissions", JSON.stringify(previous));
-      alert(error instanceof Error ? error.message : "Permissions reset could not be saved.");
-    }
+  const setGroup = (group: string, value: boolean) => {
+    setMessage("");
+    const names = new Set(PERMISSION_CATALOG.filter((i) => i.group === group).map((i) => i.featureName));
+    setPermissions((items) => items.map((item) =>
+      names.has(item.featureName) ? { ...item, [role]: value } : item));
   };
+
+  const save = async () => {
+    setSaving(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/feature-permissions", {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        credentials: "same-origin", body: JSON.stringify({ permissions }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Permissions could not be saved.");
+
+      // Keep the older Credit Details accountant toggle in sync with
+      // the new permission, so unticking here really removes access.
+      const accountantCredit = permissions.find(
+        (i) => i.featureName === CREDIT_ALL_STAFF_FEATURE)?.accountantAccess === true;
+      const payload = { storageKey: CREDIT_ACCESS_KEY, version: 1, data: { accountantCanViewAll: accountantCredit } };
+      const { error: updateError } = await supabase.from("feature_permissions")
+        .update({ permissions: payload, updated_at: new Date().toISOString() })
+        .eq("id", CREDIT_ACCESS_ROW_ID);
+      if (updateError) {
+        await supabase.from("feature_permissions")
+          .insert({ id: CREDIT_ACCESS_ROW_ID, permissions: payload, updated_at: new Date().toISOString() });
+      }
+      setLegacyCreditGrant(accountantCredit);
+      setSavedSnapshot(JSON.stringify(permissions));
+      localStorage.setItem("role_feature_permissions", JSON.stringify(permissions));
+      setMessage("Permissions saved. Staff will see the change on their next page load.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Permissions could not be saved.");
+    } finally { setSaving(false); }
+  };
+
+  const reset = () => {
+    if (!window.confirm("Reset all roles to the default permissions? Nothing is saved until you press Save.")) return;
+    setPermissions(defaultPermissions());
+    setMessage("");
+  };
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return permissions.filter((item) => {
+      if (!q) return true;
+      const meta = catalogEntry(item.featureName);
+      return item.featureName.toLowerCase().includes(q) ||
+        (meta?.description || "").toLowerCase().includes(q) ||
+        (meta?.group || "").toLowerCase().includes(q);
+    });
+  }, [permissions, search]);
+
+  const groups = [...PERMISSION_GROUPS, "Other"].filter((group) =>
+    visible.some((item) => (catalogEntry(item.featureName)?.group || "Other") === group));
 
   return (
-    <>\n      <div className="mb-4 flex justify-end"><a href="/dashboard/settings" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-black text-slate-700 shadow-sm hover:border-cyan-300 hover:text-cyan-700"><Settings2 size={16}/> All Settings</a></div>
-    <div className="mx-auto min-h-screen w-full max-w-[1500px] bg-gradient-to-br from-slate-50 via-white to-cyan-50/30 p-4 sm:p-5 lg:p-6">
-      {/* Top Banner Box */}
-      <div className="relative mb-5 flex flex-col items-start justify-between gap-4 overflow-hidden rounded-[30px] border border-cyan-400/20 bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 p-6 text-white shadow-[0_22px_55px_rgba(15,23,42,0.18)] sm:flex-row sm:items-center sm:p-7">
-        <div>
-          <h1 className="text-2xl font-black tracking-tight sm:text-3xl">Role Permissions</h1>
-          <p className="mt-1 text-xs font-medium text-cyan-100/75 sm:text-sm">Manage access to features for Staff and Accountants</p>
-        </div>
-        <button 
-          onClick={handleReset}
-          className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/10 px-4 py-2.5 text-sm font-black text-white backdrop-blur-xl transition-all hover:-translate-y-0.5 hover:bg-white/15"
-          title="Reset to default"
-        >
-          <RefreshCw size={18} />
-          <span>Reset</span>
-        </button>
+    <>
+      <div className="mb-4 flex justify-end">
+        <a href="/dashboard/settings" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-black text-slate-700 shadow-sm hover:border-cyan-300 hover:text-cyan-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+          <Settings2 size={16} /> All Settings
+        </a>
       </div>
-
-      {/* Permissions Table Container */}
-      <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white/95 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl">
-        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/80 p-5">
-          <h2 className="text-base font-black tracking-tight text-slate-800">Feature Access Control</h2>
-          <span className="rounded-full border border-cyan-100 bg-cyan-50 px-3 py-1 text-xs font-black text-cyan-700">
-            {permissions.length} Features
-          </span>
+      <div className="mx-auto min-h-screen w-full max-w-[1200px] p-4 sm:p-5 lg:p-6">
+        <div className="relative mb-5 overflow-hidden rounded-[30px] border border-cyan-400/20 bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 p-6 text-white shadow-[0_22px_55px_rgba(15,23,42,0.18)] sm:p-7">
+          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+            <div>
+              <h1 className="flex items-center gap-2.5 text-2xl font-black tracking-tight sm:text-3xl">
+                <ShieldCheck size={28} className="text-cyan-300" /> Feature Permissions
+              </h1>
+              <p className="mt-1 text-xs font-medium text-cyan-100/75 sm:text-sm">
+                Tick what each role can see and open. Unticked items leave the sidebar and cannot be opened by direct link.
+              </p>
+              <p className="mt-2 inline-flex rounded-full border border-amber-300/40 bg-amber-400/10 px-3 py-1 text-[11px] font-black text-amber-200">
+                Admin always has full access
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <button onClick={reset} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/10 px-4 py-2.5 text-sm font-black text-white backdrop-blur-xl transition hover:bg-white/15">
+                <RefreshCw size={16} /> Reset defaults
+              </button>
+              <button onClick={() => void save()} disabled={!dirty || saving || loading}
+                className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-5 py-2.5 text-sm font-black text-white shadow-lg shadow-cyan-500/25 transition enabled:hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40">
+                <Save size={16} /> {saving ? "Saving…" : "Save"}
+              </button>
+            </div>
+          </div>
+          {dirty && (
+            <p role="status" className="mt-4 flex items-center gap-2 rounded-2xl border border-amber-300/40 bg-amber-400/10 px-4 py-2.5 text-xs font-black text-amber-100">
+              <AlertTriangle size={15} /> Unsaved changes — press Save to apply them.
+            </p>
+          )}
+          {message && (
+            <p role="status" className="mt-4 flex items-center gap-2 rounded-2xl border border-emerald-300/40 bg-emerald-400/10 px-4 py-2.5 text-xs font-black text-emerald-100">
+              <CheckCircle2 size={15} /> {message}
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="mt-4 rounded-2xl border border-rose-300/40 bg-rose-400/10 px-4 py-2.5 text-xs font-black text-rose-100">{error}</p>
+          )}
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/70 text-xs uppercase tracking-wider text-slate-400">
-                <th className="p-4 font-black">Feature Name</th>
-                <th className="w-48 p-4 text-center font-black">Accountant Access</th>
-                <th className="w-48 p-4 text-center font-black">Staff Access</th>
-                <th className="w-48 p-4 text-center font-black">Online Staff Access</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {permissions.map((item) => (
-                <tr key={item.id} className="transition-all hover:bg-cyan-50/35">
-                  <td className="p-4 text-sm font-black text-slate-700">{item.featureName}</td>
-                  
-                  {/* Accountant Access Checkbox */}
-                  <td className="p-4 text-center">
-                    <div className="flex justify-center">
-                      <div 
-                        onClick={() => handleToggle(item.id, 'accountantAccess')}
-                        className={`flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg border transition-all ${
-                          item.accountantAccess 
-                            ? 'bg-gradient-to-br from-cyan-500 to-blue-600 border-cyan-500 text-white shadow-lg shadow-cyan-500/20' 
-                            : 'border-slate-300 bg-white hover:border-cyan-400 hover:bg-cyan-50/40'
-                        }`}
-                      >
-                        {item.accountantAccess && <Check size={14} strokeWidth={3} />}
-                      </div>
-                    </div>
-                  </td>
-
-                  {/* Staff Access Checkbox */}
-                  <td className="p-4 text-center">
-                    <div className="flex justify-center">
-                      <div 
-                        onClick={() => handleToggle(item.id, 'staffAccess')}
-                        className={`flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg border transition-all ${
-                          item.staffAccess 
-                            ? 'bg-gradient-to-br from-cyan-500 to-blue-600 border-cyan-500 text-white shadow-lg shadow-cyan-500/20' 
-                            : 'border-slate-300 bg-white hover:border-cyan-400 hover:bg-cyan-50/40'
-                        }`}
-                      >
-                        {item.staffAccess && <Check size={14} strokeWidth={3} />}
-                      </div>
-                    </div>
-                  </td>
-
-                  {/* Online Staff Access Checkbox */}
-                  <td className="p-4 text-center">
-                    <div className="flex justify-center">
-                      <div
-                        onClick={() => handleToggle(item.id, 'onlineStaffAccess')}
-                        className={`flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg border transition-all ${
-                          item.onlineStaffAccess
-                            ? 'bg-gradient-to-br from-cyan-500 to-blue-600 border-cyan-500 text-white shadow-lg shadow-cyan-500/20'
-                            : 'border-slate-300 bg-white hover:border-cyan-400 hover:bg-cyan-50/40'
-                        }`}
-                      >
-                        {item.onlineStaffAccess && <Check size={14} strokeWidth={3} />}
-                      </div>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="Role">
+            {ROLES.map((r) => {
+              const on = permissions.filter((i) => i[r.key]).length;
+              const active = role === r.key;
+              return (
+                <button key={r.key} role="tab" aria-selected={active} onClick={() => setRole(r.key)}
+                  className={`rounded-2xl border px-4 py-3 text-left shadow-sm transition hover:-translate-y-0.5 ${active
+                    ? "border-cyan-500 bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-cyan-500/25"
+                    : "border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}>
+                  <span className="block text-sm font-black">{r.label}</span>
+                  <span className={`mt-0.5 block text-[11px] font-semibold ${active ? "text-cyan-100" : "text-slate-400"}`}>
+                    {r.note} · {on}/{permissions.length} on
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <label className="relative block lg:w-80">
+            <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search permissions…"
+              className="w-full rounded-2xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm font-semibold text-slate-700 shadow-sm outline-none transition focus:border-cyan-400 focus:ring-4 focus:ring-cyan-500/10 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100" />
+          </label>
         </div>
+
+        {loading ? (
+          <p className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-sm font-bold text-slate-400 dark:border-slate-700 dark:bg-slate-900">Loading permissions…</p>
+        ) : groups.length === 0 ? (
+          <p className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-sm font-bold text-slate-400 dark:border-slate-700 dark:bg-slate-900">No permission matches “{search}”.</p>
+        ) : groups.map((group) => {
+          const items = visible.filter((i) => (catalogEntry(i.featureName)?.group || "Other") === group);
+          const allInGroup = permissions.filter((i) => (catalogEntry(i.featureName)?.group || "Other") === group);
+          const onCount = allInGroup.filter((i) => i[role]).length;
+          return (
+            <section key={group} className="mb-5 overflow-hidden rounded-3xl border border-slate-200/80 bg-white/95 shadow-[0_12px_35px_rgba(15,23,42,0.06)] dark:border-slate-700 dark:bg-slate-900/95">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-5 py-4 dark:border-slate-800 dark:bg-slate-800/60">
+                <h2 className="flex items-center gap-2.5 text-base font-black tracking-tight text-slate-800 dark:text-slate-100">
+                  <span className="rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 p-2 text-white">{GROUP_ICONS[group] || <ShieldCheck size={18} />}</span>
+                  {group}
+                  <span className="rounded-full border border-cyan-100 bg-cyan-50 px-2.5 py-0.5 text-[11px] font-black text-cyan-700 dark:border-cyan-900 dark:bg-cyan-950 dark:text-cyan-300">
+                    {onCount}/{allInGroup.length} on
+                  </span>
+                </h2>
+                <div className="flex gap-2">
+                  <button onClick={() => setGroup(group, true)} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-black text-slate-600 transition hover:border-cyan-300 hover:text-cyan-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">Select all</button>
+                  <button onClick={() => setGroup(group, false)} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-black text-slate-600 transition hover:border-rose-300 hover:text-rose-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">Select none</button>
+                </div>
+              </div>
+              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                {items.map((item) => {
+                  const meta = catalogEntry(item.featureName);
+                  const on = item[role];
+                  const isCreditAll = item.featureName === CREDIT_ALL_STAFF_FEATURE;
+                  return (
+                    <li key={item.id} className={`flex items-center justify-between gap-4 px-5 py-3.5 transition ${on ? "bg-cyan-50/30 dark:bg-cyan-950/20" : ""}`}>
+                      <div className="min-w-0">
+                        <p className="text-sm font-black text-slate-700 dark:text-slate-100">{item.featureName}</p>
+                        <p className="mt-0.5 text-xs leading-5 text-slate-400 dark:text-slate-500">
+                          {meta?.description || "Saved permission from an older version."}
+                          {isCreditAll && role === "accountantAccess" && legacyCreditGrant &&
+                            " Currently on from the older Credit Details access toggle."}
+                        </p>
+                      </div>
+                      <button type="button" role="switch" aria-checked={on} aria-label={`${item.featureName} for ${ROLES.find((r) => r.key === role)?.label}`}
+                        onClick={() => toggle(item.id)}
+                        className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${on ? "bg-gradient-to-r from-cyan-500 to-blue-600 shadow-lg shadow-cyan-500/25" : "bg-slate-200 dark:bg-slate-700"}`}>
+                        <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "left-6" : "left-1"}`} />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
+        <p className="pb-4 text-center text-[11px] font-semibold text-slate-400">
+          Smart Contacts public page and the customer homepage are never locked by these switches.
+        </p>
       </div>
-    </div>
     </>
   );
 }

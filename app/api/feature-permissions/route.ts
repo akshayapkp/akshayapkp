@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getResumeSession } from "@/lib/resume-auth";
+import { mergePermissions } from "@/lib/feature-permissions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -87,7 +88,9 @@ export async function PUT(request: Request) {
       .upsert(
         {
           id: 1,
-          permissions: body.permissions,
+          // Always store the full catalog: missing/new keys take
+          // their default (previous) visibility, saved values win.
+          permissions: mergePermissions(body.permissions),
           updated_at: new Date().toISOString(),
         },
         { onConflict: "id" }

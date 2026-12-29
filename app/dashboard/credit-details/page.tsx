@@ -19,8 +19,13 @@ import {
   isOutstandingCreditBill,
 } from '@/lib/credit-bills';
 
-const CREDIT_ACCESS_ROW_ID = 999997;
-const CREDIT_ACCESS_KEY = 'credit_details_access_settings';
+import {
+  CREDIT_ACCESS_KEY,
+  CREDIT_ACCESS_ROW_ID,
+  CREDIT_ALL_STAFF_FEATURE,
+  canViewAllStaffCredits,
+  mergePermissions,
+} from '@/lib/feature-permissions';
 
 interface CreditBill {
   id: string;
@@ -48,8 +53,8 @@ export default function CreditDetailsPage() {
   const [startDate, setStartDate] = useState(getToday);
   const [endDate, setEndDate] = useState(getToday);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [isAccountant, setIsAccountant] = useState(false);
   const [accountantCanViewAll, setAccountantCanViewAll] = useState(false);
+  const [canViewAll, setCanViewAll] = useState(false);
   const [selectedStaff, setSelectedStaff] = useState('ALL');
   const [staffList, setStaffList] = useState<string[]>([]);
   const [savingAccess, setSavingAccess] = useState(false);
@@ -69,33 +74,36 @@ export default function CreditDetailsPage() {
 
       const role = String(currentUser?.role || '').trim().toLowerCase();
       const admin = role === 'admin';
-      const accountant = role === 'accountant';
       let enabled = false;
 
       if (cancelled) return;
       setIsAdmin(admin);
-      setIsAccountant(accountant);
 
+      // All-staff view: admin always; otherwise the Feature
+      // Permissions grant "Credit — View All Staff Credits & Verify"
+      // for this role, or the older accountant-only toggle below.
+      let viewAll = admin;
       try {
-        const { data, error } = await supabase
-          .from('feature_permissions')
-          .select('permissions')
-          .eq('id', CREDIT_ACCESS_ROW_ID)
-          .maybeSingle();
-
-        const settings = data?.permissions as any;
+        const [permRow, legacyRow] = await Promise.all([
+          supabase.from('feature_permissions').select('permissions').eq('id', 1).maybeSingle(),
+          supabase.from('feature_permissions').select('permissions').eq('id', CREDIT_ACCESS_ROW_ID).maybeSingle(),
+        ]);
+        const settings = legacyRow.data?.permissions as any;
         enabled =
-          !error &&
+          !legacyRow.error &&
           settings?.storageKey === CREDIT_ACCESS_KEY &&
           settings?.data?.accountantCanViewAll === true;
-
+        viewAll = canViewAllStaffCredits(
+          mergePermissions(permRow.data?.permissions), role, enabled);
         if (!cancelled) {
           setAccountantCanViewAll(enabled);
+          setCanViewAll(viewAll);
           setAccessLoaded(true);
         }
       } catch {
         if (!cancelled) {
           setAccountantCanViewAll(false);
+          setCanViewAll(admin);
           setAccessLoaded(true);
         }
       }
@@ -177,7 +185,7 @@ export default function CreditDetailsPage() {
 
       if (!cancelled) setStaffList(allStaff);
 
-      const canSeeAll = admin || (accountant && enabled);
+      const canSeeAll = viewAll;
 
       const visibleBills = canSeeAll
         ? creditOnly
@@ -231,6 +239,24 @@ export default function CreditDetailsPage() {
 
         if (insertError) throw insertError;
       }
+
+      // Keep Feature Permissions in sync: this toggle is the
+      // accountant switch of the all-staff credit permission.
+      try {
+        const getRes = await fetch('/api/feature-permissions', { credentials: 'same-origin', cache: 'no-store' });
+        const getData = await getRes.json().catch(() => ({}));
+        if (getRes.ok) {
+          const merged = mergePermissions(getData.permissions).map((item) =>
+            item.featureName === CREDIT_ALL_STAFF_FEATURE
+              ? { ...item, accountantAccess: enabled } : item);
+          await fetch('/api/feature-permissions', {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin', body: JSON.stringify({ permissions: merged }),
+          });
+          localStorage.setItem('role_feature_permissions', JSON.stringify(merged));
+        }
+      } catch { /* legacy toggle above already saved */ }
+      setCanViewAll(true);
     } catch (error) {
       console.error('Failed to save credit access setting:', error);
       setAccountantCanViewAll(!enabled);
@@ -329,7 +355,8 @@ export default function CreditDetailsPage() {
               <div>
                 <h2 className="text-sm font-black text-slate-800">Credit Details Access</h2>
                 <p className="mt-1 text-xs leading-5 text-slate-600">
-                  Control whether Accountant users can view credit bills created by all staff.
+                  Control whether Accounting Staff can view and verify credit bills created by all staff.
+                  The same switch is in Feature Permissions, where Staff / Online Staff can also be granted.
                 </p>
               </div>
             </div>
@@ -343,7 +370,7 @@ export default function CreditDetailsPage() {
                 className="h-5 w-5 accent-cyan-600"
               />
               <span className="text-xs font-extrabold text-slate-700">
-                Accountant: View All Staff Credits
+                Accounting Staff: View All Staff Credits & Verify
               </span>
               {savingAccess && (
                 <span className="text-[10px] font-semibold text-slate-400">Saving...</span>
@@ -353,11 +380,11 @@ export default function CreditDetailsPage() {
         </div>
       )}
 
-      {isAccountant && accessLoaded && (
+      {!isAdmin && accessLoaded && (
         <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
           <p className="text-xs font-semibold text-slate-600">
-            {accountantCanViewAll
-              ? 'Admin has enabled All Staff Credit Details for your account.'
+            {canViewAll
+              ? 'Admin has enabled All Staff Credit Details for your role. Staff name is shown on every credit.'
               : 'You are currently viewing only your own Credit Details.'}
           </p>
         </div>
@@ -455,7 +482,7 @@ export default function CreditDetailsPage() {
             <select className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 focus:outline-none">
               <option>Presets</option>
             </select>
-            {(isAdmin || (isAccountant && accountantCanViewAll)) ? (
+            {canViewAll ? (
               <select
                 value={selectedStaff}
                 onChange={(e) => setSelectedStaff(e.target.value)}

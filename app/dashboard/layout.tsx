@@ -36,6 +36,11 @@ import shell from "./dashboard-shell.module.css";
 import PettyService from "./components/PettyService";
 import StaffAssistant from "./components/StaffAssistant";
 import {
+  hasFeatureAccess,
+  mergePermissions,
+  permissionForPath,
+} from "@/lib/feature-permissions";
+import {
   clearLoginSession,
   getLocalDateKey,
   getMillisecondsUntilNextMidnight,
@@ -84,11 +89,9 @@ const allMenuItems: MenuItem[] = [
   },
   {
     // Quick Launch Tools live on their own page (2026-12-29).
-    // Always visible to every logged-in staff member (like Smart
-    // Contacts below): Quick Launch was on the dashboard home for
-    // everyone, so nobody must lose access to it. There is no
-    // "Tools" row in Feature Permissions, and a missing permission
-    // row would hide the item for non-admin staff.
+    // "Tools" is in Feature Permissions since 2026-12-29, defaulting
+    // ON for every role (it was visible to everyone before), so
+    // nobody loses it until admin unticks it.
     name: "Tools",
     path: "/dashboard/tools-hub",
     icon: LayoutGrid,
@@ -241,6 +244,7 @@ export default function DashboardLayout({
   });
 
   const [allowedMenus, setAllowedMenus] = useState<MenuItem[]>([]);
+  const [accessDeniedFeature, setAccessDeniedFeature] = useState<string | null>(null);
   const [sidebarPinned, setSidebarPinned] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [railScrollIndex, setRailScrollIndex] = useState(0);
@@ -371,6 +375,7 @@ export default function DashboardLayout({
 
       if (role === "admin") {
         setAllowedMenus(allMenuItems);
+        setAccessDeniedFeature(null);
         return;
       }
 
@@ -409,50 +414,28 @@ export default function DashboardLayout({
 
       if (cancelled) return;
 
-      const filteredMenus = allMenuItems.filter((menu) => {
-        if (menu.permissionKey === "Feature Permissions") {
-          return false;
-        }
+      // Merge onto the catalog so new permission keys (Tools, Smart
+      // Contacts, Print Station, all-staff credit) default to each
+      // role's previous visibility until admin changes a tick.
+      const mergedPermissions = mergePermissions(permissions);
 
-        // Smart Contacts is a shared read-only directory for every staff role.
-        if (menu.permissionKey === "Smart Contacts") return true;
-
-        // Tools (Quick Launch) was visible to everyone on the
-        // dashboard home; keep it visible to every staff role.
-        if (menu.permissionKey === "Tools") return true;
-
-        const permission = permissions.find(
-          (p: any) => p.featureName === menu.permissionKey
-        );
-
-        if (!permission) return false;
-
-        if (role === "accountant") {
-          return Boolean(permission.accountantAccess);
-        }
-
-        if (role === "online_staff" || role === "online staff" || role === "onlinestaff") {
-          return Boolean(permission.onlineStaffAccess);
-        }
-
-        return Boolean(permission.staffAccess);
-      });
+      const filteredMenus = allMenuItems.filter((menu) =>
+        hasFeatureAccess(mergedPermissions, menu.permissionKey, role)
+      );
 
       setAllowedMenus(filteredMenus);
 
-      const allowed =
-        pathname === "/dashboard" ||
-        pathname === "/dashboard/affidavit-writer" ||
-        pathname === "/dashboard/pdf-editor" ||
-        pathname === "/dashboard/customer-forms" ||
-        // Notices page is opened from the Bell popup, not the sidebar,
-        // and is for every logged-in staff member.
-        pathname === "/dashboard/notices" ||
-        filteredMenus.some((m) => m.path === pathname);
-
-      if (!allowed) {
-        router.replace("/dashboard");
-      }
+      // Direct-URL enforcement, not just hiding: a gated page opened
+      // by link shows a clear message instead of its content.
+      // Smart Contacts is never gated (public page; its toggle only
+      // controls the sidebar link) and the dashboard home always
+      // opens as the landing page — see permissionForPath.
+      const gatedFeature = permissionForPath(pathname);
+      setAccessDeniedFeature(
+        gatedFeature && !hasFeatureAccess(mergedPermissions, gatedFeature, role)
+          ? gatedFeature
+          : null
+      );
     };
 
     loadLayout();
@@ -1026,7 +1009,20 @@ export default function DashboardLayout({
             ${sidebarOpen ? "md:ml-0" : "md:ml-[76px]"}
           `}
         >
-          {children}
+          {accessDeniedFeature ? (
+            <div className="mx-auto mt-10 max-w-lg rounded-[28px] border border-rose-200 bg-white/95 p-8 text-center shadow-xl dark:border-rose-900 dark:bg-slate-900/95">
+              <p className="text-4xl" aria-hidden="true">🔒</p>
+              <h2 className="mt-3 text-xl font-black text-slate-800 dark:text-slate-100">No access to {accessDeniedFeature}</h2>
+              <p className="mt-2 text-sm font-medium leading-6 text-slate-500 dark:text-slate-400">
+                Admin has not enabled {accessDeniedFeature} for your role in Feature Permissions.
+                Please ask admin if you need this page.
+              </p>
+              <button type="button" onClick={() => router.push("/dashboard")}
+                className="mt-5 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 px-6 py-3 text-sm font-black text-white shadow-lg shadow-cyan-500/25 transition hover:-translate-y-0.5">
+                Back to Dashboard
+              </button>
+            </div>
+          ) : children}
         </main>
       </div>
       {/* Petty Service quick entry: floating round button on every staff
