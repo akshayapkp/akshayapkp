@@ -2,26 +2,49 @@
 <html lang="ml"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Application Writer | AKSHAYA POOKIPARAMB</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Malayalam:wght@400;500;600;700&family=Tinos:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{--blue:#0798e8;--line:#d8e5f3;--ink:#1e293b;--muted:#64748b}*{box-sizing:border-box}html,body{margin:0;height:100%;font-family:Inter,"Noto Sans Malayalam",sans-serif;color:var(--ink);background:#eaf6ff}body{overflow:hidden}.app{height:100vh;display:grid;grid-template-columns:400px minmax(0,1fr);grid-template-rows:44px minmax(0,1fr);gap:0;padding:0}.appbar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:#fff;border-bottom:1px solid #dce9f7;box-shadow:0 2px 9px #0f3d6610;z-index:2}.brand{display:flex;align-items:center;gap:8px;color:#0879b9;font-size:14px;font-weight:800}.brand-mark{font-size:18px}.appbar-actions{display:flex;gap:8px;align-items:center}.appbar .btn{padding:5px 12px;border-radius:18px;font-size:10px}.panel,.editor{min-height:0;background:#fff}.panel{overflow:auto;padding:12px 16px;background:#f8fbff;border-right:1px solid #dce8f5}.panel h2{font-size:14px;margin:0 0 12px}.field{margin:0 0 8px}.field label{display:block;font-size:11px;font-weight:650;color:#526176;margin-bottom:6px}input,select,textarea{width:100%;border:1px solid #b9ddfb;border-radius:8px;padding:7px 9px;font:11px Inter,"Noto Sans Malayalam",sans-serif;color:#243247;background:#fff;outline:none}input:focus,select:focus,textarea:focus{border-color:#0ea5e9;box-shadow:0 0 0 2px #0ea5e91c}textarea{min-height:62px;resize:vertical;line-height:1.45}.row{display:grid;grid-template-columns:1fr 1fr;gap:9px}.hint{font-size:10px;color:#8793a5}.switch{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}.switch button{flex:1;padding:9px;border:0;background:#fff;font-size:11px;font-weight:700;cursor:pointer}.switch button.active{background:#2563eb;color:#fff}.btn{border:1px solid #d7e1ed;background:#fff;border-radius:9px;padding:9px 12px;font-size:11px;font-weight:700;cursor:pointer;color:#334155}.btn.primary{background:linear-gradient(110deg,#18a8ed,#8b3cf0);border:0;color:white;box-shadow:0 5px 12px #5289e044}.btn:disabled{opacity:.5;cursor:not-allowed}.full{width:100%;margin:3px 0}.note{font-size:10px;color:#64748b;line-height:1.5}.editor{display:flex;flex-direction:column;overflow:hidden;background:#f4faff}.toolbar{display:flex;gap:3px;align-items:center;padding:6px 12px;background:#fff;border-bottom:1px solid #e0e9f3;flex-wrap:wrap;min-height:43px}.toolbar button,.toolbar select{border:0;background:#fff;border-radius:5px;padding:6px 8px;font-size:12px;cursor:pointer}.toolbar button:hover{background:#eff6ff}.toolbar select{border:1px solid var(--line);width:auto;padding:5px}.toolbar-spacer{flex:1}.workspace{flex:1;overflow:auto;padding:18px 20px;display:flex;justify-content:center;align-items:flex-start;background:linear-gradient(120deg,#e6f5ff,#f3efff)}.paper-wrap{width:min(100%,860px);transform-origin:top center;flex:none}.paper{width:100%;min-height:1216px;background:white;box-shadow:0 7px 25px #17255418;padding:64px 72px 55px;position:relative;font:17px/1.9 "Tinos","Noto Sans Malayalam",serif;color:#172033;outline:1px solid #edf0f4}.empty-guide{border:1px dashed #cbd5e1;border-radius:7px;margin:0 auto 30px;padding:12px;color:#94a3b8;font:italic 14px/1.7 Inter,"Noto Sans Malayalam",sans-serif}.paper.has-content .empty-guide{display:none}.heading{text-align:center;font:700 19px Inter,"Noto Sans Malayalam",sans-serif;text-decoration:underline;text-underline-offset:5px;margin:0 0 26px}.content{min-height:360px;outline:none;white-space:pre-wrap;overflow-wrap:anywhere}.content mark{background:#fde68a;color:inherit;padding:0 2px;border-radius:3px}.footer{display:flex;justify-content:space-between;gap:25px;margin-top:42px;font:17px/1.8 "Noto Sans Malayalam",serif}.editable{outline:none;cursor:text}.editable:focus{background:#eff6ff80;outline:1px dashed #60a5fa}.place-date,.signature-block{white-space:pre-line}.signature-block{text-align:left;min-width:190px}.hidden-legacy{display:none!important}.content-language{margin:7px 0 8px}.content-language label{font-size:11px;font-weight:700;color:#526176;margin-bottom:5px;display:block}.action-pair{margin-top:2px}.action-pair .btn{width:100%;border-color:#0798e8;color:#0879b9}.status{font-size:11px;margin-top:7px;line-height:1.55}.error{color:#b91c1c}.success{color:#166534}.warn{color:#b45309}
-.tabs{display:flex;gap:6px;margin:0 0 12px}.tabs button{flex:1;padding:9px 6px;border:1px solid #b9ddfb;border-radius:9px;background:#fff;font:700 11.5px Inter,"Noto Sans Malayalam",sans-serif;color:#334155;cursor:pointer}.tabs button.active{background:linear-gradient(110deg,#18a8ed,#8b3cf0);color:#fff;border-color:transparent}
+:root{--blue:#7c3aed;--line:#ddd6fe;--ink:#1e293b;--muted:#64748b;--panel:#f8f7ff;--bar:#ffffff;--ws1:#eef2ff;--ws2:#fdf4ff;--field:#ffffff}*{box-sizing:border-box}html,body{margin:0;height:100%;font-family:Inter,"Noto Sans Malayalam",sans-serif;color:var(--ink);background:#eef2ff}body{overflow:hidden}.app{height:100vh;display:grid;grid-template-columns:400px minmax(0,1fr);grid-template-rows:44px minmax(0,1fr);gap:0;padding:0}.appbar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:var(--bar);border-bottom:1px solid var(--line);box-shadow:0 2px 12px #4c1d9514;z-index:2}.brand{display:flex;align-items:center;gap:9px;color:#6d28d9;font-size:15px;font-weight:800}.brand-mark{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#7c3aed,#d946ef);color:#fff;font-size:15px}.brand-mark{font-size:18px}.appbar-actions{display:flex;gap:8px;align-items:center}.appbar .btn{padding:5px 12px;border-radius:18px;font-size:10px}.panel,.editor{min-height:0;background:#fff}.panel{overflow:auto;padding:14px 16px;background:var(--panel);border-right:1px solid var(--line)}.panel h2{font-size:15px;margin:0 0 3px;color:#4c1d95}.panel-sub{font-size:10.5px;color:var(--muted);margin:0 0 12px}.field{margin:0 0 8px}.field label{display:block;font-size:11px;font-weight:650;color:#526176;margin-bottom:6px}input,select,textarea{width:100%;border:1px solid #c4b5fd;border-radius:9px;padding:8px 10px;font:11.5px Inter,"Noto Sans Malayalam",sans-serif;color:#243247;background:var(--field);outline:none;transition:border-color .15s,box-shadow .15s}input:focus,select:focus,textarea:focus{border-color:#7c3aed;box-shadow:0 0 0 3px #7c3aed22}textarea{min-height:62px;resize:vertical;line-height:1.45}.row{display:grid;grid-template-columns:1fr 1fr;gap:9px}.hint{font-size:10px;color:#8793a5}.switch{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}.switch button{flex:1;padding:9px;border:0;background:#fff;font-size:11px;font-weight:700;cursor:pointer}.switch button.active{background:#7c3aed;color:#fff}.btn{border:1px solid #d7e1ed;background:#fff;border-radius:9px;padding:9px 12px;font-size:11px;font-weight:700;cursor:pointer;color:#334155}.btn.primary{background:linear-gradient(110deg,#7c3aed,#c026d3);border:0;color:white;box-shadow:0 6px 16px #7c3aed40}.btn.primary:not(:disabled):hover{filter:brightness(1.07)}.btn:disabled{opacity:.5;cursor:not-allowed}.full{width:100%;margin:3px 0}.note{font-size:10px;color:#64748b;line-height:1.5}.editor{display:flex;flex-direction:column;overflow:hidden;background:var(--panel)}.toolbar{position:relative;display:flex;gap:3px;align-items:center;padding:6px 12px;background:var(--bar);border-bottom:1px solid var(--line);flex-wrap:wrap;min-height:45px;box-shadow:0 2px 10px #4c1d950d;z-index:5}.toolbar button,.toolbar select{border:0;background:#fff;border-radius:5px;padding:6px 8px;font-size:12px;cursor:pointer}.toolbar button:hover{background:#ede9fe}.toolbar button{color:var(--ink)}.toolbar select{border:1px solid var(--line);width:auto;padding:5px}.toolbar-spacer{flex:1}.workspace{flex:1;overflow:auto;padding:18px 20px;display:flex;justify-content:center;align-items:flex-start;background:linear-gradient(120deg,var(--ws1),var(--ws2))}.paper-wrap{width:min(100%,860px);transform-origin:top center;flex:none}.paper{width:100%;min-height:1216px;background:white;box-shadow:0 14px 40px #4c1d9526,0 2px 8px #17255414;border-radius:3px;padding:64px 72px 55px;position:relative;font:17px/1.9 "Tinos","Noto Sans Malayalam",serif;color:#172033;outline:1px solid #edf0f4}.empty-guide{border:1px dashed #cbd5e1;border-radius:7px;margin:0 auto 30px;padding:12px;color:#94a3b8;font:italic 14px/1.7 Inter,"Noto Sans Malayalam",sans-serif}.paper.has-content .empty-guide{display:none}.heading{text-align:center;font:700 19px Inter,"Noto Sans Malayalam",sans-serif;text-decoration:underline;text-underline-offset:5px;margin:0 0 26px}.content{min-height:360px;outline:none;white-space:pre-wrap;overflow-wrap:anywhere}.content mark{background:#fde68a;color:inherit;padding:0 2px;border-radius:3px}.footer{display:flex;justify-content:space-between;gap:25px;margin-top:42px;font:17px/1.8 "Noto Sans Malayalam",serif}.editable{outline:none;cursor:text}.editable:focus{background:#eff6ff80;outline:1px dashed #60a5fa}.place-date,.signature-block{white-space:pre-line}.signature-block{text-align:left;min-width:190px}.hidden-legacy{display:none!important}.content-language{margin:7px 0 8px}.content-language label{font-size:11px;font-weight:700;color:#526176;margin-bottom:5px;display:block}.action-pair{margin-top:2px}.action-pair .btn{width:100%;border-color:#a78bfa;color:#6d28d9}.status{font-size:11px;margin-top:7px;line-height:1.55}.error{color:#b91c1c}.success{color:#166534}.warn{color:#b45309}
+.tabs{display:flex;gap:6px;margin:0 0 12px}.tabs button{flex:1;padding:9px 6px;border:1px solid #c4b5fd;border-radius:9px;background:#fff;font:700 11.5px Inter,"Noto Sans Malayalam",sans-serif;color:#334155;cursor:pointer}.tabs button.active{background:linear-gradient(110deg,#7c3aed,#c026d3);color:#fff;border-color:transparent}
 .tpl-cat{font-size:10px;letter-spacing:.04em;color:#64748b;font-weight:800;margin:14px 0 7px;text-transform:uppercase}.tpl-card{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;border:1px solid #dbeafe;background:#fff;border-radius:9px;padding:9px 11px;margin:0 0 6px;cursor:pointer;font-family:Inter,"Noto Sans Malayalam",sans-serif}.tpl-card:hover{border-color:#0ea5e9;background:#f0f9ff}.tpl-card b{font-size:12px;color:#1e293b;display:block}.tpl-card span{font-size:10px;color:#8793a5}.tpl-del{flex:none;border:0;background:#fee2e2;color:#b91c1c;border-radius:6px;padding:4px 8px;font-size:10px;font-weight:700;cursor:pointer}
 .fallback{display:none;margin-top:9px;border:1px solid #fcd34d;background:#fffbeb;border-radius:10px;padding:11px;font-size:11.5px;line-height:1.6;color:#92400e}.fallback.open{display:block}.fallback .btn{margin-top:8px;width:100%;background:#f59e0b;border:0;color:#fff}
 .placeholder-warn{display:none;margin-top:9px;border:1px solid #fcd34d;background:#fffbeb;border-radius:10px;padding:9px 11px;font-size:11.5px;line-height:1.6;color:#92400e}.placeholder-warn.open{display:block}
 .modal{display:none;position:fixed;inset:0;z-index:50;background:#0f172a88;align-items:center;justify-content:center;padding:16px}.modal.open{display:flex}.modal-card{width:min(620px,100%);max-height:80vh;overflow:auto;background:#fff;border-radius:14px;padding:16px;box-shadow:0 20px 60px #0003}.modal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.history-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #e5eaf0;font-size:12px}.history-row button{margin-left:5px}.floating-tools{position:fixed;z-index:40;display:none;gap:4px;padding:6px;background:#172554;color:white;border-radius:9px;box-shadow:0 8px 25px #0003}.floating-tools button{border:0;border-radius:5px;padding:6px 8px;background:transparent;color:white;cursor:pointer}.floating-tools button:hover{background:#334155}
 #charStatus.warn{color:#b45309;font-weight:700}
+
+.divider{border:0;border-top:1px solid var(--line);margin:14px 0 12px}
+.count-ok{color:#15803d;font-weight:700}
+.content p{margin:0 0 .85em}.content p.addr{margin:0 0 1em}.content p.subject{font-weight:700;margin:0 0 1em}.content p.salut{margin:0 0 .7em}.content p.body{text-align:justify;text-indent:2em}
+.colour-wrap{position:relative}.colour-btn{display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1}.colour-bar{display:block;width:16px;height:4px;border-radius:2px;background:#111827}
+.palette{display:none;position:absolute;top:calc(100% + 8px);left:0;z-index:60;width:212px;background:var(--bar);border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 40px #0f172a33;padding:11px}
+.palette.open{display:block}.palette h4{margin:0 0 8px;font-size:11px;color:var(--muted)}
+.swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px}
+.swatch{width:30px;height:26px;border-radius:7px;border:1px solid #0002;cursor:pointer;padding:0}.swatch:hover{transform:scale(1.1)}
+.palette .row{gap:6px}.palette input[type=color]{height:32px;padding:2px;cursor:pointer}
+body.dark{--ink:#e2e8f0;--muted:#94a3b8;--line:#3b3355;--panel:#17142a;--bar:#1e1a36;--ws1:#141126;--ws2:#1d1430;--field:#241f42;color:var(--ink)}
+body.dark .panel h2{color:#c4b5fd}body.dark .brand{color:#c4b5fd}
+body.dark input,body.dark select,body.dark textarea{color:#e2e8f0}
+body.dark .btn{background:#241f42;border-color:#4c4370;color:#e2e8f0}body.dark .btn.primary{color:#fff}
+body.dark .switch button{background:#241f42;color:#e2e8f0}body.dark .switch button.active{background:#7c3aed;color:#fff}
+body.dark .toolbar button,body.dark .toolbar select{background:transparent}body.dark .toolbar button:hover{background:#2e2752}
+body.dark .tpl-card{background:#241f42;border-color:#4c4370}body.dark .tpl-card b{color:#e2e8f0}
+body.dark .modal-card{background:#1e1a36;color:#e2e8f0}body.dark .history-row{border-color:#3b3355}
+body.dark .field label,body.dark .content-language label{color:#a5b4fc}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(max-width:900px){body{height:auto;overflow:auto}.app{height:auto;min-height:100vh;grid-template-columns:1fr;grid-template-rows:44px auto minmax(760px,1fr)}.appbar{position:sticky;top:0}.panel{max-height:none;border-right:0;border-bottom:1px solid #dce8f5}.editor{min-height:760px}.workspace{padding:8px}.paper{padding:35px 28px;min-height:1000px}}
-@media print{@page{size:A4;margin:18mm 20mm}html,body{height:auto;background:#fff!important;overflow:visible!important}.app{display:block;height:auto;padding:0}.panel,.appbar,.toolbar,.empty-guide,.modal,.floating-tools{display:none!important}.editor,.workspace,.paper-wrap{display:block;overflow:visible;padding:0;margin:0;border:0;box-shadow:none;width:auto;height:auto!important;transform:none!important}.paper{width:auto;height:auto;min-height:0;padding:0;box-shadow:none;outline:0;font-size:13pt;line-height:1.85;print-color-adjust:exact;-webkit-print-color-adjust:exact}.content{min-height:0}.content mark{background:transparent;padding:0}.footer{break-inside:avoid;font-size:13pt}.heading{break-after:avoid}}
+@media print{@page{size:A4;margin:18mm 20mm}html,body{height:auto;background:#fff!important;overflow:visible!important}.app{display:block;height:auto;padding:0}.panel,.appbar,.toolbar,.empty-guide,.modal,.floating-tools,.palette{display:none!important}.editor,.workspace,.paper-wrap{display:block;overflow:visible;padding:0;margin:0;border:0;box-shadow:none;width:auto;height:auto!important;transform:none!important}.paper{width:auto;height:auto;min-height:0;padding:0;box-shadow:none;outline:0;font-size:13pt;line-height:1.85;print-color-adjust:exact;-webkit-print-color-adjust:exact}.content{min-height:0}.content p.body{text-align:justify}.editable{outline:0!important;background:transparent!important}.content mark{background:transparent;padding:0}.footer{break-inside:avoid;font-size:13pt}.heading{break-after:avoid}}
 </style></head><body><div class="app">
-<header class="appbar"><div class="brand"><span class="brand-mark">▰</span><span>Application Writer</span></div><div class="appbar-actions"><button class="btn" id="newTop">✚ New</button><button class="btn" id="historyTop">◷ History</button><button class="btn primary" id="backTop">← Back to Dashboard</button></div></header>
+<header class="appbar"><div class="brand"><span class="brand-mark">▰</span><span>Application Writer</span></div><div class="appbar-actions"><button class="btn" id="themeTop" title="Dark / light">🌙</button><button class="btn" id="newTop">✚ Start a new letter</button><button class="btn" id="historyTop">🗂 Saved letters</button><button class="btn primary" id="backTop">← Back to Tools</button></div></header>
 <aside class="panel">
+<h2>Write Application</h2><p class="panel-sub">AI കൊണ്ട് അപേക്ഷ എഴുതാം — സൗജന്യം, Word പോലെ തിരുത്താം.</p>
 <div class="tabs" role="tablist"><button id="tabAi" class="active" type="button">✦ AI കൊണ്ട് എഴുതുക</button><button id="tabTpl" type="button">📄 തയ്യാറാക്കിയ അപേക്ഷകൾ</button></div>
 
 <div id="aiPane">
 <div class="field"><label for="to">To / സ്വീകർത്താവ് <span class="hint">(ആർക്കാണ് അപേക്ഷ)</span></label><input id="to" placeholder="ഉദാ. സെക്രട്ടറി, ഗ്രാമപഞ്ചായത്ത്"></div>
 <div class="field"><label for="from">From / അപേക്ഷകൻ <span class="hint">(പേര്, വീട്, സ്ഥലം, വാർഡ്)</span></label><textarea id="from" placeholder="അപേക്ഷകന്റെ പേരും വിലാസവും"></textarea></div>
-<div class="field"><label for="description">എന്തിനെക്കുറിച്ചാണ്? (മലയാളത്തിലോ English-ലോ)</label><textarea id="description" placeholder="വിഷയം, പേരുകൾ, തീയതികൾ, എന്താണ് ആവശ്യം എന്നിവ എഴുതുക..."></textarea><div class="hint" id="count">Characters: 0</div></div>
-<div class="row"><div class="field"><label for="type">Type</label><select id="type"><option value="application">Application</option><option value="complaint">Complaint</option><option value="affidavit">Affidavit</option><option value="request">Request Letter</option><option value="declaration">Self Declaration</option><option value="undertaking">Undertaking</option><option value="consent">Consent Letter</option><option value="explanation">Explanation</option><option value="appeal">Appeal</option><option value="custom">Other / Custom</option></select></div><div class="field"><label for="generationStyle">Generation style</label><select id="generationStyle"><option value="standard">Standard</option><option value="detailed" selected>Detailed (Recommended)</option><option value="very-detailed">Very Detailed</option></select></div></div>
-<button class="btn primary full" id="generate">✦ Generate (AI)</button>
+<div class="field"><label for="description">What is it about? (Malayalam or English) / എന്തിനെക്കുറിച്ചാണ്?</label><textarea id="description" placeholder="വിഷയം, പേരുകൾ, തീയതികൾ, എന്താണ് ആവശ്യം എന്നിവ എഴുതുക..."></textarea><div class="hint" id="count">Minimum 50 characters · 0 / 50</div></div>
+<div class="row"><div class="field"><label for="type">Type</label><select id="type"><option value="application">Application</option><option value="complaint">Complaint</option><option value="affidavit">Affidavit</option><option value="request">Request Letter</option><option value="declaration">Self Declaration</option><option value="undertaking">Undertaking</option><option value="consent">Consent Letter</option><option value="explanation">Explanation</option><option value="appeal">Appeal</option><option value="custom">Other / Custom</option></select></div><div class="field"><label for="characters">Characters</label><input id="characters" type="number" min="100" max="1800" step="50" value="1000"><div class="hint">100–1800</div></div></div>
+<div class="field"><label for="generationStyle">Generation style</label><select id="generationStyle"><option value="standard">Standard</option><option value="detailed" selected>Detailed (Recommended)</option><option value="very-detailed">Very Detailed</option></select></div>
+<button class="btn primary full" id="generate" disabled>✦ Generate Application</button>
+<button class="btn full" id="regenerate" type="button" hidden>↻ Regenerate (വീണ്ടും ഉണ്ടാക്കുക)</button>
 <div class="fallback" id="aiFallback"><b>AI ഇപ്പോൾ പ്രവർത്തിക്കുന്നില്ല.</b><br>വിഷമിക്കേണ്ട — തയ്യാറാക്കി വെച്ച അപേക്ഷകളിൽ നിന്ന് ഒന്ന് തിരഞ്ഞെടുത്ത് പേരും വിവരങ്ങളും മാറ്റി നേരിട്ട് ഉപയോഗിക്കാം. ഇന്റർനെറ്റ് / AI ഇല്ലെങ്കിലും ഇത് പ്രവർത്തിക്കും.<button class="btn" id="fallbackTpl" type="button">📄 തയ്യാറാക്കിയ അപേക്ഷകൾ കാണുക</button></div>
 <div class="field" style="margin-top:10px"><label for="reviseInput">AI കൊണ്ട് ചെറിയ തിരുത്തൽ (ഉണ്ടാക്കിയ ശേഷം)</label><input id="reviseInput" placeholder="ഉദാ. ഭാര്യയുടെ പേര് കൂടി ചേർക്കുക"><button class="btn full" id="revise" type="button">✎ തിരുത്തുക</button></div>
 </div>
@@ -34,25 +57,26 @@
 <div id="tplList"></div>
 </div>
 
+<hr class="divider">
 <div class="field content-language"><label>Content language / ഭാഷ</label><div class="switch"><button id="en" type="button" aria-pressed="false">English</button><button id="ml" class="active" type="button" aria-pressed="true">മലയാളം</button></div></div>
 <div class="row"><div class="field"><label for="placeInput">Place / സ്ഥലം</label><input id="placeInput" placeholder="ഉദാ. പൂക്കിപ്പറമ്പ്"></div><div class="field"><label for="dateInput">Date / തീയതി</label><input id="dateInput" type="date"></div></div>
 <div class="row action-pair"><button class="btn" id="save">▣ Save</button><button class="btn" id="print">▣ Print</button></div>
 <button class="btn primary full" id="pdf">⇩ Download A4 PDF</button>
 <div class="placeholder-warn" id="placeholderWarn" role="alert"></div>
 <div id="status" class="status" aria-live="polite"></div>
-<p class="note">Draft ഈ ബ്രൗസറിൽ താനേ സേവ് ആകും. Save അമർത്തിയാൽ History-യിലും സൂക്ഷിക്കും.</p>
+<p class="note">Click on the page to edit any text. Select text to open the format menu.<br>പേജിൽ click ചെയ്ത് നേരിട്ട് തിരുത്താം; text select ചെയ്താൽ format menu വരും. Draft താനേ സേവ് ആകും; ഉണ്ടാക്കിയ അപേക്ഷ Saved letters-ലും സൂക്ഷിക്കും.</p>
 <select id="letterheadStyle" class="hidden-legacy" aria-hidden="true" tabindex="-1"><option value="modern">Modern Ribbon</option><option value="crimson">Crimson Classic</option><option value="centered">Classic Centered</option><option value="blue">Modern Blue Bar</option><option value="side">Side Accent</option><option value="minimal">Minimal Line</option><option value="formal">Formal Bordered</option><option value="government">Government Official</option><option value="navy">Corporate Navy</option><option value="boxed">Boxed Header</option></select>
 </aside>
 <main class="editor">
 <div class="toolbar">
 <button data-cmd="bold" title="Bold" aria-label="Bold"><b>B</b></button><button data-cmd="italic" title="Italic" aria-label="Italic"><i>I</i></button><button data-cmd="underline" title="Underline" aria-label="Underline"><u>U</u></button><button data-cmd="strikeThrough" title="Strikethrough" aria-label="Strikethrough">S̶</button>
-<select id="fontSize" title="Font size" aria-label="Font size"><option value="3">Size</option><option value="2">10</option><option value="3">12</option><option value="4">14</option><option value="5">18</option><option value="6">24</option></select>
+<select id="fontSize" title="Font size (selection or whole letter)" aria-label="Font size"><option value="">Size</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="16">16</option><option value="18">18</option><option value="20">20</option><option value="24">24</option></select>
+<span class="colour-wrap"><button id="colourBtn" class="colour-btn" title="Text colour" aria-label="Text colour"><span>A</span><span class="colour-bar" id="colourBar"></span></button><span class="palette" id="palette"><h4>Text colour</h4><span class="swatches" id="swatches"></span><span class="row"><input id="textColor" type="color" value="#111827" title="Custom colour" aria-label="Custom colour"><button class="btn" id="colourDefault" type="button">Default</button><button class="btn" id="colourCancel" type="button">Cancel</button></span></span></span>
 <button data-cmd="justifyLeft" title="Align left" aria-label="Align left">☰</button><button data-cmd="justifyCenter" title="Align centre" aria-label="Align centre">≡</button><button data-cmd="justifyRight" title="Align right" aria-label="Align right">☱</button><button data-cmd="justifyFull" title="Justify" aria-label="Justify">☷</button>
 <button data-cmd="insertUnorderedList" title="Bullet list" aria-label="Bullet list">•☰</button><button data-cmd="insertOrderedList" title="Numbered list" aria-label="Numbered list">1.</button>
 <button id="undo" title="Undo" aria-label="Undo">↶</button><button id="redo" title="Redo" aria-label="Redo">↷</button><button id="clearFormat" title="Clear formatting" aria-label="Clear formatting">◈</button>
-<span class="toolbar-spacer"></span><span class="hint" id="charStatus">0 chars · A4-ൽ ഒതുങ്ങും</span>
-<button id="zoomOut" title="Zoom out" aria-label="Zoom out">⌕−</button><span class="hint" id="zoomLabel">100%</span><button id="zoomIn" title="Zoom in" aria-label="Zoom in">⌕＋</button><button id="zoomReset" title="Reset zoom" aria-label="Reset zoom">⛶</button>
-<input id="textColor" type="color" value="#111827" title="Text colour" aria-label="Text colour" style="width:30px;height:26px;padding:2px;border:1px solid #dbe4ef;border-radius:5px">
+<span class="toolbar-spacer"></span><span class="hint" id="charStatus">0 chars · Fits the A4 page</span>
+<button id="zoomOut" title="Zoom out" aria-label="Zoom out">−</button><span class="hint" id="zoomLabel">100%</span><button id="zoomIn" title="Zoom in" aria-label="Zoom in">＋</button><button id="zoomReset" title="Fit page" aria-label="Fit page">Fit</button>
 </div>
 <section class="workspace"><div class="paper-wrap" id="paperWrap"><article class="paper" id="paper">
 <div class="empty-guide" id="emptyGuide">ഇടതുവശത്ത് വിവരങ്ങൾ നൽകി Generate അമർത്തുക, അല്ലെങ്കിൽ “തയ്യാറാക്കിയ അപേക്ഷകൾ” ടാബിൽ നിന്ന് ഒരു അപേക്ഷ തിരഞ്ഞെടുക്കുക. അപേക്ഷ ഇവിടെ വരും; നേരിട്ട് തിരുത്താം.</div>
@@ -65,19 +89,28 @@
 പേര്:</div></div>
 <div id="dateLine" hidden></div><div id="logo" hidden></div><div id="centreName" hidden></div><div id="centreMeta" hidden></div><div id="rightLogo" hidden></div>
 </article></div></section></main></div>
-<div class="floating-tools" id="floatingTools"><button data-fmt="bold"><b>B</b></button><button data-fmt="italic"><i>I</i></button><button data-fmt="underline"><u>U</u></button><button data-fmt="justifyLeft">☰</button><button data-fmt="justifyCenter">≡</button></div>
-<div class="modal" id="historyModal" role="dialog" aria-label="Saved applications"><div class="modal-card"><div class="modal-head"><strong>Saved Applications</strong><button class="btn" id="closeHistory">Close</button></div><input id="historySearch" placeholder="Search recipient, applicant or document type"><div id="historyList"></div></div></div>
+<div class="floating-tools" id="floatingTools"><button data-fmt="bold"><b>B</b></button><button data-fmt="italic"><i>I</i></button><button data-fmt="underline"><u>U</u></button><button data-fmt="justifyLeft">☰</button><button data-fmt="justifyCenter">≡</button><button data-fmt="justifyRight">☱</button><button data-fmt="justifyFull">☷</button></div>
+<div class="modal" id="historyModal" role="dialog" aria-label="Saved applications"><div class="modal-card"><div class="modal-head"><strong>Saved letters / സേവ് ചെയ്ത അപേക്ഷകൾ</strong><button class="btn" id="closeHistory">Close</button></div><input id="historySearch" placeholder="Search recipient, applicant or document type"><div id="historyList"></div></div></div>
 <input type="file" id="logoUpload" accept="image/*" hidden>
 <script src="templates.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 (()=>{const $=id=>document.getElementById(id);
-let lang="ml",zoom=1,busy=false,dirty=false,footerManual=false,autosaveTimer=null;
+let lang="ml",zoom=1,busy=false,dirty=false,footerManual=false,autosaveTimer=null,currentLetterId=null,headingVisible=false;
 const types={application:["APPLICATION","അപേക്ഷ"],complaint:["COMPLAINT","പരാതി"],affidavit:["AFFIDAVIT","സത്യവാങ്മൂലം"],request:["REQUEST LETTER","അഭ്യർത്ഥനാകത്ത്"],declaration:["SELF DECLARATION","സ്വയം സാക്ഷ്യപത്രം"],undertaking:["UNDERTAKING","ഉത്തരവാദിത്ത പ്രഖ്യാപനം"],consent:["CONSENT LETTER","സമ്മതപത്രം"],explanation:["EXPLANATION","വിശദീകരണക്കത്ത്"],appeal:["APPEAL","അപ്പീൽ"],custom:["DOCUMENT","രേഖ"]};
 const HISTORY_KEY="akp_application_writer_history",DRAFT_KEY="akp_application_writer_draft",MYTPL_KEY="akp_application_writer_my_templates";
 function status(t,kind="success"){const s=$("status");s.className="status "+kind;s.textContent=t}
 function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function payload(){return{to:$("to").value,from:$("from").value,description:$("description").value,type:$("type").value,language:lang,generationStyle:$("generationStyle").value}}
+function targetCharacters(){const n=parseInt($("characters").value,10);return Math.min(1800,Math.max(100,isNaN(n)?1000:n))}
+function payload(){return{to:$("to").value,from:$("from").value,description:$("description").value,type:$("type").value,language:lang,generationStyle:$("generationStyle").value,targetCharacters:targetCharacters()}}
+function setHeadingVisible(v){headingVisible=!!v;$("heading").style.display=headingVisible?"":"none"}
+function formatLetterHtml(text){const blocks=String(text||"").trim().split(/\n\s*\n/).map(b=>b.trim()).filter(Boolean);
+ return blocks.map(b=>{const first=b.split("\n")[0].trim();let cls="body";
+  if(/^(സ്വീകർത്താവ്|പ്രേഷിതൻ|To|From)\s*[,，:]?$/i.test(first)||/^(സ്വീകർത്താവ്|പ്രേഷിതൻ|To|From)\s*[:：]/.test(first))cls="addr";
+  else if(/^(വിഷയം|Subject)\s*[:：]/.test(first))cls="subject";
+  else if(/^(സർ|മാഡം|Respected|Dear\b|Sir\b|Madam\b)/i.test(first)&&b.length<60)cls="salut";
+  return '<p class="'+cls+'">'+escapeHtml(b).replace(/\n/g,"<br>")+"</p>"}).join("")}
+function setLetterText(text){$("content").innerHTML=formatLetterHtml(text);highlightPlaceholders()}
 function fmtDate(iso){if(!iso)return"";const[y,m,d]=iso.split("-");return d&&m&&y?`${d}-${m}-${y}`:iso}
 function applicantName(){return($("from").value.trim().split(/\n/)[0]||"").trim()}
 function refreshFooter(){if(footerManual)return;const ml=lang==="ml";
@@ -92,7 +125,7 @@ function updateIndicators(){const text=$("content").innerText.trim();const paper
  paper.classList.toggle("has-content",!!text);
  const pageH=paper.clientWidth*297/210;const pages=Math.max(1,Math.ceil(paper.scrollHeight/pageH));
  const ph=placeholders();
- const cs=$("charStatus");cs.textContent=text.length+" chars · "+(pages>1?("⚠ ഏകദേശം "+pages+" പേജ് ആകും"):"A4-ൽ ഒതുങ്ങും (1 പേജ്)")+(ph.length?(" · ⚠ "+ph.length+" [ ] ബാക്കി"):"");
+ const cs=$("charStatus");cs.textContent=text.length+" chars · "+(pages>1?("⚠ ഏകദേശം "+pages+" pages / പേജ് ആകും"):"Fits the A4 page · A4-ൽ ഒതുങ്ങും")+(ph.length?(" · ⚠ "+ph.length+" [ ] ബാക്കി"):"");
  cs.classList.toggle("warn",pages>1||ph.length>0);
  const w=$("placeholderWarn");
  if(ph.length){w.className="placeholder-warn open";w.innerHTML="⚠ <b>"+ph.length+" സ്ഥലത്ത് [ ] വിവരങ്ങൾ പൂരിപ്പിക്കാൻ ബാക്കിയുണ്ട്:</b> "+escapeHtml(ph.slice(0,4).join(", "))+(ph.length>4?" …":"")+"<br>Print എടുക്കുന്നതിന് മുമ്പ് അവ മാറ്റുക."}
@@ -107,12 +140,20 @@ function setLangUI(l){lang=l;$("en").classList.toggle("active",l==="en");$("ml")
 async function changeContentLanguage(l){if(busy||l===lang)return;const prev=lang;const hasContent=!!$("content").innerText.trim();setLangUI(l);refreshFooter();
  if(hasContent){const ok=await call("translate");if(!ok){setLangUI(prev);refreshFooter();status("ഭാഷ മാറ്റാൻ AI പ്രവർത്തിച്ചില്ല; അപേക്ഷ പഴയ ഭാഷയിൽ തന്നെ വെച്ചിട്ടുണ്ട്.","error");$("aiFallback").classList.add("open")}}}
 $("en").onclick=()=>changeContentLanguage("en");$("ml").onclick=()=>changeContentLanguage("ml");
-$("type").onchange=()=>{$("heading").textContent=types[$("type").value][lang==="ml"?1:0];markDirty()};
-$("description").oninput=()=>{$("count").textContent="Characters: "+$("description").value.length;markDirty()};
-["to","from"].forEach(id=>$(id).addEventListener("input",()=>{refreshFooter();markDirty()}));
+$("type").onchange=()=>{$("heading").textContent=types[$("type").value][lang==="ml"?1:0];markDirty();updateGenerateState()};
+function updateGenerateState(){const n=$("description").value.trim().length;
+ const c=$("count");c.textContent=n>=50?(n+" characters ✓"):("Minimum 50 characters · "+n+" / 50");
+ c.classList.toggle("count-ok",n>=50);
+ $("generate").disabled=busy||!$("to").value.trim()||!$("from").value.trim()||n<50}
+$("description").oninput=()=>{updateGenerateState();markDirty()};
+$("characters").addEventListener("change",()=>{$("characters").value=targetCharacters();markDirty()});
+$("generationStyle").addEventListener("change",()=>{$("characters").value={standard:600,detailed:1000,"very-detailed":1500}[$("generationStyle").value]||1000;markDirty()});
+["to","from"].forEach(id=>$(id).addEventListener("input",()=>{refreshFooter();updateGenerateState();markDirty()}));
 $("placeInput").addEventListener("input",()=>{refreshFooter();markDirty()});
 $("dateInput").addEventListener("change",()=>{refreshFooter();markDirty()});
-$("place").addEventListener("input",()=>{footerManual=true;markDirty()});
+$("place").addEventListener("input",()=>{footerManual=true;markDirty();
+ const t=$("place").innerText;const pm=t.match(/(?:സ്ഥലം|Place)\s*[:：]\s*([^\n]*)/);const dm=t.match(/(?:തീയതി|Date)\s*[:：]\s*(\d{2})-(\d{2})-(\d{4})/);
+ if(pm)$("placeInput").value=pm[1].trim();if(dm)$("dateInput").value=dm[3]+"-"+dm[2]+"-"+dm[1]});
 $("signature").addEventListener("input",()=>{footerManual=true;markDirty()});
 $("heading").addEventListener("input",markDirty);
 
@@ -146,14 +187,14 @@ function buildTemplateText(t){const ml=lang==="ml";
 function loadTemplate(t){if(!confirmOverwrite("പുതിയ അപേക്ഷ"))return;
  if(!$("to").value.trim())$("to").value=(lang==="ml"?t.toMl:t.toEn).replace(/\n/g,", ");
  $("type").value=t.type||"application";$("heading").textContent=types[$("type").value][lang==="ml"?1:0];
- footerManual=false;$("content").innerText=buildTemplateText(t);highlightPlaceholders();refreshFooter();
+ footerManual=false;currentLetterId=null;setHeadingVisible(true);setLetterText(buildTemplateText(t));refreshFooter();
  dirty=false;updateIndicators();autosaveDraft();
  const ph=placeholders().length;
  status("“"+(lang==="ml"?t.titleMl:t.titleEn)+"” തുറന്നു."+(ph?(" മഞ്ഞ നിറത്തിൽ കാണുന്ന "+ph+" [ ] ഭാഗങ്ങൾ മാറ്റിയാൽ മതി."):" Print എടുക്കാൻ തയ്യാറാണ്."),ph?"warn":"success");
  if(window.innerWidth<=900)$("paper").scrollIntoView({behavior:"smooth"})}
 function loadMyTemplate(t){if(!confirmOverwrite("സേവ് ചെയ്ത ടെംപ്ലേറ്റ്"))return;
- setLangUI(t.lang||"ml");if(t.form){for(const k of["to","from","description","type","generationStyle"])if(t.form[k]!=null)$(k).value=t.form[k]}
- $("heading").innerHTML=sanitizeHtml(t.heading||"");$("content").innerHTML=sanitizeHtml(t.content||"");
+ setLangUI(t.lang||"ml");if(t.form){for(const k of["to","from","description","type","generationStyle"])if(t.form[k]!=null)$(k).value=t.form[k];if(t.form.targetCharacters)$("characters").value=t.form.targetCharacters}
+ currentLetterId=null;setHeadingVisible(true);$("heading").innerHTML=sanitizeHtml(t.heading||"");$("content").innerHTML=sanitizeHtml(t.content||"");
  footerManual=false;refreshFooter();highlightPlaceholders();dirty=false;updateIndicators();autosaveDraft();
  status("എന്റെ ടെംപ്ലേറ്റ് “"+t.name+"” തുറന്നു. പേരും വിവരങ്ങളും മാറ്റി ഉപയോഗിക്കുക.")}
 $("tplList").addEventListener("click",e=>{
@@ -174,35 +215,58 @@ async function call(action="generate"){if(busy)return false;busy=true;
   const r=await fetch("/api/application-writer/generate",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   const d=await r.json().catch(()=>({}));
   if(!r.ok||!d.success)throw new Error(d.message||"");
-  $("content").innerText=stripDuplicateClosing(d.content);highlightPlaceholders();
-  $("heading").textContent=d.heading||types[$("type").value][lang==="ml"?1:0];
+  setLetterText(stripDuplicateClosing(d.content));
+  $("heading").textContent=d.heading||types[$("type").value][lang==="ml"?1:0];setHeadingVisible(false);
   footerManual=false;refreshFooter();dirty=false;updateIndicators();autosaveDraft();$("aiFallback").classList.remove("open");
+  $("regenerate").hidden=false;saveToHistory(true);
   status((action==="translate"?"ഭാഷ മാറ്റി.":action==="revise"?"തിരുത്തി.":"അപേക്ഷ തയ്യാറായി.")+" വലതുവശത്ത് നേരിട്ട് തിരുത്താം."+(d.truncated?" (അപേക്ഷ നീളം കൂടിയതിനാൽ അവസാന ഭാഗം മുറിഞ്ഞിരിക്കാം — പരിശോധിക്കുക.)":""),d.truncated?"warn":"success");
   return true;
  }catch(e){status(e.message||"AI ഇപ്പോൾ പ്രവർത്തിക്കുന്നില്ല. കുറച്ച് കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക, അല്ലെങ്കിൽ തയ്യാറാക്കിയ അപേക്ഷ ഉപയോഗിക്കുക.","error");
   $("aiFallback").classList.add("open");return false}
- finally{busy=false;["generate","revise","en","ml"].forEach(id=>$(id).disabled=false)}}
+ finally{busy=false;["revise","en","ml"].forEach(id=>$(id).disabled=false);updateGenerateState()}}
 function stripDuplicateClosing(text){/* footer already prints വിശ്വസ്തതയോടെ/ഒപ്പ്/സ്ഥലം/തീയതി — drop a trailing copy from AI body */
  let t=String(text||"").trim();
  t=t.replace(/\n\s*(വിശ്വസ്തതയോടെ,?|Yours faithfully,?|Yours sincerely,?)\s*(\n[^\n]*){0,4}\s*$/i,"").trim();
  t=t.replace(/\n\s*(സ്ഥലം\s*:.*|തീയതി\s*:.*|ഒപ്പ്\s*:.*|Place\s*:.*|Date\s*:.*|Signature\s*:.*)\s*$/gim,"").trim();
  return t}
-$("generate").onclick=()=>{if(!$("description").value.trim()){status("അപേക്ഷ എന്തിനെക്കുറിച്ചാണെന്ന് എഴുതുക.","error");$("description").focus();return}
- if(!confirmOverwrite("പുതിയ AI അപേക്ഷ"))return;call("generate")};
+function doGenerate(){if($("description").value.trim().length<50){status("കുറഞ്ഞത് 50 അക്ഷരത്തിൽ എന്തിനെക്കുറിച്ചാണെന്ന് എഴുതുക.","error");$("description").focus();return}
+ if(!$("to").value.trim()||!$("from").value.trim()){status("To, From എന്നിവ പൂരിപ്പിക്കുക.","error");return}
+ if(!confirmOverwrite("പുതിയ AI അപേക്ഷ"))return;currentLetterId=null;call("generate")}
+$("generate").onclick=doGenerate;$("regenerate").onclick=doGenerate;
 $("revise").onclick=()=>{if(!$("content").innerText.trim()){status("ആദ്യം ഒരു അപേക്ഷ ഉണ്ടാക്കുക.","error");return}
  if(!$("reviseInput").value.trim()){status("എന്ത് തിരുത്തണമെന്ന് എഴുതുക.","error");$("reviseInput").focus();return}call("revise")};
 
 /* ---------- toolbar / zoom ---------- */
 document.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=()=>{$("content").focus();document.execCommand(b.dataset.cmd,false,null);markDirty()});
-$("fontSize").onchange=()=>{$("content").focus();document.execCommand("fontSize",false,$("fontSize").value);markDirty()};
+$("fontSize").onchange=()=>{const pt=$("fontSize").value;$("fontSize").value="";if(!pt)return;
+ const sel=getSelection();
+ if(sel&&!sel.isCollapsed&&sel.anchorNode&&$("paper").contains(sel.anchorNode)){
+  const range=sel.getRangeAt(0);const span=document.createElement("span");span.style.fontSize=pt+"pt";
+  try{range.surroundContents(span)}catch(e){span.appendChild(range.extractContents());range.insertNode(span)}
+  sel.removeAllRanges();const r=document.createRange();r.selectNodeContents(span);sel.addRange(r);
+ }else{$("content").style.fontSize=pt+"pt"}
+ markDirty();updateIndicators()};
 $("undo").onclick=()=>document.execCommand("undo");$("redo").onclick=()=>document.execCommand("redo");
 $("clearFormat").onclick=()=>{$("content").focus();document.execCommand("removeFormat",false,null);markDirty()};
-$("textColor").oninput=()=>{$("content").focus();document.execCommand("styleWithCSS",false,true);document.execCommand("foreColor",false,$("textColor").value);markDirty()};
+const SWATCHES=["#111827","#374151","#6b7280","#b91c1c","#dc2626","#ea580c","#d97706","#ca8a04","#65a30d","#16a34a","#059669","#0d9488","#0891b2","#0284c7","#2563eb","#4f46e5","#7c3aed","#9333ea","#c026d3","#db2777"];
+$("swatches").innerHTML=SWATCHES.map(c=>'<button type="button" class="swatch" data-colour="'+c+'" style="background:'+c+'" title="'+c+'" aria-label="Colour '+c+'"></button>').join("");
+let savedRange=null;
+function applyColour(c){if(savedRange){const sel=getSelection();sel.removeAllRanges();sel.addRange(savedRange)}
+ $("content").focus();document.execCommand("styleWithCSS",false,true);document.execCommand("foreColor",false,c);
+ $("colourBar").style.background=c;$("palette").classList.remove("open");markDirty()}
+$("colourBtn").onclick=e=>{e.stopPropagation();const sel=getSelection();
+ savedRange=(sel&&sel.rangeCount&&sel.anchorNode&&$("paper").contains(sel.anchorNode))?sel.getRangeAt(0).cloneRange():null;
+ $("palette").classList.toggle("open")};
+document.addEventListener("click",e=>{if(!$("palette").contains(e.target))$("palette").classList.remove("open")});
+$("swatches").addEventListener("click",e=>{const b=e.target.closest("[data-colour]");if(b)applyColour(b.dataset.colour)});
+$("textColor").addEventListener("change",()=>applyColour($("textColor").value));
+$("colourDefault").onclick=()=>applyColour("#172033");
+$("colourCancel").onclick=()=>$("palette").classList.remove("open");
 document.querySelectorAll("[data-fmt]").forEach(b=>b.onclick=()=>{const ed=document.activeElement?.closest?.(".editable")||$("content");ed.focus();document.execCommand(b.dataset.fmt,false,null);markDirty()});
 function setZoom(){const wrap=$("paperWrap");wrap.style.transform="scale("+zoom+")";wrap.style.height=($("paper").offsetHeight*zoom)+"px";$("zoomLabel").textContent=Math.round(zoom*100)+"%"}
 $("zoomIn").onclick=()=>{zoom=Math.min(1.6,+(zoom+.1).toFixed(2));setZoom()};
 $("zoomOut").onclick=()=>{zoom=Math.max(.5,+(zoom-.1).toFixed(2));setZoom()};
-$("zoomReset").onclick=()=>{zoom=1;setZoom()};
+$("zoomReset").onclick=()=>{const ws=document.querySelector(".workspace");const avail=ws.clientWidth-40;zoom=Math.max(.4,Math.min(1.2,+(avail/860).toFixed(2)));setZoom()};
 document.addEventListener("selectionchange",()=>{const s=getSelection(),f=$("floatingTools");
  if(!s||s.isCollapsed||!s.anchorNode||!$("paper").contains(s.anchorNode)){f.style.display="none";return}
  const r=s.getRangeAt(0).getBoundingClientRect();if(!r.width&&!r.height)return;
@@ -212,13 +276,14 @@ $("content").addEventListener("input",()=>{markDirty();updateIndicators()});
 $("content").addEventListener("blur",()=>{highlightPlaceholders();updateIndicators()});
 
 /* ---------- save / history (old format kept) ---------- */
-function snapshot(){return{form:payload(),placeInput:$("placeInput").value,dateInput:$("dateInput").value,letterhead:$("letterheadStyle").value,logo:$("logo").innerHTML,centreName:$("centreName").innerHTML,centreMeta:$("centreMeta").innerHTML,rightLogo:$("rightLogo").innerHTML,dateLine:$("dateLine").innerHTML,heading:$("heading").innerHTML,content:$("content").innerHTML,place:$("place").innerHTML,signature:$("signature").innerHTML,footerManual}}
+function snapshot(){return{headingVisible,contentFontSize:$("content").style.fontSize||"",form:payload(),placeInput:$("placeInput").value,dateInput:$("dateInput").value,letterhead:$("letterheadStyle").value,logo:$("logo").innerHTML,centreName:$("centreName").innerHTML,centreMeta:$("centreMeta").innerHTML,rightLogo:$("rightLogo").innerHTML,dateLine:$("dateLine").innerHTML,heading:$("heading").innerHTML,content:$("content").innerHTML,place:$("place").innerHTML,signature:$("signature").innerHTML,footerManual}}
 function sanitizeHtml(html){const tpl=document.createElement("template");tpl.innerHTML=String(html||"");
  tpl.content.querySelectorAll("script,iframe,object,embed,link,meta,style,form").forEach(n=>n.remove());
  tpl.content.querySelectorAll("*").forEach(n=>{[...n.attributes].forEach(a=>{if(/^on/i.test(a.name)||((a.name==="href"||a.name==="src")&&/^\s*javascript:/i.test(a.value)))n.removeAttribute(a.name)})});
  return tpl.innerHTML}
 function restore(d){if(!d)return;const f=d.form||{};
  for(const k of["to","from","description","type","generationStyle"])if(f[k]!=null&&$(k))$(k).value=f[k];
+ if(f.targetCharacters)$("characters").value=Math.min(1800,Math.max(100,f.targetCharacters));
  $("placeInput").value=d.placeInput||"പൂക്കിപ്പറമ്പ്";$("dateInput").value=d.dateInput||$("dateInput").value;
  setLangUI(f.language==="en"?"en":"ml");
  if(d.letterhead)$("letterheadStyle").value=d.letterhead;
@@ -231,33 +296,43 @@ function restore(d){if(!d)return;const f=d.form||{};
  if(d.place!=null&&!oldFooter)$("place").innerHTML=sanitizeHtml(d.place);
  if(d.signature!=null&&!oldFooter)$("signature").innerHTML=sanitizeHtml(d.signature);
  if(oldFooter){footerManual=false;refreshFooter()}
- $("count").textContent="Characters: "+$("description").value.length;
- highlightPlaceholders();dirty=false;updateIndicators()}
+ setHeadingVisible(d.headingVisible===undefined?true:d.headingVisible);
+ $("content").style.fontSize=d.contentFontSize||"";
+ $("regenerate").hidden=!$("content").innerText.trim();
+ updateGenerateState();highlightPlaceholders();dirty=false;updateIndicators()}
 function readHistory(){try{return JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]")}catch{return[]}}
 function writeHistory(list){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(list.slice(0,100)));return true}catch{status("സേവ് ചെയ്യാൻ സ്ഥലമില്ല (browser storage നിറഞ്ഞു). History-യിൽ നിന്ന് പഴയവ ഒഴിവാക്കുക.","error");return false}}
-$("save").onclick=()=>{if(!$("content").innerText.trim()){status("സേവ് ചെയ്യാൻ അപേക്ഷയില്ല.","error");return}
+function saveToHistory(auto){if(!$("content").innerText.trim()){if(!auto)status("സേവ് ചെയ്യാൻ അപേക്ഷയില്ല.","error");return false}
  const d=snapshot(),list=readHistory();
  const norm=t=>String(t||"").replace(/<br\s*\/?>/gi,"\n").replace(/<\/(div|p)>/gi,"\n").replace(/<[^>]+>/g,"").replace(/&nbsp;/g," ").replace(/\s+/g," ").trim().slice(0,400);
- const key=(d.form.to||"")+"|"+norm($("content").innerText);
- const existing=list.findIndex(x=>((x.form?.to||"")+"|"+norm(x.content))===key);
  d.savedAt=new Date().toISOString();
- if(existing>=0){d.id=list[existing].id;list.splice(existing,1);list.unshift(d);status("അപേക്ഷ History-യിൽ പുതുക്കി സേവ് ചെയ്തു.")}
- else{d.id=Date.now();list.unshift(d);status("അപേക്ഷ History-യിൽ സേവ് ചെയ്തു.")}
- if(writeHistory(list)){dirty=false;try{localStorage.setItem(DRAFT_KEY,JSON.stringify(d))}catch{}}};
+ let idx=currentLetterId!=null?list.findIndex(x=>String(x.id)===String(currentLetterId)):-1;
+ if(idx<0)idx=list.findIndex(x=>((x.form?.to||"")+"|"+norm(x.content))===((d.form.to||"")+"|"+norm($("content").innerText)));
+ if(idx>=0){d.id=list[idx].id;list.splice(idx,1);list.unshift(d)}
+ else{d.id=Date.now();list.unshift(d)}
+ currentLetterId=d.id;
+ if(writeHistory(list)){dirty=false;try{localStorage.setItem(DRAFT_KEY,JSON.stringify(d))}catch{}
+  if(!auto)status("അപേക്ഷ Saved letters-ൽ സേവ് ചെയ്തു.");return true}
+ return false}
+$("save").onclick=()=>saveToHistory(false);
+function letterSubject(d){const text=String(d.content||"").replace(/<br\s*\/?>/gi,"\n").replace(/<\/(div|p)>/gi,"\n").replace(/<[^>]+>/g,"").replace(/&nbsp;/g," ");
+ const m=text.match(/(?:വിഷയം|Subject)\s*[:：]\s*([^\n]+)/);if(m)return m[1].trim();
+ const lines=text.split("\n").map(x=>x.trim()).filter(Boolean);return (d.form?.to||lines[0]||"Application").slice(0,90)}
 function renderHistory(){const q=$("historySearch").value.trim().toLowerCase();
- const list=readHistory().filter(d=>[d.form?.to,d.form?.from,d.form?.type,String(d.content||"").replace(/<[^>]+>/g,"")].join(" ").toLowerCase().includes(q));
- $("historyList").innerHTML=list.length?list.map(d=>`<div class="history-row"><div><b>${escapeHtml(d.form?.to||"Application")}</b><div class="hint">${escapeHtml(d.form?.type||"Document")} · ${d.savedAt?new Date(d.savedAt).toLocaleString():""}</div></div><div><button class="btn" data-open="${d.id}">Open</button><button class="btn" data-delete="${d.id}">Delete</button></div></div>`).join(""):"<p class=hint>No saved applications found.</p>"}
+ const list=readHistory().filter(d=>[d.form?.to,d.form?.from,d.form?.type,letterSubject(d),String(d.content||"").replace(/<[^>]+>/g,"")].join(" ").toLowerCase().includes(q));
+ $("historyList").innerHTML=list.length?list.map(d=>`<div class="history-row"><div><b>${escapeHtml(letterSubject(d))}</b><div class="hint">${escapeHtml(types[d.form?.type]?.[lang==="ml"?1:0]||d.form?.type||"Document")} · ${d.savedAt?new Date(d.savedAt).toLocaleString("en-GB"):""}</div></div><div><button class="btn" data-open="${d.id}">Open</button><button class="btn" data-pdf="${d.id}">PDF</button><button class="btn" data-delete="${d.id}">Delete</button></div></div>`).join(""):"<p class=hint>No saved letters found.</p>"}
 $("historyTop").onclick=()=>{$("historySearch").value="";renderHistory();$("historyModal").classList.add("open")};
 $("closeHistory").onclick=()=>$("historyModal").classList.remove("open");
 $("historyModal").onclick=e=>{if(e.target===$("historyModal"))$("historyModal").classList.remove("open")};
 document.addEventListener("keydown",e=>{if(e.key==="Escape")$("historyModal").classList.remove("open")});
 $("historySearch").oninput=renderHistory;
-$("historyList").onclick=e=>{const open=e.target.closest("[data-open]"),del=e.target.closest("[data-delete]");
- if(open){if(!confirmOverwrite("സേവ് ചെയ്ത അപേക്ഷ"))return;const d=readHistory().find(x=>String(x.id)===open.dataset.open);if(d){restore(d);$("historyModal").classList.remove("open");status("സേവ് ചെയ്ത അപേക്ഷ തുറന്നു.")}}
- if(del){if(!confirm("ഈ അപേക്ഷ History-യിൽ നിന്ന് ഒഴിവാക്കണോ?"))return;writeHistory(readHistory().filter(x=>String(x.id)!==del.dataset.delete));renderHistory()}};
+$("historyList").onclick=e=>{const open=e.target.closest("[data-open]"),pdf=e.target.closest("[data-pdf]"),del=e.target.closest("[data-delete]");
+ if(open||pdf){if(!confirmOverwrite("സേവ് ചെയ്ത അപേക്ഷ"))return;const d=readHistory().find(x=>String(x.id)===String((open||pdf).dataset.open||(open||pdf).dataset.pdf));
+  if(d){restore(d);currentLetterId=d.id;$("historyModal").classList.remove("open");status("സേവ് ചെയ്ത അപേക്ഷ തുറന്നു.");if(pdf)setTimeout(()=>$("pdf").click(),350)}}
+ if(del){if(!confirm("ഈ അപേക്ഷ Saved letters-ൽ നിന്ന് ഒഴിവാക്കണോ?"))return;writeHistory(readHistory().filter(x=>String(x.id)!==del.dataset.delete));if(String(currentLetterId)===del.dataset.delete)currentLetterId=null;renderHistory()}};
 $("newTop").onclick=()=>{if(dirty&&$("content").innerText.trim()&&!confirm("സേവ് ചെയ്യാത്ത മാറ്റങ്ങളുണ്ട്. പുതിയ അപേക്ഷ തുടങ്ങിയാൽ അവ നഷ്ടപ്പെടും. തുടരണോ?"))return;
- ["to","from","description","reviseInput"].forEach(k=>$(k).value="");$("content").innerHTML="";footerManual=false;
- $("heading").textContent=types[$("type").value][lang==="ml"?1:0];$("count").textContent="Characters: 0";
+ ["to","from","description","reviseInput"].forEach(k=>$(k).value="");$("content").innerHTML="";$("content").style.fontSize="";footerManual=false;currentLetterId=null;
+ $("heading").textContent=types[$("type").value][lang==="ml"?1:0];setHeadingVisible(false);$("regenerate").hidden=true;updateGenerateState();
  refreshFooter();dirty=false;updateIndicators();try{localStorage.removeItem(DRAFT_KEY)}catch{}status("പുതിയ അപേക്ഷ തയ്യാറാണ്.")};
 
 /* ---------- print / PDF ---------- */
@@ -265,12 +340,12 @@ function guardPlaceholders(action){const ph=placeholders();
  if(!ph.length)return true;
  return confirm("⚠ "+ph.length+" സ്ഥലത്ത് [ ] വിവരങ്ങൾ പൂരിപ്പിച്ചിട്ടില്ല:\n"+ph.slice(0,6).join("\n")+(ph.length>6?"\n…":"")+"\n\nഎന്നിട്ടും "+action+" ചെയ്യണോ?")}
 $("print").onclick=()=>{if(!$("content").innerText.trim()){status("Print എടുക്കാൻ അപേക്ഷയില്ല.","error");return}
- if(!guardPlaceholders("Print"))return;window.print()};
+ if(!guardPlaceholders("Print"))return;if(document.activeElement)document.activeElement.blur();window.print()};
 $("pdf").onclick=async()=>{if(!$("content").innerText.trim()){status("PDF ആക്കാൻ അപേക്ഷയില്ല.","error");return}
  if(!guardPlaceholders("PDF Download"))return;
  const b=$("pdf");
  if(typeof html2canvas!=="function"||!window.jspdf){status("PDF ലൈബ്രറി ലോഡ് ആയില്ല (ഇന്റർനെറ്റ് പ്രശ്നമാകാം). Print → “Save as PDF” ഉപയോഗിക്കുക.","error");return}
- b.disabled=true;status("PDF തയ്യാറാക്കുന്നു…","warn");
+ b.disabled=true;if(document.activeElement)document.activeElement.blur();status("PDF തയ്യാറാക്കുന്നു…","warn");
  try{await document.fonts.ready;
   const prevZoom=zoom;zoom=1;setZoom();
   const canvas=await html2canvas($("paper"),{scale:2,backgroundColor:"#fff",useCORS:true,windowWidth:1200});
@@ -292,9 +367,12 @@ $("logoUpload").onchange=e=>{const file=e.target.files?.[0];if(!file)return;
  const reader=new FileReader();reader.onload=()=>{$("logo").innerHTML=`<img src="${reader.result}" alt="Centre logo">`};reader.readAsDataURL(file)};
 
 /* ---------- init ---------- */
+try{const savedTheme=localStorage.getItem("akp_aw_theme");if(savedTheme==="dark"||(!savedTheme&&matchMedia("(prefers-color-scheme: dark)").matches))document.body.classList.add("dark")}catch(e){}
+$("themeTop").textContent=document.body.classList.contains("dark")?"☀":"🌙";
+$("themeTop").onclick=()=>{const dark=document.body.classList.toggle("dark");$("themeTop").textContent=dark?"☀":"🌙";try{localStorage.setItem("akp_aw_theme",dark?"dark":"light")}catch(e){}};
 const now=new Date();$("dateInput").value=now.toISOString().slice(0,10);
 if(!$("placeInput").value)$("placeInput").value="പൂക്കിപ്പറമ്പ്";
-setLangUI("ml");refreshFooter();renderTemplates();updateIndicators();
+setLangUI("ml");setHeadingVisible(false);refreshFooter();renderTemplates();updateGenerateState();updateIndicators();
 try{const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||"null");if(d&&(String(d.content||"").replace(/<[^>]+>/g,"").trim()||d.form?.to||d.form?.from)){restore(d);status("മുമ്പ് എഴുതിക്കൊണ്ടിരുന്ന draft തിരികെ കൊണ്ടുവന്നു. പുതിയത് വേണമെങ്കിൽ New അമർത്തുക.","warn")}}catch(e){}
 setZoom();window.addEventListener("resize",()=>{setZoom();updateIndicators()});
 })();
