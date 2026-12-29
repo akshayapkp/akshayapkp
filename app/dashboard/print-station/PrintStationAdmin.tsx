@@ -5,7 +5,9 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import {
   canonicalCustomerUrl,
   describeOptions,
+  normalizeDriveCleanup,
   normalizePaymentSettings,
+  type DriveCleanupSettings,
   type PaymentSettings,
 } from "@/lib/print-station-core";
 import {
@@ -50,6 +52,7 @@ type S = {
   };
   qr: { enabled: boolean; customerUrl: string };
   payment: PaymentSettings;
+  driveCleanup: DriveCleanupSettings;
 };
 const initial: S = {
   pricing: {
@@ -69,6 +72,7 @@ const initial: S = {
   },
   qr: { enabled: true, customerUrl: canonicalCustomerUrl() },
   payment: normalizePaymentSettings(null),
+  driveCleanup: normalizeDriveCleanup(null),
 };
 /* One component, two homes (2026-12-29 round 3): mode "jobs" is the
    Print Station page (Overview + Live Jobs only); mode "settings" is
@@ -90,6 +94,9 @@ export default function PrintStationAdmin({
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [driveTesting, setDriveTesting] = useState(false);
+  const [cleanupBusy, setCleanupBusy] = useState("");
+  const [cleanupPreview, setCleanupPreview] = useState<any[] | null>(null);
+  const [cleanupLog, setCleanupLog] = useState<any[]>([]);
   const [role, setRole] = useState("");
   const [jobSearch, setJobSearch] = useState("");
   const [jobService, setJobService] = useState("all");
@@ -137,8 +144,20 @@ export default function PrintStationAdmin({
         location: { ...initial.location, ...sj.settings.location },
         qr: { ...initial.qr, ...sj.settings.qr },
         payment: normalizePaymentSettings(sj.settings.payment),
+        driveCleanup: normalizeDriveCleanup(sj.settings.driveCleanup),
       });
       if (dr.ok) setDrive(dj);
+      // Once-a-day opportunistic auto-cleanup (server dedupes per IST
+      // day and respects the ON/OFF setting) + load audit history.
+      await fetch("/api/print-station/drive/cleanup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "auto" }),
+      }).catch(() => null);
+      const cr = await fetch("/api/print-station/drive/cleanup", {
+        cache: "no-store",
+      }).catch(() => null);
+      if (cr?.ok) setCleanupLog((await cr.json()).log || []);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Could not load settings.");
     } finally {
@@ -215,6 +234,44 @@ export default function PrintStationAdmin({
     }
     setDrive({ connected: false });
     setMsg("Google Drive disconnected.");
+  }
+  async function cleanupAction(action: "preview" | "clean") {
+    if (
+      action === "clean" &&
+      !confirm(
+        "Move the previewed old date folders to Google Drive Trash? They stay recoverable in Drive Trash for a period — this is not permanent delete.",
+      )
+    )
+      return;
+    setCleanupBusy(action);
+    try {
+      const r = await fetch("/api/print-station/drive/cleanup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const j = await r.json();
+      if (!r.ok) throw Error(j.error || "Cleanup failed.");
+      setCleanupPreview(j.results || []);
+      if (action === "clean") {
+        const trashed = (j.results || []).filter(
+          (x: any) => x.action === "trashed",
+        ).length;
+        setMsg(
+          trashed
+            ? `${trashed} old date folder(s) moved to Drive Trash.`
+            : "No old date folders to clean.",
+        );
+        const cr = await fetch("/api/print-station/drive/cleanup", {
+          cache: "no-store",
+        }).catch(() => null);
+        if (cr?.ok) setCleanupLog((await cr.json()).log || []);
+      }
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Cleanup failed.");
+    } finally {
+      setCleanupBusy("");
+    }
   }
   const customerUrl = canonicalCustomerUrl(s.qr.customerUrl);
   async function updateJob(
@@ -1115,6 +1172,155 @@ export default function PrintStationAdmin({
                 e.g. 2026-12-29) — created automatically each day. Printer
                 and Windows Agent are not required.
               </p>
+            </section>
+            <section className={card + " lg:col-span-2"}>
+              <h3 className="flex items-center gap-2 font-bold">
+                <Trash2 className="text-violet-600" /> Auto-delete old date
+                folders
+              </h3>
+              <p className="mt-2 text-sm text-slate-500">
+                Date folders older than the keep-days move to Google Drive{" "}
+                <b>Trash</b> automatically (daily) — recoverable from Drive
+                Trash for a period, never permanent delete. Keep 2 days =
+                today + previous 2 days stay, older folders go to Trash.
+                Folders with pending (not yet printed) jobs are skipped.
+                <br />
+                പഴയ date folder-കൾ automatic ആയി Drive Trash-ലേക്ക്
+                മാറ്റും. Permanent delete അല്ല, Trash-ൽ നിന്ന് തിരിച്ചെടുക്കാം.
+                Print ചെയ്യാത്ത job ഉള്ള folder ഒഴിവാക്കും.
+              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-4">
+                <label className="flex items-center gap-2 font-bold">
+                  <input
+                    type="checkbox"
+                    checked={s.driveCleanup.enabled}
+                    onChange={(e) =>
+                      setS((v) => ({
+                        ...v,
+                        driveCleanup: {
+                          ...v.driveCleanup,
+                          enabled: e.target.checked,
+                        },
+                      }))
+                    }
+                    className="h-5 w-5 accent-violet-600"
+                  />
+                  Auto-delete {s.driveCleanup.enabled ? "ON" : "OFF"}
+                </label>
+                <label className="flex items-center gap-2 font-bold">
+                  Keep
+                  <select
+                    value={s.driveCleanup.keepDays}
+                    onChange={(e) =>
+                      setS((v) => ({
+                        ...v,
+                        driveCleanup: {
+                          ...v.driveCleanup,
+                          keepDays: Number(e.target.value),
+                        },
+                      }))
+                    }
+                    className="rounded-lg border border-slate-300 px-3 py-2"
+                  >
+                    {[1, 2, 3, 7].map((d) => (
+                      <option key={d} value={d}>
+                        {d} day{d > 1 ? "s" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <span className="text-sm text-slate-500">
+                  Change ചെയ്താൽ താഴെയുള്ള Save all settings അമർത്തുക.
+                </span>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  onClick={() => cleanupAction("preview")}
+                  disabled={!!cleanupBusy || !drive.connected}
+                  className="rounded-xl border border-violet-200 px-4 py-3 text-sm font-bold text-violet-700 disabled:opacity-50"
+                >
+                  {cleanupBusy === "preview"
+                    ? "Checking…"
+                    : "Preview — what will be deleted?"}
+                </button>
+                <button
+                  onClick={() => cleanupAction("clean")}
+                  disabled={!!cleanupBusy || !drive.connected}
+                  className="rounded-xl bg-violet-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
+                >
+                  {cleanupBusy === "clean" ? "Cleaning…" : "Clean now"}
+                </button>
+              </div>
+              {cleanupPreview !== null && (
+                <div className="mt-4 rounded-xl bg-slate-50 p-4 text-sm">
+                  {cleanupPreview.length === 0 ? (
+                    <p className="font-bold text-emerald-700">
+                      No old date folders — nothing to delete.
+                    </p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {cleanupPreview.map((r: any) => (
+                        <li key={r.id} className="flex flex-wrap gap-2">
+                          <b>{r.name}</b>
+                          <span className="text-slate-500">
+                            {r.fileCount} file(s)
+                          </span>
+                          <span
+                            className={
+                              r.action === "skipped-pending"
+                                ? "font-bold text-amber-600"
+                                : r.action === "error"
+                                  ? "font-bold text-rose-600"
+                                  : "font-bold text-violet-700"
+                            }
+                          >
+                            {r.action === "would-trash"
+                              ? "→ Drive Trash"
+                              : r.action === "trashed"
+                                ? "✓ Moved to Trash"
+                                : r.action === "skipped-pending"
+                                  ? `Skipped — ${r.pendingCount} pending job file(s)`
+                                  : `Error: ${r.error || ""}`}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+              {cleanupLog.length > 0 && (
+                <div className="mt-4 text-sm">
+                  <p className="font-bold">
+                    Last cleanup:{" "}
+                    {new Date(cleanupLog[0].at).toLocaleString("en-IN", {
+                      timeZone: "Asia/Kolkata",
+                    })}{" "}
+                    ({cleanupLog[0].trigger}, keep {cleanupLog[0].keepDays}{" "}
+                    days)
+                  </p>
+                  <ul className="mt-2 space-y-1 text-slate-500">
+                    {cleanupLog.slice(0, 5).map((entry: any, i: number) => (
+                      <li key={i}>
+                        {new Date(entry.at).toLocaleDateString("en-IN", {
+                          timeZone: "Asia/Kolkata",
+                        })}{" "}
+                        · {entry.trigger} · {entry.actor} ·{" "}
+                        {
+                          (entry.results || []).filter(
+                            (x: any) => x.action === "trashed",
+                          ).length
+                        }{" "}
+                        folder(s) to Trash
+                        {(entry.results || []).some(
+                          (x: any) => x.action === "skipped-pending",
+                        )
+                          ? " · pending-job folder(s) skipped"
+                          : ""}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </section>
           </div>
         )}

@@ -3,7 +3,9 @@ import { createClient } from "@supabase/supabase-js";
 import { requirePrintStationAdmin } from "@/lib/print-station-drive";
 import {
   canonicalCustomerUrl,
+  normalizeDriveCleanup,
   normalizePaymentSettings,
+  DEFAULT_DRIVE_CLEANUP,
   DEFAULT_PAYMENT_SETTINGS,
 } from "@/lib/print-station-core";
 
@@ -96,6 +98,7 @@ const defaults = {
   },
   qr: { enabled: true, customerUrl: canonicalCustomerUrl() },
   payment: { ...DEFAULT_PAYMENT_SETTINGS },
+  driveCleanup: { ...DEFAULT_DRIVE_CLEANUP },
 };
 
 function db() {
@@ -158,6 +161,7 @@ export async function GET() {
           customerUrl: canonicalCustomerUrl(saved.qr?.customerUrl),
         },
         payment: normalizePaymentSettings(saved.payment),
+        driveCleanup: normalizeDriveCleanup(saved.driveCleanup),
       },
       updatedAt: data?.updated_at || null,
     });
@@ -237,13 +241,31 @@ export async function PUT(request: Request) {
         customerUrl: canonicalCustomerUrl(s.qr?.customerUrl),
       },
       payment: normalizePaymentSettings(s.payment),
+      driveCleanup: normalizeDriveCleanup(s.driveCleanup),
+    };
+    // Preserve the cleanup audit log / last-auto date written by the
+    // cleanup runner — a settings save must never wipe them.
+    const { data: existing } = await db()
+      .from("print_station_settings")
+      .select("settings")
+      .eq("id", "akshaya-pkp")
+      .maybeSingle();
+    const prev = existing?.settings || {};
+    const toSave = {
+      ...safe,
+      ...(Array.isArray(prev.driveCleanupLog)
+        ? { driveCleanupLog: prev.driveCleanupLog }
+        : {}),
+      ...(prev.driveCleanupLastAutoDate
+        ? { driveCleanupLastAutoDate: prev.driveCleanupLastAutoDate }
+        : {}),
     };
     const { error } = await db()
       .from("print_station_settings")
       .upsert(
         {
           id: "akshaya-pkp",
-          settings: safe,
+          settings: toSave,
           updated_at: new Date().toISOString(),
         },
         { onConflict: "id" },

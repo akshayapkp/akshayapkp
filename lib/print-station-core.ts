@@ -405,6 +405,216 @@ export async function ensureDriveDateFolder(
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* Drive date-folder auto-cleanup (trash only, never permanent)       */
+/* ------------------------------------------------------------------ */
+
+export type DriveCleanupSettings = { enabled: boolean; keepDays: number };
+export const DRIVE_CLEANUP_KEEP_CHOICES = [1, 2, 3, 7];
+export const DEFAULT_DRIVE_CLEANUP: DriveCleanupSettings = {
+  enabled: true,
+  keepDays: 2,
+};
+
+export function normalizeDriveCleanup(input: unknown): DriveCleanupSettings {
+  const raw = (input || {}) as Record<string, unknown>;
+  const keep = Number(raw.keepDays);
+  return {
+    enabled: raw.enabled === undefined ? true : raw.enabled === true,
+    keepDays: DRIVE_CLEANUP_KEEP_CHOICES.includes(keep) ? keep : 2,
+  };
+}
+
+/** Strict "YYYY-MM-DD" folder name -> UTC day number, else null.
+ *  Rejects non-date names and impossible dates (2026-02-30). */
+export function dateFolderDayNumber(name: string): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(name || ""));
+  if (!m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const ms = Date.UTC(y, mo - 1, d);
+  const back = new Date(ms);
+  if (
+    back.getUTCFullYear() !== y ||
+    back.getUTCMonth() !== mo - 1 ||
+    back.getUTCDate() !== d
+  )
+    return null;
+  return Math.floor(ms / 86400000);
+}
+
+/** Cleanup rule, precisely: a date folder is old enough when its age in
+ *  whole IST days is MORE than keepDays. keepDays=2 on 2026-12-30 keeps
+ *  2026-12-30, 2026-12-29 and 2026-12-28; 2026-12-27 and older go to
+ *  Drive Trash. Future-dated folders are never touched. */
+export function isCleanupCandidate(
+  folder: DriveFolderLike & { mimeType?: string },
+  rootId: string,
+  todayName: string,
+  keepDays: number,
+): boolean {
+  if (!folder.id || folder.trashed) return false;
+  if (
+    folder.mimeType &&
+    folder.mimeType !== "application/vnd.google-apps.folder"
+  )
+    return false;
+  if (!folder.parents || !folder.parents.includes(rootId)) return false;
+  const day = dateFolderDayNumber(folder.name || "");
+  const today = dateFolderDayNumber(todayName);
+  if (day === null || today === null) return false;
+  return today - day > keepDays;
+}
+
+export type CleanupFolderResult = {
+  id: string;
+  name: string;
+  fileCount: number;
+  action: "trashed" | "would-trash" | "skipped-pending" | "error";
+  pendingCount?: number;
+  error?: string;
+};
+
+async function driveListAll(
+  fetchFn: FetchLike,
+  accessToken: string,
+  query: string,
+  fields: string,
+): Promise<Record<string, unknown>[]> {
+  const out: Record<string, unknown>[] = [];
+  let pageToken = "";
+  for (let page = 0; page < 20; page++) {
+    const q = encodeURIComponent(query);
+    const url =
+      `https://www.googleapis.com/drive/v3/files?q=${q}` +
+      `&fields=${encodeURIComponent("nextPageToken,files(" + fields + ")")}` +
+      `&pageSize=100` +
+      (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : "");
+    const r = await fetchFn(url, {
+      headers: { Authorization: "Bearer " + accessToken },
+      cache: "no-store",
+    });
+    const j = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!r.ok)
+      throw new Error(
+        String(
+          (j.error as Record<string, unknown>)?.message ||
+            "Google Drive list failed.",
+        ),
+      );
+    out.push(...(((j.files as Record<string, unknown>[]) || [])));
+    pageToken = String(j.nextPageToken || "");
+    if (!pageToken) break;
+  }
+  return out;
+}
+
+/** Preview (dryRun) or trash old date folders inside the Print Station
+ *  root ONLY. Safeguards: exact date-folder names, direct children of
+ *  the root, age rule above, folders holding files of still-pending
+ *  jobs are skipped, trash (trashed=true) never permanent delete,
+ *  sequential + capped per run. Fetch injected for dummy tests. */
+export async function runDriveDateCleanup(
+  fetchFn: FetchLike,
+  input: {
+    accessToken: string;
+    rootId: string;
+    keepDays: number;
+    todayName: string;
+    pendingFileIds: Set<string>;
+    dryRun: boolean;
+    maxFolders?: number;
+  },
+): Promise<CleanupFolderResult[]> {
+  const esc = (v: string) => v.replace(/\\/g, "\\").replace(/'/g, "\\'");
+  const children = await driveListAll(
+    fetchFn,
+    input.accessToken,
+    `'${esc(input.rootId)}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+    "id,name,mimeType,parents,trashed",
+  );
+  const candidates = children
+    .filter((f) =>
+      isCleanupCandidate(
+        f as DriveFolderLike & { mimeType?: string },
+        input.rootId,
+        input.todayName,
+        input.keepDays,
+      ),
+    )
+    .sort((a, b) => String(a.name).localeCompare(String(b.name)))
+    .slice(0, Math.max(1, input.maxFolders ?? 20));
+  const results: CleanupFolderResult[] = [];
+  for (const folder of candidates) {
+    const id = String(folder.id);
+    const name = String(folder.name);
+    try {
+      const files = await driveListAll(
+        fetchFn,
+        input.accessToken,
+        `'${esc(id)}' in parents and trashed = false`,
+        "id,name",
+      );
+      const pendingCount = files.filter((f) =>
+        input.pendingFileIds.has(String(f.id)),
+      ).length;
+      if (pendingCount > 0) {
+        results.push({
+          id,
+          name,
+          fileCount: files.length,
+          pendingCount,
+          action: "skipped-pending",
+        });
+        continue;
+      }
+      if (input.dryRun) {
+        results.push({
+          id,
+          name,
+          fileCount: files.length,
+          action: "would-trash",
+        });
+        continue;
+      }
+      const r = await fetchFn(
+        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?fields=id,trashed`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: "Bearer " + input.accessToken,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ trashed: true }),
+          cache: "no-store",
+        },
+      );
+      const j = (await r.json().catch(() => ({}))) as Record<
+        string,
+        unknown
+      >;
+      if (!r.ok)
+        throw new Error(
+          String(
+            (j.error as Record<string, unknown>)?.message ||
+              "Drive trash failed.",
+          ),
+        );
+      results.push({ id, name, fileCount: files.length, action: "trashed" });
+    } catch (e) {
+      results.push({
+        id,
+        name,
+        fileCount: 0,
+        action: "error",
+        error: e instanceof Error ? e.message : "Cleanup failed.",
+      });
+    }
+  }
+  return results;
+}
+
 /** Sliding-window limiter. Generous by default because many customers
  *  at the centre can share one public IP. Returns true when allowed. */
 export function checkRateLimit(

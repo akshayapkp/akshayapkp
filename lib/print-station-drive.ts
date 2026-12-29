@@ -7,7 +7,13 @@ import {
   randomBytes,
 } from "node:crypto";
 import { getResumeSession } from "@/lib/resume-auth";
-import { ensureDriveDateFolder, istDateFolderName } from "@/lib/print-station-core";
+import {
+  ensureDriveDateFolder,
+  istDateFolderName,
+  normalizeDriveCleanup,
+  runDriveDateCleanup,
+  type CleanupFolderResult,
+} from "@/lib/print-station-core";
 
 const SCHEMA = "public";
 const TABLE = "print_station_drive_connection";
@@ -212,4 +218,132 @@ export function getDriveDateFolder(
     dateFolderCache.set(key, pending);
   }
   return pending.then((folderId) => ({ folderId, folderName }));
+}
+
+/* ------------------------------------------------------------------ */
+/* Old date-folder auto-cleanup (Drive Trash only)                     */
+/* Settings + audit log live inside print_station_settings.settings    */
+/* (driveCleanup / driveCleanupLog) — no new table or migration.        */
+/* ------------------------------------------------------------------ */
+
+export type DriveCleanupLogEntry = {
+  at: string;
+  trigger: string;
+  actor: string;
+  keepDays: number;
+  results: CleanupFolderResult[];
+};
+
+async function loadPrintSettings() {
+  const { data, error } = await db()
+    .from("print_station_settings")
+    .select("settings")
+    .eq("id", "akshaya-pkp")
+    .maybeSingle();
+  if (error) throw error;
+  return (data?.settings || {}) as Record<string, unknown>;
+}
+
+async function savePrintSettings(settings: Record<string, unknown>) {
+  const { error } = await db()
+    .from("print_station_settings")
+    .upsert(
+      {
+        id: "akshaya-pkp",
+        settings,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "id" },
+    );
+  if (error) throw error;
+}
+
+export async function getDriveCleanupState() {
+  const settings = await loadPrintSettings();
+  return {
+    cleanup: normalizeDriveCleanup(settings.driveCleanup),
+    log: (Array.isArray(settings.driveCleanupLog)
+      ? settings.driveCleanupLog
+      : []) as DriveCleanupLogEntry[],
+    lastAutoCleanupDate: String(settings.driveCleanupLastAutoDate || ""),
+  };
+}
+
+/** Run (or preview) cleanup. Auto triggers respect the ON/OFF setting
+ *  and run at most once per IST day; a manual admin "Clean now" is an
+ *  explicit action after preview+confirm, so it runs even if auto is
+ *  OFF. Fails safe: if pending jobs cannot be read, nothing is trashed. */
+export async function runPrintDriveCleanup(input: {
+  dryRun: boolean;
+  trigger: "cron" | "auto" | "manual" | "preview";
+  actor: string;
+}): Promise<{
+  ran: boolean;
+  reason?: string;
+  keepDays: number;
+  today: string;
+  results: CleanupFolderResult[];
+}> {
+  const settings = await loadPrintSettings();
+  const cleanup = normalizeDriveCleanup(settings.driveCleanup);
+  const today = istDateFolderName();
+  const base = { keepDays: cleanup.keepDays, today, results: [] };
+  if (!input.dryRun && input.trigger !== "manual" && !cleanup.enabled)
+    return { ...base, ran: false, reason: "Auto-delete is OFF." };
+  if (
+    (input.trigger === "auto" || input.trigger === "cron") &&
+    String(settings.driveCleanupLastAutoDate || "") === today
+  )
+    return { ...base, ran: false, reason: "Already checked today." };
+
+  const { data: pending, error: pendingError } = await db()
+    .from("print_station_jobs")
+    .select("drive_file_id")
+    .eq("status", "pending")
+    .limit(5000);
+  if (pendingError)
+    throw new Error(
+      "Pending jobs could not be checked, so nothing was deleted.",
+    );
+  const pendingFileIds = new Set(
+    (pending || [])
+      .map((j: { drive_file_id?: string }) => String(j.drive_file_id || ""))
+      .filter(Boolean),
+  );
+
+  const { accessToken, connection } = await getDriveAccessToken();
+  const results = await runDriveDateCleanup(fetch as never, {
+    accessToken,
+    rootId: connection.drive_folder_id,
+    keepDays: cleanup.keepDays,
+    todayName: today,
+    pendingFileIds,
+    dryRun: input.dryRun,
+  });
+
+  if (!input.dryRun) {
+    const log = (
+      Array.isArray(settings.driveCleanupLog)
+        ? settings.driveCleanupLog
+        : []
+    ) as DriveCleanupLogEntry[];
+    log.unshift({
+      at: new Date().toISOString(),
+      trigger: input.trigger,
+      actor: input.actor,
+      keepDays: cleanup.keepDays,
+      results,
+    });
+    await savePrintSettings({
+      ...settings,
+      driveCleanup: cleanup,
+      driveCleanupLog: log.slice(0, 20),
+      ...(input.trigger === "auto" || input.trigger === "cron"
+        ? { driveCleanupLastAutoDate: today }
+        : {}),
+    }).catch(() => {
+      /* Audit write failure must not break uploads/cleanup result. */
+    });
+  }
+  return { ...base, ran: true, results };
 }
