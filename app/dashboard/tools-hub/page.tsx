@@ -17,6 +17,7 @@ import {
   Calculator,
   Camera,
   CircleUserRound,
+  ImagePlus,
   ClipboardCheck,
   ContactRound,
   Crop,
@@ -71,6 +72,7 @@ function toolIconFor(tool: QuickLinkItem) {
   if (name.includes("aadhaar")) return BadgeCheck;
   if (url === "/status-center" || name === "status") return ClipboardCheck;
   if (url === "/dp-creator" || name.includes("dp creator")) return CircleUserRound;
+  if (url === "/ai-poster" || name.includes("ai poster")) return ImagePlus;
   return Globe;
 }
 
