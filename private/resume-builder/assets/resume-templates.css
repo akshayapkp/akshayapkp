@@ -296,3 +296,148 @@
 #resumePreview .resume-sidebar .item-sub{color:inherit;opacity:.78}
 #resumePreview .resume-sidebar .content-section p,
 #resumePreview .resume-sidebar .sidebar-section p{color:inherit}
+
+/* ---------- Drive templates 21-30 ----------
+   Built-in recreations of Irfan's own "Resume Templates" Drive PDFs
+   (select design -> fill details -> live preview -> PDF, like the
+   other models). Main content stays white per his rule; coloured
+   side/header boxes are intrinsic to these designs and remain
+   changeable with the sidebar colour chooser. */
+
+/* Light-sidebar heading colour for Drive designs */
+#resumePreview.template-22 .sidebar-section h4,#resumePreview.template-23 .sidebar-section h4,
+#resumePreview.template-25 .sidebar-section h4,#resumePreview.template-26 .sidebar-section h4,
+#resumePreview.template-27 .sidebar-section h4,#resumePreview.template-29 .sidebar-section h4,
+#resumePreview.template-30 .sidebar-section h4{color:#1e293b!important;border-color:rgba(30,41,59,.35)!important}
+#resumePreview.template-24 .sidebar-section h4{color:#fff!important;border-color:rgba(255,255,255,.55)!important}
+
+/* 21 Minimalist Accountant — single column, centred name, ruled headings */
+.template-21{flex-direction:column}
+.template-21 .resume-sidebar{width:100%;background:#fff;color:#111827;display:flex;align-items:center;gap:1.5rem;border-bottom:1px solid #9ca3af}
+.template-21 .resume-main{width:100%}
+.template-21 .header-section{text-align:center}
+.template-21 .header-section h1{color:#111827;text-transform:uppercase;letter-spacing:.04em}
+.template-21 .header-section h2{color:#374151}
+#resumePreview.template-21 .content-section h4{color:#111827!important;border-color:#6b7280!important}
+.template-21 .tag-list span{background:#f3f4f6;color:#111827;border:1px solid #d1d5db}
+.template-21 .contact-info{flex-grow:1}
+.template-21 .profile-pic-container{width:auto;flex:0 0 auto;margin:0}
+
+/* 22 Black & White Modern — main left, narrow right column, black name bar */
+.template-22{flex-direction:row-reverse}
+.template-22 .resume-sidebar{background:#fff;color:#111827;border-left:1px solid #d1d5db}
+.template-22 .header-section{border-left:14px solid #111827;padding-left:1rem}
+.template-22 .header-section h1{color:#111827;text-transform:uppercase;letter-spacing:.06em;font-weight:400}
+.template-22 .header-section h2{color:#111827;text-transform:uppercase;letter-spacing:.35em}
+#resumePreview.template-22 .content-section h4{color:#111827!important;border-color:#d1d5db!important;letter-spacing:.3em;font-weight:600}
+.template-22 .tag-list span{background:#fff;color:#111827;border:none;padding-left:0}
+.template-22 .tag-list{flex-direction:column;align-items:flex-start}
+#resumePreview.template-22 .sidebar-section h4{letter-spacing:.3em;font-weight:600;border-color:#d1d5db!important}
+
+/* 23 Black & White Simple — pale grey left column, colon headings */
+.template-23 .resume-sidebar{background:#eeeeee;color:#111827}
+.template-23 .header-section h1{color:#111827}
+.template-23 .header-section h2{color:#111827}
+#resumePreview.template-23 .content-section h4{color:#111827!important;border-color:#9ca3af!important}
+#resumePreview.template-23 .sidebar-section h4{color:#111827!important;border-color:#9ca3af!important}
+.template-23 .tag-list span{background:transparent;color:#111827;border:none;padding-left:0}
+.template-23 .tag-list{flex-direction:column;align-items:flex-start}
+
+/* 24 Blue Professional — deep navy sidebar, circular photo, timeline main */
+.template-24 .resume-sidebar{background:#123a52;color:#f8fafc}
+.template-24 .tag-list span{background:transparent;color:#f8fafc;border:none;padding-left:0}
+.template-24 .tag-list{flex-direction:column;align-items:flex-start}
+.template-24 .header-section h1{color:#123a52;text-transform:uppercase}
+.template-24 .header-section h2{color:#123a52;text-transform:uppercase;letter-spacing:.12em}
+#resumePreview.template-24 .content-section h4{color:#123a52!important;border-color:#123a52!important}
+.template-24 .profile-pic-container img{border:4px solid #fff}
+
+/* 25 Deep Purple Student — lavender sidebar, plum name band */
+.template-25 .resume-sidebar{background:#efe9f2;color:#3b2438}
+.template-25 .header-section{background:#4a1f3d;margin:calc(-2.4rem*var(--rb-fit-space)) calc(-1.5rem - .9rem*var(--rb-fit-scale)) calc(1.4rem*var(--rb-fit-space));padding:calc(1.6rem*var(--rb-fit-space)) calc(1.5rem + .9rem*var(--rb-fit-scale))}
+.template-25 .header-section h1{color:#fff;text-transform:uppercase}
+.template-25 .header-section h2{color:#e9d5e4;text-transform:uppercase;letter-spacing:.08em}
+#resumePreview.template-25 .content-section h4{color:#4a1f3d!important;border-color:#4a1f3d!important}
+#resumePreview.template-25 .sidebar-section h4{color:#4a1f3d!important;border-color:#4a1f3d!important}
+.template-25 .tag-list span{background:transparent;color:#3b2438;border:none;padding-left:0}
+.template-25 .tag-list{flex-direction:column;align-items:flex-start}
+
+/* 26 Grey Minimalist — blue-grey sidebar, letterspaced name */
+.template-26 .resume-sidebar{background:#c9d4e2;color:#243447}
+.template-26 .header-section h1{color:#243447;text-transform:uppercase;letter-spacing:.18em}
+.template-26 .header-section h2{color:#475569;text-transform:uppercase;letter-spacing:.3em}
+#resumePreview.template-26 .content-section h4{color:#243447!important;border-color:#cbd5e1!important}
+.template-26 .tag-list span{background:rgba(255,255,255,.55);color:#243447}
+
+/* 27 Minimalist — light grey sidebar, big name, timeline sections */
+.template-27 .resume-sidebar{background:#ececec;color:#111827}
+.template-27 .header-section h1{color:#111827}
+.template-27 .header-section h2{color:#374151}
+#resumePreview.template-27 .content-section h4{color:#111827!important;border-color:#111827!important;text-transform:none;letter-spacing:0}
+#resumePreview.template-27 .sidebar-section h4{color:#111827!important;border-color:#9ca3af!important;text-transform:none;letter-spacing:0}
+.template-27 .tag-list span{background:transparent;color:#111827;border:none;padding-left:0}
+.template-27 .tag-list{flex-direction:column;align-items:flex-start}
+.template-27 .item-block{border-left:2px solid #111827;padding-left:1rem}
+
+/* 28 Modern Minimalist — grey top band, blue corner accents */
+.template-28{flex-direction:column;border-top:10px solid #7fb3d9}
+.template-28 .resume-sidebar{width:100%;background:#e3e6ea;color:#111827;display:flex;align-items:center;gap:1.5rem;border-bottom:6px solid #123a52}
+.template-28 .resume-main{width:100%}
+.template-28 .header-section h1{color:#111827}
+.template-28 .header-section h2{color:#374151}
+#resumePreview.template-28 .content-section h4{color:#111827!important;border-color:#7fb3d9!important;text-transform:none;letter-spacing:0}
+.template-28 .tag-list span{background:#e8eef7;color:#1e293b;border:1px solid #cbd5e1}
+.template-28 .contact-info{flex-grow:1}
+.template-28 .profile-pic-container{width:auto;flex:0 0 auto;margin:0}
+
+/* 29 Sales Representative — pale blue header, rounded grey side column */
+.template-29 .resume-sidebar{background:#c3d2e0;color:#243447;border-radius:0 0 28px 0}
+.template-29 .header-section{background:#d7e1ec;margin:calc(-2.4rem*var(--rb-fit-space)) calc(-1.5rem - .9rem*var(--rb-fit-scale)) calc(1.4rem*var(--rb-fit-space));padding:calc(1.6rem*var(--rb-fit-space)) calc(1.5rem + .9rem*var(--rb-fit-scale))}
+.template-29 .header-section h1{color:#243447;text-transform:uppercase;letter-spacing:.08em}
+.template-29 .header-section h2{color:#475569}
+#resumePreview.template-29 .content-section h4{color:#243447!important;border-color:#94a3b8!important;text-transform:none;letter-spacing:0}
+.template-29 .tag-list span{background:transparent;color:#243447;border:none;padding-left:0}
+.template-29 .tag-list{flex-direction:column;align-items:flex-start}
+
+/* 30 Simple Student — mauve header band, grey sidebar, chevron headings */
+.template-30 .resume-sidebar{background:linear-gradient(180deg,#b79aa4 0,#b79aa4 190px,#d9d9d9 190px);color:#1f2937}
+.template-30 .header-section{background:#b79aa4;margin:calc(-2.4rem*var(--rb-fit-space)) calc(-1.5rem - .9rem*var(--rb-fit-scale)) calc(1.4rem*var(--rb-fit-space));padding:calc(1.6rem*var(--rb-fit-space)) calc(1.5rem + .9rem*var(--rb-fit-scale));min-height:calc(190px - 2.4rem*var(--rb-fit-space))}
+.template-30 .header-section h1{color:#111827;text-transform:uppercase}
+.template-30 .header-section h2{color:#1f2937}
+#resumePreview.template-30 .content-section h4{color:#111827!important;border-color:#d1d5db!important}
+#resumePreview.template-30 .content-section h4::before{content:"❯ ";color:#8a6d77}
+.template-30 .tag-list span{background:rgba(255,255,255,.6);color:#1f2937}
+
+/* Top-layout Drive designs: photo sits in header band */
+#resumePreview.template-21 .profile-pic-container,#resumePreview.template-28 .profile-pic-container{width:auto;flex:0 0 auto;margin:0;align-items:center}
+#resumePreview.template-21 .profile-pic-container img,#resumePreview.template-28 .profile-pic-container img{width:calc(96px*var(--rb-fit-scale));aspect-ratio:3/4}
+#resumePreview.template-21[data-photo-shape="circle"] .profile-pic-container img,
+#resumePreview.template-28[data-photo-shape="circle"] .profile-pic-container img{width:calc(108px*var(--rb-fit-scale));aspect-ratio:1/1}
+
+@media print{
+  /* Drive top layouts stay column, full width, no sidebar band */
+  #resumePreview.template-21,#resumePreview.template-28{display:flex!important;flex-direction:column!important}
+  #resumePreview.template-21>.resume-sidebar,#resumePreview.template-28>.resume-sidebar,
+  #resumePreview.template-21>.resume-main,#resumePreview.template-28>.resume-main{width:100%!important;flex:0 0 auto!important}
+  #resumePreview.template-21::before,#resumePreview.template-28::before{display:none!important;content:none!important}
+  #resumePreview.template-21 .resume-sidebar{background:#ffffff!important;color:#111827!important}
+  #resumePreview.template-28 .resume-sidebar{background:#e3e6ea!important;color:#111827!important}
+  /* Full-height sidebar bands for Drive sidebar designs */
+  #resumePreview.template-22::before{left:auto!important;right:0;background-color:#ffffff!important;border-left:1px solid #d1d5db;box-sizing:border-box}
+  #resumePreview.template-23::before{background-color:#eeeeee!important}
+  #resumePreview.template-24::before{background-color:#123a52!important}
+  #resumePreview.template-25::before{background-color:#efe9f2!important}
+  #resumePreview.template-26::before{background-color:#c9d4e2!important}
+  #resumePreview.template-27::before{background-color:#ececec!important}
+  #resumePreview.template-29::before{background-color:#c3d2e0!important}
+  #resumePreview.template-30::before{background-color:#d9d9d9!important}
+  #resumePreview[data-rb-sidebar-custom="1"]::before{background-color:var(--rb-sidebar-colour)!important}
+}
+/* Drive header bands must beat the white-main header reset */
+#resumePreview.template-25 .header-section{background:#4a1f3d!important}
+#resumePreview.template-29 .header-section{background:#d7e1ec!important}
+#resumePreview.template-30 .header-section{background:#b79aa4!important}
+#resumePreview[class*="template-2"] .sidebar-section h4,
+#resumePreview.template-30 .sidebar-section h4{max-width:100%;box-sizing:border-box;overflow-wrap:break-word}
+#resumePreview[class*="template-2"]>.resume-sidebar,#resumePreview[class*="template-2"]>.resume-main,
+#resumePreview.template-30>.resume-sidebar,#resumePreview.template-30>.resume-main{box-sizing:border-box;min-width:0}

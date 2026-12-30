@@ -1766,7 +1766,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!skillsContainer || !languagesContainer || !hobbiesContainer) return;
         const tagContainers = [skillsContainer, languagesContainer, hobbiesContainer, strengthsContainer].filter(Boolean);
 
-        if (['template-3','template-4','template-14','template-17'].includes(template)) {
+        if (['template-3','template-4','template-14','template-17','template-21','template-28'].includes(template)) {
             tagContainers.forEach(el => {
                 el.classList.remove('sidebar-section');
                 el.classList.add('content-section');
