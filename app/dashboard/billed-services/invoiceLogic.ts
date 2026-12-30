@@ -203,6 +203,7 @@ export interface PrintBill {
   cashReceived?: unknown;
   gpayAmount?: unknown;
   pendingAmount?: unknown;
+  previousBalance?: unknown;
   originalData?: InvoiceItemLike[];
 }
 
