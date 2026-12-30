@@ -152,7 +152,7 @@ export async function POST(req: NextRequest) {
     }
 
     const validActions: Action[] = [
-      "translate", "grammar", "improve", "formal", "simple", "explain", "summarize",
+      "translate", "grammar", "improve", "formal", "letter", "polite", "simple", "explain", "summarize",
     ];
 
     if (!validActions.includes(action as Action)) {
