@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft, Bot, CheckCircle2, Database, HardDrive, KeyRound,
+  ArrowLeft, Bot, CheckCircle2, Database, ExternalLink, HardDrive, KeyRound,
   PlugZap, RefreshCw, ShieldCheck, Sparkles, Trash2, TriangleAlert,
 } from "lucide-react";
 
@@ -35,7 +35,7 @@ const PROVIDER_LABEL: Record<Provider, string> = {
   custom: "Custom AI",
 };
 /** Simple "how to get the key" steps, shown on each main key card. */
-const KEY_HELP: Record<Provider, { url?: string; linkLabel?: string; steps: string[]; ml: string }> = {
+const KEY_HELP: Record<Provider, { url?: string; linkLabel?: string; billingUrl?: string; steps: string[]; ml: string }> = {
   gemini: {
     url: "https://aistudio.google.com/apikey",
     linkLabel: "aistudio.google.com/apikey",
@@ -49,6 +49,7 @@ const KEY_HELP: Record<Provider, { url?: string; linkLabel?: string; steps: stri
   openai: {
     url: "https://platform.openai.com/api-keys",
     linkLabel: "platform.openai.com → API keys",
+    billingUrl: "https://platform.openai.com/settings/organization/billing/overview",
     steps: [
       "Open the link and sign in (or create an account).",
       "Add credits first: Settings → Billing → Add to credit balance.",
@@ -60,6 +61,7 @@ const KEY_HELP: Record<Provider, { url?: string; linkLabel?: string; steps: stri
   claude: {
     url: "https://platform.claude.com/settings/keys",
     linkLabel: "platform.claude.com → API keys",
+    billingUrl: "https://platform.claude.com/settings/billing",
     steps: [
       "Open the link and sign in (or create an account).",
       "Buy credits first: Billing → Buy credits.",
@@ -166,6 +168,40 @@ function UsedIn({ items }: { items: string[] }) {
           {item}
         </span>
       ))}
+    </div>
+  );
+}
+
+/** Direct button to the provider's official key page (+ billing where
+ *  the URL is certain). Custom AI has no public key page — the company
+ *  gives the key — so nothing renders for it. */
+function GetApiKeyButtons({ provider }: { provider: Provider }) {
+  const help = KEY_HELP[provider];
+  if (!help.url) return null;
+  return (
+    <div className="mt-2.5 flex flex-wrap gap-2">
+      <a
+        href={help.url}
+        target="_blank"
+        rel="noreferrer"
+        className={btn + " bg-teal-600 text-white shadow hover:bg-teal-500"}
+      >
+        <ExternalLink size={14} /> Get {PROVIDER_LABEL[provider]} API key ↗ · API key
+        എടുക്കാൻ ഇവിടെ click ചെയ്യൂ
+      </a>
+      {help.billingUrl && (
+        <a
+          href={help.billingUrl}
+          target="_blank"
+          rel="noreferrer"
+          className={
+            btn +
+            " bg-white text-teal-700 ring-1 ring-teal-300 hover:bg-teal-50 dark:bg-slate-900 dark:text-teal-300 dark:ring-teal-800 dark:hover:bg-slate-800"
+          }
+        >
+          <ExternalLink size={14} /> Add credits / billing ↗ · credit ചേർക്കാൻ
+        </a>
+      )}
     </div>
   );
 }
@@ -343,16 +379,7 @@ export default function ConnectionsPage() {
             <li key={step}>{step}</li>
           ))}
         </ol>
-        {KEY_HELP[provider].url && (
-          <a
-            href={KEY_HELP[provider].url}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-2 inline-block text-xs font-extrabold text-teal-700 underline dark:text-teal-300"
-          >
-            Open {KEY_HELP[provider].linkLabel} ↗
-          </a>
-        )}
+        <GetApiKeyButtons provider={provider} />
         <p className="mt-1.5 text-xs font-bold leading-5 text-teal-700 dark:text-teal-300">
           {KEY_HELP[provider].ml}
         </p>
@@ -821,7 +848,7 @@ export default function ConnectionsPage() {
                       <p className="mt-2 text-[11px] font-bold leading-5 text-amber-700 dark:text-amber-300">
                         Groq is free and fast, but only 100 requests a day per model
                         (10 a minute). Malayalam quality may be weaker than Gemini —
-                        good as a backup. Key: console.groq.com/keys → Create API Key.
+                        good as a backup. Get the key with the button in Step 2 below.
                       </p>
                     )}
                     {provider === "custom" && (
@@ -848,6 +875,7 @@ export default function ConnectionsPage() {
                     <p className="mt-4 text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
                       Step 2 — Paste that account&apos;s API key
                     </p>
+                    <GetApiKeyButtons provider={provider} />
                     <input
                       type="password"
                       autoComplete="off"

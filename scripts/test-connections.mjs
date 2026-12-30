@@ -251,6 +251,29 @@ check("claude per-tool: text tool own Claude key, image never Claude", () => {
   assert.match(textServer, /api\.anthropic\.com\/v1\/messages/);
 });
 
+check("direct Get API key buttons: main cards + per-tool, billing where certain", () => {
+  const page = readFileSync("app/dashboard/settings/connections/page.tsx", "utf8");
+  // Official key pages for every provider with a public key page.
+  assert.match(page, /https:\/\/aistudio\.google\.com\/apikey/);
+  assert.match(page, /https:\/\/platform\.openai\.com\/api-keys/);
+  assert.match(page, /https:\/\/platform\.claude\.com\/settings\/keys/);
+  assert.match(page, /https:\/\/console\.groq\.com\/keys/);
+  // Billing only where the URL is certain (OpenAI + Claude; Gemini/Groq none).
+  assert.match(page, /https:\/\/platform\.openai\.com\/settings\/organization\/billing\/overview/);
+  assert.match(page, /https:\/\/platform\.claude\.com\/settings\/billing/);
+  assert.equal((page.match(/billingUrl:/g) || []).length, 2);
+  // One shared button component, used on main cards AND per-tool Step 2.
+  assert.match(page, /function GetApiKeyButtons/);
+  assert.ok((page.match(/<GetApiKeyButtons provider=\{provider\} \/>/g) || []).length >= 2);
+  assert.match(page, /Get \{PROVIDER_LABEL\[provider\]\} API key/);
+  assert.match(page, /target="_blank"/);
+  assert.match(page, /rel="noreferrer"/);
+  // Custom AI has no fake link: component renders nothing without a url,
+  // and the old plain-text Groq key hint is gone.
+  assert.match(page, /if \(!help\.url\) return null/);
+  assert.ok(!page.includes("Key: console.groq.com/keys"));
+});
+
 check("chatgpt image helpers", () => {
   assert.equal(openAiImageSize("1:1"), "1024x1024");
   assert.equal(openAiImageSize("3:4"), "1024x1536");
