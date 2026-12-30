@@ -403,6 +403,30 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
   }, [snapshotFree]);
   const sheetRefs = useRef<(HTMLElement | null)[]>([]);
   const [sheetIdx, setSheetIdx] = useState(0);
+  const currentSheetIdx = Math.min(sheetIdx, Math.max(0, sheets.length - 1));
+  const currentOrientation = sheets[currentSheetIdx]?.orientation || "portrait";
+  /** Portrait/Landscape page toggle: ONLY the page changes. Images
+   *  keep exact size/position/rotation — x/y are clamped into the
+   *  new page only if they would fall outside it (minimal move).
+   *  Automatic orientation stands until staff switches. PDF/print/
+   *  JPG already follow sheet.orientation, so output matches. */
+  const chooseOrientation = useCallback((o: SheetOrientation) => {
+    setOrientationMode(o);
+    const si = Math.min(sheetIdx, Math.max(0, sheets.length - 1));
+    if ((sheets[si]?.orientation || "portrait") === o) return;
+    const base = snapshotFree();
+    const dims = dimsOf(o);
+    setFreeOrient((prev) => {
+      const next = sheets.map((s, i) => prev[i] || s.orientation);
+      next[si] = o;
+      return next;
+    });
+    setFree(base.map((f) => (f.sheet !== si ? f : {
+      ...f,
+      x: Math.min(Math.max(0, f.x), Math.max(0, dims.w - f.w)),
+      y: Math.min(Math.max(0, f.y), Math.max(0, dims.h - f.h)),
+    })));
+  }, [sheetIdx, sheets, snapshotFree]);
   const goSheet = (i: number) => {
     const next = Math.min(sheets.length - 1, Math.max(0, i));
     setSheetIdx(next);
@@ -1071,7 +1095,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                         ["portrait", "Portrait"],
                         ["landscape", "Landscape"],
                       ] as const).map(([mode, label]) => (
-                        <button key={mode} onClick={() => setOrientationMode(mode)}
+                        <button key={mode} onClick={() => (mode === "auto" ? setOrientationMode("auto") : chooseOrientation(mode))}
                           className={`rounded-lg px-2 py-2 text-xs font-bold ring-1 transition ${orientationMode === mode ? "bg-teal-600 text-white ring-teal-600" : "bg-white ring-slate-300 hover:bg-teal-50"}`}>
                           {label}
                         </button>
@@ -1161,6 +1185,20 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                   <Wand2 size={15} /> Auto arrange
                 </button>
               )}
+              <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1 ring-1 ring-slate-300"
+                role="group" aria-label="Page orientation" title="Page only changes — image stays as it is">
+                {([
+                  ["portrait", "Portrait"],
+                  ["landscape", "Landscape"],
+                ] as const).map(([o, label]) => (
+                  <button key={o} data-orientation={o} aria-pressed={currentOrientation === o}
+                    onClick={() => chooseOrientation(o)}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-extrabold transition ${currentOrientation === o ? "bg-teal-600 text-white shadow" : "text-slate-600 hover:bg-white"}`}>
+                    <span aria-hidden className={`block rounded-[2px] border-2 ${currentOrientation === o ? "border-white" : "border-slate-400"} ${o === "portrait" ? "h-3.5 w-2.5" : "h-2.5 w-3.5"}`} />
+                    {label}
+                  </button>
+                ))}
+              </span>
               <span className="ml-auto inline-flex items-center gap-1 text-xs font-extrabold text-slate-600">
                 <button aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.5, Math.round((z - 0.1) * 10) / 10))}
                   className="rounded-lg bg-white p-1.5 ring-1 ring-slate-300 hover:bg-violet-50"><Minus size={15} /></button>
@@ -1173,7 +1211,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                 </button>
               </span>
               <p className="w-full text-[11px] font-semibold text-slate-500">
-                Drag image to move · corner to resize (Shift = keep shape) · top handle to rotate · Ctrl + mouse wheel = zoom
+                Drag image to move · corner to resize (Shift = keep shape) · top handle to rotate · Ctrl + mouse wheel = zoom · Portrait/Landscape changes page only, image stays
               </p>
             </div>
           )}
@@ -1191,6 +1229,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                 const dims = dimsOf(sheet.orientation);
                 return (
                 <figure key={si}
+                  onPointerDown={() => setSheetIdx(si)}
                   ref={(el) => { sheetRefs.current[si] = el; }}
                   className="scroll-mt-2 shrink-0"
                   style={{ width: zoom <= 1 ? `min(${(sheet.orientation === "landscape" ? 760 : 520) * zoom}px, 100%, calc((100dvh - 235px) * ${dims.w / dims.h}))` : `${(sheet.orientation === "landscape" ? 760 : 520) * zoom}px` }}>
