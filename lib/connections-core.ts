@@ -283,15 +283,16 @@ type FetchLike = (url: string, init?: Record<string, unknown>) => Promise<{
 /** Test a key against the provider's model-list endpoint. The key is
  *  sent only in the auth header; the result never contains it.
  *  fetchFn is injectable so tests use a mock — no real calls. */
+export type AiTestReason = "ok" | "rejected" | "quota" | "model" | "network" | "other";
 export async function testAiConnection(
   provider: AiProviderId,
   apiKey: string,
   fetchFn: FetchLike = fetch as unknown as FetchLike,
   custom?: CustomAiConfig | null,
-): Promise<{ ok: boolean; status: number; message: string }> {
+): Promise<{ ok: boolean; status: number; message: string; reason: AiTestReason }> {
   const label = provider === "custom" && custom?.name ? custom.name : AI_PROVIDER_LABEL[provider];
   if (provider === "custom" && !custom)
-    return { ok: false, status: 0, message: "Custom AI details (name, base URL, model) are missing. Fill them first." };
+    return { ok: false, status: 0, reason: "other", message: "Custom AI details (name, base URL, model) are missing. Fill them first. · Custom AI വിവരങ്ങൾ ആദ്യം fill ചെയ്യൂ." };
   try {
     const response =
       provider === "gemini"
@@ -331,26 +332,25 @@ export async function testAiConnection(
               signal: AbortSignal.timeout(20000),
             });
     if (response.ok)
-      return { ok: true, status: response.status, message: label + " connection is working." };
+      return { ok: true, status: response.status, reason: "ok", message: label + " connection is working. · Key work ചെയ്യുന്നുണ്ട് ✅" };
+    // Read provider error text only to classify (model vs quota);
+    // never echo it back raw — plain Malayalam reason instead.
+    let detail = "";
+    try { detail = JSON.stringify(await response.json()).toLowerCase(); } catch { /* ignore */ }
     if (response.status === 401 || response.status === 403)
-      return {
-        ok: false,
-        status: response.status,
-        message: label + " rejected this key. Check the key belongs to an account with API access.",
-      };
-    if (response.status === 429)
-      return {
-        ok: false,
-        status: 429,
-        message: label + " limit/quota reached for this key. Wait for reset or use another account's key.",
-      };
-    return {
-      ok: false,
-      status: response.status,
-      message: label + " test failed (HTTP " + response.status + "). Try again.",
-    };
+      return { ok: false, status: response.status, reason: "rejected",
+        message: label + " rejected this key — it may be wrong, deleted/revoked, or the account has no API access. · ഈ key ശരിയല്ല അല്ലെങ്കിൽ delete/revoke ആയതാണ്. പുതിയ key ഉണ്ടാക്കി paste ചെയ്യൂ." };
+    if (response.status === 429 || detail.includes("quota") || detail.includes("insufficient_quota") || detail.includes("billing"))
+      return { ok: false, status: response.status, reason: "quota",
+        message: label + " credit/quota finished for this key. Add credits, wait for the free limit to reset, or use another account's key. · ഈ key-യുടെ credit/limit തീർന്നു. Credit ചേർക്കൂ, അല്ലെങ്കിൽ മറ്റൊരു account-ന്റെ key select ചെയ്യൂ." };
+    if (response.status === 404 || detail.includes("model"))
+      return { ok: false, status: response.status, reason: "model",
+        message: label + " model is not available for this account/key. Check the model name or use another key. · ഈ account-ന് ഈ model കിട്ടില്ല. Model name check ചെയ്യൂ അല്ലെങ്കിൽ വേറെ key ഉപയോഗിക്കൂ." };
+    return { ok: false, status: response.status, reason: "other",
+      message: label + " test did not pass. Try again; if it keeps failing, make a new key. · Test pass ആയില്ല. വീണ്ടും try ചെയ്യൂ; എന്നിട്ടും ആയില്ലെങ്കിൽ പുതിയ key ഉണ്ടാക്കൂ." };
   } catch {
-    return { ok: false, status: 0, message: label + " could not be reached. Check internet and try again." };
+    return { ok: false, status: 0, reason: "network",
+      message: label + " could not be reached — internet/network problem. Check connection and try again. · Internet/network പ്രശ്നം — connection check ചെയ്ത് വീണ്ടും try ചെയ്യൂ." };
   }
 }
 
@@ -404,4 +404,21 @@ export function openAiImageSize(aspect: string): string {
 export function parseOpenAiImage(data: unknown): string | null {
   const b64 = (data as { data?: Array<{ b64_json?: unknown }> })?.data?.[0]?.b64_json;
   return typeof b64 === "string" && b64 ? b64 : null;
+}
+
+/* ---- Multiple named keys per provider (2026-12-30) ----------------
+ * Extra keys live in site_connections rows "key:<provider>:<id>"
+ * (config {name, provider, custom?}); the provider row config
+ * {activeKeyId} picks which one is main. No activeKeyId = the old
+ * single saved key / server key, exactly as before. */
+export function cleanKeyName(raw: unknown, fallback: string): string {
+  const name = typeof raw === "string" ? raw.trim().replace(/\s+/g, " ").slice(0, 80) : "";
+  return name || fallback;
+}
+export function savedKeyRowId(provider: AiProviderId, keyId: string): string {
+  return "key:" + provider + ":" + keyId;
+}
+export function parseSavedKeyRowId(id: string): { provider: AiProviderId; keyId: string } | null {
+  const m = /^key:(gemini|openai|claude|groq|custom):([A-Za-z0-9-]{6,64})$/.exec(id);
+  return m ? { provider: m[1] as AiProviderId, keyId: m[2] } : null;
 }

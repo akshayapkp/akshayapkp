@@ -20,6 +20,9 @@ import {
   resolveToolAi,
   testAiConnection,
   validateApiKeyFormat,
+  cleanKeyName,
+  parseSavedKeyRowId,
+  savedKeyRowId,
 } from "../lib/connections-core.ts";
 import { PERMISSION_CATALOG, permissionForPath } from "../lib/feature-permissions.ts";
 import { aiConnectionFeatures } from "../lib/site-features.ts";
@@ -130,7 +133,7 @@ await check("test connection (mock): key in header only, never in result", async
   assert.equal(bad.ok, false);
   assert.match(bad.message, /rejected/);
   const mock429 = async () => ({ ok: false, status: 429, json: async () => ({}) });
-  assert.match((await testAiConnection("openai", DUMMY_OPENAI, mock429)).message, /limit\/quota/);
+  assert.match((await testAiConnection("openai", DUMMY_OPENAI, mock429)).message, /credit\/quota/);
   const mockDown = async () => { throw new Error("network"); };
   assert.equal((await testAiConnection("gemini", DUMMY_GEMINI, mockDown)).ok, false);
 });
@@ -431,6 +434,36 @@ check("guard: Instinct is notices-only, never an AI provider example", () => {
   for (const f of ["lib/connections-core.ts", "lib/ai-text-server.ts"]) {
     assert.ok(!readFileSync(f, "utf8").includes("Instinct-given"), f);
   }
+});
+
+await check("named keys: row id parse + name clean", () => {
+  assert.deepEqual(parseSavedKeyRowId(savedKeyRowId("gemini", "abc123-def456")), { provider: "gemini", keyId: "abc123-def456" });
+  assert.equal(parseSavedKeyRowId("gemini"), null);
+  assert.equal(parseSavedKeyRowId("key:evil:abc123"), null);
+  assert.equal(cleanKeyName("  irfan@gmail.com   Gemini ", "x"), "irfan@gmail.com Gemini");
+  assert.equal(cleanKeyName("", "Saved key"), "Saved key");
+});
+
+await check("test-key errors: plain Malayalam reason, never only a code", async () => {
+  const mock = (status, body) => async () => ({ ok: status < 300, status, json: async () => body });
+  const rejected = await testAiConnection("openai", DUMMY_OPENAI, mock(401, { error: { message: "invalid" } }));
+  assert.equal(rejected.reason, "rejected"); assert.match(rejected.message, /revoke/); assert.ok(!rejected.message.includes("401"));
+  const quota = await testAiConnection("openai", DUMMY_OPENAI, mock(429, { error: { code: "insufficient_quota" } }));
+  assert.equal(quota.reason, "quota"); assert.match(quota.message, /credit\/limit/);
+  const model = await testAiConnection("claude", DUMMY_CLAUDE, mock(404, { error: { message: "model not found" } }));
+  assert.equal(model.reason, "model"); assert.match(model.message, /Model name check/);
+  const network = await testAiConnection("gemini", DUMMY_GEMINI, async () => { throw new Error("down"); });
+  assert.equal(network.reason, "network"); assert.match(network.message, /Internet\/network/);
+  for (const r of [rejected, quota, model, network]) assert.ok(!JSON.stringify(r).includes(DUMMY_OPENAI));
+});
+
+check("accordion + saved-key select UI present", () => {
+  const page = readFileSync("app/dashboard/settings/connections/page.tsx", "utf8");
+  assert.match(page, /function Accordion/);
+  assert.match(page, /Use saved /);
+  assert.match(page, /set-tool-saved-key/);
+  assert.match(page, /Saved Drive accounts/);
+  assert.match(page, /mode=add/);
 });
 
 console.log(`\n${passed} checks passed`);
