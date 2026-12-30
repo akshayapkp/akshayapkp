@@ -799,7 +799,9 @@ function StatusGazetteTool() {
 
       <style jsx>{`
         .gazette-page {
-          min-height: 100vh;
+          min-height: 100%;
+          display: flex;
+          flex-direction: column;
           background: #f7f9fd;
           color: #1e2d3d;
           font-family:
@@ -812,6 +814,9 @@ function StatusGazetteTool() {
           width: 100%;
           max-width: none;
           margin: 0 auto;
+          flex: 1 0 auto;
+          display: flex;
+          flex-direction: column;
         }
 
         .gazette-header {
@@ -853,6 +858,10 @@ function StatusGazetteTool() {
 
         .gazette-card {
           padding: 25px 26px 21px;
+          flex: 1 0 auto;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
         }
 
         .gazette-card-label {
@@ -2221,7 +2230,7 @@ export default function StatusCenterTool() {
   if (view !== "center") {
     return (
       <div className="h-full overflow-y-auto bg-[var(--staff-background,#f7f3ff)] dark:bg-slate-950">
-        <div className="w-full px-4 py-4 sm:px-6">
+        <div className="flex min-h-full w-full flex-col px-4 py-4 sm:px-6">
           <button
             type="button"
             onClick={() => setView("center")}
@@ -2229,7 +2238,7 @@ export default function StatusCenterTool() {
           >
             <ArrowLeft size={14} /> Status Center
           </button>
-          <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+          <div className="flex-1 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
             {view === "edistrict" ? (
               <StatusEdistrictTool />
             ) : view === "gazette" ? (
@@ -2258,7 +2267,7 @@ export default function StatusCenterTool() {
   return (
     <CustomStatusLinksProvider>
     <div className="h-full overflow-y-auto bg-[var(--staff-background,#f7f3ff)] dark:bg-slate-950">
-      <div className="w-full px-4 py-5 sm:px-6">
+      <div className="flex min-h-full w-full flex-col px-4 py-5 sm:px-6">
         <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-blue-600">
           Available Services
         </p>
@@ -2268,7 +2277,7 @@ export default function StatusCenterTool() {
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Government application status &amp; certificate services
         </p>
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="mt-5 grid flex-1 grid-cols-2 gap-3 [grid-auto-rows:1fr] sm:grid-cols-3 lg:grid-cols-4">
           <button
             type="button"
             onClick={() => setView("edistrict")}

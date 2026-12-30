@@ -5968,3 +5968,37 @@ html.reveal-armed [data-reveal]:not(.reveal-in) {
   .h-\[92vh\] { height: calc(92vh / var(--screen-fit)); }
   .h-\[96vh\] { height: calc(96vh / var(--screen-fit)); }
 }
+
+/* ==================================================
+   STAFF FILL (2026-12-30, blank-bottom sweep)
+   Irfan: staff pages must fill the screen — no large
+   blank/boring empty bottom when a list is empty or
+   short (first seen on Service Entry). Root cause was
+   shared: the dashboard <main> is a padded scroll box
+   and page roots used min-h-screen (taller than the
+   padded box, so it scrolled a little) while their
+   cards ended mid-screen.
+   Pattern: dashboard main is a flex column; a page
+   root marked .staff-fill grows to the main box
+   exactly (no overshoot scroll), and its main
+   card/list marked .staff-fill-main grows inside it.
+   Long content still grows past the box and the main
+   scrolls as before. Standalone tools use
+   .staff-tool-stage so the tool root fills the stage
+   under the header. Screen only: print/PDF exact
+   formats are never stretched.
+   ================================================== */
+@media screen {
+  .dashboard-content { display: flex; flex-direction: column; }
+  .staff-fill { display: flex; flex-direction: column; min-height: 100%; }
+  .dashboard-content > .staff-fill { flex: 1 0 auto; min-height: 0; }
+  /* A staff-fill page at the document root (e.g. public Smart
+     Contacts) has no flex parent, so fill the viewport itself. */
+  body > .staff-fill { min-height: calc(100dvh / var(--screen-fit, 1)); }
+  .staff-fill-main { flex: 1 0 auto; min-height: 0; }
+  .staff-tool-stage { display: flex; flex-direction: column; }
+  .staff-tool-stage > * { flex: 1 1 auto; min-height: 0; }
+  /* Full-page tool layout inside the dashboard fits the
+     padded main box instead of 100dvh overshoot. */
+  .dashboard-content .standalone-tool-layout { height: 100%; }
+}

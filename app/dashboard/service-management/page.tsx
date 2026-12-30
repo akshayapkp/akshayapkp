@@ -304,7 +304,7 @@ useEffect(() => {
   });
 
   return (
-    <div className="relative mx-auto w-full max-w-[1600px] space-y-5 bg-gradient-to-br from-slate-50 via-white to-cyan-50/30 p-4 dark:from-slate-950 dark:via-slate-900 dark:to-cyan-950/30 sm:p-5 lg:p-6 [&_h3]:dark:text-white [&_input]:dark:border-slate-700 [&_input]:dark:bg-slate-800 [&_input]:dark:text-slate-100 [&_select]:dark:border-slate-700 [&_select]:dark:bg-slate-800 [&_select]:dark:text-slate-100 [&_td]:dark:text-slate-200 [&_th]:dark:text-slate-400 [&_tr]:dark:border-slate-800">
+    <div className="staff-fill relative mx-auto w-full max-w-[1600px] space-y-5 bg-gradient-to-br from-slate-50 via-white to-cyan-50/30 p-4 dark:from-slate-950 dark:via-slate-900 dark:to-cyan-950/30 sm:p-5 lg:p-6 [&_h3]:dark:text-white [&_input]:dark:border-slate-700 [&_input]:dark:bg-slate-800 [&_input]:dark:text-slate-100 [&_select]:dark:border-slate-700 [&_select]:dark:bg-slate-800 [&_select]:dark:text-slate-100 [&_td]:dark:text-slate-200 [&_th]:dark:text-slate-400 [&_tr]:dark:border-slate-800">
       
       {/* Header Section */}
       <div className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white/80 px-4 py-3 shadow-sm backdrop-blur-xl dark:border-slate-700 dark:bg-slate-900/80 sm:px-5">
@@ -371,7 +371,7 @@ useEffect(() => {
       </div>
 
       {/* Services Table */}
-      <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white/95 shadow-[0_12px_35px_rgba(15,23,42,0.06)] dark:border-slate-700 dark:bg-slate-900/95">
+      <div className="staff-fill-main overflow-hidden rounded-3xl border border-slate-200/80 bg-white/95 shadow-[0_12px_35px_rgba(15,23,42,0.06)] dark:border-slate-700 dark:bg-slate-900/95">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead className="sticky top-0 z-10">

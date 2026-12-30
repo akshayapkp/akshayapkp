@@ -266,7 +266,9 @@ export default function KeralaGazetteTrackerPage() {
 
       <style jsx>{`
         .gazette-page {
-          min-height: 100vh;
+          min-height: 100%;
+          display: flex;
+          flex-direction: column;
           background: #f7f9fd;
           color: #1e2d3d;
           font-family:
@@ -279,7 +281,11 @@ export default function KeralaGazetteTrackerPage() {
           width: 100%;
           max-width: 620px;
           margin: 0 auto;
+          flex: 1 0 auto;
+          display: flex;
+          flex-direction: column;
         }
+        .gazette-card { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; }
 
         .gazette-header {
           margin-bottom: 32px;

@@ -435,11 +435,11 @@ export default function SettingsPage() {
     setSettings(s => ({ ...s, serviceConfigs: { ...s.serviceConfigs, [selectedService]: { ...selectedConfig, documents: selectedConfig.documents.filter(d => d !== doc) } } }));
   }
 
-  if (!authChecked || !isAdmin) return <main className="min-h-screen bg-slate-50 p-8 dark:bg-slate-950" />;
+  if (!authChecked || !isAdmin) return <main className="staff-fill bg-slate-50 p-8 dark:bg-slate-950" />;
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-cyan-50/60 p-4 dark:from-slate-950 dark:via-slate-900 dark:to-cyan-950/40 sm:p-6 lg:p-8">
-      <div className="mx-auto max-w-[1450px]">
+    <main className="staff-fill bg-gradient-to-br from-slate-50 via-white to-cyan-50/60 p-4 dark:from-slate-950 dark:via-slate-900 dark:to-cyan-950/40 sm:p-6 lg:p-8">
+      <div className="staff-fill-main mx-auto flex w-full max-w-[1450px] flex-col">
         <div className="mb-5 flex items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full bg-cyan-50 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-cyan-700 dark:bg-cyan-950 dark:text-cyan-300"><Settings2 size={13}/> Settings</div>
@@ -452,9 +452,9 @@ export default function SettingsPage() {
           {tab !== "overview" && <button onClick={() => setTab("overview")} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-600 shadow-sm transition hover:border-cyan-300 hover:text-cyan-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-cyan-700 dark:hover:text-cyan-300"><ArrowLeft size={16}/> All Settings</button>}
         </div>
 
-        <div className="w-full">
+        <div className="flex w-full flex-1 flex-col">
           {tab === "overview" ? (
-            <div className="space-y-9">
+            <div className="flex flex-1 flex-col gap-9 [&>section:last-of-type]:flex [&>section:last-of-type]:flex-1 [&>section:last-of-type]:flex-col [&>section:last-of-type>div]:flex-1">
               {/* Cards derived from the central feature registry: a new
                   Settings section registered there appears here AND in
                   Feature Permissions automatically. */}

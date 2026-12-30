@@ -95,13 +95,17 @@
 
 .sourceNote { margin: 8px 4px 0; font-size: 11.5px; color: var(--muted); }
 .empty {
-  margin: 26px 0; padding: 34px 20px; text-align: center;
+  margin: 26px 0; padding: 34px 20px; text-align: center; flex: 1 0 auto;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
   border: 1px dashed var(--border); border-radius: 20px;
   background: var(--card); color: var(--muted); font-size: 14px;
 }
 .empty a { color: var(--violet); font-weight: 800; }
 
-.list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; flex: 1 0 auto; align-content: start; }
+/* An empty list must not share the free height with the empty-state
+   card above it, or the card stops mid-screen. */
+.list:empty { display: none; }
 
 .card {
   border: 1px solid var(--border); border-radius: 20px; background: var(--card);

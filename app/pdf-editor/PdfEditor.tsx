@@ -458,7 +458,7 @@ export default function PdfEditor() {
   if (!fileName) {
     return (
       <div className="flex min-h-[100dvh] w-full flex-col p-4 sm:p-6">
-        <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#17102e] via-[#2a1650] to-[#4c1d95] p-8 text-white shadow-2xl">
+        <div className="flex flex-1 flex-col overflow-hidden rounded-3xl bg-gradient-to-br from-[#17102e] via-[#2a1650] to-[#4c1d95] p-8 text-white shadow-2xl">
           <Link href="/dashboard/tools-hub" className="mb-5 inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/20">
             <ArrowLeft size={15} /> Back to Tools
           </Link>
@@ -469,7 +469,7 @@ export default function PdfEditor() {
             Malayalam &amp; English text supported.
           </p>
           <label
-            className="mt-6 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-violet-300/50 bg-white/5 px-6 py-12 text-center transition hover:bg-white/10"
+            className="mt-6 flex flex-1 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-violet-300/50 bg-white/5 px-6 py-12 text-center transition hover:bg-white/10"
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) loadFile(f); }}
           >

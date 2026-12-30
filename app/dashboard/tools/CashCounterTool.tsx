@@ -15,9 +15,9 @@ export default function CashCounterTool({
   const cash = useCashCounter();
 
   return (
-    <div className="h-full w-full overflow-y-auto bg-gradient-to-br from-slate-100 via-white to-blue-50 p-3 sm:p-5 flex items-start justify-center">
+    <div className="staff-fill min-h-0 w-full overflow-y-auto bg-gradient-to-br from-slate-100 via-white to-blue-50 p-3 sm:p-5">
 
-      <div className="flex w-full max-w-6xl flex-col rounded-[30px] border border-white/80 bg-white/95 shadow-[0_30px_100px_rgba(15,23,42,0.28)] backdrop-blur-2xl sm:my-8">
+      <div className="staff-fill-main mx-auto flex w-full max-w-6xl flex-col rounded-[30px] border border-white/80 bg-white/95 shadow-[0_30px_100px_rgba(15,23,42,0.28)] backdrop-blur-2xl">
 
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200/70 bg-white/85 px-4 py-4 backdrop-blur-xl sm:px-6">
 
@@ -54,10 +54,10 @@ export default function CashCounterTool({
 
         </div>
 
-        <div className="grid grid-cols-1 gap-4 p-4 sm:p-6 md:grid-cols-12 md:gap-6">
+        <div className="grid flex-1 grid-cols-1 gap-4 p-4 sm:p-6 md:grid-cols-12 md:gap-6">
           {/* LEFT */}
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:col-span-7">
+          <div className="grid grid-cols-2 gap-3 [grid-auto-rows:1fr] sm:grid-cols-3 md:col-span-7">
 
             {cash.denominations.map((denom) => {
 
@@ -113,9 +113,9 @@ export default function CashCounterTool({
 
           {/* RIGHT */}
 
-          <div className="space-y-4 md:col-span-5">
+          <div className="flex flex-col gap-4 md:col-span-5">
 
-            <div className="premium-tilt rounded-3xl border border-slate-200/80 bg-slate-50/80 p-5 shadow-sm">
+            <div className="premium-tilt flex flex-1 flex-col justify-center rounded-3xl border border-slate-200/80 bg-slate-50/80 p-5 shadow-sm">
 
               <h4 className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">
                 Summary Details
@@ -147,7 +147,7 @@ export default function CashCounterTool({
 
             </div>
 
-            <div className="premium-tilt relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-500 via-teal-500 to-emerald-700 p-6 text-center text-white shadow-[0_18px_45px_rgba(16,185,129,0.25)]">
+            <div className="premium-tilt relative flex flex-1 flex-col justify-center overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-500 via-teal-500 to-emerald-700 p-6 text-center text-white shadow-[0_18px_45px_rgba(16,185,129,0.25)]">
 
               <p className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-50/90">
                 Grand Total

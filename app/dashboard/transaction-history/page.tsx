@@ -334,7 +334,7 @@ function TransactionHistoryContent() {
   if (!isMounted) return null;
 
   return (
-    <div className="luxury-portal tool-page-rise mx-auto min-h-screen w-full max-w-[1500px] select-none space-y-5 p-4 font-sans sm:p-5 lg:p-6">
+    <div className="luxury-portal tool-page-rise staff-fill mx-auto w-full max-w-[1500px] select-none space-y-5 p-4 font-sans sm:p-5 lg:p-6">
       
       {/* Header Banner */}
       <div className="relative flex flex-col items-start justify-between gap-6 overflow-hidden rounded-[30px] border border-emerald-400/20 bg-gradient-to-br from-slate-950 via-emerald-950 to-slate-900 p-6 text-white shadow-[0_22px_55px_rgba(15,23,42,0.2)] sm:p-7 md:flex-row md:items-center">
@@ -445,7 +445,7 @@ function TransactionHistoryContent() {
       </div>
 
       {/* Transactions Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="staff-fill-main bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>

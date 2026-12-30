@@ -80,8 +80,8 @@ export default function PassportStatusPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-6">
-      <div className="mx-auto max-w-4xl">
+    <div className="staff-fill bg-slate-50 p-4 md:p-6">
+      <div className="staff-fill-main mx-auto flex w-full max-w-4xl flex-col">
         <div className="mb-5">
           <h1 className="text-2xl font-bold text-slate-900">Passport Status</h1>
           <p className="mt-1 text-sm text-slate-500">
@@ -89,7 +89,7 @@ export default function PassportStatusPage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="staff-fill-main flex flex-col justify-center rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <form onSubmit={checkStatus} className="grid gap-4 md:grid-cols-[1fr_220px_auto_auto] md:items-end">
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-slate-700">

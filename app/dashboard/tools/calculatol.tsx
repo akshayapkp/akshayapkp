@@ -156,7 +156,7 @@ export default function CalculatorTool({ onClose }: { onClose?: () => void }) {
 
   return (
     <>
-      <section className="relative mx-auto w-full max-w-[420px] overflow-hidden rounded-[24px] border border-slate-200 bg-white p-3 shadow-[0_24px_70px_rgba(15,23,42,0.22)] dark:border-slate-700 dark:bg-slate-900 dark:shadow-[0_24px_70px_rgba(0,0,0,0.45)] sm:p-3.5">
+      <section className="relative mx-auto my-auto w-full max-w-[420px] overflow-hidden rounded-[24px] border border-slate-200 bg-white p-3 shadow-[0_24px_70px_rgba(15,23,42,0.22)] dark:border-slate-700 dark:bg-slate-900 dark:shadow-[0_24px_70px_rgba(0,0,0,0.45)] sm:p-3.5">
           <div className="mb-3 flex items-center justify-between rounded-[16px] border border-slate-100 bg-white px-3 py-2.5 text-slate-800 shadow-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white">
             <div>
               <p className="text-[9px] font-black uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">Smart Akshaya</p>

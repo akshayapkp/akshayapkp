@@ -5,6 +5,8 @@
 .root {
   height: 100%;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
   background:
     radial-gradient(900px 500px at 15% -10%, color-mix(in srgb, var(--staff-primary, #6d28d9) 14%, transparent), transparent 60%),
     radial-gradient(800px 480px at 95% 0%, color-mix(in srgb, var(--staff-accent, #c026d3) 12%, transparent), transparent 60%),
@@ -28,7 +30,9 @@
   gap: 18px;
   max-width: 1560px;
   margin: 0 auto;
-  align-items: start;
+  width: 100%;
+  flex: 1 0 auto;
+  align-items: stretch;
 }
 
 .gallery,

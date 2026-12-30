@@ -165,7 +165,7 @@ export default function SavedBillsPage() {
   };
 
   return (
-    <div className="luxury-portal tool-page-rise mx-auto min-h-screen w-full max-w-[1500px] space-y-5 p-4 sm:p-5 lg:p-6">
+    <div className="luxury-portal tool-page-rise staff-fill mx-auto w-full max-w-[1500px] space-y-5 p-4 sm:p-5 lg:p-6">
       
       <div className="relative flex flex-col items-start justify-between gap-5 overflow-hidden rounded-[30px] border border-violet-400/20 bg-gradient-to-br from-slate-950 via-violet-950 to-indigo-950 p-6 text-white shadow-[0_22px_55px_rgba(15,23,42,0.2)] sm:p-7 md:flex-row md:items-center">
         <div className="flex items-center gap-4">
@@ -233,12 +233,12 @@ export default function SavedBillsPage() {
         </div>
       </div>
 
-      <div className="space-y-3">
+      <div className="staff-fill-main flex flex-col gap-3">
         {filteredBills.length > 0 ? (
           filteredBills.map((bill) => (
             <div 
               key={bill.id}
-              className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col md:flex-row md:flex-wrap md:items-center justify-between gap-4 hover:border-violet-200 hover:shadow-md transition duration-200"
+              className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-1 flex-col md:flex-row md:flex-wrap md:items-center justify-between gap-4 hover:border-violet-200 hover:shadow-md transition duration-200"
             >
               <div className="flex items-center gap-4">
                 <div className="w-10 h-10 rounded-full bg-indigo-600 flex items-center justify-center text-white font-black text-sm uppercase shadow-inner shrink-0">
@@ -328,7 +328,7 @@ export default function SavedBillsPage() {
             </div>
           ))
         ) : (
-          <div className="bg-white rounded-xl border border-dashed border-slate-200 p-12 text-center text-slate-400">
+          <div className="flex flex-1 flex-col items-center justify-center bg-white rounded-xl border border-dashed border-slate-200 p-12 text-center text-slate-400">
             <Clock size={32} className="mx-auto mb-2 text-slate-300" />
             <p className="text-xs font-semibold">No pending draft bills found.</p>
           </div>

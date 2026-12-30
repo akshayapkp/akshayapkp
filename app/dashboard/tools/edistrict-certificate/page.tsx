@@ -139,7 +139,9 @@ export default function EdistrictCertificatePage() {
     <main className="edistrict-page">
       <style jsx global>{`
         .edistrict-page {
-          min-height: calc(100vh - 60px);
+          min-height: 100%;
+          display: flex;
+          flex-direction: column;
           padding: 24px;
           background: #f3f9ff;
           color: #16324f;
@@ -148,6 +150,10 @@ export default function EdistrictCertificatePage() {
         .edistrict-shell {
           max-width: 1050px;
           margin: 0 auto;
+          width: 100%;
+          flex: 1 0 auto;
+          display: flex;
+          flex-direction: column;
         }
         .edistrict-header {
           margin-bottom: 20px;
@@ -171,6 +177,10 @@ export default function EdistrictCertificatePage() {
         }
         .edistrict-form {
           padding: 20px;
+          flex: 1 0 auto;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
         }
         .edistrict-grid {
           display: grid;

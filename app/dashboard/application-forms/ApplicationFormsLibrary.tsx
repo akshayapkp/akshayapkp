@@ -366,8 +366,8 @@ export function ApplicationFormsLibrary({ masterOnly = false }: { masterOnly?: b
   );
 
   return (
-    <main className="-mt-6 min-h-[calc(100dvh-16px)] bg-gradient-to-br from-sky-50 via-indigo-50/60 to-violet-50 p-2 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950 sm:p-3">
-      <div className="mx-auto flex max-w-[1700px] flex-col gap-3">
+    <main className="staff-fill -mt-6 bg-gradient-to-br from-sky-50 via-indigo-50/60 to-violet-50 p-2 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950 sm:p-3">
+      <div className="staff-fill-main mx-auto flex w-full max-w-[1700px] flex-col gap-3">
         <header className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-white/70 bg-white/85 px-4 py-3.5 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/85">
           <div className="flex items-center gap-3">
             <div className="rounded-2xl bg-gradient-to-br from-sky-500 via-indigo-600 to-violet-600 p-2.5 text-white shadow-md"><FolderOpen size={24} /></div>
@@ -396,7 +396,7 @@ export function ApplicationFormsLibrary({ masterOnly = false }: { masterOnly?: b
 
 
         {masterOnly && (
-          <section className="rounded-3xl border border-white/70 bg-white/85 p-4 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/85 sm:p-5">
+          <section className="staff-fill-main flex flex-col rounded-3xl border border-white/70 bg-white/85 p-4 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/85 sm:p-5">
             <div className="flex flex-wrap items-center gap-2 text-xs font-black">
               <span className="rounded-full bg-sky-100 px-3 py-1.5 text-sky-700 dark:bg-sky-950 dark:text-sky-300">{files.length} forms in library</span>
               <span className={`rounded-full px-3 py-1.5 ${setupNeeded ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200" : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"}`}>
@@ -408,8 +408,8 @@ export function ApplicationFormsLibrary({ masterOnly = false }: { masterOnly?: b
               പുതിയ form ചേർക്കാൻ മുകളിൽ <b>Upload Form</b>, Drive account മാറ്റാൻ <b>Connect Google Drive</b>.
               Form നീക്കാൻ താഴെ list-ൽ <b>Delete</b>. Customer-ന് form search ചെയ്ത് print എടുക്കുന്നത് dashboard-ലെ Application Forms page-ൽ നിന്നാണ് — ഇവിടെ അല്ല.
             </p>
-            <div className="mt-4 divide-y divide-slate-100 rounded-2xl border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
-              {loading ? <p className="px-4 py-8 text-center text-sm font-bold text-slate-400">Loading forms…</p>
+            <div className="mt-4 flex flex-1 flex-col divide-y divide-slate-100 rounded-2xl border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
+              {loading ? <p className="flex flex-1 items-center justify-center px-4 py-8 text-center text-sm font-bold text-slate-400">Loading forms…</p>
               : files.length ? files.map((f) => (
                 <div key={f.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
                   <FileText size={17} className="shrink-0 text-rose-500" />
@@ -419,7 +419,7 @@ export function ApplicationFormsLibrary({ masterOnly = false }: { masterOnly?: b
                   </span>
                   {isAdmin && <button onClick={() => void handleDelete(f)} disabled={deleting} className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-rose-50 px-3 py-2 text-[11px] font-extrabold text-rose-600 transition hover:bg-rose-100 disabled:opacity-60 dark:bg-rose-950 dark:text-rose-300"><Trash2 size={13} /> Delete</button>}
                 </div>
-              )) : <p className="px-4 py-8 text-center text-sm font-bold text-slate-400">No forms yet — Upload Form ഉപയോഗിച്ച് ആദ്യ form ചേർക്കൂ.</p>}
+              )) : <p className="flex flex-1 items-center justify-center px-4 py-8 text-center text-sm font-bold text-slate-400">No forms yet — Upload Form ഉപയോഗിച്ച് ആദ്യ form ചേർക്കൂ.</p>}
             </div>
           </section>
         )}
@@ -474,8 +474,8 @@ export function ApplicationFormsLibrary({ masterOnly = false }: { masterOnly?: b
           </div>
         )}
 
-        <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(480px,48%)]">
-          <section className="min-w-0">
+        <div className="staff-fill-main grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(480px,48%)]">
+          <section className="flex min-w-0 flex-col">
             {loading ? (
               <div className={`grid gap-3 ${viewMode === "grid" ? "sm:grid-cols-2 2xl:grid-cols-3" : ""}`}>
                 {Array.from({ length: 6 }).map((_, i) => (
@@ -487,11 +487,11 @@ export function ApplicationFormsLibrary({ masterOnly = false }: { masterOnly?: b
                 ))}
               </div>
             ) : visible.length ? (
-              <div className={viewMode === "grid" ? "grid gap-3 sm:grid-cols-2 2xl:grid-cols-3" : "flex flex-col gap-2"}>
+              <div className={viewMode === "grid" ? "grid flex-1 gap-3 [grid-auto-rows:1fr] sm:grid-cols-2 2xl:grid-cols-3" : "flex flex-1 flex-col gap-2"}>
                 {visible.map(formCard)}
               </div>
             ) : (
-              <div className="flex flex-col items-center rounded-3xl border border-dashed border-slate-300 bg-white/70 px-6 py-16 text-center dark:border-slate-700 dark:bg-slate-900/70">
+              <div className="flex flex-1 flex-col items-center justify-center rounded-3xl border border-dashed border-slate-300 bg-white/70 px-6 py-16 text-center dark:border-slate-700 dark:bg-slate-900/70">
                 <FolderOpen size={40} className="text-slate-300 dark:text-slate-600" />
                 <h2 className="mt-3 text-base font-black text-slate-700 dark:text-slate-200">
                   {setupNeeded ? "Forms setup complete ആയിട്ടില്ല" : files.length ? "No forms found · ഫോം കണ്ടെത്തിയില്ല" : "No forms yet · ഫോമുകൾ ഇല്ല"}

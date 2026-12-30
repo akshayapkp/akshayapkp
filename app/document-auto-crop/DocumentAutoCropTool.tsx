@@ -680,7 +680,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 lg:grid-cols-[380px_1fr] lg:overflow-hidden">
         {/* Left: two big upload boxes + one Adjust section. Nothing else. */}
         <section className="flex min-h-0 flex-col gap-3 lg:overflow-y-auto lg:pr-1">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid flex-1 grid-cols-2 gap-3">
             {[0, 1].map((index) => {
               const doc = slotDoc(index);
               return (

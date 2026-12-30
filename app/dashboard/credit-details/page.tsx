@@ -366,10 +366,10 @@ export default function CreditDetailsPage() {
   };
 
   return (
-    <div className="luxury-portal tool-page-rise mx-auto min-h-screen w-full max-w-[1500px] space-y-5 p-4 font-sans sm:p-5 lg:p-6">
+    <div className="luxury-portal tool-page-rise staff-fill mx-auto w-full max-w-[1500px] space-y-5 p-4 font-sans sm:p-5 lg:p-6">
       
       {/* Header Banner */}
-      <div className="relative mb-5 overflow-hidden rounded-[30px] border border-rose-400/20 bg-gradient-to-br from-slate-950 via-rose-950 to-indigo-950 p-6 text-white shadow-[0_22px_55px_rgba(15,23,42,0.2)] sm:p-7">
+      <div className="relative overflow-hidden rounded-[30px] border border-rose-400/20 bg-gradient-to-br from-slate-950 via-rose-950 to-indigo-950 p-6 text-white shadow-[0_22px_55px_rgba(15,23,42,0.2)] sm:p-7">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 relative z-10">
           <div className="flex items-center gap-4">
             <div className="rounded-2xl border border-white/10 bg-white/10 p-3 backdrop-blur-xl">
@@ -440,7 +440,7 @@ export default function CreditDetailsPage() {
       )}
 
       {/* Metric Cards */}
-      <div className="mb-5 grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <div className="flex items-center justify-between rounded-3xl border border-slate-200/80 bg-white/95 p-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)] backdrop-blur-xl transition-all hover:-translate-y-0.5 hover:shadow-lg">
           <div>
             <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Balance Owed</p>
@@ -473,7 +473,7 @@ export default function CreditDetailsPage() {
       </div>
 
       {/* Filter & Main Card Area */}
-      <div className="rounded-3xl border border-slate-200/80 bg-white/95 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:p-6">
+      <div className="staff-fill-main rounded-3xl border border-slate-200/80 bg-white/95 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:p-6">
         
         <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-6">
           <div className="flex items-center gap-2">

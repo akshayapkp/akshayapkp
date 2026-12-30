@@ -101,8 +101,8 @@ export default function SmartScanPage() {
   return (
     <main className="scan-shell">
       <style>{`
-        *{box-sizing:border-box}.scan-shell{min-height:100vh;background:#f4f7fb;color:#172033;padding:28px 18px 56px;font-family:Arial,sans-serif}
-        .scan-wrap{max-width:1040px;margin:auto}.scan-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:24px}
+        *{box-sizing:border-box}.scan-shell{min-height:calc(100dvh / var(--screen-fit, 1));display:flex;flex-direction:column;background:#f4f7fb;color:#172033;padding:28px 18px 56px;font-family:Arial,sans-serif}
+        .scan-wrap{max-width:1040px;margin:auto;width:100%;flex:1 0 auto;display:flex;flex-direction:column}.scan-panel{flex:1 0 auto}.scan-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:24px}
         .scan-brand{font-size:13px;font-weight:800;letter-spacing:.12em;color:#2563eb}.scan-title{font-size:clamp(27px,4vw,38px);font-weight:800;margin:8px 0}.scan-sub{color:#64748b;line-height:1.6;margin:0}
         .scan-panel{background:#fff;border:1px solid #e2e8f0;border-radius:20px;padding:22px;box-shadow:0 8px 30px #0f172a08;margin-top:18px}
         .scan-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.scan-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 16px;border-radius:12px;border:1px solid #dbe3ef;background:#fff;color:#172033;font-weight:700;cursor:pointer}

@@ -316,10 +316,10 @@ export default function ConnectionsPage() {
   }
 
   if (allowed === null)
-    return <div className="p-8 text-sm text-slate-500">Loading…</div>;
+    return <div className="staff-fill items-center justify-center p-8 text-sm text-slate-500">Loading…</div>;
   if (!allowed)
     return (
-      <div className="p-8 text-sm font-semibold text-rose-600">
+      <div className="staff-fill items-center justify-center p-8 text-center text-sm font-semibold text-rose-600">
         Admin access required. Connections can only be changed by the admin.
       </div>
     );
@@ -442,7 +442,7 @@ export default function ConnectionsPage() {
   );
 
   return (
-    <main className="mx-auto w-full max-w-5xl p-4 sm:p-8">
+    <main className="staff-fill mx-auto w-full max-w-5xl p-4 sm:p-8">
       <Link
         href="/dashboard/settings"
         className="inline-flex items-center gap-2 text-xs font-extrabold text-teal-700 hover:text-teal-500 dark:text-teal-300"
@@ -489,7 +489,7 @@ export default function ConnectionsPage() {
         </div>
       )}
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-2">
+      <div className="mt-6 grid flex-1 gap-5 lg:grid-cols-2">
         {aiCard(
           "gemini",
           "Main Gemini key (shared default)",
