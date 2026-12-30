@@ -24,7 +24,8 @@
  * Public/customer surfaces are deliberately NOT registered and never
  * gated: customer homepage, Smart Contacts public page, Smart Scan,
  * customer-form fill links (/customer-forms/[form],
- * /income-affidavit/customer), TV display screen (/tv), attendance
+ * /income-affidavit/customer), customer screen-share view link
+ * (/share-view), TV display screen (/tv), attendance
  * scan (/attendance/scan), Print Station customer page.
  *
  * defaults = [accountant, staff, onlineStaff] access when admin has
@@ -194,6 +195,11 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
   f({ id: "48", permissionName: "PDF Signer", group: "Tools", icon: "file-signature",
     description: toolDesc("PDF Signer"), defaults: ON,
     tool: { id: "pdf-signer", name: "PDF Signer", url: "/pdf-signer", bgColor: "from-teal-500 to-emerald-600", cardDescription: "Place photo & signature on PDF pages", addedOn: "2026-12-29" } }),
+
+  f({ id: "57", permissionName: "Customer Screen Share", group: "Tools", icon: "screen-share",
+    description: "Customer Screen Share staff page — card on the Tools page. The public one-time view link the customer opens is never locked by this. Works only when the Tools master switch is also ON.",
+    defaults: ON,
+    tool: { id: "customer-screen-share", name: "Customer Screen Share", url: "/customer-screen-share", bgColor: "from-sky-600 to-violet-600", cardDescription: "Show your service window to the customer — view only", addedOn: "2026-12-30" } }),
 
   // ---- Services -------------------------------------------------------
   f({ id: "3", permissionName: "Service Entry", group: "Services", icon: "file-plus",

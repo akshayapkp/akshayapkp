@@ -62,6 +62,7 @@ const PROTECTED_STAFF_PREFIXES = [
   "/cash-counter",
   "/converter",
   "/customer-forms-staff",
+  "/customer-screen-share",
   "/document-auto-crop",
   "/ai-poster",
   "/pdf-signer",
