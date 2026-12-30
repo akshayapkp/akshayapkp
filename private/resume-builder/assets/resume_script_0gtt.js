@@ -1769,7 +1769,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!skillsContainer || !languagesContainer || !hobbiesContainer) return;
         const tagContainers = [skillsContainer, languagesContainer, hobbiesContainer, strengthsContainer].filter(Boolean);
 
-        if (['template-3','template-4','template-14','template-17','template-21','template-28'].includes(template)) {
+        if (['template-3','template-4','template-14','template-17','template-21','template-28','template-31','template-33'].includes(template)) {
             tagContainers.forEach(el => {
                 el.classList.remove('sidebar-section');
                 el.classList.add('content-section');
@@ -2061,6 +2061,50 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    /* Removed duplicate templates (2026-12-30 audit): colour-only
+       variants of a kept layout — the sidebar/header colour chooser
+       already reproduces their colour. Old saves/drafts using a
+       removed id load on the nearest kept design, and the removed
+       design's sidebar colour is carried into the design settings
+       (only when staff had not chosen a colour themselves) so the
+       resume keeps its look. Unknown ids fall back to template-1
+       instead of leaving the preview unstyled. */
+    const LEGACY_TEMPLATES = {
+        'template-5':  { to: 'template-11', sidebarColour: '#cdeeda' }, // Soft Mint -> Emerald Line
+        'template-6':  { to: 'template-2',  sidebarColour: '#e3d0f0' }, // Lavender -> Classic Light
+        'template-7':  { to: 'template-1',  sidebarColour: '#5b3a9e' }, // Royal Purple -> Dark Sidebar
+        'template-8':  { to: 'template-1',  sidebarColour: '#0f766e' }, // Emerald Teal -> Dark Sidebar
+        'template-9':  { to: 'template-1',  sidebarColour: '#ea580c' }, // Sunset Orange -> Dark Sidebar
+        'template-10': { to: 'template-1',  sidebarColour: '#475569' }, // Minimal Slate -> Dark Sidebar
+        'template-12': { to: 'template-16', sidebarColour: '#292524' }, // Gold Charcoal -> Navy Gold
+        'template-18': { to: 'template-1',  sidebarColour: '#0369a1' }, // Ocean Gradient -> Dark Sidebar
+        'template-20': { to: 'template-1',  sidebarColour: '#f43f5e' }, // Vibrant Coral -> Dark Sidebar
+        'template-23': { to: 'template-2',  sidebarColour: '#eeeeee' }, // B&W Simple -> Classic Light
+        'template-26': { to: 'template-2',  sidebarColour: '#c9d4e2' }, // Grey Minimalist -> Classic Light
+        'template-29': { to: 'template-25', sidebarColour: '#c3d2e0' }, // Sales Rep -> Deep Purple Student
+    };
+    function resolveTemplateId(id) {
+        const sel = document.getElementById('templateSelector');
+        if (id && LEGACY_TEMPLATES[id]) return LEGACY_TEMPLATES[id].to;
+        if (id && sel && Array.from(sel.options).some(o => o.value === id)) return id;
+        return 'template-1';
+    }
+    window.__rbResolveTemplate = resolveTemplateId;
+    window.__rbLegacyTemplates = LEGACY_TEMPLATES;
+    // The carried-over legacy colour belongs to the old design only:
+    // when staff manually pick another template, drop it so the new
+    // template shows its own colour (a colour staff chose themselves
+    // is untouched — the flag is set only by the legacy mapping).
+    let legacyCarriedColour = '';
+    document.getElementById('templateSelector')?.addEventListener('change', () => {
+        if (!legacyCarriedColour || !window.__rbDesign) return;
+        const design = window.__rbDesign.get();
+        if (design && design.sidebarColour === legacyCarriedColour) {
+            window.__rbDesign.set({ ...design, sidebarColour: '' });
+        }
+        legacyCarriedColour = '';
+    });
+
     // --- POPULATE FORM FROM SAVED JSON DATA ---
     function populateResumeForm(data) {
         if (!data) return;
@@ -2078,8 +2122,18 @@ document.addEventListener('DOMContentLoaded', () => {
         if (data.template) {
             const tSel = document.getElementById('templateSelector');
             if (tSel) {
-                tSel.value = data.template;
+                tSel.value = resolveTemplateId(data.template);
                 tSel.dispatchEvent(new Event('change'));
+            }
+            // Removed design: keep its sidebar colour (see map above)
+            // unless the saved design already has a chosen colour.
+            const legacy = LEGACY_TEMPLATES[data.template];
+            if (legacy && !(data.design && data.design.sidebarColour)) {
+                const base = (data.design && typeof data.design === 'object')
+                    ? data.design
+                    : ((window.__rbDesign && window.__rbDesign.get) ? window.__rbDesign.get() : {});
+                data = { ...data, design: { ...base, sidebarColour: legacy.sidebarColour } };
+                legacyCarriedColour = legacy.sidebarColour;
             }
         }
         if (data.category) {
