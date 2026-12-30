@@ -109,7 +109,7 @@ export async function generateTextAi(
     resolved.provider === "custom"
   ) {
     // OpenAI-compatible chat completions: ChatGPT, Groq and any
-    // admin-defined Custom AI (e.g. an Instinct-given endpoint).
+    // admin-defined Custom AI (e.g. a company-given endpoint).
     const provider = resolved.provider;
     let endpoint = "https://api.openai.com/v1/chat/completions";
     let model = await openaiTextModel();

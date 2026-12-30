@@ -9,7 +9,7 @@ import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:
 
 export type AiProviderId = "gemini" | "openai" | "claude" | "groq" | "custom";
 
-/** Admin-defined OpenAI-compatible provider (e.g. an Instinct-given
+/** Admin-defined OpenAI-compatible provider (e.g. a company-given
  *  endpoint). Non-secret: safe to show in Settings status. */
 export interface CustomAiConfig {
   name: string;

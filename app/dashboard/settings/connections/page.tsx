@@ -83,12 +83,12 @@ const KEY_HELP: Record<Provider, { url?: string; linkLabel?: string; billingUrl?
   },
   custom: {
     steps: [
-      "Use this only if a company (for example Instinct) gives you an AI API.",
+      "Use this only if some other company or service gives you an AI API.",
       "Ask them for 4 things: endpoint base URL (https), model name, API key, and limit/cost + privacy details.",
       "Fill name, base URL and model below, paste the key, press Test key — check it works, then Save.",
       "It must be OpenAI-compatible (chat completions). If they cannot give a base URL + model, it cannot be added here.",
     ],
-    ml: "Instinct API key തന്നാൽ ഇവിടെ add ചെയ്യാം — പക്ഷേ key മാത്രം പോരാ, base URL-ഉം model name-ഉം കൂടി ചോദിക്കണം. Key chat-ൽ അയക്കരുത്, ഇവിടെ മാത്രം paste ചെയ്യൂ.",
+    ml: "ഏതെങ്കിലും company/service AI API തന്നാൽ മാത്രം ഇവിടെ add ചെയ്യാം — പക്ഷേ key മാത്രം പോരാ, base URL-ഉം model name-ഉം കൂടി ചോദിക്കണം. Key chat-ൽ അയക്കരുത്, ഇവിടെ മാത്രം paste ചെയ്യൂ.",
   },
 };
 
@@ -538,7 +538,7 @@ export default function ConnectionsPage() {
                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                   {status?.custom?.custom
                     ? status.custom.custom.name + " · Model: " + status.custom.custom.model
-                    : "Not set up — for an API given by Instinct or another company"}
+                    : "Not set up — only for an API given by another company or service"}
                 </p>
               </div>
             </div>
@@ -570,9 +570,9 @@ export default function ConnectionsPage() {
             </p>
           </div>
           <label className="mt-4 block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
-            AI name (example: Instinct AI)
+            AI name (example: Company AI)
           </label>
-          <input value={customName} onChange={(e) => setCustomName(e.target.value)} placeholder="Instinct AI" className={input + " mt-1.5"} />
+          <input value={customName} onChange={(e) => setCustomName(e.target.value)} placeholder="Company AI" className={input + " mt-1.5"} />
           <label className="mt-3 block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
             Base URL (https, example: https://api.example.com/v1)
           </label>
@@ -854,14 +854,14 @@ export default function ConnectionsPage() {
                     {provider === "custom" && (
                       <div className="mt-3">
                         <p className="text-[11px] font-bold leading-5 text-amber-700 dark:text-amber-300">
-                          For an AI given by Instinct or another company: ask them for
+                          Only for an AI given by another company or service: ask them for
                           base URL (https), model name, API key, limit/cost and privacy
                           details. It must be OpenAI-compatible.
                         </p>
                         <label className="mt-3 block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                          AI name (example: Instinct AI)
+                          AI name (example: Company AI)
                         </label>
-                        <input value={ownCustom.name} onChange={(e) => setOwnCustom({ name: e.target.value })} placeholder="Instinct AI" className={input + " mt-1.5"} />
+                        <input value={ownCustom.name} onChange={(e) => setOwnCustom({ name: e.target.value })} placeholder="Company AI" className={input + " mt-1.5"} />
                         <label className="mt-3 block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
                           Base URL (https)
                         </label>
@@ -1060,12 +1060,14 @@ export default function ConnectionsPage() {
             />
           </div>
           <p className="mt-2 text-xs font-semibold leading-5 text-slate-500 dark:text-slate-400">
-            Status only for notices: Instinct updates the notices list with a token that
-            stays in Vercel + Instinct&apos;s Vault, never shown or typed on this site.
-            If Instinct gives you an AI API key, add it above under{" "}
-            <strong>Custom AI</strong> — ask them for the base URL (https), model name,
-            limit/cost and privacy details too; key alone is not enough. Never paste
-            that key in chat.
+            Status only. Instinct updates the notices list with a token that stays in
+            Vercel + Instinct&apos;s Vault, never shown or typed on this site.{" "}
+            <strong>
+              This token is ONLY for updating notices — it is not an AI or chatbot key
+              and cannot be used for the chatbot.
+            </strong>{" "}
+            ഈ token notices update ചെയ്യാൻ മാത്രമാണ് — chatbot-ന് ഉപയോഗിക്കാൻ
+            പറ്റില്ല. The chatbot stays on the Gemini API above.
           </p>
         </section>
         <section className={card}>

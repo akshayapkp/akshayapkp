@@ -33,7 +33,7 @@ const DUMMY_CLAUDE = "sk-ant-DummyClaudeKeyForTestsOnly1234567890";
 const DUMMY_GROQ = "gsk_DummyGroqKeyForTestsOnly1234567890";
 const DUMMY_CUSTOM = "dummy-custom-key-for-tests-1234567890";
 const DUMMY_CUSTOM_CONFIG = {
-  name: "Instinct AI (dummy)",
+  name: "Company AI (dummy)",
   baseUrl: "https://api.example.com/v1",
   model: "dummy-model-1",
 };
@@ -364,7 +364,7 @@ check("groq + custom per-tool resolution; poster picture rejects them", () => {
   assert.match(page, /console\.groq\.com\/keys/);
   assert.match(page, /100 requests a day per model/);
   assert.match(page, /Custom AI — other company/);
-  assert.match(page, /ask them for the base URL \(https\), model name/);
+  assert.match(page, /Ask them for 4 things: endpoint base URL \(https\), model name/);
 });
 
 check("custom base URL validation + SSRF blocks", () => {
@@ -416,6 +416,21 @@ await check("groq + custom test connection (mock)", async () => {
   assert.ok(!JSON.stringify(c).includes(DUMMY_CUSTOM));
   const missing = await testAiConnection("custom", DUMMY_CUSTOM, mockOk, null);
   assert.equal(missing.ok, false);
+});
+
+check("guard: Instinct is notices-only, never an AI provider example", () => {
+  const page = readFileSync("app/dashboard/settings/connections/page.tsx", "utf8");
+  // Instinct confirmed 2026-12-30: no API key / chatbot facility.
+  assert.ok(!page.includes("Instinct AI"));
+  assert.ok(!/Instinct[^<]{0,40}(API key|another company)/.test(page));
+  assert.ok(!page.includes("If Instinct gives you an AI API key"));
+  assert.match(page, /This token is ONLY for updating notices/);
+  assert.match(page, /not an AI or chatbot key/);
+  assert.match(page, /chatbot stays on the Gemini API/);
+  assert.match(page, /example: Company AI/);
+  for (const f of ["lib/connections-core.ts", "lib/ai-text-server.ts"]) {
+    assert.ok(!readFileSync(f, "utf8").includes("Instinct-given"), f);
+  }
 });
 
 console.log(`\n${passed} checks passed`);
