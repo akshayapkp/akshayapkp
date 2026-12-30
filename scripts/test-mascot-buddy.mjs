@@ -291,4 +291,15 @@ check("registry entry: Mascot Buddy permission defaults ON, settings card presen
   assert.ok(settingsCardFeatures().some((f) => f.permissionName === "Mascot Buddy"));
 });
 
+/* ---- bubble: comment only, never the character name (Irfan) ---- */
+check("bubble shows only the comment — no name label anywhere", () => {
+  const buddy = readFileSync(new URL("../app/components/mascot/MascotBuddy.tsx", import.meta.url), "utf8");
+  assert.ok(!buddy.includes("nameLabel"), "no name label element");
+  assert.ok(!buddy.includes("showName"), "no showName()");
+  assert.ok(!/label\}: \$\{note\.text\}/.test(buddy), "note text has no name prefix");
+  assert.ok(buddy.includes("const text = note.text;"), "bubble text is the note alone");
+  const lib = readFileSync(new URL("../lib/mascot-buddy.ts", import.meta.url), "utf8");
+  assert.ok(!lib.includes("ഞാൻ അക്ഷയ ചേച്ചി"), "greetings do not announce a name");
+});
+
 console.log(`\n${passed} checks passed`);

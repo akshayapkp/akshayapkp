@@ -124,7 +124,7 @@ export const TOPIC_CHARACTER: Record<MascotNoteTopic, MascotCharacterId> = {
 
 export const MASCOT_LINES: Record<MascotMode, Record<string, string[]>> = {
   customer: {
-    greet: ["സ്വാഗതം! 🙏 ഞാൻ അക്ഷയ ചേച്ചി", "ഹായ്! എന്ത് സഹായം വേണം? 😊", "AKSHAYA POOKIPARAMB-ലേക്ക് സ്വാഗതം!"],
+    greet: ["സ്വാഗതം! 🙏", "ഹായ്! എന്ത് സഹായം വേണം? 😊", "AKSHAYA POOKIPARAMB-ലേക്ക് സ്വാഗതം!"],
     idle: ["സേവനങ്ങൾ താഴെ കാണാം 👇", "സംശയം ഉണ്ടോ? WhatsApp-ൽ ചോദിക്കൂ 💬", "Booking ചെയ്താൽ കാത്തിരിപ്പ് കുറയും 📅"],
     morning: ["സുപ്രഭാതം! ☀️ സ്വാഗതം 🙏"],
     evening: ["ശുഭ സായാഹ്നം! 🌇 സ്വാഗതം 🙏"],
@@ -141,7 +141,7 @@ export const MASCOT_LINES: Record<MascotMode, Record<string, string[]>> = {
     night: ["ഇനിയും ജോലിയോ? 🌙 വിശ്രമിക്കൂ"],
   },
   staff: {
-    greet: ["ഹായ്! ഞാൻ അക്ഷയ ചേച്ചി 🙏 ജോലി തുടങ്ങാം", "ജോലി തുടങ്ങാം! 💪"],
+    greet: ["ഹായ്! 🙏 ജോലി തുടങ്ങാം", "ജോലി തുടങ്ങാം! 💪"],
     idle: ["കുറച്ച് എഴുന്നേറ്റ് നടക്കൂ 🚶", "കണ്ണിന് വിശ്രമം കൊടുക്കൂ 👀", "നല്ല ജോലി! തുടരൂ ⭐", "ഞാൻ ഇവിടെത്തന്നെയുണ്ട് 😊", "ഒരു ചിരി ആകട്ടെ 😄"],
     morning: ["സുപ്രഭാതം! ☀️ ഇന്ന് ഉഷാറാകട്ടെ"],
     water: ["വെള്ളം കുടിച്ചോ? 💧 കുടിക്കൂ!"],

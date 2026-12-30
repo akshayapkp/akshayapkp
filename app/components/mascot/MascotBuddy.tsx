@@ -27,7 +27,6 @@ import { usePathname } from "next/navigation";
 import {
   CUSTOMER_NOTES,
   DEFAULT_MASCOT_SETTINGS,
-  MASCOT_CHARACTERS,
   MASCOT_LINES,
   characterForNote,
   clickRunTarget,
@@ -155,7 +154,6 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
   const [face, setFace] = useState<MascotFace>("normal");
   const [bubbleText, setBubbleText] = useState("");
   const [bubbleShow, setBubbleShow] = useState(false);
-  const [nameShow, setNameShow] = useState(false);
   const [hidden, setHidden] = useState(true);
   const [pop, setPop] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -170,7 +168,7 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
   const pos = useRef({ x: 60, yOff: 0, dir: 1, scale: 1 });
   const busyRef = useRef(false);
   const actRef = useRef(0);
-  const timers = useRef<{ wander?: number; note?: number; water?: number; bubble?: number; name?: number; minute?: number }>({});
+  const timers = useRef<{ wander?: number; note?: number; water?: number; bubble?: number; minute?: number }>({});
   const noteQueue = useRef<MascotNote[]>([]);
   const pokeTimes = useRef<number[]>([]);
   const dragRef = useRef<null | { sx: number; sy: number; x0: number; y0: number; moved: boolean; vx: number; lastX: number; lastT: number }>(null);
@@ -230,11 +228,6 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
     requestAnimationFrame(render);
   }, [render]);
 
-  const showName = useCallback(() => {
-    setNameShow(true);
-    if (timers.current.name) window.clearTimeout(timers.current.name);
-    timers.current.name = window.setTimeout(() => setNameShow(false), 2600);
-  }, []);
 
   const setPose = useCallback((s: MascotState, f?: MascotFace) => {
     setState(s);
@@ -310,14 +303,13 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
       if (id !== characterRef.current) {
         setCharacter(id);
         characterRef.current = id;
-        showName();
         if (withPop && !motionOffRef.current) {
           setPop(true);
           window.setTimeout(() => setPop(false), 560);
         }
       }
     },
-    [showName]
+    []
   );
 
   const baseCharacter = useCallback((): MascotCharacterId => {
@@ -402,12 +394,7 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
     const action = pickIdleAction(modeRef.current);
     if (action === "greet") {
       greetPose();
-      say(
-        pickRandom(MASCOT_LINES[modeRef.current].greet).replace(
-          "അക്ഷയ ചേച്ചി",
-          MASCOT_CHARACTERS[characterRef.current].name
-        )
-      );
+      say(pickRandom(MASCOT_LINES[modeRef.current].greet));
       await wait(2200);
     } else if (action === "sit") {
       setPose("sit", "normal");
@@ -458,8 +445,8 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
     if (timers.current.wander) window.clearTimeout(timers.current.wander);
     const note = nextNote();
     const cid = characterForNote(settingsRef.current, note);
-    const mixed = resolveAreaCharacter(settingsRef.current, "customer") === "mixed";
-    const text = mixed ? `${MASCOT_CHARACTERS[cid].label}: ${note.text}` : note.text;
+    // Bubble shows ONLY the comment — never the character name (Irfan, 2026-12-30).
+    const text = note.text;
     if (motionOffRef.current) {
       applyCharacter(cid, true);
       say(text, 6800);
@@ -475,13 +462,12 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
     await enterFrom(randomSide(), 820);
     if (my !== actRef.current) return;
     setPose("wave", "happy");
-    showName();
     await wait(650);
     if (my !== actRef.current) return;
     setPose("idle", "normal");
     busyRef.current = false;
     schedule();
-  }, [applyCharacter, enterFrom, exitTo, nextNote, say, schedule, setPose, showName]);
+  }, [applyCharacter, enterFrom, exitTo, nextNote, say, schedule, setPose]);
 
   const armNotesRef = useRef<() => void>(() => {});
   const armNotes = useCallback(() => {
@@ -740,11 +726,7 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
             : clockLines && Math.random() < 0.7
               ? pickRandom(clockLines)
               : pickRandom(MASCOT_LINES[mode].greet);
-        say(
-          greet.replace("അക്ഷയ ചേച്ചി", MASCOT_CHARACTERS[characterRef.current].name),
-          3800
-        );
-        showName();
+        say(greet, 3800);
         await wait(1900);
       }
       if (cancelled || my !== actRef.current) return;
@@ -1023,8 +1005,8 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
     return (
       <button
         type="button"
-        aria-label="അക്ഷയ ചേച്ചിയെ തിരികെ കൊണ്ടുവരൂ"
-        title="അക്ഷയ ചേച്ചി"
+        aria-label="തിരികെ കൊണ്ടുവരൂ"
+        title="Mascot"
         onClick={() => savePersonal({ enabled: true })}
         style={{
           position: "fixed",
@@ -1046,8 +1028,6 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
       </button>
     );
   }
-
-  const meta = MASCOT_CHARACTERS[character];
 
   return (
     <>
@@ -1100,8 +1080,8 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
               <button
                 type="button"
                 className={styles.ctrlBtn}
-                title={`${meta.withName} കളിക്കാം`}
-                aria-label={`${meta.withName} കളിക്കാം`}
+                title="കളിക്കാം"
+                aria-label="കളിക്കാം"
                 onClick={() => {
                   setPanelOpen(false);
                   setGameOpen(true);
@@ -1113,8 +1093,8 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
             <button
               type="button"
               className={styles.ctrlBtn}
-              title="ചേച്ചിയുടെ settings"
-              aria-label="ചേച്ചിയുടെ settings"
+              title="Mascot settings"
+              aria-label="Mascot settings"
               onClick={() => setPanelOpen((v) => !v)}
             >
               ⚙️
@@ -1133,9 +1113,9 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
 
         {panelOpen && !hidden ? (
           <div className={styles.panel} role="dialog" aria-label="Mascot settings">
-            <h3>{meta.label}</h3>
+            <h3>⚙️ Mascot Settings</h3>
             <div className={styles.panelRow}>
-              <span>ചേച്ചി വരണോ?</span>
+              <span>Mascot വരണോ?</span>
               <label className={styles.switch}>
                 <input
                   type="checkbox"
@@ -1190,7 +1170,7 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
                 setGameOpen(true);
               }}
             >
-              🎮 {meta.withName} കളിക്കാം
+              🎮 കളിക്കാം
             </button>
             <p className={styles.panelNote}>
               {mode === "staff"
@@ -1203,7 +1183,7 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
         <div ref={flipRef} className={styles.flip}>
           <div
             className={`${styles.bodyAnim} ${pop ? styles.pop : ""}`}
-            title={`${meta.name}! Click / drag ചെയ്ത് നോക്കൂ`}
+            title="Click / drag ചെയ്ത് നോക്കൂ"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -1214,7 +1194,6 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
             <MascotCharacter character={character} mode={mode} />
           </div>
         </div>
-        <div className={`${styles.nameLabel} ${nameShow ? styles.show : ""}`}>{meta.label}</div>
         <div className={styles.shadow} />
       </div>
 
