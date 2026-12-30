@@ -17,6 +17,14 @@ export async function GET(request: Request) {
   authUrl.searchParams.set("prompt", "consent select_account");
   authUrl.searchParams.set("state", state);
   const response = NextResponse.redirect(authUrl);
-  response.cookies.set("print_station_drive_state", state, { httpOnly: true, secure: new URL(request.url).protocol === "https:", sameSite: "lax", path: "/api/print-station/drive/callback", maxAge: 600 });
+  const q = new URL(request.url).searchParams;
+  const mode = q.get("mode") === "add" ? "add" : "replace";
+  const name = (q.get("name") || "").trim().slice(0, 80);
+  const returnTo = q.get("returnTo") === "/dashboard/settings/connections" ? "/dashboard/settings/connections" : "/print-station-admin";
+  const cookieOpts = { httpOnly: true, secure: new URL(request.url).protocol === "https:", sameSite: "lax" as const, path: "/api/print-station/drive/callback", maxAge: 600 };
+  response.cookies.set("print_station_drive_state", state, cookieOpts);
+  response.cookies.set("print_station_drive_mode", mode, cookieOpts);
+  response.cookies.set("print_station_drive_name", name, cookieOpts);
+  response.cookies.set("print_station_drive_return", returnTo, cookieOpts);
   return response;
 }

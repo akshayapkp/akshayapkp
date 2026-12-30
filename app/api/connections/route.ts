@@ -10,6 +10,11 @@ import {
   loadStoredConnections,
   openaiTextModel,
   removeConnectionKey,
+  removeNamedConnectionKey,
+  renameConnectionKey,
+  saveNamedConnectionKey,
+  saveToolSavedKey,
+  setActiveConnectionKey,
   removeToolConnectionKey,
   requireConnectionsAdmin,
   resolveAiProviderKey,
@@ -37,7 +42,7 @@ import {
   validateCustomAiConfig,
   type AiProviderId,
 } from "@/lib/connections-core";
-import { getDriveConnection } from "@/lib/print-station-drive";
+import { getDriveConnection, listDriveAccounts, removeDriveAccount, renameDriveAccount, switchDriveAccount } from "@/lib/print-station-drive";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -82,6 +87,8 @@ async function statusPayload() {
         email: connection.google_email,
         folderName: connection.drive_folder_name,
       };
+    try { driveMain = { ...driveMain, accounts: await listDriveAccounts() }; }
+    catch { driveMain = { ...driveMain, accounts: [] }; }
   } catch {
     driveMain = { ...driveMain, statusError: "Could not read Drive status." };
   }
@@ -183,16 +190,13 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Unknown provider." }, { status: 400, ...noStore });
       const provider: AiProviderId = body.provider;
       const provided = validateApiKeyFormat(provider, body?.apiKey);
-      if (body?.apiKey && !provided)
-        return NextResponse.json(
-          {
-            error:
-              "That does not look like a complete " +
-              AI_PROVIDER_LABEL[provider] +
-              " API key. Paste the full key, with no spaces.",
-          },
-          { status: 400, ...noStore },
-        );
+      if (body?.apiKey && !provided) {
+        const message = "That does not look like a complete " + AI_PROVIDER_LABEL[provider] +
+          " API key. Paste the full key, with no spaces. · Key മുഴുവൻ paste ചെയ്യൂ, space ഉണ്ടാകരുത്.";
+        return action === "test-key"
+          ? NextResponse.json({ ok: false, reason: "rejected", message }, noStore)
+          : NextResponse.json({ error: message }, { status: 400, ...noStore });
+      }
       const customConfig =
         provider === "custom"
           ? validateCustomAiConfig(body?.custom) ??
@@ -207,11 +211,11 @@ export async function POST(request: Request) {
           { status: 400, ...noStore },
         );
       if (action === "test-key") {
-        const resolved = await resolveAiProviderKey(provider);
+        const resolved = await resolveAiProviderKey(provider, typeof body?.keyId === "string" ? body.keyId : null);
         const key = provided ?? resolved?.apiKey ?? null;
         if (!key)
           return NextResponse.json(
-            { ok: false, message: "No " + AI_PROVIDER_LABEL[provider] + " key is connected yet. Paste a key first." },
+            { ok: false, reason: "rejected", message: "No " + AI_PROVIDER_LABEL[provider] + " key is connected yet. Paste a key first. · ആദ്യം key paste ചെയ്യൂ." },
             noStore,
           );
         if (provider === "custom") {
@@ -225,6 +229,15 @@ export async function POST(request: Request) {
         }
         const result = await testAiConnection(provider, key, undefined, customConfig);
         return NextResponse.json(result, noStore);
+      }
+      if (provider === "custom" && provided) {
+        if (!customConfig)
+          return NextResponse.json({ error: "Fill Custom AI name, base URL (https) and model name first." }, { status: 400, ...noStore });
+        const guard = await assertPublicCustomHost(customConfig);
+        if (!guard.ok) return NextResponse.json({ error: guard.message }, { status: 400, ...noStore });
+        const savedNamed = await saveNamedConnectionKey("custom", typeof body?.name === "string" ? body.name : customConfig.name, provided, session.username, customConfig, true);
+        if (!savedNamed.ok) return NextResponse.json({ error: savedNamed.message }, { status: savedNamed.status, ...noStore });
+        return NextResponse.json({ success: true, message: "Custom AI saved (" + savedNamed.maskedHint + ") and set as main Custom AI.", status: await statusPayload() }, noStore);
       }
       if (provider === "custom") {
         if (!customConfig)
@@ -254,7 +267,7 @@ export async function POST(request: Request) {
       }
       if (!provided)
         return NextResponse.json({ error: "Paste the new API key first." }, { status: 400, ...noStore });
-      const saved = await saveConnectionKey(provider, provided, session.username);
+      const saved = await saveNamedConnectionKey(provider, typeof body?.name === "string" && body.name.trim() ? body.name : AI_PROVIDER_LABEL[provider] + " key", provided, session.username, null, true);
       if (!saved.ok)
         return NextResponse.json({ error: saved.message }, { status: saved.status, ...noStore });
       return NextResponse.json(
@@ -264,7 +277,7 @@ export async function POST(request: Request) {
             AI_PROVIDER_LABEL[provider] +
             " key saved (" +
             saved.maskedHint +
-            "). It is used from now on; the full key is never shown again.",
+            ") and set as the main key. Other saved keys stay saved — switch any time above.",
           status: await statusPayload(),
         },
         noStore,
@@ -385,11 +398,12 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Choose an AI first (Gemini, ChatGPT, Claude, Groq or Custom AI)." }, { status: 400, ...noStore });
       const provider: AiProviderId = body.provider;
       const provided = validateApiKeyFormat(provider, body?.apiKey);
-      if (body?.apiKey && !provided)
-        return NextResponse.json(
-          { error: "That does not look like a complete " + AI_PROVIDER_LABEL[provider] + " API key. Paste the full key, with no spaces." },
-          { status: 400, ...noStore },
-        );
+      if (body?.apiKey && !provided) {
+        const message = "That does not look like a complete " + AI_PROVIDER_LABEL[provider] + " API key. Paste the full key, with no spaces. · Key മുഴുവൻ paste ചെയ്യൂ.";
+        return action === "test-tool-key"
+          ? NextResponse.json({ ok: false, reason: "rejected", message }, noStore)
+          : NextResponse.json({ error: message }, { status: 400, ...noStore });
+      }
       const toolCustom =
         provider === "custom" ? validateCustomAiConfig(body?.custom) : null;
       if (provider === "custom" && !toolCustom)
@@ -448,6 +462,36 @@ export async function POST(request: Request) {
       );
     }
 
+    if (action === "set-active-key" || action === "rename-key" || action === "remove-named-key") {
+      if (!isProvider(body?.provider)) return NextResponse.json({ error: "Unknown provider." }, { status: 400, ...noStore });
+      const keyId = typeof body?.keyId === "string" ? body.keyId : "";
+      const result = action === "set-active-key"
+        ? await setActiveConnectionKey(body.provider, keyId || null, session.username)
+        : action === "rename-key"
+          ? await renameConnectionKey(body.provider, keyId, typeof body?.name === "string" ? body.name : "", session.username)
+          : await removeNamedConnectionKey(body.provider, keyId, session.username);
+      if (!result.ok) return NextResponse.json({ error: result.message }, { status: result.status, ...noStore });
+      return NextResponse.json({ success: true, message: action === "set-active-key" ? "Main key changed. · Main key മാറ്റി ✅" : action === "rename-key" ? "Name saved." : "Saved key removed.", status: await statusPayload() }, noStore);
+    }
+    if (action === "set-tool-saved-key") {
+      if (!isProvider(body?.provider)) return NextResponse.json({ error: "Choose an AI first." }, { status: 400, ...noStore });
+      const result = await saveToolSavedKey(typeof body?.toolId === "string" ? body.toolId : "", body.provider,
+        typeof body?.keyId === "string" ? body.keyId : "", session.username);
+      if (!result.ok) return NextResponse.json({ error: result.message }, { status: result.status, ...noStore });
+      return NextResponse.json({ success: true, message: "Saved key selected for this tool — no need to paste again. · ഈ tool-ന് saved key select ചെയ്തു ✅", status: await statusPayload() }, noStore);
+    }
+    if (action === "drive-switch" || action === "drive-rename" || action === "drive-remove-account") {
+      const rowId = typeof body?.rowId === "string" ? body.rowId : "";
+      if (!rowId) return NextResponse.json({ error: "Unknown Drive account." }, { status: 400, ...noStore });
+      try {
+        if (action === "drive-switch") await switchDriveAccount(rowId);
+        else if (action === "drive-rename") await renameDriveAccount(rowId, typeof body?.name === "string" ? body.name : "");
+        else await removeDriveAccount(rowId);
+      } catch (e) {
+        return NextResponse.json({ error: e instanceof Error ? e.message : "Drive change failed." }, { status: 500, ...noStore });
+      }
+      return NextResponse.json({ success: true, message: action === "drive-switch" ? "Drive account switched. New uploads go to this account; old files stay in the old account. · Drive account മാറ്റി ✅" : action === "drive-rename" ? "Name saved." : "Drive account removed from this site (files stay in that Google account).", status: await statusPayload() }, noStore);
+    }
     return NextResponse.json({ error: "Unknown action." }, { status: 400, ...noStore });
   } catch (error) {
     console.error("Connections API failed", error instanceof Error ? error.message : "unknown");

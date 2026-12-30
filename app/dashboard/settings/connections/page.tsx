@@ -12,7 +12,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft, Bot, CheckCircle2, Database, ExternalLink, HardDrive, KeyRound,
-  PlugZap, RefreshCw, ShieldCheck, Sparkles, Trash2, TriangleAlert,
+  ChevronDown, PlugZap, Plus, RefreshCw, ShieldCheck, Sparkles, Trash2, TriangleAlert,
 } from "lucide-react";
 import { confirmPopup } from "@/lib/components/AppPopup";
 
@@ -25,9 +25,12 @@ type AiStatus = {
   model: string;
   imageModel?: string;
   usedIn: string[];
+  keys?: SavedKey[];
+  activeKeyName?: string | null;
 };
 type Provider = "gemini" | "openai" | "claude" | "groq" | "custom";
 type CustomConfig = { name: string; baseUrl: string; model: string };
+type SavedKey = { id: string; name: string; maskedHint: string | null; active: boolean; custom: CustomConfig | null };
 const PROVIDER_LABEL: Record<Provider, string> = {
   gemini: "Gemini",
   openai: "ChatGPT",
@@ -109,6 +112,7 @@ type Status = {
     usedIn: string[];
     changeAccountPath: string;
     statusError?: string;
+    accounts?: { id: string; email: string; name: string; folderName: string | null; active: boolean }[];
   };
   driveLegacy: {
     connectedInThisBrowser: boolean;
@@ -127,7 +131,9 @@ type ToolStatus = {
   label: string;
   kind: "text" | "image";
   help: string;
-  mode: "main" | "own";
+  mode: "main" | "own" | "saved";
+  keyId?: string | null;
+  keyName?: string | null;
   provider: Provider | null;
   maskedHint: string | null;
   updatedBy: string | null;
@@ -207,6 +213,31 @@ function GetApiKeyButtons({ provider }: { provider: Provider }) {
   );
 }
 
+/** Accordion section: heading + arrow; only one open at a time so
+ *  the page stays small (Irfan 2026-12-30). */
+function Accordion({ title, subtitle, icon, chip, open, onToggle, children }: {
+  title: string; subtitle?: string; icon: React.ReactNode; chip?: React.ReactNode;
+  open: boolean; onToggle: () => void; children: React.ReactNode;
+}) {
+  return (
+    <section className={card + " !p-0 overflow-hidden"}>
+      <button type="button" onClick={onToggle} aria-expanded={open}
+        className="flex w-full items-center gap-3 px-5 py-4 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800/60">
+        <span className="rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 p-2.5 text-white shadow">{icon}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-base font-black text-slate-900 dark:text-white">{title}</span>
+          {subtitle && <span className="block truncate text-xs font-semibold text-slate-500 dark:text-slate-400">{subtitle}</span>}
+        </span>
+        {chip}
+        <ChevronDown size={20} className={"shrink-0 text-slate-400 transition-transform duration-300 " + (open ? "rotate-180" : "")} />
+      </button>
+      <div className="grid transition-[grid-template-rows] duration-300 ease-in-out" style={{ gridTemplateRows: open ? "1fr" : "0fr" }}>
+        <div className="overflow-hidden"><div className="px-5 pb-5 pt-1">{open && children}</div></div>
+      </div>
+    </section>
+  );
+}
+
 export default function ConnectionsPage() {
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
@@ -229,6 +260,11 @@ export default function ConnectionsPage() {
   const [toolProviders, setToolProviders] = useState<Record<string, Provider>>({});
   const [toolCustom, setToolCustom] = useState<Record<string, CustomConfig>>({});
   const [openTool, setOpenTool] = useState<string>("");
+  const [openSection, setOpenSection] = useState<string>("");
+  const toggleSection = (id: string) => setOpenSection(openSection === id ? "" : id);
+  const [keyNames, setKeyNames] = useState<Record<string, string>>({});
+  const [renameDraft, setRenameDraft] = useState<Record<string, string>>({});
+  const [driveName, setDriveName] = useState("");
 
   const load = useCallback(async () => {
     const response = await fetch("/api/connections", { cache: "no-store" });
@@ -282,7 +318,7 @@ export default function ConnectionsPage() {
       }
       if (data?.status) setStatus(data.status);
       if (data?.message) {
-        if (action === "test-key" && data.ok === false) setError(data.message);
+        if ((action === "test-key" || action === "test-tool-key") && data.ok === false) setError(data.message);
         else setNotice(data.message);
       }
       return data;
@@ -333,32 +369,8 @@ export default function ConnectionsPage() {
     setKeyValue: (v: string) => void,
     help: string,
   ) => (
-    <section className={card}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 p-3 text-white shadow-lg">
-            {icon}
-          </div>
-          <div>
-            <h2 className="text-lg font-black text-slate-900 dark:text-white">{title}</h2>
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Model: {ai?.model || "—"}
-              {ai?.imageModel ? " · Image: " + ai.imageModel : ""}
-            </p>
-          </div>
-        </div>
-        <StatusChip
-          connected={!!ai?.connected}
-          label={
-            ai?.connected
-              ? ai.source === "stored"
-                ? "Connected — key saved here"
-                : "Connected — server key"
-              : "Not connected"
-          }
-        />
-      </div>
-
+    <div>
+      <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Model: {ai?.model || "—"}{ai?.imageModel ? " · Image: " + ai.imageModel : ""}</p>
       {ai?.connected && (
         <p className="mt-3 text-xs font-bold text-slate-500 dark:text-slate-400">
           Current key: {ai.maskedHint || "••••"}
@@ -390,7 +402,51 @@ export default function ConnectionsPage() {
         </p>
       </div>
 
+      {(ai?.keys?.length ?? 0) > 0 && (
+        <div className="mt-4 rounded-2xl bg-slate-50 p-3.5 dark:bg-slate-950/60">
+          <p className="text-[11px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            Saved keys — select which is main · ഏത് key main ആകണമെന്ന് select ചെയ്യൂ
+          </p>
+          <div className="mt-2 space-y-2">
+            {(ai?.keys || []).map((k) => {
+              const draftKey = provider + ":" + k.id;
+              return (
+                <div key={k.id} className={"flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 " + (k.active ? "bg-teal-50 ring-1 ring-teal-300 dark:bg-teal-950/60 dark:ring-teal-700" : "bg-white ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-700")}>
+                  <button disabled={busy !== "" || k.active} onClick={() => act("set-active-key", { provider, keyId: k.id }, provider + "-active-" + k.id)}
+                    className={btn + (k.active ? " bg-teal-600 text-white" : " bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200")}>
+                    {k.active ? "✓ Main key" : "Use as main"}
+                  </button>
+                  {renameDraft[draftKey] !== undefined ? (
+                    <>
+                      <input value={renameDraft[draftKey]} onChange={(e) => setRenameDraft({ ...renameDraft, [draftKey]: e.target.value })}
+                        placeholder="Name — example: irfan@gmail.com" className={input + " !w-56 !py-1.5"} />
+                      <button disabled={busy !== ""} className={btn + " bg-teal-600 text-white"}
+                        onClick={async () => { const d = await act("rename-key", { provider, keyId: k.id, name: renameDraft[draftKey] }, provider + "-rename"); if (d?.success) { const n = { ...renameDraft }; delete n[draftKey]; setRenameDraft(n); } }}>Save name</button>
+                    </>
+                  ) : (
+                    <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100">{k.name} <span className="font-bold text-slate-400">{k.maskedHint || ""}</span></span>
+                  )}
+                  <span className="ml-auto flex gap-1.5">
+                    <button disabled={busy !== ""} className={btn + " bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"}
+                      onClick={() => setRenameDraft({ ...renameDraft, [draftKey]: k.name })}>Rename</button>
+                    <button disabled={busy !== ""} className={btn + " bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"}
+                      onClick={() => act("test-key", { provider, keyId: k.id }, provider + "-test-" + k.id)}>Test</button>
+                    <button disabled={busy !== ""} className={btn + " bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300"}
+                      onClick={async () => { if (await confirmPopup("Remove saved key \"" + k.name + "\"? Tools using it will fall back to the main key.", { danger: true })) act("remove-named-key", { provider, keyId: k.id }, provider + "-remove-" + k.id); }}>
+                      <Trash2 size={13} /> Remove</button>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <label className="mt-4 block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        Add another key — name (email name കൊടുത്താൽ പെട്ടെന്ന് തിരിച്ചറിയാം)
+      </label>
+      <input value={keyNames[provider] || ""} onChange={(e) => setKeyNames({ ...keyNames, [provider]: e.target.value })}
+        placeholder="Example: irfan@gmail.com Gemini" className={input + " mt-1.5"} />
+      <label className="mt-3 block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
         New API key
       </label>
       <input
@@ -413,24 +469,12 @@ export default function ConnectionsPage() {
           className={btn + " bg-teal-600 text-white hover:bg-teal-500"}
           disabled={busy !== "" || !keyValue.trim()}
           onClick={async () => {
-            const data = await act("save-key", { provider, apiKey: keyValue }, provider + "-save");
-            if (data?.success) setKeyValue("");
+            const data = await act("save-key", { provider, apiKey: keyValue, name: keyNames[provider] || undefined }, provider + "-save");
+            if (data?.success) { setKeyValue(""); setKeyNames({ ...keyNames, [provider]: "" }); }
           }}
         >
           <KeyRound size={14} /> {busy === provider + "-save" ? "Saving…" : "Save key"}
         </button>
-        {ai?.source === "stored" && (
-          <button
-            className={btn + " bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950 dark:text-rose-300"}
-            disabled={busy !== ""}
-            onClick={async () => {
-              if (await confirmPopup("Remove the saved key? The server key (if any) will be used again.", { danger: true }))
-                act("remove-key", { provider }, provider + "-remove");
-            }}
-          >
-            <Trash2 size={14} /> Remove saved key
-          </button>
-        )}
       </div>
       <p className="mt-3 text-[11px] font-semibold leading-5 text-slate-400">
         <strong>Test</strong> only checks the key works — nothing changes until you press{" "}
@@ -438,7 +482,7 @@ export default function ConnectionsPage() {
         <br />
         The key is stored encrypted on the server. The full key is never shown again — only the last 4 characters.
       </p>
-    </section>
+    </div>
   );
 
   return (
@@ -489,7 +533,8 @@ export default function ConnectionsPage() {
         </div>
       )}
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-2">
+      <div className="mt-6 space-y-3">
+        <Accordion title="Gemini" subtitle="Main Gemini key + saved Gemini accounts" icon={<Sparkles size={20} />} chip={<StatusChip connected={!!status?.gemini?.connected} label={status?.gemini?.connected ? (status?.gemini.activeKeyName ? "Main: " + status?.gemini.activeKeyName : status?.gemini.source === "stored" ? "Connected — key saved here" : "Connected — server key") : "Not connected"} />} open={openSection === "gemini"} onToggle={() => toggleSection("gemini")}>
         {aiCard(
           "gemini",
           "Main Gemini key (shared default)",
@@ -498,7 +543,8 @@ export default function ConnectionsPage() {
           geminiKey,
           setGeminiKey,
           "The \"main key\" is ONE shared Gemini key. Every tool set to \"Use main key\" uses this one. When its limit or billing ends: get a key from the other Google account (Google AI Studio), paste it here, press \"Test key — check it works\", then Save. No redeploy needed. Tools with their own key below are not affected.",
-        )}
+        )}</Accordion>
+        <Accordion title="ChatGPT (OpenAI)" subtitle="Main ChatGPT key + saved ChatGPT accounts" icon={<Bot size={20} />} chip={<StatusChip connected={!!status?.openai?.connected} label={status?.openai?.connected ? (status?.openai.activeKeyName ? "Main: " + status?.openai.activeKeyName : status?.openai.source === "stored" ? "Connected — key saved here" : "Connected — server key") : "Not connected"} />} open={openSection === "openai"} onToggle={() => toggleSection("openai")}>
         {aiCard(
           "openai",
           "Main ChatGPT (OpenAI) key (shared default)",
@@ -507,7 +553,8 @@ export default function ConnectionsPage() {
           openaiKey,
           setOpenaiKey,
           "Optional main ChatGPT key. Choose it below for text tools, or give ChatGPT to one tool only in the next section.",
-        )}
+        )}</Accordion>
+        <Accordion title="Claude (Anthropic)" subtitle="Main Claude key + saved Claude accounts" icon={<Bot size={20} />} chip={<StatusChip connected={!!status?.claude?.connected} label={status?.claude?.connected ? (status?.claude.activeKeyName ? "Main: " + status?.claude.activeKeyName : status?.claude.source === "stored" ? "Connected — key saved here" : "Connected — server key") : "Not connected"} />} open={openSection === "claude"} onToggle={() => toggleSection("claude")}>
         {aiCard(
           "claude",
           "Main Claude (Anthropic) key (shared default)",
@@ -516,7 +563,8 @@ export default function ConnectionsPage() {
           claudeKey,
           setClaudeKey,
           "Optional main Claude key for text tools (Resume, Application Writer, Translator, Chatbot, Poster text). Claude cannot draw pictures, so poster picture stays on Gemini/ChatGPT.",
-        )}
+        )}</Accordion>
+        <Accordion title="Groq — free backup AI" subtitle="Main Groq key + saved Groq accounts" icon={<Bot size={20} />} chip={<StatusChip connected={!!status?.groq?.connected} label={status?.groq?.connected ? (status?.groq.activeKeyName ? "Main: " + status?.groq.activeKeyName : status?.groq.source === "stored" ? "Connected — key saved here" : "Connected — server key") : "Not connected"} />} open={openSection === "groq"} onToggle={() => toggleSection("groq")}>
         {aiCard(
           "groq",
           "Main Groq key — free backup AI (shared default)",
@@ -525,29 +573,10 @@ export default function ConnectionsPage() {
           groqKey,
           setGroqKey,
           "Free, very fast text AI — good as a backup when Gemini limit ends. Free limit is small (100 requests a day per model, 10 a minute, whole account; extra keys do not raise it) and Malayalam quality may be weaker than Gemini. Do not send customer private details to free AI tiers. Poster picture cannot use Groq.",
-        )}
-        <section className={card}>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="rounded-2xl bg-gradient-to-br from-violet-500 to-purple-600 p-3 text-white shadow-lg">
-                <PlugZap size={22} />
-              </div>
-              <div>
-                <h2 className="text-lg font-black text-slate-900 dark:text-white">
-                  Custom AI — other company&apos;s AI (shared default)
-                </h2>
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  {status?.custom?.custom
-                    ? status.custom.custom.name + " · Model: " + status.custom.custom.model
-                    : "Not set up — only for an API given by another company or service"}
-                </p>
-              </div>
-            </div>
-            <StatusChip
-              connected={!!status?.custom?.connected}
-              label={status?.custom?.connected ? "Connected — key saved here" : "Not connected"}
-            />
-          </div>
+        )}</Accordion>
+        <Accordion title="Custom AI — other company's AI" subtitle="Saved Custom AI connections" icon={<PlugZap size={20} />} chip={<StatusChip connected={!!status?.custom?.connected} label={status?.custom?.connected ? (status?.custom.activeKeyName ? "Main: " + status?.custom.activeKeyName : status?.custom.source === "stored" ? "Connected — key saved here" : "Connected — server key") : "Not connected"} />} open={openSection === "custom"} onToggle={() => toggleSection("custom")}>
+        <div>
+          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{status?.custom?.custom ? status.custom.custom.name + " · Model: " + status.custom.custom.model : "Not set up — only for an API given by another company or service"}</p>
           {status?.custom?.connected && (
             <p className="mt-3 text-xs font-bold text-slate-500 dark:text-slate-400">
               Current key: {status.custom.maskedHint || "••••"}
@@ -646,10 +675,25 @@ export default function ConnectionsPage() {
             <strong>Test</strong> only checks the key works — nothing changes until you press{" "}
             <strong>Save</strong>. The key is stored encrypted; only the last 4 characters are ever shown.
           </p>
-        </section>
+          {(status?.custom?.keys?.length ?? 0) > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {(status?.custom?.keys || []).map((k) => (
+                <button key={k.id} disabled={busy !== "" || k.active}
+                  onClick={() => act("set-active-key", { provider: "custom", keyId: k.id }, "custom-active-" + k.id)}
+                  className={btn + (k.active ? " bg-teal-600 text-white" : " bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200")}>
+                  {k.active ? "✓ Main: " : "Use as main: "}{k.name} {k.maskedHint || ""}
+                </button>
+              ))}
+            </div>
+          )}
+        </div></Accordion>
       </div>
 
-      <section className={card + " mt-5"}>
+      <div className="mt-3">
+      <Accordion title="Main AI for text tools" subtitle="Which AI text tools use + model names" icon={<Bot size={20} />}
+        chip={<StatusChip connected label={"Now: " + PROVIDER_LABEL[status?.textAiProvider || "gemini"]} />}
+        open={openSection === "main-ai"} onToggle={() => toggleSection("main-ai")}>
+        <div>
         <h2 className="text-lg font-black text-slate-900 dark:text-white">Main AI for text tools</h2>
         <p className="mt-1 text-xs font-semibold leading-5 text-slate-500 dark:text-slate-400">
           Resume Builder, Application Writer, Translator, Staff Chatbot and AI Poster text
@@ -739,9 +783,14 @@ export default function ConnectionsPage() {
             Save model
           </button>
         </div>
-      </section>
+        </div>
+      </Accordion>
+      </div>
 
-      <section className="mt-8">
+      <div className="mt-3">
+      <Accordion title="Each tool separately" subtitle="Give one tool its own saved key — no re-pasting" icon={<KeyRound size={20} />}
+        open={openSection === "tools"} onToggle={() => toggleSection("tools")}>
+      <section>
         <h2 className="text-xl font-black text-slate-900 dark:text-white">
           Each tool separately
         </h2>
@@ -770,7 +819,9 @@ export default function ConnectionsPage() {
             const open = openTool === tool.toolId;
             const nowUsing = !tool.effective
               ? "No AI key connected yet"
-              : tool.mode === "own"
+              : tool.mode === "saved"
+                ? "Saved " + PROVIDER_LABEL[tool.provider || "gemini"] + " key: " + (tool.keyName || "") + " " + (tool.maskedHint || "")
+                : tool.mode === "own"
                 ? "Own " +
                   (tool.provider === "custom" && tool.custom?.name
                     ? tool.custom.name
@@ -794,9 +845,9 @@ export default function ConnectionsPage() {
                       className={btn + " bg-teal-600 text-white hover:bg-teal-500"}
                       onClick={() => setOpenTool(tool.toolId)}
                     >
-                      <KeyRound size={14} /> {tool.mode === "own" ? "Change this tool's AI" : "Give this tool its own AI"}
+                      <KeyRound size={14} /> {tool.mode !== "main" ? "Change this tool's AI" : "Give this tool its own AI"}
                     </button>
-                    {tool.mode === "own" && (
+                    {tool.mode !== "main" && (
                       <button
                         className={btn + " bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"}
                         disabled={busy !== ""}
@@ -874,7 +925,23 @@ export default function ConnectionsPage() {
                       </div>
                     )}
                     <p className="mt-4 text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                      Step 2 — Paste that account&apos;s API key
+                      Step 2 — Use a saved key (no re-pasting) or paste a new one
+                    </p>
+                    {((status?.[provider]?.keys?.length ?? 0) > 0) ? (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {(status?.[provider]?.keys || []).map((k) => (
+                          <button key={k.id} disabled={busy !== ""}
+                            onClick={async () => { const d = await act("set-tool-saved-key", { toolId: tool.toolId, provider, keyId: k.id }, tool.toolId + "-saved-" + k.id); if (d?.success) setOpenTool(""); }}
+                            className={btn + (tool.mode === "saved" && tool.keyId === k.id ? " bg-teal-600 text-white" : " bg-white text-teal-700 ring-1 ring-teal-300 hover:bg-teal-50 dark:bg-slate-900 dark:text-teal-300")}>
+                            {tool.mode === "saved" && tool.keyId === k.id ? "✓ " : ""}Use saved {PROVIDER_LABEL[provider]} key: {k.name} {k.maskedHint || ""}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="mt-1 text-[11px] font-semibold leading-5 text-slate-400">No saved {PROVIDER_LABEL[provider]} key yet — add one in the {PROVIDER_LABEL[provider]} section above, then select it here by name. Paste below also works.</p>
+                    )}
+                    <p className="mt-3 text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                      Or paste that account&apos;s API key
                     </p>
                     <GetApiKeyButtons provider={provider} />
                     <input
@@ -950,15 +1017,14 @@ export default function ConnectionsPage() {
           })}
         </div>
       </section>
+      </Accordion>
+      </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <section className={card}>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="rounded-2xl bg-gradient-to-br from-sky-500 to-cyan-600 p-3 text-white shadow-lg">
-                <HardDrive size={22} />
-              </div>
-              <div>
+      <div className="mt-3 space-y-3">
+        <Accordion title="Google Drive — Print & Templates" subtitle={status?.driveMain.connected ? status.driveMain.email || "" : "No account connected"}
+          icon={<HardDrive size={20} />} chip={<StatusChip connected={!!status?.driveMain.connected} label={status?.driveMain.connected ? "Connected" : "Not connected"} />}
+          open={openSection === "drive-main"} onToggle={() => toggleSection("drive-main")}>
+        <div>
                 <h2 className="text-lg font-black text-slate-900 dark:text-white">Google Drive — Print &amp; Templates</h2>
                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                   {status?.driveMain.connected
@@ -966,15 +1032,40 @@ export default function ConnectionsPage() {
                       (status.driveMain.folderName ? " · Folder: " + status.driveMain.folderName : "")
                     : status?.driveMain.statusError || "No account connected"}
                 </p>
-              </div>
-            </div>
-            <StatusChip connected={!!status?.driveMain.connected} label={status?.driveMain.connected ? "Connected" : "Not connected"} />
-          </div>
           <UsedIn items={status?.driveMain.usedIn || []} />
           <p className="mt-3 rounded-2xl bg-amber-50 p-3 text-xs font-bold leading-5 text-amber-800 dark:bg-amber-950 dark:text-amber-200">
             Changing account: files and folders stay in the OLD account. New print uploads and
             Resume Templates will use the NEW account (a “Resume Templates” folder must exist there).
           </p>
+          {(status?.driveMain.accounts?.length ?? 0) > 0 && (
+            <div className="mt-4 rounded-2xl bg-slate-50 p-3.5 dark:bg-slate-950/60">
+              <p className="text-[11px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Saved Drive accounts — switch quickly · പെട്ടെന്ന് account മാറ്റാം</p>
+              <div className="mt-2 space-y-2">
+                {(status?.driveMain.accounts || []).map((a) => (
+                  <div key={a.id} className={"flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 " + (a.active ? "bg-teal-50 ring-1 ring-teal-300 dark:bg-teal-950/60 dark:ring-teal-700" : "bg-white ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-700")}>
+                    <button disabled={busy !== "" || a.active} onClick={() => act("drive-switch", { rowId: a.id }, "drive-switch-" + a.id)}
+                      className={btn + (a.active ? " bg-teal-600 text-white" : " bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200")}>
+                      {a.active ? "✓ Using now" : "Use this account"}</button>
+                    <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100">{a.name} <span className="font-bold text-slate-400">{a.name !== a.email ? a.email : ""}</span></span>
+                    <span className="ml-auto flex gap-1.5">
+                      <button disabled={busy !== ""} className={btn + " bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"}
+                        onClick={() => { const n = window.prompt; void n; setDriveName(a.name); act("drive-rename", { rowId: a.id, name: driveName || a.name }, "drive-rename-" + a.id); }}>Rename</button>
+                      <button disabled={busy !== ""} className={btn + " bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300"}
+                        onClick={async () => { if (await confirmPopup("Remove this Drive account from the site? Files stay in that Google account.", { danger: true })) act("drive-remove-account", { rowId: a.id }, "drive-remove-" + a.id); }}>
+                        <Trash2 size={13} /> Remove</button>
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <label className="mt-3 block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Add another Drive account — name (email name)</label>
+              <div className="mt-1.5 flex flex-wrap gap-2">
+                <input value={driveName} onChange={(e) => setDriveName(e.target.value)} placeholder="Example: centre2@gmail.com" className={input + " !w-64"} />
+                <a href={"/api/print-station/drive/auth?mode=add&returnTo=/dashboard/settings/connections&name=" + encodeURIComponent(driveName)}
+                  className={btn + " bg-teal-600 text-white hover:bg-teal-500"}><Plus size={14} /> Add another account</a>
+              </div>
+              <p className="mt-2 text-[11px] font-semibold leading-5 text-slate-400">Rename: type the name in the box above, then press Rename on that account. New account becomes active; switch back any time above. Files stay in the account they were uploaded to.</p>
+            </div>
+          )}
           <div className="mt-4 flex flex-wrap gap-2">
             <a
               href={status?.driveMain.changeAccountPath || "/api/print-station/drive/auth"}
@@ -992,15 +1083,12 @@ export default function ConnectionsPage() {
               </button>
             )}
           </div>
-        </section>
+        </div></Accordion>
 
-        <section className={card}>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 p-3 text-white shadow-lg">
-                <HardDrive size={22} />
-              </div>
-              <div>
+        <Accordion title="Google Drive — Forms & Reports" subtitle={"Allowed: " + (status?.driveLegacy.allowedEmail || "not set")}
+          icon={<HardDrive size={20} />} chip={<StatusChip connected={!!status?.driveLegacy.connectedInThisBrowser} label={status?.driveLegacy.connectedInThisBrowser ? "Connected in this browser" : "Connect in this browser"} />}
+          open={openSection === "drive-legacy"} onToggle={() => toggleSection("drive-legacy")}>
+        <div>
                 <h2 className="text-lg font-black text-slate-900 dark:text-white">Google Drive — Forms &amp; Reports</h2>
                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                   Allowed account: {status?.driveLegacy.allowedEmail || "not set"}
@@ -1008,13 +1096,6 @@ export default function ConnectionsPage() {
                     ? " (" + (status.driveLegacy.allowedEmailSource === "settings" ? "set here" : "server setting") + ")"
                     : ""}
                 </p>
-              </div>
-            </div>
-            <StatusChip
-              connected={!!status?.driveLegacy.connectedInThisBrowser}
-              label={status?.driveLegacy.connectedInThisBrowser ? "Connected in this browser" : "Connect in this browser"}
-            />
-          </div>
           <UsedIn items={status?.driveLegacy.usedIn || []} />
           <p className="mt-3 text-xs font-semibold leading-5 text-slate-500 dark:text-slate-400">
             This older connection is per-browser and only accepts the allowed account below.
@@ -1046,10 +1127,13 @@ export default function ConnectionsPage() {
               <RefreshCw size={14} /> Change Google account
             </a>
           </div>
-        </section>
+        </div></Accordion>
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+      <div className="mt-3">
+      <Accordion title="Server connections" subtitle="Instinct notices + Database (status only)" icon={<ShieldCheck size={20} />}
+        open={openSection === "server"} onToggle={() => toggleSection("server")}>
+      <div className="grid gap-5 lg:grid-cols-2">
         <section className={card}>
           <div className="flex items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-base font-black text-slate-900 dark:text-white">
@@ -1086,6 +1170,8 @@ export default function ConnectionsPage() {
             server (Vercel), never from this page.
           </p>
         </section>
+      </div>
+      </Accordion>
       </div>
     </main>
   );

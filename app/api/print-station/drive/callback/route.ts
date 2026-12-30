@@ -8,8 +8,9 @@ export async function GET(request: Request) {
   const expected = jar.get("print_station_drive_state")?.value;
   const state = url.searchParams.get("state");
   const code = url.searchParams.get("code");
+  const returnTo = jar.get("print_station_drive_return")?.value === "/dashboard/settings/connections" ? "/dashboard/settings/connections" : "/print-station-admin";
   const fail = (reason: string) => {
-    const response = NextResponse.redirect(new URL("/print-station-admin?drive=error", url.origin));
+    const response = NextResponse.redirect(new URL(returnTo + "?drive=error", url.origin));
     response.cookies.delete("print_station_drive_state");
     response.cookies.set("print_station_drive_error", reason, { httpOnly: false, secure: url.protocol === "https:", sameSite: "lax", path: "/", maxAge: 120 });
     return response;
@@ -44,8 +45,10 @@ export async function GET(request: Request) {
       folder = await createResponse.json();
       if (!createResponse.ok || !folder.id) return fail("Could not create the Akshaya PKP Print Station folder.");
     }
-    await saveDriveConnection({ email: user.email, accountId: user.id, refreshToken: tokens.refresh_token, folderId: folder.id, folderName: folder.name || "Akshaya PKP Print Station" });
-    const response = NextResponse.redirect(new URL("/print-station-admin?drive=connected", url.origin));
+    await saveDriveConnection({ email: user.email, accountId: user.id, refreshToken: tokens.refresh_token, folderId: folder.id, folderName: folder.name || "Akshaya PKP Print Station",
+      mode: jar.get("print_station_drive_mode")?.value === "add" ? "add" : "replace",
+      name: jar.get("print_station_drive_name")?.value || undefined });
+    const response = NextResponse.redirect(new URL(returnTo + "?drive=connected", url.origin));
     response.cookies.delete("print_station_drive_state");
     return response;
   } catch (error) {

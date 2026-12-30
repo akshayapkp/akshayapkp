@@ -79,7 +79,69 @@ export function decryptDriveToken(value: string) {
   ]).toString("utf8");
 }
 
+/* Multiple named Drive accounts (2026-12-30): extra accounts are
+ * extra rows in the same table (id "acct:<uuid>"); the active row id
+ * + display names live in site_connections row "drive_main" config.
+ * No pointer = the original "akshaya-pkp" row, exactly as before.
+ * Switching only changes which account new uploads use; files stay
+ * in the account they were uploaded to. */
+export async function driveAccountsConfig(): Promise<{ activeId: string | null; names: Record<string, string> }> {
+  try {
+    const { data } = await db().from("site_connections").select("config").eq("id", "drive_main").maybeSingle();
+    const cfg = (data?.config ?? {}) as Record<string, unknown>;
+    return {
+      activeId: typeof cfg.activeAccountRowId === "string" && cfg.activeAccountRowId ? cfg.activeAccountRowId : null,
+      names: cfg.driveAccountNames && typeof cfg.driveAccountNames === "object" ? (cfg.driveAccountNames as Record<string, string>) : {},
+    };
+  } catch { return { activeId: null, names: {} }; }
+}
+async function saveDriveAccountsConfig(patch: Record<string, unknown>) {
+  const { data } = await db().from("site_connections").select("config,secret_ciphertext,masked_hint").eq("id", "drive_main").maybeSingle();
+  const { error } = await db().from("site_connections").upsert({
+    id: "drive_main",
+    secret_ciphertext: data?.secret_ciphertext ?? null,
+    masked_hint: data?.masked_hint ?? null,
+    config: { ...((data?.config as Record<string, unknown>) ?? {}), ...patch },
+    updated_at: new Date().toISOString(),
+  }, { onConflict: "id" });
+  if (error) throw error;
+}
+export async function listDriveAccounts() {
+  const { data, error } = await db().from(TABLE).select("id,google_email,drive_folder_name,updated_at");
+  if (error) throw error;
+  const { activeId, names } = await driveAccountsConfig();
+  const rows = data ?? [];
+  const effectiveActive = activeId && rows.some((r: any) => r.id === activeId) ? activeId : "akshaya-pkp";
+  return rows.map((r: any) => ({
+    id: r.id as string,
+    email: r.google_email as string,
+    name: names[r.id] || r.google_email,
+    folderName: r.drive_folder_name as string | null,
+    active: r.id === effectiveActive,
+    updatedAt: r.updated_at as string | null,
+  }));
+}
+export async function switchDriveAccount(rowId: string) {
+  const accounts = await listDriveAccounts();
+  if (!accounts.some((a) => a.id === rowId)) throw new Error("That Drive account was not found.");
+  await saveDriveAccountsConfig({ activeAccountRowId: rowId === "akshaya-pkp" ? null : rowId });
+}
+export async function renameDriveAccount(rowId: string, name: string) {
+  const { names } = await driveAccountsConfig();
+  await saveDriveAccountsConfig({ driveAccountNames: { ...names, [rowId]: name.trim().slice(0, 80) } });
+}
+export async function removeDriveAccount(rowId: string) {
+  const { error } = await db().from(TABLE).delete().eq("id", rowId);
+  if (error) throw error;
+  const { activeId } = await driveAccountsConfig();
+  if (activeId === rowId) await saveDriveAccountsConfig({ activeAccountRowId: null });
+}
 export async function getDriveConnection() {
+  const { activeId } = await driveAccountsConfig();
+  if (activeId) {
+    const { data } = await db().from(TABLE).select("*").eq("id", activeId).maybeSingle();
+    if (data) return data;
+  }
   const { data, error } = await db()
     .from(TABLE)
     .select("*")
@@ -95,12 +157,25 @@ export async function saveDriveConnection(input: {
   refreshToken: string;
   folderId: string;
   folderName: string;
+  /** add = save as an extra named account + make it active;
+   *  replace (default) = overwrite the currently active account. */
+  mode?: "add" | "replace";
+  name?: string;
 }) {
+  let rowId = "akshaya-pkp";
+  if (input.mode === "add") {
+    const existing = await listDriveAccounts().catch(() => []);
+    const same = existing.find((a) => a.email?.toLowerCase() === input.email.toLowerCase());
+    rowId = same ? same.id : "acct:" + crypto.randomUUID();
+  } else {
+    const { activeId } = await driveAccountsConfig();
+    if (activeId) rowId = activeId;
+  }
   const { error } = await db()
     .from(TABLE)
     .upsert(
       {
-        id: "akshaya-pkp",
+        id: rowId,
         google_email: input.email,
         google_account_id: input.accountId || null,
         refresh_token_ciphertext: encryptDriveToken(input.refreshToken),
@@ -111,11 +186,15 @@ export async function saveDriveConnection(input: {
       { onConflict: "id" },
     );
   if (error) throw error;
+  if (input.mode === "add") {
+    await saveDriveAccountsConfig({ activeAccountRowId: rowId === "akshaya-pkp" ? null : rowId });
+    if (input.name) await renameDriveAccount(rowId, input.name);
+  }
 }
 
 export async function removeDriveConnection() {
-  const { error } = await db().from(TABLE).delete().eq("id", "akshaya-pkp");
-  if (error) throw error;
+  const connection = await getDriveConnection();
+  if (connection) await removeDriveAccount(connection.id);
 }
 
 export async function getDriveAccessToken() {
