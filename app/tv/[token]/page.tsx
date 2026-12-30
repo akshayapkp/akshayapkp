@@ -21,6 +21,12 @@ export default function TVDisplayPage() {
   const params = useParams<{ token: string }>();
   const token = String(params?.token || "");
   const [playlist, setPlaylist] = useState<Playlist | null>(null);
+
+  // TV must fill the physical screen exactly: opt out of screen-fit scaling.
+  useEffect(() => {
+    document.documentElement.classList.add("screen-fit-off");
+    return () => document.documentElement.classList.remove("screen-fit-off");
+  }, []);
   const [index, setIndex] = useState(0);
   const [error, setError] = useState("");
   const [loaded, setLoaded] = useState(false);

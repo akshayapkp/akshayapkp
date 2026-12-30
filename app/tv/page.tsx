@@ -11,6 +11,12 @@ const CACHE_KEY = "akshaya-tv-playlist-cache";
 
 export default function PublicTVDisplayPage() {
   const [playlist, setPlaylist] = useState<Playlist | null>(null);
+
+  // TV must fill the physical screen exactly: opt out of screen-fit scaling.
+  useEffect(() => {
+    document.documentElement.classList.add("screen-fit-off");
+    return () => document.documentElement.classList.remove("screen-fit-off");
+  }, []);
   const [index, setIndex] = useState(0);
   const [error, setError] = useState("");
   const [loaded, setLoaded] = useState(false);

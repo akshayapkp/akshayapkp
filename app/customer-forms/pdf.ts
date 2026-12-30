@@ -8,6 +8,7 @@
  * use the EXACT existing formats (income/police/ration/ncl Statement.ts).
  */
 import { FORMS, type FormData, type FormType } from "./forms";
+import { captureScale } from "@/lib/screen-fit";
 import {
   INCOME_STATEMENT_CSS, incomeStatementPages, statementFromWizard,
 } from "./incomeStatement";
@@ -94,7 +95,7 @@ export async function buildCustomerFormPdf(formType: FormType, data: FormData): 
     const pdf = new jsPDF({ unit: "mm", format: "a4" });
     const els = Array.from(host.querySelectorAll<HTMLElement>(`.${shell.cls}`));
     for (let i = 0; i < els.length; i++) {
-      const canvas = await html2canvas(els[i], { scale: 2, backgroundColor: "#ffffff", useCORS: true });
+      const canvas = await html2canvas(els[i], { scale: captureScale(2), backgroundColor: "#ffffff", useCORS: true });
       if (i) pdf.addPage();
       pdf.addImage(canvas.toDataURL("image/jpeg", 0.97), "JPEG", 0, 0, 210, 297);
     }

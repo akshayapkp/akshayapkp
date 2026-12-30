@@ -5770,3 +5770,121 @@ html.reveal-armed [data-reveal]:not(.reveal-in) {
   }
 }
 
+
+/* ==================================================
+   SCREEN FIT (2026-12-30)
+   --------------------------------------------------
+   Problem: at 100% browser zoom the whole site looked
+   extra-zoomed on centre computers (1366x768, or
+   1920x1080 with Windows 125% scaling = 1536x864);
+   staff had to drop Firefox to 80% for it to fit.
+   The design density (296px sidebar, large cards,
+   1500-1700px content widths, px-based module CSS)
+   was tuned on taller/wider demo screens.
+
+   Fix: one central, screen-only density scale.
+   CSS `zoom` on <html> scales EVERYTHING uniformly
+   (Tailwind rem, module-CSS px, arbitrary px, canvas
+   shells) exactly like the browser zoom staff were
+   applying by hand, so every current and future tool
+   inherits correct fitting automatically. The factor
+   rises with viewport width so a true 1920px screen
+   is untouched (factor 1) and phones/tablets below
+   1024px are untouched.
+
+   Effective layout width stays ~1700-1850px:
+     1366px screen -> 0.80 (layout 1707px, = his 80%)
+     1536px screen -> 0.85 (layout 1807px)
+     1920px screen -> 1.00 (unchanged)
+
+   Safety:
+   - @media screen only: print/PDF output is never
+     scaled (exact official formats stay exact).
+   - Firefox 126+ / Chrome / Edge / Safari support
+     `zoom`; older browsers ignore it and keep the
+     previous look (graceful fallback).
+   - DOM-capture exports (html2canvas / html-to-image)
+     compensate their scale via lib/screen-fit.ts so
+     generated PDF/image resolution is unchanged.
+   - TV display opts out via html.screen-fit-off
+     (must fill the TV exactly).
+   - 100vh/100dvh/100vw shells are compensated below:
+     under `zoom`, 100vh renders at factor*height and
+     would leave a gap under app shells, so shell
+     heights divide by the factor to fill the screen.
+   ================================================== */
+@media screen {
+  :root { --screen-fit: 1; }
+  html { zoom: var(--screen-fit); }
+  html.screen-fit-off { --screen-fit: 1; zoom: 1; }
+}
+@media screen and (min-width: 1024px) and (max-width: 1439px) {
+  :root { --screen-fit: 0.8; }
+}
+@media screen and (min-width: 1440px) and (max-width: 1519px) {
+  :root { --screen-fit: 0.825; }
+}
+@media screen and (min-width: 1520px) and (max-width: 1599px) {
+  :root { --screen-fit: 0.85; }
+}
+@media screen and (min-width: 1600px) and (max-width: 1679px) {
+  :root { --screen-fit: 0.875; }
+}
+@media screen and (min-width: 1680px) and (max-width: 1759px) {
+  :root { --screen-fit: 0.9; }
+}
+@media screen and (min-width: 1760px) and (max-width: 1839px) {
+  :root { --screen-fit: 0.925; }
+}
+@media screen and (min-width: 1840px) and (max-width: 1919px) {
+  :root { --screen-fit: 0.95; }
+}
+@media screen and (min-width: 1024px) {
+  /* Full-viewport shells must still fill the real screen. */
+  html, body { min-height: calc(100vh / var(--screen-fit)); }
+  .h-screen { height: calc(100vh / var(--screen-fit)); }
+  .min-h-screen { min-height: calc(100vh / var(--screen-fit)); }
+  .h-dvh { height: calc(100dvh / var(--screen-fit)); }
+  .min-h-dvh { min-height: calc(100dvh / var(--screen-fit)); }
+  .h-svh { height: calc(100svh / var(--screen-fit)); }
+  .min-h-svh { min-height: calc(100svh / var(--screen-fit)); }
+  .h-lvh { height: calc(100lvh / var(--screen-fit)); }
+  .min-h-lvh { min-height: calc(100lvh / var(--screen-fit)); }
+  .h-\[100dvh\] { height: calc(100dvh / var(--screen-fit)); }
+  .min-h-\[100dvh\] { min-height: calc(100dvh / var(--screen-fit)); }
+  .md\:min-h-screen { min-height: calc(100vh / var(--screen-fit)); }
+  .w-screen { width: calc(100vw / var(--screen-fit)); }
+  .standalone-tool-shell { height: calc(100dvh / var(--screen-fit)); }
+  body.affidavit-writer-mode .dashboard-surface,
+  body.affidavit-writer-mode .dashboard-content {
+    height: calc(100dvh / var(--screen-fit)) !important;
+    min-height: calc(100dvh / var(--screen-fit)) !important;
+  }
+  /* Income Affidavit overlay spans from sidebar edge to screen edge. */
+  .ia-overlay {
+    width: calc(100vw / var(--screen-fit) - var(--ia-left, 68px));
+    height: calc(100dvh / var(--screen-fit));
+    max-height: calc(100dvh / var(--screen-fit));
+  }
+  /* Viewport-capped panels/modals keep their intended on-screen cap. */
+  .max-h-\[calc\(100vh-1\.5rem\)\] { max-height: calc((100vh - 1.5rem) / var(--screen-fit)); }
+  .max-h-\[calc\(100vh-24px\)\] { max-height: calc((100vh - 24px) / var(--screen-fit)); }
+  .max-h-\[calc\(100dvh-24px\)\] { max-height: calc((100dvh - 24px) / var(--screen-fit)); }
+  .max-h-\[calc\(100dvh-1rem\)\] { max-height: calc((100dvh - 1rem) / var(--screen-fit)); }
+  .h-\[calc\(100vh-24px\)\] { height: calc((100vh - 24px) / var(--screen-fit)); }
+  .h-\[calc\(100dvh-1rem\)\] { height: calc((100dvh - 1rem) / var(--screen-fit)); }
+  .h-\[calc\(100dvh-1\.5rem\)\] { height: calc((100dvh - 1.5rem) / var(--screen-fit)); }
+  .min-h-\[calc\(100dvh-16px\)\] { min-height: calc((100dvh - 16px) / var(--screen-fit)); }
+  .max-h-\[46dvh\] { max-height: calc(46dvh / var(--screen-fit)); }
+  .max-h-\[58vh\] { max-height: calc(58vh / var(--screen-fit)); }
+  .max-h-\[62vh\] { max-height: calc(62vh / var(--screen-fit)); }
+  .max-h-\[65dvh\] { max-height: calc(65dvh / var(--screen-fit)); }
+  .max-h-\[70vh\] { max-height: calc(70vh / var(--screen-fit)); }
+  .max-h-\[90vh\] { max-height: calc(90vh / var(--screen-fit)); }
+  .max-h-\[92vh\] { max-height: calc(92vh / var(--screen-fit)); }
+  .max-h-\[94vh\] { max-height: calc(94vh / var(--screen-fit)); }
+  .max-h-\[95vh\] { max-height: calc(95vh / var(--screen-fit)); }
+  .max-h-\[96vh\] { max-height: calc(96vh / var(--screen-fit)); }
+  .h-\[92vh\] { height: calc(92vh / var(--screen-fit)); }
+  .h-\[96vh\] { height: calc(96vh / var(--screen-fit)); }
+}

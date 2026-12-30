@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { useRouter, useSearchParams } from 'next/navigation';
 import QuickReceiptScan from "./components/QuickReceiptScan";
 import { supabase } from '@/lib/supabase';
+import { captureScale } from '@/lib/screen-fit';
 import { allocateShares, applyWalletEffects, adjustCustomerTotals, billStateFromEntries, round2, walletEffectsForBill } from '@/app/dashboard/lib/billingLedger';
 import { allocateBillNumber, billCreatedMs } from '@/app/dashboard/lib/billNumber';
 import { 
@@ -1164,7 +1165,7 @@ function ServiceEntryForm() {
       // @ts-ignore
       const canvas = await html2canvas(container, {
         backgroundColor: "#ffffff",
-        scale: 2,
+        scale: captureScale(2),
         logging: false,
       });
 
