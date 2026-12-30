@@ -458,7 +458,7 @@ export default function PdfEditor() {
   if (!fileName) {
     return (
       <div className="flex min-h-[100dvh] w-full flex-col p-4 sm:p-6">
-        <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#17102e] via-[#2a1650] to-[#4c1d95] p-8 text-white shadow-2xl">
+        <div className="flex flex-1 flex-col overflow-hidden rounded-3xl bg-gradient-to-br from-[#17102e] via-[#2a1650] to-[#4c1d95] p-8 text-white shadow-2xl">
           <Link href="/dashboard/tools-hub" className="mb-5 inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/20">
             <ArrowLeft size={15} /> Back to Tools
           </Link>
@@ -469,7 +469,7 @@ export default function PdfEditor() {
             Malayalam &amp; English text supported.
           </p>
           <label
-            className="mt-6 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-violet-300/50 bg-white/5 px-6 py-12 text-center transition hover:bg-white/10"
+            className="mt-6 flex flex-1 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-violet-300/50 bg-white/5 px-6 py-12 text-center transition hover:bg-white/10"
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) loadFile(f); }}
           >
@@ -904,7 +904,7 @@ function SignaturePad({ onDone, onCancel }: { onDone: (d: string) => void; onCan
   };
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-      <div className="w-full max-w-lg rounded-3xl bg-white p-5 shadow-2xl dark:bg-slate-800">
+      <div className="max-h-[calc(100dvh-1rem)] w-full max-w-lg overflow-hidden rounded-3xl bg-white p-5 shadow-2xl dark:bg-slate-800">
         <h3 className="text-base font-black">Draw your signature</h3>
         <canvas ref={ref} width={640} height={240}
           className="mt-3 w-full touch-none rounded-2xl border-2 border-dashed border-violet-300 bg-white"

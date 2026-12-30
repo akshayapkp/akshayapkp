@@ -143,6 +143,7 @@ export default function PassportSize({ onClose, standalone = false }: { onClose?
       </div>
 
       <RectCropDialog
+        targetLabel="Output size"
         targetAspect={cropAspect}
         open={cropOpen}
         image={cropImage}

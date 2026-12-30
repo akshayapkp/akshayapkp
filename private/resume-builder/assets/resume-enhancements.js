@@ -351,7 +351,7 @@
 
   const buttonStyle = 'padding:9px 10px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#334155;font-size:12px;font-weight:700;cursor:pointer';
   const ratios = [
-    { label: 'Free', value: null },
+    { label: 'Free Size', value: null },
     { label: '1:1', value: 1 },
     { label: '7:9 (35×45)', value: 7 / 9 },
     { label: '3:4', value: 3 / 4 },
@@ -361,24 +361,40 @@
   function build() {
     overlay = document.createElement('div');
     overlay.id = 'resumeRectCrop';
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:1000000;background:rgba(15,23,42,.78);display:flex;align-items:center;justify-content:center;padding:12px;font-family:Arial,sans-serif;';
-    overlay.innerHTML = `<div style="width:min(100%,1000px);max-height:96vh;display:flex;flex-direction:column;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 25px 80px #0006">
-      <header style="padding:15px 20px;background:linear-gradient(110deg,#0369a1,#0891b2);color:white;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><strong style="font-size:20px">Crop Photo</strong><div style="font-size:12px;margin-top:5px;opacity:.9">Drag the crop box to move it; drag its handles to resize.</div></div><button type="button" data-cancel style="font-size:24px;color:white;background:transparent;border:0;cursor:pointer">×</button></header>
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) 245px;gap:12px;padding:14px;overflow:auto;min-height:0">
-        <canvas style="width:100%;height:min(58vh,520px);min-height:280px;display:block;background:#e2e8f0;border-radius:12px;touch-action:none"></canvas>
-        <aside style="display:flex;flex-direction:column;gap:10px;min-width:0">
-          <section style="padding:12px;border-radius:12px;background:#f8fafc"><strong style="font-size:14px;color:#0f172a">Shape</strong><div data-ratios style="display:flex;flex-wrap:wrap;gap:6px;margin-top:9px"></div><p data-ratio-hint style="font-size:11px;color:#64748b;line-height:1.5;margin:8px 0 0">Free shape: corners and edges both work.</p></section>
-          <section style="padding:12px;border:1px solid #e2e8f0;border-radius:12px"><strong style="font-size:14px;color:#0f172a">Fine rotation</strong><p style="font-size:11px;color:#64748b;margin:5px 0 10px">Each click rotates the photo by exactly 1°.</p>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px"><button type="button" data-rotate-left style="${buttonStyle}">↶ Rotate Left</button><button type="button" data-rotate-right style="${buttonStyle}">↷ Rotate Right</button></div>
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 10px;margin-top:8px;border-radius:8px;background:#f8fafc;font-size:12px;color:#475569"><span>Current angle</span><strong data-angle style="font-size:14px;color:#0f172a">0°</strong></div>
-            <button type="button" data-reset-rotation style="${buttonStyle};width:100%;margin-top:8px">Reset Rotation</button>
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:1000000;background:rgba(15,23,42,.78);display:flex;align-items:center;justify-content:center;padding:10px;font-family:Arial,sans-serif;box-sizing:border-box;';
+    // Fit-first: dialog fills the screen height, canvas flexes,
+    // controls compact/wrap — no scrollbar at 1366/1536/1920/phone.
+    overlay.innerHTML = `<style>
+      #resumeRectCrop .rc-dialog{width:min(100%,1000px);height:calc(100dvh - 20px);max-height:calc(100dvh - 20px);display:flex;flex-direction:column;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 25px 80px #0006;box-sizing:border-box}
+      #resumeRectCrop .rc-body{display:grid;grid-template-columns:minmax(0,1fr) 245px;grid-template-rows:minmax(0,1fr);gap:12px;padding:14px;overflow:hidden;min-height:0;flex:1}
+      #resumeRectCrop .rc-canvas{width:100%;height:100%;min-height:0;display:block;background:#e2e8f0;border-radius:12px;touch-action:none}
+      #resumeRectCrop .rc-rot{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}
+      #resumeRectCrop .rc-rot [data-reset-rotation]{grid-column:1/-1}
+      #resumeRectCrop .rc-aside{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0;overflow:hidden}
+      @media (max-width:720px){
+        #resumeRectCrop .rc-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:8px;padding:10px}
+        #resumeRectCrop .rc-aside{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+        #resumeRectCrop .rc-wide{grid-column:1/-1}
+        #resumeRectCrop .rc-hint{display:none}
+        #resumeRectCrop .rc-head-sub{display:none}
+        #resumeRectCrop .rc-rot{grid-template-columns:1fr 1fr 1fr}
+        #resumeRectCrop .rc-rot [data-reset-rotation]{grid-column:auto}
+      }
+    </style><div class="rc-dialog">
+      <header style="padding:12px 16px;background:linear-gradient(110deg,#0369a1,#0891b2);color:white;display:flex;justify-content:space-between;align-items:center;gap:12px;flex:none"><div><strong style="font-size:19px">Crop Photo</strong><div class="rc-head-sub" style="font-size:12px;margin-top:3px;opacity:.9">Drag the crop box to move it; drag its handles to resize.</div></div><button type="button" data-cancel style="font-size:24px;color:white;background:transparent;border:0;cursor:pointer">×</button></header>
+      <div class="rc-body">
+        <canvas class="rc-canvas"></canvas>
+        <aside class="rc-aside">
+          <section class="rc-wide" style="padding:10px 12px;border-radius:12px;background:#f8fafc"><strong style="font-size:14px;color:#0f172a">Shape</strong><div data-ratios style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div><p data-ratio-hint class="rc-hint" style="font-size:11px;color:#64748b;line-height:1.5;margin:8px 0 0">Free Size: drag any rectangle — corners and edges both work.</p></section>
+          <section class="rc-wide" style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:12px"><div style="display:flex;justify-content:space-between;align-items:center"><strong style="font-size:14px;color:#0f172a">Fine rotation</strong><strong data-angle style="font-size:14px;color:#0f172a">0°</strong></div><p class="rc-hint" style="font-size:11px;color:#64748b;margin:4px 0 8px">Each click rotates the photo by exactly 1°.</p>
+            <div class="rc-rot"><button type="button" data-rotate-left style="${buttonStyle}">↶ Rotate Left</button><button type="button" data-rotate-right style="${buttonStyle}">↷ Rotate Right</button><button type="button" data-reset-rotation style="${buttonStyle}">Reset Rotation</button></div>
           </section>
           <button type="button" data-reset-box style="${buttonStyle};width:100%">Reset box</button>
           <button type="button" data-skip style="${buttonStyle};width:100%;border-style:dashed">Skip crop: use full photo</button>
-          <p data-error style="display:none;color:#b91c1c;font-size:12px"></p>
+          <p data-error class="rc-wide" style="display:none;color:#b91c1c;font-size:12px;margin:0"></p>
         </aside>
       </div>
-      <footer style="padding:13px 18px;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;gap:10px"><button type="button" data-cancel style="${buttonStyle};padding:10px 18px">Cancel</button><button type="button" data-done style="padding:10px 20px;border:0;border-radius:10px;background:#0e7490;color:white;font-weight:bold;cursor:pointer">Done — Use Photo</button></footer></div>`;
+      <footer style="padding:12px 16px;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;gap:10px;flex:none"><button type="button" data-cancel style="${buttonStyle};padding:10px 18px">Cancel</button><button type="button" data-done style="padding:10px 20px;border:0;border-radius:10px;background:#0e7490;color:white;font-weight:bold;cursor:pointer;flex:1;max-width:340px">Done — Use Photo</button></footer></div>`;
     document.body.appendChild(overlay);
     canvas = overlay.querySelector('canvas');
     ctx = canvas.getContext('2d');
@@ -404,7 +420,7 @@
           x.style.background = active ? '#ecfeff' : '#fff';
           x.style.color = active ? '#155e75' : '#334155';
         });
-        overlay.querySelector('[data-ratio-hint]').textContent = ratio ? 'Shape is locked. Use the corners to resize.' : 'Free shape: corners and edges both work.';
+        overlay.querySelector('[data-ratio-hint]').textContent = ratio ? 'Shape is locked. Use the corners to resize, or tap Free Size for any shape.' : 'Free Size: drag any rectangle — corners and edges both work.';
         fit(ratio);
       });
       ratioContainer.appendChild(b);
@@ -550,13 +566,13 @@
         originalSource.width = img.naturalWidth; originalSource.height = img.naturalHeight;
         originalSource.getContext('2d').drawImage(img, 0, 0);
         source = originalSource; rotation = 0;
-        // Start locked to the chosen photo shape (circle 1:1, else 3:4)
-        // so the resume preview does not cover-crop a Free crop again.
-        const shapeEl = document.getElementById('profilePhotoShape');
-        ratio = shapeEl && shapeEl.value === 'circle' ? 1 : 3 / 4;
+        // Free Size default (Irfan, 2026-12-30): any rectangle; the
+        // chosen photo shape (circle 1:1 / 3:4) is one tap away and
+        // the resume output still fits the photo into that shape.
+        ratio = null;
         if (!overlay) build();
         fit(ratio); updateAngle(); overlay.style.display = 'flex';
-        const wanted = overlay.querySelector(`[data-ratios] button[data-ratio-value="${ratio}"]`);
+        const wanted = overlay.querySelector('[data-ratios] button[data-ratio-value="free"]');
         wanted?.click();
       };
       img.onerror = () => window.__rbToast && window.__rbToast('Could not open this image.', 'error');

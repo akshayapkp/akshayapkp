@@ -236,8 +236,8 @@ export default function PanStatusPage() {
       </div>
 
       <style jsx>{`
-        .pan-page{min-height:100%;padding:24px;background:#f4f7fc;color:#18243d;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-        .pan-shell{width:100%;max-width:1000px;margin:0 auto}
+        .pan-page{min-height:100%;display:flex;flex-direction:column;padding:24px;background:#f4f7fc;color:#18243d;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+        .pan-shell{width:100%;max-width:1000px;margin:0 auto;flex:1 0 auto;display:flex;flex-direction:column}.pan-card{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center}
         .pan-heading{display:flex;align-items:center;gap:11px;margin-bottom:15px}
         .pan-heading-icon{width:32px;height:32px;border-radius:9px;background:#2563eb;color:#fff;display:grid;place-items:center;box-shadow:0 6px 18px rgba(37,99,235,.22)}
         h1{margin:0;font-size:19px;font-weight:850;letter-spacing:-.02em}

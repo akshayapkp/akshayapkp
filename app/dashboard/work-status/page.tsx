@@ -255,7 +255,7 @@ const [previewReceipt, setPreviewReceipt] = useState<{
     (a, b) => b[1] - a[1]
   );
     return (
-    <div className="mx-auto min-h-screen w-full max-w-[1500px] space-y-5 bg-gradient-to-br from-slate-50 via-white to-cyan-50/30 p-4 sm:p-5 lg:p-6">
+    <div className="staff-fill mx-auto w-full max-w-[1500px] space-y-5 bg-gradient-to-br from-slate-50 via-white to-cyan-50/30 p-4 sm:p-5 lg:p-6">
       <div className="mb-5">
         <div className="flex flex-col items-start justify-between gap-4 rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl lg:flex-row lg:items-center">
           <div>
@@ -398,7 +398,7 @@ const [previewReceipt, setPreviewReceipt] = useState<{
         </div>
       </div>
             {/* Status Filter */}
-      <div className="mt-5 flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-3">
         {[
           "All",
           "Pending",
@@ -420,7 +420,7 @@ const [previewReceipt, setPreviewReceipt] = useState<{
         ))}
       </div>
 
-      <div className="mt-5 rounded-3xl border border-cyan-200/80 bg-white/95 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:p-6">
+      <div className="rounded-3xl border border-cyan-200/80 bg-white/95 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-xl font-black tracking-tight text-slate-800">Customer Applications</h2>
@@ -458,7 +458,7 @@ const [previewReceipt, setPreviewReceipt] = useState<{
       </div>
 
       {/* Works */}
-      <div className="mt-5 rounded-3xl border border-slate-200/80 bg-white/95 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:p-6">
+      <div className="staff-fill-main rounded-3xl border border-slate-200/80 bg-white/95 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:p-6">
         <div className="mb-5 flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
           <h2 className="text-xl font-black tracking-tight text-slate-800">
             Works ({filteredWorks.length})

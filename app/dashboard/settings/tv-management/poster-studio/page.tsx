@@ -72,14 +72,14 @@ export default function TVPosterStudioPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 p-3 text-white sm:p-6">
-      <div className="mx-auto max-w-[1500px]">
+    <main className="staff-fill bg-slate-950 p-3 text-white sm:p-6">
+      <div className="staff-fill-main mx-auto flex w-full max-w-[1500px] flex-col">
         <div className="mb-5 flex items-center justify-between gap-3">
           <button onClick={() => router.push("/dashboard/settings/tv-management")} className="inline-flex items-center gap-2 text-sm font-bold text-slate-300 hover:text-white"><ArrowLeft size={17}/> TV Management</button>
           <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[10px] font-black uppercase tracking-[.18em] text-cyan-200"><Sparkles size={12} className="mr-1 inline"/> Poster Studio</span>
         </div>
         <div className="mb-6"><h1 className="text-3xl font-black tracking-tight sm:text-4xl">TV Poster Studio</h1><p className="mt-2 text-sm text-slate-400">1920 × 1080 landscape poster design. Malayalam and English text supported.</p></div>
-        <div className="grid gap-6 xl:grid-cols-[380px_1fr]">
+        <div className="grid flex-1 gap-6 xl:grid-cols-[380px_1fr]">
           <section className="space-y-5 rounded-3xl border border-white/10 bg-white/[.06] p-5 shadow-2xl">
             <div><label className="mb-2 block text-xs font-black uppercase tracking-wider text-slate-400">Main heading</label><textarea value={title} onChange={e=>setTitle(e.target.value)} rows={2} className="w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-3 text-sm font-bold text-white outline-none focus:border-cyan-400"/></div>
             <div><label className="mb-2 block text-xs font-black uppercase tracking-wider text-slate-400">Supporting text</label><textarea value={subtitle} onChange={e=>setSubtitle(e.target.value)} rows={3} className="w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-3 text-sm text-white outline-none focus:border-cyan-400"/></div>

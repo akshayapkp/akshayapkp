@@ -22,7 +22,7 @@ export default function LandAreaConverterTool({ standalone = true }: ConverterPr
 
   return (
     <div className="h-full min-h-0 w-full overflow-y-auto bg-white dark:bg-slate-900">
-      <div className="flex w-full flex-col bg-white dark:bg-slate-900">
+      <div className="flex min-h-full w-full flex-col bg-white dark:bg-slate-900">
         <div className="flex items-center justify-between border-b border-white/10 bg-gradient-to-br from-indigo-600 via-teal-600 to-amber-500 px-5 py-4 text-white shadow-lg sm:px-6 sm:py-5">
           <div className="flex items-center gap-3">
             <span className="premium-tilt flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20"><Ruler size={19}/></span>
@@ -33,9 +33,9 @@ export default function LandAreaConverterTool({ standalone = true }: ConverterPr
           </div>
         </div>
 
-        <div className="w-full p-4 sm:p-6">
-          <div className="grid w-full grid-cols-1 gap-6 xl:grid-cols-2">
-           <div className="space-y-4 sm:space-y-5">
+        <div className="flex w-full flex-1 flex-col p-4 sm:p-6">
+          <div className="grid w-full flex-1 grid-cols-1 gap-6 xl:grid-cols-2">
+           <div className="flex flex-col justify-center gap-4 sm:gap-5">
             <div>
               <label className="mb-2 block text-[10px] font-black uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">Enter Value</label>
               <input
@@ -101,8 +101,8 @@ export default function LandAreaConverterTool({ standalone = true }: ConverterPr
             </div>
 
            </div>
-           <div className="space-y-4 sm:space-y-5">
-            <div className="premium-tilt relative overflow-hidden rounded-3xl border border-indigo-100 bg-gradient-to-br from-indigo-50 via-teal-50 to-amber-50 p-5 dark:border-slate-700 dark:bg-slate-900 dark:bg-none text-center shadow-sm sm:p-6">
+           <div className="flex flex-col gap-4 sm:gap-5">
+            <div className="premium-tilt relative flex flex-1 flex-col justify-center overflow-hidden rounded-3xl border border-indigo-100 bg-gradient-to-br from-indigo-50 via-teal-50 to-amber-50 p-5 dark:border-slate-700 dark:bg-slate-900 dark:bg-none text-center shadow-sm sm:p-6">
               <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Converted Result</p>
               <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
                 <h2 className="break-all bg-gradient-to-r from-indigo-600 via-teal-600 to-amber-600 bg-clip-text text-3xl font-black tracking-tight text-transparent sm:text-4xl">{convertedValue || "0"}</h2>

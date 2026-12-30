@@ -373,7 +373,7 @@ export default function QuickHub() {
     }`;
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-[1500px] space-y-5 bg-gradient-to-br from-slate-50 via-white to-cyan-50/40 p-4 dark:from-slate-950 dark:via-slate-900 dark:to-cyan-950/40 sm:p-5 lg:p-6">
+    <div className="staff-fill mx-auto w-full max-w-[1500px] space-y-5 bg-gradient-to-br from-slate-50 via-white to-cyan-50/40 p-4 dark:from-slate-950 dark:via-slate-900 dark:to-cyan-950/40 sm:p-5 lg:p-6">
       {/* Header */}
       <div className="animate-in fade-in slide-in-from-bottom-2 flex flex-col gap-4 rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl dark:border-slate-700/60 dark:bg-slate-900/90 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
@@ -422,7 +422,7 @@ export default function QuickHub() {
       </div>
 
       {activeTab === "cards" ? (
-        <section className="animate-in fade-in slide-in-from-bottom-2 space-y-4">
+        <section className="animate-in fade-in slide-in-from-bottom-2 staff-fill-main flex flex-col gap-4">
           <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
             <div>
               <h2 className="flex items-center gap-2 text-lg font-black tracking-tight text-slate-800 dark:text-slate-100">
@@ -614,7 +614,7 @@ export default function QuickHub() {
           </div>
         </section>
       ) : activeTab === "announcements" ? (
-        <section className="animate-in fade-in slide-in-from-bottom-2 space-y-4">
+        <section className="animate-in fade-in slide-in-from-bottom-2 staff-fill-main flex flex-col gap-4">
           <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
             <h2 className="flex items-center gap-2 text-lg font-black tracking-tight text-slate-800 dark:text-slate-100">
               <Bell size={19} className="text-amber-500" /> Staff announcements
@@ -625,7 +625,7 @@ export default function QuickHub() {
           </div>
 
           {data.announcements.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-slate-300 bg-white/90 p-12 text-center shadow-sm dark:border-slate-700 dark:bg-slate-900/90">
+            <div className="flex flex-1 flex-col items-center justify-center rounded-3xl border border-dashed border-slate-300 bg-white/90 p-12 text-center shadow-sm dark:border-slate-700 dark:bg-slate-900/90">
               <Megaphone size={48} className="mx-auto mb-3 text-cyan-300" />
               <h3 className="text-lg font-black tracking-tight text-slate-800 dark:text-slate-100">No announcements yet</h3>
               <p className="mx-auto mb-4 max-w-md text-sm text-slate-500 dark:text-slate-400">
@@ -636,7 +636,7 @@ export default function QuickHub() {
               </button>
             </div>
           ) : (
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid flex-1 gap-4 lg:grid-cols-2">
               {data.announcements.map((ann) => (
                 <article key={ann.id} className={`rounded-3xl border bg-white/95 p-5 shadow-[0_10px_30px_rgba(15,23,42,0.05)] transition-all hover:-translate-y-0.5 hover:border-cyan-200 dark:bg-slate-900/95 dark:hover:border-cyan-800 ${
                   ann.active === false ? "border-slate-200 opacity-60 dark:border-slate-700" : "border-slate-200/80 dark:border-slate-700/60"
@@ -683,7 +683,7 @@ export default function QuickHub() {
           )}
         </section>
       ) : (
-        <section className="animate-in fade-in slide-in-from-bottom-2 space-y-6">
+        <section className="animate-in fade-in slide-in-from-bottom-2 staff-fill-main flex flex-col gap-6">
           <div>
             <div className="mb-4 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
               <h2 className="flex items-center gap-2 text-lg font-black tracking-tight text-slate-800 dark:text-slate-100">
@@ -694,11 +694,11 @@ export default function QuickHub() {
               </button>
             </div>
             {data.quickLinks.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-slate-300 bg-white/90 p-10 text-center text-sm text-slate-500 shadow-sm dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-400">
+              <div className="flex flex-1 flex-col items-center justify-center rounded-3xl border border-dashed border-slate-300 bg-white/90 p-10 text-center text-sm text-slate-500 shadow-sm dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-400">
                 No quick links yet. Add a website the team opens often — it also appears on the Tools page.
               </div>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid flex-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {data.quickLinks.map((link) => {
                   const Icon = toolIcon(link.iconName);
                   const external = /^https?:\/\//i.test(link.url);

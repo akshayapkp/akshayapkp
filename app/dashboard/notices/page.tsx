@@ -148,7 +148,7 @@ export default function StaffNoticesPage() {
   }
 
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page} staff-fill`}>
       <header className={styles.header}>
         <div className={styles.headerIcon}><BellRing size={24} /></div>
         <div className={styles.headerText}>

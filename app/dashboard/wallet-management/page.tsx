@@ -249,7 +249,7 @@ export default function WalletManagementPage() {
   if (!isMounted) return null;
 
   return (
-    <div className="luxury-portal mx-auto min-h-screen w-full max-w-[1500px] select-none space-y-5 p-4 font-sans sm:p-5 lg:p-6">
+    <div className="luxury-portal staff-fill mx-auto w-full max-w-[1500px] select-none space-y-5 p-4 font-sans sm:p-5 lg:p-6">
       {/* Header Section */}
       <div className="flex flex-col items-start justify-between gap-4 rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:flex-row sm:items-center sm:p-6">
         <div>
@@ -296,7 +296,7 @@ export default function WalletManagementPage() {
       <PrototypeOperationsPanel />
 
       {/* Main Content Card */}
-      <div className="space-y-6 rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:p-7">
+      <div className="staff-fill-main space-y-6 rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:p-7">
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
           <div className="flex items-center gap-3">
             <h2 className="text-lg font-black tracking-tight text-slate-800">Wallet Balances</h2>

@@ -349,7 +349,7 @@ pickExpenseWallets(walletList) as WalletItem[]
   if (!isMounted) return null;
 
   return (
-    <div className="luxury-portal tool-page-rise mx-auto min-h-screen w-full max-w-[1500px] select-none space-y-5 p-4 font-sans sm:p-5 lg:p-6">
+    <div className="luxury-portal tool-page-rise staff-fill mx-auto w-full max-w-[1500px] select-none space-y-5 p-4 font-sans sm:p-5 lg:p-6">
       
       {/* Top Header Label */}
       <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">Expenses</h1>
@@ -554,7 +554,7 @@ pickExpenseWallets(walletList) as WalletItem[]
       </div>
 
       {/* Table Section */}
-      <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white/95 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl">
+      <div className="staff-fill-main overflow-hidden rounded-3xl border border-slate-200/80 bg-white/95 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>

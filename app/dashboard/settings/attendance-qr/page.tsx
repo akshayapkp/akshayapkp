@@ -185,8 +185,8 @@ export default function AttendanceQrPage() {
     await saveSettings(settings.office_latitude, settings.office_longitude);
   };
 
-  if (allowed === null) return <div className="p-8 text-sm text-slate-500">Loading…</div>;
-  if (!allowed) return <div className="p-8 text-sm font-semibold text-rose-600">Admin access required.</div>;
+  if (allowed === null) return <div className="staff-fill items-center justify-center p-8 text-sm text-slate-500">Loading…</div>;
+  if (!allowed) return <div className="staff-fill items-center justify-center p-8 text-center text-sm font-semibold text-rose-600">Admin access required.</div>;
 
   const renderPoster = (id: string) => (
           <div id={id} className="overflow-hidden rounded-[28px] bg-white shadow-xl ring-1 ring-slate-200">
@@ -227,7 +227,7 @@ export default function AttendanceQrPage() {
 
 
   return (
-    <main className="mx-auto w-full min-w-0 max-w-6xl space-y-5 overflow-x-hidden p-3 sm:space-y-6 sm:p-8">
+    <main className="staff-fill mx-auto w-full min-w-0 max-w-6xl space-y-5 overflow-x-hidden p-3 sm:space-y-6 sm:p-8">
       <div className="att-admin-ui flex min-w-0 flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-violet-600">Settings · Staff &amp; Access</p>
@@ -241,7 +241,7 @@ export default function AttendanceQrPage() {
         </Link>
       </div>
 
-      <div className="grid w-full min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_420px]">
+      <div className="staff-fill-main grid w-full min-w-0 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_420px]">
         {/* Settings */}
         <section className="att-admin-ui min-w-0 space-y-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
           <h2 className="text-lg font-black text-slate-900">Office &amp; Shift Settings</h2>

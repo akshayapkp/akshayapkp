@@ -3187,8 +3187,8 @@ function PhotoEditor({
   const baseAspect = dims.w && dims.h ? dims.w / dims.h : 4 / 3;
   const aspect = turns % 2 !== 0 ? 1 / baseAspect : baseAspect;
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-slate-100">
-      <header className="bg-white p-4 text-center font-black">
+    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-slate-100">
+      <header className="shrink-0 bg-white p-3 text-center font-black sm:p-4">
         {variant === "mini"
           ? "Photo crop ചെയ്യൂ"
           : isCard
@@ -3206,8 +3206,11 @@ function PhotoEditor({
           className="relative touch-none overflow-hidden"
           style={{
             aspectRatio: `${aspect}`,
-            width: `min(100%, calc((100dvh - 340px) * ${aspect}))`,
+            // dvh divided by screen-fit zoom so centre screens get
+            // the real height; frame also capped by the flex area.
+            width: `min(100%, calc((100dvh / var(--screen-fit, 1) - 340px) * ${aspect}))`,
             maxWidth: 640,
+            maxHeight: "100%",
           }}
           onPointerMove={point}
           onPointerUp={() => setActive(null)}
@@ -3276,13 +3279,27 @@ function PhotoEditor({
           ))}
         </div>
       </div>
-      <div className="space-y-3 rounded-t-3xl bg-white p-4">
-        <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="shrink-0 space-y-2.5 rounded-t-3xl bg-white p-3 sm:space-y-3 sm:p-4">
+        <div className="flex flex-wrap gap-2">
+<button
+            type="button"
+            aria-pressed="true"
+            title={isCard ? "Free Size: drag corners anywhere. Final card print size stays exact." : "Free Size: drag corners anywhere, any shape."}
+            onClick={() => setCorners([
+              { x: 5, y: 5 },
+              { x: 95, y: 5 },
+              { x: 95, y: 95 },
+              { x: 5, y: 95 },
+            ])}
+            className={pill(true) + " shrink-0"}
+          >
+            Free Size ✓
+          </button>
           {FILTERS.map(([value, label]) => (
             <button
               key={value}
               onClick={() => setFilter(value)}
-              className={pill(filter === value) + " shrink-0"}
+              className={pill(filter === value)}
             >
               {label}
             </button>
@@ -3562,7 +3579,7 @@ function PassportEditor({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-white">
+    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-white">
       <header className="flex items-center justify-between border-b px-4 py-3">
         <button
           onClick={close}
@@ -3579,10 +3596,10 @@ function PassportEditor({
         </div>
         <span className="w-8" />
       </header>
-      <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto bg-slate-50 p-6">
+      <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-slate-50 p-3 sm:p-6">
         <div
           className="relative touch-none overflow-hidden rounded-lg border bg-white shadow"
-          style={{ width: 220, height: 291, background: bgColour || "#fff" }}
+          style={{ width: "min(220px, 72vw, max(120px, calc((100dvh / var(--screen-fit, 1) - 430px) * 0.756)))", aspectRatio: "220 / 291", background: bgColour || "#fff" }}
           onPointerDown={(e) => {
             dragRef.current = {
               x: e.clientX,
@@ -3606,7 +3623,7 @@ function PassportEditor({
         >
           <div
             className="absolute inset-x-0 top-0 overflow-hidden"
-            style={{ height: showNameDate ? 291 - 34 : 291, filter: cssFilter }}
+            style={{ height: showNameDate ? "calc(100% - 34px)" : "100%", filter: cssFilter }}
           >
             <img
               src={displaySrc}

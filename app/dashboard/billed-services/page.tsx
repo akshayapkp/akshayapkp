@@ -1255,7 +1255,7 @@ export default function BilledServicesPage() {
   ];
 
   return (
-    <div className="luxury-portal p-4 sm:p-6 max-w-[1600px] mx-auto space-y-5 min-h-screen">
+    <div className="luxury-portal staff-fill p-4 sm:p-6 max-w-[1600px] mx-auto w-full space-y-5">
       {/* Page Header */}
       <div className="flex flex-wrap justify-between items-center gap-3">
         <div>
@@ -1373,8 +1373,8 @@ export default function BilledServicesPage() {
       </div>
 
       {/* Bill table */}
-      <div className="bg-white dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10 shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
+      <div className="staff-fill-main flex flex-col bg-white dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10 shadow-xs overflow-hidden">
+        <div className="flex-1 overflow-x-auto">
           <table className="w-full min-w-[1080px] text-xs">
             <thead>
               <tr className="bg-slate-50/80 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-[10px] font-black text-slate-400 uppercase tracking-wider">

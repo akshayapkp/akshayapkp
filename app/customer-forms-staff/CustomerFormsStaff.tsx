@@ -110,7 +110,7 @@ export default function CustomerFormsStaff() {
   }, [submissions, search, dateFilter]);
 
   return (
-    <main className="h-full min-h-0 w-full overflow-y-auto bg-[var(--staff-background,#f7f3ff)] px-4 py-5 dark:bg-slate-950 sm:px-6">
+    <main className="staff-fill min-h-0 w-full overflow-y-auto bg-[var(--staff-background,#f7f3ff)] px-4 py-5 dark:bg-slate-950 sm:px-6">
       <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">Customer Forms</h1>
@@ -147,7 +147,7 @@ export default function CustomerFormsStaff() {
         })}
       </section>
 
-      <section className="mt-7 rounded-[24px] border border-violet-100 bg-white/90 p-4 shadow-sm dark:border-white/10 dark:bg-white/5 sm:p-5">
+      <section className="staff-fill-main mt-7 rounded-[24px] border border-violet-100 bg-white/90 p-4 shadow-sm dark:border-white/10 dark:bg-white/5 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-black text-slate-900 dark:text-white">
             Generated Forms <span className="text-sm font-bold text-violet-500">({visible.length})</span>

@@ -108,7 +108,7 @@ function CustomerDetailsPage() {
   const customersWithBalance = customers.filter(c => c.balance > 0).length;
 
   return (
-    <div className="luxury-portal tool-page-rise mx-auto min-h-screen w-full max-w-[1500px] space-y-5 p-4 sm:p-5 lg:p-6">
+    <div className="luxury-portal tool-page-rise staff-fill mx-auto w-full max-w-[1500px] space-y-5 p-4 sm:p-5 lg:p-6">
       
       {/* Header Banner */}
       <div className="relative flex flex-col items-start justify-between gap-4 overflow-hidden rounded-[30px] border border-cyan-400/20 bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 p-6 text-white shadow-[0_22px_55px_rgba(15,23,42,0.2)] md:flex-row md:items-center sm:p-7">
@@ -151,7 +151,7 @@ function CustomerDetailsPage() {
       </div>
 
       {/* Customer Roster Table Card */}
-      <div className="space-y-4 rounded-3xl border border-slate-200/80 bg-white/95 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:p-6">
+      <div className="staff-fill-main space-y-4 rounded-3xl border border-slate-200/80 bg-white/95 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:p-6">
         <div className="flex justify-between items-center border-b border-slate-100 pb-4">
           <h3 className="text-base font-black text-slate-800">Customer Roster</h3>
           <div className="flex flex-wrap items-center gap-2">

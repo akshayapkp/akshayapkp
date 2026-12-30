@@ -209,8 +209,8 @@ export default function AppServicesPage() {
   }
 
   return (
-    <main className="luxury-portal tool-page-rise min-h-screen w-full p-4 sm:p-5 lg:p-6">
-      <div className="mx-auto max-w-[1500px]">
+    <main className="luxury-portal tool-page-rise staff-fill w-full p-4 sm:p-5 lg:p-6">
+      <div className="staff-fill-main mx-auto flex w-full max-w-[1500px] flex-col">
         <section className="relative overflow-hidden rounded-[30px] border border-cyan-400/20 bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 p-6 text-white shadow-[0_22px_55px_rgba(15,23,42,0.2)] sm:p-7">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div>
@@ -335,13 +335,13 @@ export default function AppServicesPage() {
           )}
         </section>
 
-        <section className="mt-5">
+        <section className="staff-fill-main mt-5 flex flex-col">
           {loading ? (
-            <div className="rounded-3xl border border-slate-200 bg-white p-12 text-center text-sm font-semibold text-slate-400 shadow-sm">
+            <div className="flex flex-1 items-center justify-center rounded-3xl border border-slate-200 bg-white p-12 text-center text-sm font-semibold text-slate-400 shadow-sm">
               Customer applications loading...
             </div>
           ) : filteredApplications.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-12 text-center shadow-sm">
+            <div className="flex flex-1 flex-col items-center justify-center rounded-3xl border border-dashed border-slate-300 bg-white p-12 text-center shadow-sm">
               <FileText className="mx-auto text-slate-300" size={36} />
               <h2 className="mt-3 text-lg font-black text-slate-700">
                 No Applications Found
@@ -351,11 +351,11 @@ export default function AppServicesPage() {
               </p>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="flex flex-1 flex-col gap-4">
               {filteredApplications.map((application) => (
                 <article
                   key={application.applicationNumber}
-                  className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] transition hover:border-cyan-200 hover:shadow-lg sm:p-6"
+                  className="flex-1 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] transition hover:border-cyan-200 hover:shadow-lg sm:p-6"
                 >
                   <div className="grid gap-5 xl:grid-cols-[1fr_1.15fr]">
                     <div>

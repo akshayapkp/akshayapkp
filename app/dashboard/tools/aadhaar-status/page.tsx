@@ -325,8 +325,8 @@ export default function AadhaarStatusPage() {
   }
 
   return (
-    <main style={{ minHeight: '100%', padding: 24, background: '#f6f8fb' }}>
-      <div style={{ maxWidth: 900, margin: '0 auto' }}>
+    <main style={{ minHeight: '100%', padding: 24, background: '#f6f8fb', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ maxWidth: 900, margin: '0 auto', width: '100%', flex: '1 0 auto', display: 'flex', flexDirection: 'column' }}>
         <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800 }}>Aadhaar Status</h1>
         <p style={{ margin: '6px 0 20px', color: '#667085' }}>
           Check Aadhaar enrolment / update status from UIDAI.
@@ -406,7 +406,7 @@ export default function AadhaarStatusPage() {
   );
 }
 
-const card: React.CSSProperties = { background: '#fff', border: '1px solid #e4e7ec', borderRadius: 16, padding: 20, boxShadow: '0 4px 18px rgba(16,24,40,.05)' };
+const card: React.CSSProperties = { background: '#fff', border: '1px solid #e4e7ec', borderRadius: 16, padding: 20, flex: '1 0 auto', display: 'flex', flexDirection: 'column', justifyContent: 'center', boxShadow: '0 4px 18px rgba(16,24,40,.05)' };
 const label: React.CSSProperties = { display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 7, color: '#344054' };
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '11px 12px', border: '1px solid #d0d5dd', borderRadius: 9, fontSize: 14 };
 const captchaRow: React.CSSProperties = { display: 'flex', gap: 10, marginBottom: 10 };

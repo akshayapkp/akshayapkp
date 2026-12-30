@@ -338,7 +338,7 @@ export default function PrintStationAdmin({
   const field =
     "mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm";
   return (
-    <main className="min-h-screen bg-gradient-to-br from-violet-100 via-[#f7f4ff] to-amber-50 text-slate-800">
+    <main className="staff-fill bg-gradient-to-br from-violet-100 via-[#f7f4ff] to-amber-50 text-slate-800">
       <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-white/70 bg-white/85 px-4 py-3 backdrop-blur-xl sm:px-6">
         <div className="flex items-center gap-3">
           <button
@@ -372,7 +372,7 @@ export default function PrintStationAdmin({
           <RefreshCw size={18} className={busy ? "animate-spin" : ""} />
         </button>
       </header>
-      <div className="mx-auto max-w-6xl px-3 py-6 sm:px-6">
+      <div className="staff-fill-main mx-auto flex w-full max-w-6xl flex-col px-3 py-6 sm:px-6">
         {msg && (
           <p className="mb-4 rounded-xl bg-blue-50 p-3 text-sm text-blue-800">
             {msg}
@@ -415,12 +415,12 @@ export default function PrintStationAdmin({
           </p>
         )}
         {tab === "overview" && (
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className={card}>
+          <div className="staff-fill-main grid gap-4 sm:grid-cols-3">
+            <div className={`${card} flex flex-col justify-center`}>
               <p className="text-xs font-bold text-slate-400">TOTAL REQUESTS</p>
               <p className="mt-2 text-3xl font-black">{jobs.length}</p>
             </div>
-            <div className={card}>
+            <div className={`${card} flex flex-col justify-center`}>
               <p className="text-xs font-bold text-slate-400">PENDING</p>
               <p className="mt-2 text-3xl font-black">
                 {
@@ -429,7 +429,7 @@ export default function PrintStationAdmin({
                 }
               </p>
             </div>
-            <div className={card}>
+            <div className={`${card} flex flex-col justify-center`}>
               <p className="text-xs font-bold text-slate-400">DRIVE STORAGE</p>
               <p className="mt-2 text-lg font-black">
                 {drive.connected ? "Connected" : "Not connected"}
@@ -438,7 +438,7 @@ export default function PrintStationAdmin({
           </div>
         )}
         {tab === "jobs" && (
-          <section className={card}>
+          <section className={`${card} staff-fill-main`}>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-black">
                 Live Jobs · Customer orders
@@ -574,7 +574,7 @@ export default function PrintStationAdmin({
           </section>
         )}
         {tab === "services" && isAdmin && (
-          <section className={card}>
+          <section className={`${card} staff-fill-main`}>
             <h2 className="mb-1 text-lg font-black">Customer services</h2>
             <p className="mb-4 text-sm text-slate-500">
               Services shown to customers. No prices or payment options —
@@ -669,7 +669,7 @@ export default function PrintStationAdmin({
           </section>
         )}
         {tab === "qr" && isAdmin && (
-          <section className={card}>
+          <section className={`${card} staff-fill-main`}>
             <style>{`
               @media print {
                 body * { visibility: hidden !important; }
@@ -813,7 +813,7 @@ export default function PrintStationAdmin({
           </section>
         )}
         {tab === "location" && isAdmin && (
-          <section className={card}>
+          <section className={`${card} staff-fill-main`}>
             <h2 className="mb-1 flex items-center gap-2 text-lg font-black">
               <MapPin /> Centre
             </h2>
@@ -857,8 +857,8 @@ export default function PrintStationAdmin({
           </section>
         )}
         {tab === "storage" && isAdmin && (
-          <div className="grid gap-4 lg:grid-cols-2">
-            <section className={card}>
+          <div className="staff-fill-main grid gap-4 lg:grid-cols-2">
+            <section className={`${card} staff-fill-main`}>
               <h2 className="flex items-center gap-2 text-lg font-black">
                 <Cloud className="text-violet-600" /> Google Drive storage
               </h2>
@@ -921,7 +921,7 @@ export default function PrintStationAdmin({
                 </>
               )}
             </section>
-            <section className={card}>
+            <section className={`${card} staff-fill-main`}>
               <CloudOff className="mb-2 text-slate-400" />
               <h3 className="font-bold">Automatic customer file storage</h3>
               <p className="mt-2 text-sm text-slate-500">

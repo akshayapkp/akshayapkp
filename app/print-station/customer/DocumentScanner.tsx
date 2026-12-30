@@ -905,7 +905,7 @@ function CornerAdjust({
   }
 
   return (
-    <div className="absolute inset-0 flex flex-col bg-slate-950">
+    <div className="absolute inset-0 flex flex-col overflow-hidden bg-slate-950">
       <p className="p-3 text-center text-sm font-bold">
         Corner-കൾ രേഖയുടെ മൂലകളിലേക്ക് വലിക്കൂ
       </p>
@@ -915,8 +915,9 @@ function CornerAdjust({
           className="relative touch-none"
           style={{
             aspectRatio: `${aspect}`,
-            width: `min(100%, calc((100dvh - 300px) * ${aspect}))`,
+            width: `min(100%, calc((100dvh / var(--screen-fit, 1) - 300px) * ${aspect}))`,
             maxWidth: 560,
+            maxHeight: "100%",
           }}
           onPointerMove={move}
           onPointerUp={() => setActive(null)}

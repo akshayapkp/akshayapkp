@@ -852,7 +852,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 lg:grid-cols-[380px_1fr] lg:overflow-hidden">
         {/* Left: two big upload boxes + one Adjust section. Nothing else. */}
         <section className="flex min-h-0 flex-col gap-3 lg:overflow-y-auto lg:pr-1">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid flex-1 grid-cols-2 gap-3">
             {[0, 1].map((index) => {
               const doc = slotDoc(index);
               return (
@@ -994,8 +994,18 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                     ) : null;
                   })()}
 
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" onClick={() => setAdjustId(selected.id)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-3 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-violet-500">
+                      <Crop size={14} /> Free Size crop
+                    </button>
+                    <span className="text-[11px] font-semibold leading-4 text-slate-500">
+                      Drag the 4 corners anywhere — any shape. The size below is only the final print size; the document is fitted into it, never stretched.
+                    </span>
+                  </div>
+
                   <label className="block text-xs font-bold text-slate-600">
-                    Document size / type
+                    Document size / type (final print size)
                     <select value={selected.presetId}
                       onChange={(e) => patch(selected.id, { presetId: e.target.value, presetTouched: true, spreadAuto: false })}
                       className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm font-semibold">
@@ -1577,9 +1587,9 @@ function AdjustCorners({ doc, onClose, onChange, onRedetect }: {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-3xl rounded-2xl bg-white p-4 shadow-2xl">
-        <div className="mb-3 flex items-center gap-2">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-2 backdrop-blur-sm sm:p-4">
+      <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white p-3 shadow-2xl sm:p-4">
+        <div className="mb-2 flex shrink-0 flex-wrap items-center gap-2">
           <h2 className="mr-auto font-extrabold">Fix corners — {doc.label}</h2>
           <button onClick={onRedetect}
             className="inline-flex items-center gap-1.5 rounded-lg bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 ring-1 ring-violet-200 hover:bg-violet-100">
@@ -1590,15 +1600,15 @@ function AdjustCorners({ doc, onClose, onChange, onRedetect }: {
             Done ✓
           </button>
         </div>
-        <p className="mb-2 text-xs font-medium text-slate-500">
-          Drag the blue corners to the 4 corners of the document.
+        <p className="mb-2 hidden shrink-0 text-xs font-medium text-slate-500 min-[480px]:block">
+          <strong>Free Size:</strong> drag the blue corners anywhere — to the 4 corners of the document, or any shape you want.
         </p>
         <div ref={boxRef} className="relative mx-auto w-fit max-w-full touch-none select-none rounded-xl bg-slate-100"
           onPointerMove={(e) => move(e.clientX, e.clientY)}
           onPointerUp={() => { dragIdx.current = null; }}
           onPointerLeave={() => { dragIdx.current = null; }}>
           <img src={doc.src} alt={doc.label} draggable={false}
-            className="max-h-[65dvh] w-auto max-w-full" />
+            className="max-h-[calc((100dvh/var(--screen-fit,1))-170px)] w-auto max-w-full object-contain" />
           <svg className="pointer-events-none absolute inset-0 h-full w-full"
             viewBox="0 0 100 100" preserveAspectRatio="none">
             <polygon

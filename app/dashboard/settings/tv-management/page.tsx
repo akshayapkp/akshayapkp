@@ -184,8 +184,8 @@ setDisplaySettings((prev:any)=>({ ...prev, ...stored }));
   if (!adminChecked) return <main className="min-h-screen bg-slate-50" />;
 
   return (
-    <main className="min-h-screen bg-[radial-gradient(ellipse_at_top_left,_#e0f2fe,_#f8fafc_45%,_#eef2ff)] p-4 sm:p-6 lg:p-8">
-      <div className="mx-auto max-w-[1500px]">
+    <main className="staff-fill bg-[radial-gradient(ellipse_at_top_left,_#e0f2fe,_#f8fafc_45%,_#eef2ff)] p-4 sm:p-6 lg:p-8">
+      <div className="staff-fill-main mx-auto flex w-full max-w-[1500px] flex-col">
         <button onClick={() => router.push("/dashboard/settings")} className="mb-5 inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-slate-900"><ArrowLeft size={16}/> Settings</button>
         <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
           <div><div className="inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-white/80 px-3 py-1.5 text-[10px] font-black uppercase tracking-[.16em] text-cyan-800"><Tv2 size={13}/> TV Management</div><h1 className="mt-3 text-3xl font-black tracking-tight text-slate-900 sm:text-4xl">Office TV Advertisement</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Upload posters, set individual display duration and validity, and run a full-screen slideshow on your Smart TV.</p></div>
@@ -196,7 +196,7 @@ setDisplaySettings((prev:any)=>({ ...prev, ...stored }));
           {[[overview.displays.length,"TV Displays","Monitor connected displays"],[overview.advertisements.filter(a=>a.status==="active").length,"Active Posters","Currently in slideshow"],[overview.advertisements.filter(a=>a.expires_at && new Date(a.expires_at).getTime()<Date.now()+7*86400000 && a.status==="active").length,"Expiring Soon","Within the next 7 days"]].map(([value,label,sub])=><div key={String(label)} className="rounded-3xl border border-white/80 bg-white/75 p-5 shadow-[0_12px_40px_rgba(15,23,42,.06)] backdrop-blur-xl"><div className="text-3xl font-black text-slate-900">{value}</div><div className="mt-1 text-sm font-extrabold text-slate-700">{label}</div><div className="mt-1 text-xs text-slate-500">{sub}</div></div>)}
         </section>
 
-        <div className="grid gap-6 xl:grid-cols-[.9fr_1.1fr]">
+        <div className="staff-fill-main grid gap-6 xl:grid-cols-[.9fr_1.1fr]">
           <section className="rounded-3xl border border-white bg-white/85 p-5 shadow-xl shadow-slate-200/50 backdrop-blur-xl sm:p-7">
             <div className="flex items-center gap-3"><div className="rounded-2xl bg-indigo-50 p-3 text-indigo-700"><MonitorPlay size={22}/></div><div><h2 className="text-lg font-black text-slate-900">TV Display Pairing</h2><p className="text-xs text-slate-500">Public display link — anyone can view posters</p></div></div>
             <div className="mt-5 flex gap-2"><input className={inputClass} value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Display name"/><button onClick={()=>void createDisplay()} disabled={busy} className={buttonClass}><Plus size={16}/> Create</button></div>

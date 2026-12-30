@@ -1,5 +1,5 @@
 /* Glass login page. Scoped under .lgRoot. */
-.lgRoot{--ink:#0f172a;--muted:#475569;--p:#4f46e5;--s:#0d9488;--a:#f59e0b;--glass:rgba(255,255,255,.62);--line:rgba(79,70,229,.16);--sh:0 22px 54px rgba(79,70,229,.20);min-height:100vh;display:grid;grid-template-columns:1.1fr .9fr;gap:32px;align-items:center;padding:32px clamp(18px,5vw,64px);position:relative;overflow:hidden;color:var(--ink);color-scheme:light;background:linear-gradient(180deg,#eef2ff,#dfe6ff)}
+.lgRoot{--ink:#0f172a;--muted:#475569;--p:#4f46e5;--s:#0d9488;--a:#f59e0b;--glass:rgba(255,255,255,.62);--line:rgba(79,70,229,.16);--sh:0 22px 54px rgba(79,70,229,.20);min-height:calc(100dvh / var(--screen-fit, 1));display:grid;grid-template-columns:1.1fr .9fr;gap:32px;align-items:center;padding:32px clamp(18px,5vw,64px);position:relative;overflow:hidden;color:var(--ink);color-scheme:light;background:linear-gradient(180deg,#eef2ff,#dfe6ff)}
 .lgRoot *{box-sizing:border-box}
 .lgAurora{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lgAurora i{position:absolute;border-radius:50%;filter:blur(80px);opacity:.5;animation:lgDrift 18s ease-in-out infinite alternate}

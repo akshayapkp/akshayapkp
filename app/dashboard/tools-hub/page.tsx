@@ -237,9 +237,9 @@ export default function ToolsHubPage() {
   };
 
   return (
-    <div className={`${styles.root} relative min-h-full overflow-x-hidden bg-transparent p-2 sm:p-3 lg:p-4 xl:p-5`}>
+    <div className={`${styles.root} staff-fill relative overflow-x-hidden bg-transparent p-2 sm:p-3 lg:p-4 xl:p-5`}>
       <FestivalCardDecor state={festivalState} selector="[data-tool-card]" placement="edge" />
-      <div className="flex flex-col gap-4">
+      <div className="staff-fill-main flex flex-col gap-4">
         <div className={`${hub.hero} ${styles.rise} relative overflow-hidden px-5 py-5 sm:px-7 sm:py-6`}>
           <div className="relative z-10 flex flex-wrap items-center gap-4">
             <span className={styles.panelIcon} aria-hidden="true" style={{ width: 54, height: 54, borderRadius: 18 }}>
@@ -326,11 +326,11 @@ export default function ToolsHubPage() {
         </div>
 
         {permissionsChecking ? (
-          <div className={`${hub.empty} px-5 py-12 text-center`}>
+          <div className={`${hub.empty} staff-fill-main flex flex-col items-center justify-center px-5 py-12 text-center`}>
             <p className="text-base font-bold">Loading tools…</p>
           </div>
         ) : visibleTools.length === 0 ? (
-          <div className={`${hub.empty} px-5 py-12 text-center`}>
+          <div className={`${hub.empty} staff-fill-main flex flex-col items-center justify-center px-5 py-12 text-center`}>
             <p className="text-base font-bold">{searchQuery.trim() ? <>No tools match “{searchQuery.trim()}”</> : "No tools are enabled for your role"}</p>
             <p className="mt-1 text-sm">{searchQuery.trim() ? "Try a shorter word — for example “photo”, “pdf” or “aadhaar”." : "Ask admin to enable tools for your role in Feature Permissions."}</p>
             <button
@@ -342,7 +342,7 @@ export default function ToolsHubPage() {
             </button>
           </div>
         ) : (
-          <div className={`${styles.toolGrid} grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4`}>
+          <div className={`${styles.toolGrid} staff-fill-main grid grid-cols-1 gap-3.5 [grid-auto-rows:1fr] sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4`}>
             {visibleTools.map(({ tool, index }) => {
               // Every internal tool is a standalone full-page route;
               // tiles simply follow their href.
@@ -396,7 +396,7 @@ export default function ToolsHubPage() {
                     onMouseMove={isCustomizing ? undefined : handleToolTilt}
                     onMouseLeave={resetToolTilt}
                     aria-label={tool.name}
-                    className={`${styles.toolCard} flex h-[10.25rem] flex-col justify-between p-4 bg-gradient-to-br ${
+                    className={`${styles.toolCard} flex h-full min-h-[10.25rem] flex-col justify-between p-4 bg-gradient-to-br ${
                       tool.bgColor || "from-indigo-500 to-violet-600"
                     } text-white ${
                       isCustomizing ? "ring-2 ring-blue-400 ring-offset-2 opacity-95" : ""

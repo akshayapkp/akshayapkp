@@ -595,7 +595,7 @@ export default function StaffPerformancePage() {
   const ActiveIcon = activeTabInfo.icon;
 
   return (
-    <div className={`luxury-portal ${styles.shell} min-h-screen space-y-5 p-4 sm:p-5 lg:p-6`}>
+    <div className={`luxury-portal ${styles.shell} staff-fill space-y-5 p-4 sm:p-5 lg:p-6`}>
       {/* ---------- Header: who + period + search ---------- */}
       <div className={`${styles.hero} p-5 sm:p-6`}>
         <div className="relative z-[1] flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
@@ -707,7 +707,7 @@ export default function StaffPerformancePage() {
         })}
       </div>
 
-      <div key={activeTab} className={styles.panel}>
+      <div key={activeTab} className={`${styles.panel} staff-fill-main`}>
         <div className={styles.panelHead}>
           <div className={styles.panelIcon}>
             <ActiveIcon size={21} />

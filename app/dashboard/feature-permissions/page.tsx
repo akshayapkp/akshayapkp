@@ -179,7 +179,7 @@ export default function FeaturePermissionsPage() {
           <Settings2 size={16} /> All Settings
         </a>
       </div>
-      <div className="mx-auto min-h-screen w-full max-w-[1200px] p-4 sm:p-5 lg:p-6">
+      <div className="staff-fill mx-auto w-full max-w-[1200px] p-4 sm:p-5 lg:p-6 [&>section:last-of-type]:flex-1">
         <div className="relative mb-5 overflow-hidden rounded-[30px] border border-cyan-400/20 bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 p-6 text-white shadow-[0_22px_55px_rgba(15,23,42,0.18)] sm:p-7">
           <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
             <div>
