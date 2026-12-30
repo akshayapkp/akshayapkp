@@ -2,8 +2,8 @@
 
 /**
  * Floating round "Petty" button + quick-entry popup, shown on every
- * staff (dashboard) page. Photostat / Print, amount, Cash / Google Pay,
- * Finish Entry — no customer name or mobile. The entry goes straight
+ * staff (dashboard) page. Photostat / Print / Lamination / PVC, amount,
+ * Cash / Google Pay, Finish Entry — no customer name or mobile. The entry goes straight
  * into the logged-in staff member's bill/totals via pettyService.ts.
  */
 
@@ -13,6 +13,8 @@ import {
   CheckCircle2,
   Coins,
   Copy,
+  CreditCard,
+  Layers,
   Printer,
   Smartphone,
   X,
@@ -32,6 +34,8 @@ const QUICK_AMOUNTS = [5, 10, 20, 50];
 const SERVICE_OPTIONS: { name: PettyServiceName; icon: typeof Copy }[] = [
   { name: "Photostat", icon: Copy },
   { name: "Print", icon: Printer },
+  { name: "Lamination", icon: Layers },
+  { name: "PVC", icon: CreditCard },
 ];
 
 const subscribeToLogin = (onChange: () => void) => {
@@ -148,6 +152,8 @@ export default function PettyService({ positionClass = "left-6" }: { positionCla
 
   const segmentBase =
     "flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[13px] font-bold transition-all active:scale-[0.97]";
+  const serviceSegmentBase =
+    "flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-[13px] font-bold transition-all active:scale-[0.97]";
   const segmentOn =
     "bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white shadow-md shadow-violet-600/30";
   const segmentOff =
@@ -159,9 +165,9 @@ export default function PettyService({ positionClass = "left-6" }: { positionCla
       <button
         type="button"
         onClick={() => (open ? closePopup() : setOpen(true))}
-        aria-label="Petty Service — quick entry for Photostat or Print"
+        aria-label="Petty Service — quick entry for Photostat, Print, Lamination or PVC"
         aria-expanded={open}
-        title="Petty Service — quick Photostat / Print entry"
+        title="Petty Service — quick Photostat / Print / Lamination / PVC entry"
         data-testid="petty-button"
         className={`fixed bottom-6 ${positionClass} z-[90] flex h-14 w-14 cursor-pointer flex-col items-center justify-center gap-0 rounded-full border border-amber-300/70 bg-gradient-to-br from-violet-600 via-fuchsia-600 to-violet-800 text-white shadow-xl shadow-violet-950/40 transition-all hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-fuchsia-900/40 active:scale-95`}
       >
@@ -243,8 +249,8 @@ export default function PettyService({ positionClass = "left-6" }: { positionCla
                   finishEntry();
                 }}
               >
-                {/* Service: Photostat / Print */}
-                <div className="flex gap-1 rounded-2xl border border-violet-100 bg-slate-50 p-1 dark:border-white/10 dark:bg-white/5">
+                {/* Service: Photostat / Print / Lamination / PVC (2x2) */}
+                <div className="grid grid-cols-2 gap-1 rounded-2xl border border-violet-100 bg-slate-50 p-1 dark:border-white/10 dark:bg-white/5">
                   {SERVICE_OPTIONS.map(({ name, icon: Icon }) => (
                     <button
                       key={name}
@@ -252,7 +258,7 @@ export default function PettyService({ positionClass = "left-6" }: { positionCla
                       onClick={() => setService(name)}
                       aria-pressed={service === name}
                       data-testid={`petty-service-${name.toLowerCase()}`}
-                      className={`${segmentBase} ${service === name ? segmentOn : segmentOff}`}
+                      className={`${serviceSegmentBase} ${service === name ? segmentOn : segmentOff}`}
                     >
                       <Icon size={15} />
                       {name}

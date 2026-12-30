@@ -247,7 +247,7 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
 
   // ---- Extra Features --------------------------------------------------
   f({ id: "49", permissionName: "Petty Service", group: "Extra Features", icon: "coins",
-    description: "Floating Petty quick-entry button on staff pages (Photostat/Print small entries).", defaults: ON }),
+    description: "Floating Petty quick-entry button on staff pages (Photostat/Print/Lamination/PVC small entries).", defaults: ON }),
   f({ id: "50", permissionName: "Staff AI Chatbot", group: "Extra Features", icon: "bot",
     description: "Floating Staff AI assistant chatbot on staff pages.", defaults: ON,
     aiConnections: [{ toolId: "staff-chatbot", label: "Staff AI Chatbot (Ask AI)", kind: "text", help: "The Ask AI chatbot button on staff pages — staff ask questions, the chatbot answers." }] }),

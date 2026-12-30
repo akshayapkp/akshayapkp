@@ -10,7 +10,7 @@
 // totals and Staff Performance exactly like a normal completed bill.
 //
 // Money treatment: the whole amount is service charge (srvChg), dept fee
-// (walletChg) is 0 — photostat/print has no department fee to deduct.
+// (walletChg) is 0 — petty services have no department fee to deduct.
 // That means it counts toward the staff member's service-charge total,
 // and therefore toward the existing bonus rule (5% of service charge
 // above basic salary). Flagged for Irfan to confirm; change here if
@@ -24,7 +24,7 @@ import { supabase } from "@/lib/supabase";
 import { applyWalletEffects, round2, walletEffectsForBill } from "./billingLedger";
 import { allocateBillNumber } from "./billNumber";
 
-export const PETTY_SERVICES = ["Photostat", "Print"] as const;
+export const PETTY_SERVICES = ["Photostat", "Print", "Lamination", "PVC"] as const;
 export type PettyServiceName = (typeof PETTY_SERVICES)[number];
 export type PettyPayment = "cash" | "gpay";
 
@@ -100,7 +100,7 @@ export function createPettyEntry(input: {
   const service = PETTY_SERVICES.includes(input.service)
     ? input.service
     : null;
-  if (!service) throw new Error("Select Photostat or Print.");
+  if (!service) throw new Error("Select Photostat, Print, Lamination or PVC.");
 
   const amount = round2(Number(input.amount));
   if (!Number.isFinite(amount) || amount <= 0) {
