@@ -127,7 +127,7 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
     routes: ["/tools/passport-size", "/dashboard/tools/passport-size"] }),
   f({ id: "33", permissionName: "Translator", group: "Tools", icon: "languages",
     description: toolDesc("Translator"), defaults: ON,
-    aiConnections: [{ toolId: "translator", label: "Translator — AI actions", kind: "text", help: "Improve / Formal / Simple / Explain / Summarize / Grammar buttons. Normal translation needs no key." }],
+    aiConnections: [{ toolId: "translator", label: "Translator — AI actions", kind: "text", help: "Improve / Formal / Letter / Polite / Simple / Explain / Summarize / Grammar buttons. Normal translation needs no key." }],
     tool: { id: 8, name: "Translator", url: "/translator", bgColor: "from-blue-600 to-cyan-600", cardDescription: "Translate text between Malayalam and English" },
     routes: ["/tools/translator", "/dashboard/tools/translator"] }),
   f({ id: "34", permissionName: "Converter Tool", group: "Tools", icon: "ruler",
