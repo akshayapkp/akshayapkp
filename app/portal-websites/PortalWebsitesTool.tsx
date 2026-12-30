@@ -17,6 +17,7 @@ import {
   Check, Copy, ExternalLink, FileText, Globe, Link2, Pencil, Plus, Printer,
   RotateCcw, Search, Settings2, Share2, Star, Trash2, X,
 } from "lucide-react";
+import { confirmPopup } from "@/lib/components/AppPopup";
 import {
   DocumentShareCard, copyDocumentImage, printDocumentList, type DocumentDraft,
 } from "../dashboard/tools/serviceDocumentOutput";
@@ -409,9 +410,9 @@ export default function PortalWebsitesTool({ masterOnly = false }: { masterOnly?
     setPortalId(clean.id);
     setPortalForm(null);
   }
-  function deletePortal(p: Portal) {
+  async function deletePortal(p: Portal) {
     if (p.id === OTHER_PORTAL_ID) return;
-    if (!window.confirm(`Delete portal "${p.name}"? Its services move to Other Services.`)) return;
+    if (!await confirmPopup(`Delete portal "${p.name}"? Its services move to Other Services.`, { danger: true })) return;
     updateMaster(
       {
         ...master,
@@ -446,8 +447,8 @@ export default function PortalWebsitesTool({ masterOnly = false }: { masterOnly?
     setPortalId(clean.portalId);
     setServiceForm(null);
   }
-  function deleteService(s: PortalService) {
-    if (!window.confirm(`Delete service "${s.name}" and its document list?`)) return;
+  async function deleteService(s: PortalService) {
+    if (!await confirmPopup(`Delete service "${s.name}" and its document list?`, { danger: true })) return;
     updateMaster({ ...master, services: master.services.filter((x) => x.id !== s.id) }, "Service deleted");
     setDrafts((prev) => prev.filter((d) => d.id !== s.id));
     clearChecklistState(s.id);
@@ -473,8 +474,8 @@ export default function PortalWebsitesTool({ masterOnly = false }: { masterOnly?
     setRemovedDocs((prev) => ({ ...prev, [updated.id]: (prev[updated.id] || []).filter((k) => k !== docKey(doc)) }));
     setNewDoc({ en: "", ml: "" });
   }
-  function resetToSeed() {
-    if (!window.confirm("Reset portals & services to the built-in list? Master edits will be lost.")) return;
+  async function resetToSeed() {
+    if (!await confirmPopup("Reset portals & services to the built-in list? Master edits will be lost.", { danger: true })) return;
     updateMaster(seedPortalMaster(), "Reset to built-in list");
     setDrafts([]);
     clearChecklistState();

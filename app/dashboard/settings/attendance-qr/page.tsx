@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
+import { confirmPopup } from "@/lib/components/AppPopup";
 
 type Settings = {
   office_latitude: number | null;
@@ -118,11 +119,11 @@ export default function AttendanceQrPage() {
   }, [allowed, settings.office_latitude, loadQr]);
 
   const rotateQr = async () => {
-    const ok = window.confirm(
+    const ok = await confirmPopup(
       "പുതിയ QR Code ഉണ്ടാക്കണോ?\n\n" +
       "പഴയ QR പോസ്റ്റർ (ഫോട്ടോ എടുത്തതും) ഇനി പ്രവർത്തിക്കില്ല. പുതിയ പോസ്റ്റർ പ്രിന്റ് ചെയ്ത് സെന്ററിൽ വെക്കണം.\n\n" +
       "Rotate QR? The old printed QR will stop working immediately — you must print and place the new poster."
-    );
+    , { danger: false });
     if (!ok) return;
     setRotating(true);
     try {

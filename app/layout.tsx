@@ -4,6 +4,7 @@ import "./globals.css";
 import SessionActivity from "./session-activity";
 import RevealManager from "./components/RevealManager";
 import ThemeManager from "./components/ThemeManager";
+import { AppPopupProvider } from "@/lib/components/AppPopup";
 import { APPEARANCE_PREPAINT_SCRIPT } from "@/lib/appearance-themes";
 
 export const viewport: Viewport = {
@@ -64,6 +65,7 @@ export default function RootLayout({
         <SessionActivity />
         <ThemeManager />
         {children}
+        <AppPopupProvider />
         <RevealManager />
       </body>
     </html>

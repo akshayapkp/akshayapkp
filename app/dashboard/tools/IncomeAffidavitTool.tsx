@@ -9,6 +9,7 @@ import { compressPageCanvas } from "@/lib/pdf-image-compress";
 import {
   STATEMENT_MEMBERS, incomeStatementPages, statementFromToolForm,
 } from "@/app/customer-forms/incomeStatement";
+import { confirmPopup } from "@/lib/components/AppPopup";
 
 type Data=Record<string,string>;
 type RecordItem={id:string;name:string;house_name:string;mobile:string;ration_card:string;updated_at:string;data:Data};
@@ -136,8 +137,8 @@ export default function IncomeAffidavitTool({onClose,publicMode=false,standalone
   if(!id.startsWith("aff-")){fetch("/api/income-affidavit",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,data:form})}).catch(()=>{});}else{fetch("/api/income-affidavit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({data:form,source:"staff"})}).then(async res=>{if(res.ok){const j=await res.json();if(j.id){setCurrentId(j.id);setRecords(old=>[{...r,id:j.id},...old.filter(x=>x.id!==j.id)]);}}}).catch(()=>{});}
  };
  const load=(r:RecordItem)=>{setForm({...initial,...r.data});setCurrentId(r.id);setDirty(false);setHistoryOpen(false);setToast("Affidavit loaded")};
- const remove=(id:string)=>{if(!confirm("Are you sure you want to permanently delete this saved affidavit?"))return;setRecords(o=>{const n=o.filter(x=>x.id!==id);try{localStorage.setItem("income_affidavit_history_v2",JSON.stringify(n))}catch{}return n});if(!id.startsWith("aff-"))fetch(`/api/income-affidavit?id=${encodeURIComponent(id)}`,{method:"DELETE"}).catch(()=>{});if(currentId===id)setCurrentId(null);setToast("Affidavit deleted")};
- const clear=()=>{if(!confirm("Clear all Income Affidavit fields?"))return;setForm({...initial,sign_date:new Date().toISOString().slice(0,10)});setCurrentId(null);setDirty(false);setToast("Form cleared")};
+ const remove=async(id:string)=>{if(!await confirmPopup("Are you sure you want to permanently delete this saved affidavit?", { danger: true }))return;setRecords(o=>{const n=o.filter(x=>x.id!==id);try{localStorage.setItem("income_affidavit_history_v2",JSON.stringify(n))}catch{}return n});if(!id.startsWith("aff-"))fetch(`/api/income-affidavit?id=${encodeURIComponent(id)}`,{method:"DELETE"}).catch(()=>{});if(currentId===id)setCurrentId(null);setToast("Affidavit deleted")};
+ const clear=async()=>{if(!await confirmPopup("Clear all Income Affidavit fields?", { danger: false }))return;setForm({...initial,sign_date:new Date().toISOString().slice(0,10)});setCurrentId(null);setDirty(false);setToast("Form cleared")};
 
  // Exact shared template: the Customer Forms Income PDF renders this same
  // markup/CSS, so preview/print/PDF are identical in both tools.

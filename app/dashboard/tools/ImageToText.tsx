@@ -10,6 +10,7 @@
      each line at its original position/alignment/size, editable.
    - History (receipt OCR) and Work Status save kept as before. */
 
+import { confirmPopup } from "@/lib/components/AppPopup";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowLeft, ChevronLeft,
@@ -230,7 +231,7 @@ export default function ImageToTextTool({ onClose, standalone = false }: ImageTo
     finally { setHistoryBusy(false); }
   };
   const deleteHistoryItem = async (id: string) => {
-    if (!window.confirm("ഈ History item ഡിലീറ്റ് ചെയ്യണോ?")) return;
+    if (!await confirmPopup("ഈ History item ഡിലീറ്റ് ചെയ്യണോ?")) return;
     setHistoryBusy(true);
     try {
       const response = await fetch("/api/receipt-ocr?id=" + encodeURIComponent(id), { method: "DELETE" });
@@ -242,7 +243,7 @@ export default function ImageToTextTool({ onClose, standalone = false }: ImageTo
     finally { setHistoryBusy(false); }
   };
   const clearHistory = async () => {
-    if (!window.confirm("എല്ലാ Receipt OCR History-യും സ്ഥിരമായി Clear ചെയ്യണോ?")) return;
+    if (!await confirmPopup("എല്ലാ Receipt OCR History-യും സ്ഥിരമായി Clear ചെയ്യണോ?")) return;
     setHistoryBusy(true);
     try {
       const response = await fetch("/api/receipt-ocr", { method: "DELETE" });

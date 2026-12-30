@@ -1,5 +1,6 @@
 "use client";
 
+import { showPopup } from "@/lib/components/AppPopup";
 import React, { useState, useEffect, Suspense, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -702,7 +703,7 @@ function ServiceEntryForm() {
         if (!editData || sourceItems.length === 0) return;
 
         if (editWindowExpiredForCurrentUser(editData.createdAt, editData.dateTime)) {
-          alert('The 5-minute edit time limit has expired. Only Admin can edit this entry now.');
+          void showPopup('The 5-minute edit time limit has expired. Only Admin can edit this entry now.');
           localStorage.removeItem('serviceEntryEditData');
           router.push('/dashboard/billed-services');
           return;
@@ -1152,12 +1153,12 @@ function ServiceEntryForm() {
           setShowShareToast(true);
           setTimeout(() => setShowShareToast(false), 3000);
         } catch (err) {
-          alert("Clipboard copy failed.");
+          void showPopup("Clipboard copy failed.");
         }
       });
     } catch (err) {
       console.error(err);
-      alert("Unable to prepare invoice.");
+      void showPopup("Unable to prepare invoice.");
     }
   };
 
@@ -1209,12 +1210,12 @@ function ServiceEntryForm() {
   const handleSaveBill = async () => {
     if (submittingRef.current) return;
     if (hasCompletedItems) {
-      alert("⚠️ 'Completed' സ്റ്റാറ്റസ് ഉള്ള ബില്ലുകൾ സേവ് ചെയ്യാൻ കഴിയില്ല. 'Complete Bill' ചെയ്യുക!");
+      void showPopup("⚠️ 'Completed' സ്റ്റാറ്റസ് ഉള്ള ബില്ലുകൾ സേവ് ചെയ്യാൻ കഴിയില്ല. 'Complete Bill' ചെയ്യുക!");
       return;
     }
 
     if (!customerName && !mobile && items.length === 0) {
-      alert("Please enter customer details or add items before saving!");
+      void showPopup("Please enter customer details or add items before saving!");
       return;
     }
 
@@ -1287,25 +1288,25 @@ function ServiceEntryForm() {
   const handleCompleteBill = async () => {
     if (submittingRef.current) return; // double-click / F9 repeat guard
     if (editId && editWindowExpiredForCurrentUser(editDataRef.current?.createdAt, editDataRef.current?.dateTime)) {
-      alert('The 5-minute edit time limit has expired. Only Admin can edit this entry now.');
+      void showPopup('The 5-minute edit time limit has expired. Only Admin can edit this entry now.');
       return;
     }
-    if (items.length === 0) { alert("⚠️ Add at least one service before completing the bill."); return; }
+    if (items.length === 0) { void showPopup("⚠️ Add at least one service before completing the bill."); return; }
     const invalidItem = items.find((item) =>
       !item.name?.trim() || !(Number(item.qty) > 0) ||
       Number(item.walletChg) < 0 || Number(item.srvChg) < 0 ||
       !Number.isFinite(Number(item.walletChg)) || !Number.isFinite(Number(item.srvChg)) ||
       (Number(item.walletChg) > 0 && (!item.wallet || item.wallet === 'Select Wallet')));
-    if (invalidItem) { alert("⚠️ Check service rows: quantity/amounts must be valid and a wallet is required when dept fee is above ₹0."); return; }
-    if (Number(cash) < 0 || Number(gpay) < 0 || Number(previousBalance) < 0) { alert("⚠️ Cash/GPay/previous balance cannot be negative."); return; }
+    if (invalidItem) { void showPopup("⚠️ Check service rows: quantity/amounts must be valid and a wallet is required when dept fee is above ₹0."); return; }
+    if (Number(cash) < 0 || Number(gpay) < 0 || Number(previousBalance) < 0) { void showPopup("⚠️ Cash/GPay/previous balance cannot be negative."); return; }
     if (hasInProgressItems) {
-      alert("⚠️ 'In Progress' സ്റ്റാറ്റസ് ഉള്ളതിനാൽ കംപ്ലീറ്റ് ചെയ്യാനാകില്ല. സേവ് (Save) ചെയ്യുക!");
+      void showPopup("⚠️ 'In Progress' സ്റ്റാറ്റസ് ഉള്ളതിനാൽ കംപ്ലീറ്റ് ചെയ്യാനാകില്ല. സേവ് (Save) ചെയ്യുക!");
       return;
     }
 
     const isCredit = balance > 0;
     if (isCredit && (!customerName.trim() || !mobile.trim())) {
-      alert("⚠️ പേരും മൊബൈൽ നമ്പറും നിർബന്ധമായും നൽകണം!");
+      void showPopup("⚠️ പേരും മൊബൈൽ നമ്പറും നിർബന്ധമായും നൽകണം!");
       return;
     }
 
@@ -1324,16 +1325,16 @@ function ServiceEntryForm() {
     const oldState = (editId || isCreditResume) ? billStateFromEntries(billId) : null;
     const walletNames = ensureManagedWallets().map((w) => w.name);
     const hasWallet = (needles: string[]) => walletNames.some((n: string) => needles.some((k) => n.toLowerCase().includes(k)));
-    if (Number(cash) > 0 && !hasWallet(['cash'])) { alert("⚠️ No Cash wallet found. Check Wallet Management before completing this bill."); return; }
-    if (Number(gpay) > 0 && !hasWallet(['bank', 'upi', 'gpay'])) { alert("⚠️ No BANK/UPI wallet found for Google Pay. Check Wallet Management before completing this bill."); return; }
+    if (Number(cash) > 0 && !hasWallet(['cash'])) { void showPopup("⚠️ No Cash wallet found. Check Wallet Management before completing this bill."); return; }
+    if (Number(gpay) > 0 && !hasWallet(['bank', 'upi', 'gpay'])) { void showPopup("⚠️ No BANK/UPI wallet found for Google Pay. Check Wallet Management before completing this bill."); return; }
     const missingItemWallet = items.find((item) => Number(item.walletChg) > 0 && !walletNames.some((n: string) => n.trim().toLowerCase() === String(item.wallet).trim().toLowerCase()));
-    if (missingItemWallet) { alert(`⚠️ Wallet not found: ${missingItemWallet.wallet}. Check Wallet Management before completing this bill.`); return; }
+    if (missingItemWallet) { void showPopup(`⚠️ Wallet not found: ${missingItemWallet.wallet}. Check Wallet Management before completing this bill.`); return; }
     if (oldState) {
       applyWalletEffects(walletEffectsForBill(oldState.items, oldState.cash, oldState.gpay, walletNames, -1), billId, currentStaff, editId ? "Bill edited — reversal" : "Credit settle — reversal");
     }
     const missingWallets = applyWalletEffects(walletEffectsForBill(items, Number(cash), Number(gpay), walletNames, 1), billId, currentStaff, editId ? "Bill edited" : "Service bill");
     loadWallets();
-    if (missingWallets.length) alert(`⚠️ Wallet not found, amount not moved: ${[...new Set(missingWallets)].join(", ")}. Check Wallet Management.`);
+    if (missingWallets.length) void showPopup(`⚠️ Wallet not found, amount not moved: ${[...new Set(missingWallets)].join(", ")}. Check Wallet Management.`);
     if (oldState) {
       adjustCustomerTotals(customerName || oldState.customerName, mobile || oldState.mobile, {
         paid: round2(totalPaid - oldState.paid), cash: round2(Number(cash) - oldState.cash),
@@ -1593,7 +1594,7 @@ function ServiceEntryForm() {
         setShowStaffModal(false);
         setStaffPin('');
       } else {
-        alert("Incorrect PIN!");
+        void showPopup("Incorrect PIN!");
       }
     }
   };
@@ -1645,7 +1646,7 @@ function ServiceEntryForm() {
       setTimeout(() => setShowCopyQrToast(false), 3000);
     } catch (err) {
       console.error('Clipboard copy failed:', err);
-      alert('Unable to copy QR code image to clipboard.');
+      void showPopup('Unable to copy QR code image to clipboard.');
     }
   };
 

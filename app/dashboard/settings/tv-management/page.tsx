@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Copy, ExternalLink, ImagePlus, MonitorPlay, Plus, RefreshCw, ShieldCheck, Trash2, Tv2, UploadCloud, Pause, Play, Palette, Save } from "lucide-react";
+import { confirmPopup } from "@/lib/components/AppPopup";
 
 type Display = { id: string; display_name: string; is_active: boolean; last_seen_at?: string | null };
 type Ad = { id: string; display_id: string; title: string; public_url: string; duration_seconds: number; status: string; validity_type: string; expires_at?: string | null; expiry_action: string; created_at: string };
@@ -147,7 +148,7 @@ setDisplaySettings((prev:any)=>({ ...prev, ...stored }));
     finally { setBusy(false); }
   }
   async function removePoster(id: string) {
-    if (!window.confirm("ഈ poster Storage-ൽ നിന്നും സ്ഥിരമായി delete ചെയ്യണോ?")) return;
+    if (!await confirmPopup("ഈ poster Storage-ൽ നിന്നും സ്ഥിരമായി delete ചെയ്യണോ?", { danger: true })) return;
     setBusy(true);
     try {
       const response = await fetch("/api/tv-admin", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });

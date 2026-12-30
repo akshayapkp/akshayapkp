@@ -10,6 +10,7 @@
  * with localStorage as instant-paint cache; recently-used stays
  * per-computer by design (it reflects this PC's counter work). */
 
+import { showPopup, confirmPopup } from "@/lib/components/AppPopup";
 import { useCallback, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -226,7 +227,7 @@ export function ApplicationFormsLibrary({ masterOnly = false }: { masterOnly?: b
       resetTimer = window.setTimeout(() => { if (!didPrint) cleanup(); }, 12000);
     } catch (error) {
       cleanup();
-      window.alert(error instanceof Error ? error.message : "Could not prepare the PDF for printing.");
+      void showPopup(error instanceof Error ? error.message : "Could not prepare the PDF for printing.");
     }
   };
 
@@ -273,7 +274,7 @@ export function ApplicationFormsLibrary({ masterOnly = false }: { masterOnly?: b
   const handleDelete = async (target?: DriveFile) => {
     const victim = target || selected;
     if (!victim || !isAdmin || deleting) return;
-    if (!window.confirm(`Delete "${victim.name}" from Google Drive? This cannot be undone from this page.`)) return;
+    if (!await confirmPopup(`Delete "${victim.name}" from Google Drive? This cannot be undone from this page.`)) return;
     setDeleting(true); setNotice("");
     try {
       const response = await fetch("/api/google-drive/delete", {

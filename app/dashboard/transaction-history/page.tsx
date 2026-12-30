@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmPopup } from "@/lib/components/AppPopup";
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { Search, RotateCcw, ArrowUpRight, ArrowDownLeft, Calendar, RefreshCw, Trash2 } from 'lucide-react';
 import { billNumberMapFromStorage } from '@/app/dashboard/lib/billNumber';
@@ -249,8 +250,8 @@ function TransactionHistoryContent() {
   };
 
   // പഴയ എല്ലാ ഹിസ്റ്ററിയും ക്ലിയർ ചെയ്യാനുള്ള ഫങ്ഷൻ
-  const clearAllHistory = () => {
-    if (window.confirm("നിങ്ങൾക്ക് പഴയ എല്ലാ ട്രാൻസാക്ഷൻ ഹിസ്റ്ററിയും മായ്ച്ചു കളയണമോ?")) {
+  const clearAllHistory = async () => {
+    if (await confirmPopup("നിങ്ങൾക്ക് പഴയ എല്ലാ ട്രാൻസാക്ഷൻ ഹിസ്റ്ററിയും മായ്ച്ചു കളയണമോ?")) {
       localStorage.removeItem('walletTransactions');
       setTransactions([]);
     }

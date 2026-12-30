@@ -247,15 +247,15 @@
         return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #edf2f7"><span style="font-size:13px">' + escapeHtml(f.title) + '</span><button type="button" data-remove="' + escapeHtml(f.id) + '" style="border:0;background:#fff1f2;color:#be123c;border-radius:7px;padding:6px 9px;cursor:pointer">Delete</button></div>';
       }).join("");
       savedRoot.querySelectorAll("[data-remove]").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          if (!window.confirm("Delete this custom form?")) return;
+        btn.addEventListener("click", async function () {
+          if (!await confirmPopup("Delete this custom form?", { danger: true })) return;
           var deleteId = btn.getAttribute("data-remove");
           fetch("/api/affidavit-form-templates?id=" + encodeURIComponent(deleteId), { method: "DELETE", credentials: "same-origin" })
             .then(function (response) {
               if (!response.ok && response.status !== 503) throw new Error("Delete failed");
               localStorage.setItem(KEY, JSON.stringify(readForms().filter(function (f) { return f.id !== deleteId; })));
               window.location.reload();
-            }).catch(function () { alert("Could not delete this form from the shared database. Please check the connection."); });
+            }).catch(function () { showPopup("Could not delete this form from the shared database. Please check the connection.", "error"); });
         });
       });
     }
@@ -271,11 +271,11 @@
     overlay.addEventListener("click", function (event) { if (event.target === overlay) close(); });
     overlay.querySelector("#cfSave").addEventListener("click", function () {
       var title = overlay.querySelector("#cfTitle").value.trim();
-      if (!title) { alert("Please enter a form title."); return; }
+      if (!title) { showPopup("Please enter a form title.", "warning"); return; }
       var fields = Array.prototype.slice.call(fieldRoot.querySelectorAll(".cf-label")).map(function (input, index) {
         return { id: "f_" + index, label: input.value.trim(), type: input.parentElement.querySelector(".cf-type").value };
       }).filter(function (field) { return field.label; });
-      if (!fields.length) { alert("Add at least one field."); return; }
+      if (!fields.length) { showPopup("Add at least one field.", "warning"); return; }
       var id = "custom_" + Date.now();
       var forms = readForms();
       forms.push({ id: id, title: title, sub: overlay.querySelector("#cfSub").value.trim(), declaration: (declarationEditor ? (declarationEditor.getText().trim() ? sanitizeRichHtml(declarationEditor.root.innerHTML) : "") : (declarationFallback ? escapeHtml(declarationFallback.value.trim()).replace(/\n/g, "<br>") : "")), fields: fields });
@@ -291,20 +291,20 @@
           if (!response.ok) {
             if (response.status === 503) {
               localStorage.setItem(KEY, JSON.stringify(forms));
-              alert("The shared form database is not ready. This form was saved in this browser only. Apply the Supabase migration to share it with staff.");
-              window.location.reload();
+              return showPopup("The shared form database is not ready. This form was saved in this browser only. Apply the Supabase migration to share it with staff.", "warning")
+                .then(function () { window.location.reload(); });
               return;
             }
             throw new Error(payload.error || "Could not save the form.");
           }
           localStorage.setItem(KEY, JSON.stringify(forms));
-          alert("Form saved to the shared form library.");
-          window.location.reload();
+          return showPopup("Form saved to the shared form library.", "success")
+            .then(function () { window.location.reload(); });
         });
       }).catch(function (error) {
         overlay.querySelector("#cfSave").disabled = false;
         overlay.querySelector("#cfSave").textContent = "Save form";
-        alert(error.message || "Could not save the form.");
+        showPopup(error.message || "Could not save the form.", "error");
       });
     });
   }

@@ -15,6 +15,7 @@ import {
   Bell, Link2, CloudUpload, MonitorSmartphone, CalendarClock,
   LayoutGrid, ArrowUp, ArrowDown, GripVertical, RotateCcw, Lock, Search,
 } from "lucide-react";
+import { confirmPopup } from "@/lib/components/AppPopup";
 import {
   MAX_DASHBOARD_CARDS, dashboardCardTargets, dashboardCardsForUser,
   dashboardCardsOrDefault, isExternalCardHref, moveDashboardCard,
@@ -174,8 +175,8 @@ export default function QuickHub() {
     );
     setToolModal(false);
   };
-  const deleteLink = (link: QuickLink) => {
-    if (!window.confirm(`Delete quick link "${link.name}"?`)) return;
+  const deleteLink = async (link: QuickLink) => {
+    if (!await confirmPopup(`Delete quick link "${link.name}"?`, { danger: true })) return;
     void persist(
       { ...data, quickLinks: data.quickLinks.filter((l) => l.id !== link.id) },
       "Quick link deleted.",
@@ -290,8 +291,8 @@ export default function QuickHub() {
     );
     setCardModal(false);
   };
-  const deleteCard = (card: DashboardCard) => {
-    if (!window.confirm(`Remove dashboard card "${card.label}"?`)) return;
+  const deleteCard = async (card: DashboardCard) => {
+    if (!await confirmPopup(`Remove dashboard card "${card.label}"?`)) return;
     persistCards(
       cards.filter((c) => c.id !== card.id),
       "Dashboard card removed.",
@@ -300,13 +301,13 @@ export default function QuickHub() {
   const moveCard = (card: DashboardCard, direction: -1 | 1) => {
     persistCards(moveDashboardCard(cards, card.id, direction), "Card order saved.");
   };
-  const resetCards = () => {
+  const resetCards = async () => {
     if (effectiveScope === "personal") {
-      if (!window.confirm("Remove your personal cards and go back to the common dashboard cards?")) return;
+      if (!await confirmPopup("Remove your personal cards and go back to the common dashboard cards?")) return;
       persistCards(undefined, "Back to common dashboard cards.");
       return;
     }
-    if (!window.confirm("Reset common dashboard cards to the original five? Custom common cards will be removed (personal panels stay).")) return;
+    if (!await confirmPopup("Reset common dashboard cards to the original five? Custom common cards will be removed (personal panels stay).")) return;
     persistCards(undefined, "Common dashboard cards reset to the original five.");
   };
 
@@ -356,8 +357,8 @@ export default function QuickHub() {
       ann.active === false ? "Announcement shown again in the bell." : "Announcement hidden from the bell.",
     );
   };
-  const deleteAnn = (ann: Announcement) => {
-    if (!window.confirm(`Delete announcement "${ann.title}"?`)) return;
+  const deleteAnn = async (ann: Announcement) => {
+    if (!await confirmPopup(`Delete announcement "${ann.title}"?`, { danger: true })) return;
     void persist(
       { ...data, announcements: data.announcements.filter((a) => a.id !== ann.id) },
       "Announcement deleted.",

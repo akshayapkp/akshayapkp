@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmPopup } from "@/lib/components/AppPopup";
 import React, { useState, useEffect } from "react";
 import { Search, Calendar, Plus, Pencil, Trash2, Receipt, X, Wallet, RefreshCw } from "lucide-react";
 import { loadExpenseWallets, pickExpenseWallets, formatINR } from "@/app/dashboard/lib/untouchedHelpers";
@@ -270,8 +271,8 @@ pickExpenseWallets(walletList) as WalletItem[]
   };
 
   // Delete action
-  const handleDelete = (id: string) => {
-    if (confirm("Are you sure you want to delete this expense entry?")) {
+  const handleDelete = async (id: string) => {
+    if (await confirmPopup("Are you sure you want to delete this expense entry?")) {
       const item = expenses.find((expense) => expense.id === id);
 
       try {

@@ -707,9 +707,9 @@
 	function init() {
 		var sel = $('affSelect');
 		sel.innerHTML = DEFS.map(function(d) { return '<option value="' + d.id + '">' + esc(d.title) + '</option>'; }).join('');
-		sel.addEventListener('change', function() {
+		sel.addEventListener('change', async function() {
 			if (state.def && sel.value === state.def.id) return;
-			if (anyData() && !window.confirm('Switch affidavit? The details you entered will be cleared.')) {
+			if (anyData() && !await confirmPopup('Switch affidavit? The details you entered will be cleared.')) {
 				sel.value = state.def.id;
 				return;
 			}
@@ -729,8 +729,8 @@
 		$('btnPreview').addEventListener('click', openPreview);
 		$('btnPrint').addEventListener('click', doPrint);
 		$('btnPdf').addEventListener('click', doDownload);
-		$('btnReset').addEventListener('click', function() {
-			if (!window.confirm('Clear all entered details?')) return;
+		$('btnReset').addEventListener('click', async function() {
+			if (!await confirmPopup('Clear all entered details?')) return;
 			choose(state.def.id);
 		});
 		$('pvClose').addEventListener('click', closePreview);

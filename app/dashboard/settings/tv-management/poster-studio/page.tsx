@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toPng } from "html-to-image";
 import { ArrowLeft, Download, ImagePlus, RotateCcw, Sparkles } from "lucide-react";
+import { showPopup } from "@/lib/components/AppPopup";
 
 const themes = [
   { name: "Royal Blue", background: "linear-gradient(135deg,#071a3a,#155eef 58%,#06b6d4)", accent: "#facc15" },
@@ -36,7 +37,7 @@ export default function TVPosterStudioPage() {
   function readImage(file?: File, setter?: (value: string) => void) {
     if (!file || !setter) return;
     if (!file.type.startsWith("image/") || file.size > 8 * 1024 * 1024) {
-      window.alert("8 MB-ൽ താഴെയുള്ള image file തിരഞ്ഞെടുക്കുക.");
+      showPopup("8 MB-ൽ താഴെയുള്ള image file തിരഞ്ഞെടുക്കുക.", "warning");
       return;
     }
     const reader = new FileReader();
@@ -58,7 +59,7 @@ export default function TVPosterStudioPage() {
       anchor.click();
     } catch (error) {
       console.error(error);
-      window.alert("Poster export ചെയ്യാൻ കഴിഞ്ഞില്ല. വീണ്ടും ശ്രമിക്കുക.");
+      showPopup("Poster export ചെയ്യാൻ കഴിഞ്ഞില്ല. വീണ്ടും ശ്രമിക്കുക.", "error");
     } finally { setBusy(false); }
   }
 

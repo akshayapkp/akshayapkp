@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmPopup } from "@/lib/components/AppPopup";
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -143,8 +144,8 @@ export default function SavedBillsPage() {
   const totalPendingAmount = filteredBills.reduce((sum, b) => sum + b.amount, 0);
   const totalBalance = filteredBills.reduce((sum, b) => sum + Math.max(b.balance, 0), 0);
 
-  const handleDeleteDraft = (bill: SavedBill) => {
-    if (!window.confirm(`Delete saved draft bill for ${bill.customerName} (${formatINR(bill.amount)})?\n\nThis only removes the draft. No wallet/customer amount was counted for a draft.`)) return;
+  const handleDeleteDraft = async (bill: SavedBill) => {
+    if (!await confirmPopup(`Delete saved draft bill for ${bill.customerName} (${formatINR(bill.amount)})?\n\nThis only removes the draft. No wallet/customer amount was counted for a draft.`)) return;
     try {
       for (const key of ['savedBillsList', 'savedBills']) {
         const raw = localStorage.getItem(key);

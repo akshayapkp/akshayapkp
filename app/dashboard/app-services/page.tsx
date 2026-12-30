@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmPopup } from "@/lib/components/AppPopup";
 import { CalendarDays, FileText, Search, Save, UserRound, Hash, Filter, RotateCcw, ShieldAlert, Trash2, MessageCircle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -160,7 +161,7 @@ export default function AppServicesPage() {
 
   async function deleteApplication(applicationNumber: string) {
     if (!isAdmin) return;
-    const confirmed = window.confirm(
+    const confirmed = await confirmPopup(
       `Application ${applicationNumber} permanently delete ചെയ്യണോ? This cannot be undone.`
     );
     if (!confirmed) return;

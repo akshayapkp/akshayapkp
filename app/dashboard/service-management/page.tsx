@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, Plus, Edit2, Trash2, RefreshCw, Briefcase, ExternalLink, Bookmark, X } from 'lucide-react';
 import { DEFAULT_MANAGED_SERVICES as initialServices } from '../lib/defaultServices';
+import { showPopup, confirmPopup } from "@/lib/components/AppPopup";
 
 interface ServiceItem {
   id: string;
@@ -105,13 +106,13 @@ const persistServices = async (next: ServiceItem[]) => {
     const result = await response.json();
     if (!response.ok || !result.success) {
       console.error("Could not sync managed services to shared database:", result);
-      alert("Services ഈ കമ്പ്യൂട്ടറിൽ സേവ് ചെയ്തു. പക്ഷേ Shared Database-ലേക്ക് Sync ആയില്ല. വീണ്ടും ശ്രമിക്കുക.");
+      showPopup("Services ഈ കമ്പ്യൂട്ടറിൽ സേവ് ചെയ്തു. പക്ഷേ Shared Database-ലേക്ക് Sync ആയില്ല. വീണ്ടും ശ്രമിക്കുക.", "warning");
       return false;
     }
     return true;
   } catch (error) {
     console.error("Managed services sync failed:", error);
-    alert("Services local ആയി സേവ് ചെയ്തു. Shared Database connection ലഭ്യമല്ല.");
+    showPopup("Services local ആയി സേവ് ചെയ്തു. Shared Database connection ലഭ്യമല്ല.", "warning");
     return false;
   }
 };
@@ -180,7 +181,7 @@ useEffect(() => {
   const handleSubmitService = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName) {
-      alert("Please enter a service name!");
+      showPopup("Please enter a service name!", "warning");
       return;
     }
 
@@ -267,7 +268,7 @@ useEffect(() => {
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm("Are you sure you want to delete this service?")) {
+    if (await confirmPopup("Are you sure you want to delete this service?", { danger: true })) {
       const updated = services.filter(s => s.id !== id);
       await persistServices(updated);
     }

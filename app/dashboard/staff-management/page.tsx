@@ -5,6 +5,7 @@ import { hashPassword } from "@/lib/supabase";
 import { 
   Users, Search, Plus, Edit2, Trash2, Mail, Phone, RefreshCw, Eye, Shield, Key, Settings2 
 } from "lucide-react";
+import { showPopup, confirmPopup } from "@/lib/components/AppPopup";
 
 interface Staff {
   id: string;
@@ -66,7 +67,7 @@ const [editPassword, setEditPassword] = useState("");
         const response = await fetch("/api/staff", { cache: "no-store" });
         const result = await response.json();
         if (!response.ok) {
-          alert(result.error || "Unable to load staff records.");
+          showPopup(result.error || "Unable to load staff records.", "error");
           return;
         }
         const existing = Array.isArray(result.staff) ? result.staff : [];
@@ -109,15 +110,15 @@ const [editPassword, setEditPassword] = useState("");
           });
           const migrated = await migration.json();
           if (!migration.ok) {
-            alert(migrated.error || "Unable to migrate old staff records.");
+            showPopup(migrated.error || "Unable to migrate old staff records.", "error");
             return;
           }
           setStaffList((migrated.staff ?? []).map(mapRow));
         } catch {
-          alert("Old browser staff data could not be read. No staff records were deleted.");
+          showPopup("Old browser staff data could not be read. No staff records were deleted.", "error");
         }
       } catch {
-        alert("Unable to connect to Staff Management. Please try again.");
+        showPopup("Unable to connect to Staff Management. Please try again.", "error");
       }
     };
 
@@ -160,12 +161,12 @@ const [editPassword, setEditPassword] = useState("");
     });
     const result = await response.json();
     if (!response.ok) {
-      alert(result.error || "Unable to add staff.");
+      showPopup(result.error || "Unable to add staff.", "error");
       return;
     }
     const inserted = result.staff?.[0];
     if (!inserted) {
-      alert("Staff was not returned by the server.");
+      showPopup("Staff was not returned by the server.", "error");
       return;
     }
     setStaffList((current) => [{
@@ -224,7 +225,7 @@ setShowEditModal(true);
     });
     const result = await response.json();
     if (!response.ok) {
-      alert(result.error || "Unable to update staff.");
+      showPopup(result.error || "Unable to update staff.", "error");
       return;
     }
     const updated = result.staff;
@@ -240,14 +241,14 @@ setShowEditModal(true);
       password: "",
     } : staff));
 
-    alert(editPassword.trim() ? "Staff details and password updated successfully." : "Staff details updated successfully.");
+    showPopup(editPassword.trim() ? "Staff details and password updated successfully." : "Staff details updated successfully.", "success");
     setShowEditModal(false);
     setSelectedStaff(null);
     setEditPassword("");
   };
 
   const handleDeleteStaff = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this staff member?")) return;
+    if (!await confirmPopup("Are you sure you want to delete this staff member?", { danger: true })) return;
     const response = await fetch("/api/staff", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
@@ -255,7 +256,7 @@ setShowEditModal(true);
     });
     const result = await response.json();
     if (!response.ok) {
-      alert(result.error || "Unable to delete staff.");
+      showPopup(result.error || "Unable to delete staff.", "error");
       return;
     }
     setStaffList((current) => current.filter((staff) => staff.id !== id));

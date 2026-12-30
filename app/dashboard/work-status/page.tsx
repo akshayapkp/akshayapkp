@@ -9,6 +9,7 @@ import {
   User,
   FolderOpen,
 } from "lucide-react";
+import { showPopup, confirmPopup } from "@/lib/components/AppPopup";
 import { useEffect, useMemo, useState } from "react";
 import { WorkItem } from "./types";
 import { supabase } from "@/lib/supabase";
@@ -142,7 +143,7 @@ const [previewReceipt, setPreviewReceipt] = useState<{
         { onConflict: "id" }
       );
     } catch {
-      alert("Status save ചെയ്യാൻ കഴിഞ്ഞില്ല. വീണ്ടും ശ്രമിക്കുക.");
+      showPopup("Status save ചെയ്യാൻ കഴിഞ്ഞില്ല. വീണ്ടും ശ്രമിക്കുക.", "error");
       const { data } = await supabase.from("feature_permissions").select("permissions").eq("id", CENTRAL_STORAGE_ROW_ID).maybeSingle();
       const stored = Array.isArray(data?.permissions?.data?.customerApplications) ? data.permissions.data.customerApplications as CustomerApplication[] : [];
       setCustomerApplications(stored);
@@ -160,8 +161,8 @@ const [previewReceipt, setPreviewReceipt] = useState<{
     );
   }, [customerApplications, applicationSearch]);
 
-  const handleDelete = (id: string) => {
-    if (!confirm("ഈ വർക്ക് ഡിലീറ്റ് ചെയ്യണമെന്നുണ്ടോ?")) return;
+  const handleDelete = async (id: string) => {
+    if (!await confirmPopup("ഈ വർക്ക് ഡിലീറ്റ് ചെയ്യണമെന്നുണ്ടോ?", { danger: true })) return;
 
     deleteWork(id);
     setWorks(getWorks());

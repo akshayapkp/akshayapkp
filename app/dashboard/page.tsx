@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmPopup } from "@/lib/components/AppPopup";
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -597,8 +598,8 @@ export default function DashboardPage() {
       "Box order saved.",
     );
   };
-  const removeDashboardCard = (card: DashboardCard) => {
-    if (!window.confirm(`Remove "${card.label}" from ${effectiveCardScope === "personal" ? "your panel" : "everyone's dashboard"}?`)) return;
+  const removeDashboardCard = async (card: DashboardCard) => {
+    if (!await confirmPopup(`Remove "${card.label}" from ${effectiveCardScope === "personal" ? "your panel" : "everyone's dashboard"}?`)) return;
     void saveScopeCards(scopeCards.filter((c) => c.id !== card.id), "Box removed.");
   };
   const addDashboardCard = (card: DashboardCard) => {

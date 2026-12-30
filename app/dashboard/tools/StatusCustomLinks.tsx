@@ -24,6 +24,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { confirmPopup } from "@/lib/components/AppPopup";
 import {
   SEED_STATUS_LINKS,
   STATUS_LINK_COLOURS,
@@ -348,8 +349,8 @@ export function CustomStatusLinkManager() {
               <button
                 type="button"
                 disabled={saving}
-                onClick={() => {
-                  if (!window.confirm(`"${link.name}" delete ചെയ്യണോ?`)) return;
+                onClick={async () => {
+                  if (!await confirmPopup(`"${link.name}" delete ചെയ്യണോ?`, { danger: true })) return;
                   void act(async () => {
                     await callApi("DELETE", { id: link.id });
                     if (editingId === link.id) resetForm();
