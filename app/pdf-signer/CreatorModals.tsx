@@ -236,12 +236,12 @@ export default function CreatorModal({
 
   const aspects = isSign ? SIGN_ASPECTS : PHOTO_ASPECTS;
   const imgAspect = Math.max(transformedAspect(), 0.05);
-  // Whole photo visible initially: stage fits modal width AND a
-  // viewport-height budget (portrait phone photos were 620px wide x
-  // 800px+ tall and overflowed). Zooming in may exceed and scroll.
-  const stageWidth = zoom <= 1
-    ? `min(${Math.round(620 * zoom)}px, 100%, calc(54dvh * ${imgAspect.toFixed(4)} * ${zoom}))`
-    : `min(${Math.round(620 * zoom)}px, calc(54dvh * ${imgAspect.toFixed(4)} * ${zoom}))`;
+  // Whole photo always visible: stage fits modal width AND the
+  // screen-height budget left after header/chips/controls/footer
+  // (~340px), with dvh divided by the screen-fit zoom so centre
+  // screens (1366, zoom 0.8) get the real height. No scrolling at
+  // any zoom — zoom enlarges only up to the fit cap.
+  const stageWidth = `min(${Math.round(620 * zoom)}px, 100%, calc((100dvh / var(--screen-fit, 1) - 340px) * ${imgAspect.toFixed(4)}))`;
 
   return (
     <div className={styles.modalBack} role="dialog" aria-modal="true" aria-label={isSign ? "Add signature" : "Add photo"}>
@@ -274,7 +274,7 @@ export default function CreatorModal({
         )}
 
         {step === "crop" && img && (
-          <>
+          <div className={styles.cropStep}>
             <div className={styles.rowFlex} style={{ marginBottom: 10 }}>
               <span className={styles.label} style={{ margin: 0 }}>Crop shape</span>
               {aspects.map((a) => (
@@ -283,7 +283,7 @@ export default function CreatorModal({
                   onClick={() => applyAspect(a.value)}>{a.label}</button>
               ))}
             </div>
-            <div style={{ overflow: "auto", maxHeight: "66dvh", padding: 4, display: "grid", placeItems: "center" }}>
+            <div style={{ overflow: "hidden", flex: "1 1 auto", minHeight: 0, padding: 4, display: "grid", placeItems: "center" }}>
               <div ref={stageRef} className={styles.cropStage}
                 data-testid="crop-stage"
                 style={{ width: stageWidth, aspectRatio: String(imgAspect) }}
@@ -326,7 +326,7 @@ export default function CreatorModal({
               <button type="button" className={styles.btn} onClick={() => setStep("choose")}>Back</button>
               <button type="button" className={styles.btnPrimary} onClick={toAdjust}><Check size={16} /> Crop &amp; adjust</button>
             </div>
-          </>
+          </div>
         )}
 
         {step === "adjust" && (
