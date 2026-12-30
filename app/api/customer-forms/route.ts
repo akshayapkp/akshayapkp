@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { getResumeSession } from "@/lib/resume-auth";
 import {
-  FORMS, INCOME_FIELDS, isFormType, isStepVisible, validateStep, type FormType,
+  FORMS, INCOME_FIELDS, capDigits, isFormType, isStepVisible, validateStep, type FormType,
 } from "@/app/customer-forms/forms";
 
 export const runtime = "nodejs";
@@ -145,7 +145,7 @@ function sanitizeData(formType: FormType, raw: any) {
   const out: any = {};
   for (const step of FORMS[formType].steps) {
     if (step.type === "review") continue;
-    const v = raw[step.key];
+    let v = raw[step.key];
     if (!isStepVisible(step, raw)) {
       out[step.key] = ""; // conditional step not asked: never store stale value
     } else if (step.type === "counts") {
@@ -155,6 +155,8 @@ function sanitizeData(formType: FormType, raw: any) {
       out[step.key] = Object.fromEntries(INCOME_FIELDS
         .map(([k]) => [k, String(v?.[k] ?? "").replace(/[^0-9]/g, "").slice(0, 9)]));
     } else if (step.type === "family" || step.type === "members") {
+      // Blank/missing rows are fine (no mandatory fields); partial rows kept.
+      if (v === undefined || v === null) v = [];
       if (!Array.isArray(v) || v.length > (step.type === "members" ? 5 : 20)) return null;
       out[step.key] = v.map((m: any) => ({
         serialNo: String(m?.serialNo ?? "").replace(/[^0-9]/g, "").slice(0, 3),
@@ -168,7 +170,9 @@ function sanitizeData(formType: FormType, raw: any) {
       if (s && (!s.startsWith("data:image/png;base64,") || s.length > 400_000)) return null;
       out[step.key] = s;
     } else {
-      out[step.key] = String(v ?? "").slice(0, 500);
+      // Hard digit caps (mobile 10 / ration 10 / Aadhaar 12), digits only;
+      // partial or blank is accepted — no mandatory fields.
+      out[step.key] = capDigits(step, String(v ?? "")).slice(0, 500);
     }
     const err = validateStep(step, out[step.key], raw);
     if (err) return { error: `${step.labelEn}: ${err}` };

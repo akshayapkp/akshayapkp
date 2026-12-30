@@ -5,16 +5,17 @@ import { useParams, useSearchParams } from "next/navigation";
 import { CheckCircle2, ChevronLeft, Eye, LoaderCircle, Send, Trash2, Plus } from "lucide-react";
 import {
   FORMS, RELATIONS, EARNING_CATEGORIES, INCOME_FIELDS, emptyData, displayValue,
-  validateStep, visibleSteps,
+  validateStep, visibleSteps, capDigits, digitCapFor,
   isFormType, type FormData, type StepDef,
 } from "../forms";
 import { buildCustomerFormPdf } from "../pdf";
+import { filterSuggestions, type SuggestionListName } from "../suggestions";
 
 /** Malayalam transliteration input: English typing -> suggestion chips while
  *  typing, space converts to the top suggestion. Consistent for all forms. */
-function TranslitInput({ value, onChange, placeholder, enabled, inputMode, type }: {
+function TranslitInput({ value, onChange, placeholder, enabled, inputMode, type, maxDigits }: {
   value: string; onChange: (v: string) => void; placeholder?: string;
-  enabled: boolean; inputMode?: string; type?: string;
+  enabled: boolean; inputMode?: string; type?: string; maxDigits?: number;
 }) {
   const [chips, setChips] = useState<string[]>([]);
   const timer = useRef<number | undefined>(undefined);
@@ -58,8 +59,13 @@ function TranslitInput({ value, onChange, placeholder, enabled, inputMode, type 
       )}
       <input
         value={value} placeholder={placeholder} type={type || "text"}
-        inputMode={(inputMode as any) || "text"} autoComplete="off"
-        onChange={e => { onChange(e.target.value); fetchChips(lastWord(e.target.value)); }}
+        inputMode={maxDigits ? "numeric" : ((inputMode as any) || "text")} autoComplete="off"
+        maxLength={maxDigits}
+        onChange={e => {
+          // Hard digit cap: extra digits simply do not enter (typing or paste).
+          const v = maxDigits ? e.target.value.replace(/[^0-9]/g, "").slice(0, maxDigits) : e.target.value;
+          onChange(v); fetchChips(lastWord(v));
+        }}
         onKeyDown={e => {
           if (e.key === " " && enabled && chips.length && /^[A-Za-z]+$/.test(lastWord(value))) {
             e.preventDefault();
@@ -69,6 +75,34 @@ function TranslitInput({ value, onChange, placeholder, enabled, inputMode, type 
         onBlur={() => window.setTimeout(() => setChips([]), 150)}
         className="w-full rounded-2xl border-2 border-violet-200 bg-white px-4 py-4 text-lg outline-none focus:border-violet-500"
       />
+    </div>
+  );
+}
+
+/** Tap-to-fill place/office suggestions (suggestions.ts): nearest first,
+ *  filter by Malayalam or English typing, tap fills the Malayalam value.
+ *  Free text always works — chips are only a shortcut, never a limit.
+ *  Shown below the input so they never clash with the transliteration
+ *  chips above it. */
+function SuggestionChips({ list, value, onPick }: {
+  list: SuggestionListName; value: string; onPick: (v: string) => void;
+}) {
+  const items = filterSuggestions(list, value);
+  if (!items.length) return null;
+  return (
+    <div className="mt-3" data-testid="suggestion-chips">
+      <p className="mb-2 text-xs font-bold text-emerald-700">
+        താഴെ നിന്ന് തിരഞ്ഞെടുക്കാം — അല്ലെങ്കിൽ സ്വന്തമായി ടൈപ്പ് ചെയ്യാം
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {items.map(i => (
+          <button key={i.ml} type="button" onMouseDown={e => e.preventDefault()}
+            onClick={() => onPick(i.ml)}
+            className="rounded-full border border-emerald-300 bg-emerald-50 px-4 py-2 text-base font-semibold text-emerald-900 active:bg-emerald-200">
+            {i.ml}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -247,16 +281,27 @@ export default function CustomerFormWizard() {
           style={{ width: `${((step + 1) / total) * 100}%` }} />
       </div>
 
+      {step === 0 && (
+        <p className="mb-5 rounded-xl bg-violet-50 px-4 py-3 text-sm font-semibold text-violet-700">
+          എല്ലാ ചോദ്യങ്ങളും optional ആണ് — അറിയാത്തവ ഒഴിച്ചിട്ട് “തുടരുക” അമർത്താം.
+          (Every question is optional — leave anything blank and press Continue.)
+        </p>
+      )}
       <h2 className="mb-1 text-2xl font-extrabold leading-snug text-slate-900">{current.label}</h2>
-      <p className="mb-5 text-sm text-slate-400">{current.labelEn}
-        {current.optional && <span className="ml-2 font-semibold text-violet-500">ഇല്ലെങ്കിൽ ഒഴിച്ചിടാം (optional)</span>}
-      </p>
+      <p className="mb-5 text-sm text-slate-400">{current.labelEn}</p>
 
       {(current.type === "text" || current.type === "tel" || current.type === "number") && (
-        <TranslitInput value={data[current.key] || ""} onChange={v => set(current.key, v)}
-          placeholder={current.placeholder || "ഇവിടെ നൽകുക"}
-          enabled={translit && !!current.translit} inputMode={current.inputMode}
-          type={current.type === "tel" ? "tel" : "text"} />
+        <>
+          <TranslitInput value={data[current.key] || ""} onChange={v => set(current.key, capDigits(current, v))}
+            placeholder={current.placeholder || "ഇവിടെ നൽകുക"}
+            enabled={translit && !!current.translit} inputMode={current.inputMode}
+            maxDigits={digitCapFor(current) ?? undefined}
+            type={current.type === "tel" ? "tel" : "text"} />
+          {current.suggestions && (
+            <SuggestionChips list={current.suggestions} value={data[current.key] || ""}
+              onPick={v => set(current.key, v)} />
+          )}
+        </>
       )}
 
       {current.type === "radio" && (

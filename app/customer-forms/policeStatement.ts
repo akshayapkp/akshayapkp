@@ -6,6 +6,9 @@
  * values floated above the printed words; lowered back so only a small
  * ~3px / 1-2pt gap remains above the dotted line, letter bottoms clear
  * of the dots); dotted lines stay at reference positions. Do not restyle.
+ * The signature wrap must keep overflow:visible — .pcc-fill clips its
+ * contents, which cut the drawn signature (taller than the fill span)
+ * to fragments above the ഒപ്പ് line (fixed 2026-12-30).
  */
 
 const esc = (v: any) =>
@@ -30,8 +33,8 @@ export const POLICE_STATEMENT_CSS = `
 .pcc-phone{margin-top:6px}
 .pcc-place{width:262px}
 .pcc-justify>span{flex:1;white-space:normal;text-align:justify;text-align-last:justify;font-size:14.5px;letter-spacing:-0.4px}
-.pcc-sigwrap{position:relative}
-.pcc-sigimg{position:absolute;left:50%;transform:translateX(-50%);bottom:4px;height:46px;max-width:92%}
+.pcc-sigwrap{position:relative;overflow:visible}
+.pcc-sigimg{position:absolute;left:50%;transform:translateX(-50%);bottom:4px;height:46px;max-width:92%;object-fit:contain}
 `;
 
 const fill = (v: any) => `<span class="pcc-fill">${esc(v) || "&nbsp;"}</span>`;

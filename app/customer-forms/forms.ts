@@ -1,3 +1,5 @@
+import type { SuggestionListName } from "./suggestions";
+
 export type FormType = "income-affidavit" | "police-clearance" | "ration-card-reduction" | "non-creamy-layer";
 
 export type FieldType =
@@ -12,6 +14,7 @@ export interface StepDef {
   options?: string[];
   placeholder?: string;
   translit?: boolean; // Malayalam typing suggestions
+  suggestions?: SuggestionListName; // tap-to-fill list (suggestions.ts); free text always allowed
   inputMode?: "text" | "tel" | "numeric";
   optional?: boolean; // may be left blank (prints blank/— in the exact format)
   showIf?: { key: string; equals: string | string[] }; // conditional step
@@ -74,13 +77,13 @@ export const FORMS: Record<FormType, FormDef> = {
       t("mobile", "മൊബൈൽ നമ്പർ നൽകുക", "Mobile number", { type: "tel", translit: false, inputMode: "tel", placeholder: "10 അക്ക മൊബൈൽ നമ്പർ" }),
       t("houseName", "വീട്ടുപേര് എന്താണ്?", "House name"),
       t("houseNumber", "വീട്ടു നമ്പർ നൽകുക", "House number", { translit: false, optional: true }),
-      t("place", "സ്ഥലം / പോസ്റ്റ് ഏതാണ്?", "Place / Post"),
-      t("village", "വില്ലേജ് ഏതാണ്?", "Village"),
+      t("place", "സ്ഥലം / പോസ്റ്റ് ഏതാണ്?", "Place / Post", { suggestions: "places" }),
+      t("village", "വില്ലേജ് ഏതാണ്?", "Village", { suggestions: "villages" }),
       t("yearsResiding", "ഇവിടെ എത്ര വർഷമായി താമസിക്കുന്നു?", "Years residing here", { type: "number", translit: false, inputMode: "numeric" }),
       t("rationCard", "റേഷൻ കാർഡ് നമ്പർ നൽകുക", "Ration card number", { translit: false, optional: true }),
       t("aadhaar", "ആധാർ നമ്പർ നൽകുക", "Aadhaar number", { translit: false, inputMode: "numeric", optional: true }),
       t("voterId", "വോട്ടർ ഐഡി നമ്പർ നൽകുക", "Voter ID number", { translit: false, optional: true }),
-      t("purpose", "സർട്ടിഫിക്കറ്റ് എന്ത് ആവശ്യത്തിനാണ്?", "Purpose of certificate", { placeholder: "ഉദാ: സ്കോളർഷിപ്പ്, പെൻഷൻ" }),
+      t("purpose", "സർട്ടിഫിക്കറ്റ് എന്ത് ആവശ്യത്തിനാണ്?", "Purpose of certificate", { placeholder: "ഉദാ: സ്കോളർഷിപ്പ്, പെൻഷൻ", suggestions: "purposes" }),
       t("applicationNumber", "അപേക്ഷാ നമ്പർ നൽകുക", "Application number", { translit: false, optional: true }),
       { key: "familyMembers", label: "കുടുംബാംഗങ്ങളുടെ വിവരങ്ങൾ നൽകുക", labelEn: "Family members", type: "family" },
       { key: "ownHouse", label: "സ്വന്തമായി വീടുണ്ടോ?", labelEn: "Own house?", type: "radio", options: ["ഉണ്ട്", "ഇല്ല"] },
@@ -104,6 +107,7 @@ export const FORMS: Record<FormType, FormDef> = {
       { key: "incomeDetails", label: "വരുമാനം സംബന്ധിച്ച വിവരങ്ങൾ നൽകുക", labelEn: "Income details", type: "income" },
       t("documents", "തെളിവിനായി നൽകുന്ന രേഖകൾ ഏതൊക്കെയാണ്?", "Supporting documents", { optional: true, placeholder: "ഉദാ: ശമ്പള സർട്ടിഫിക്കറ്റ്, ബാങ്ക് പാസ് ബുക്ക്" }),
       t("guardianName", "രക്ഷിതാവാണ് ഒപ്പിടുന്നതെങ്കിൽ രക്ഷിതാവിന്റെ പേര് നൽകുക", "Guardian signer name (if guardian signs)", { optional: true }),
+      { key: "signature", label: "ഒപ്പ് വരയ്ക്കുക", labelEn: "Signature", type: "signature", optional: true },
       { key: "review", label: "വിവരങ്ങൾ പരിശോധിക്കുക", labelEn: "Review", type: "review" },
     ],
   },
@@ -113,7 +117,7 @@ export const FORMS: Record<FormType, FormDef> = {
     nameMl: "പോലീസ് ക്ലിയറൻസ് സർട്ടിഫിക്കറ്റ്",
     descMl: "പോലീസ് ക്ലിയറൻസ് സർട്ടിഫിക്കറ്റിനുള്ള അപേക്ഷ",
     steps: [
-      t("policeStation", "ഏത് പോലീസ് സ്റ്റേഷനിലേക്കാണ് അപേക്ഷ?", "Police station name"),
+      t("policeStation", "ഏത് പോലീസ് സ്റ്റേഷനിലേക്കാണ് അപേക്ഷ?", "Police station name", { suggestions: "policeStations" }),
       t("name", "അപേക്ഷകന്റെ പേര് എന്താണ്?", "Applicant name"),
       { key: "relation", label: "നിങ്ങൾ ആരുടെ മകൻ/മകൾ/ഭാര്യ/ഭർത്താവ് ആണ്?", labelEn: "Relation", type: "radio",
         options: ["മകൻ", "മകൾ", "ഭാര്യ", "ഭർത്താവ്"] },
@@ -121,10 +125,10 @@ export const FORMS: Record<FormType, FormDef> = {
       t("age", "നിങ്ങളുടെ വയസ്സ് എത്രയാണ്?", "Age", { type: "number", translit: false, inputMode: "numeric" }),
       t("aadhaar", "ആധാർ നമ്പർ നൽകുക", "Aadhaar number", { translit: false, inputMode: "numeric", optional: true }),
       t("houseName", "വീട്ടുപേര് എന്താണ്?", "House name"),
-      t("place", "കര / സ്ഥലം ഏതാണ്?", "Kara / Place"),
-      t("village", "വില്ലേജ് ഏതാണ്?", "Village"),
-      t("taluk", "താലൂക്ക് ഏതാണ്?", "Taluk"),
-      t("district", "ജില്ല ഏതാണ്?", "District"),
+      t("place", "കര / സ്ഥലം ഏതാണ്?", "Kara / Place", { suggestions: "places" }),
+      t("village", "വില്ലേജ് ഏതാണ്?", "Village", { suggestions: "villages" }),
+      t("taluk", "താലൂക്ക് ഏതാണ്?", "Taluk", { suggestions: "taluks" }),
+      t("district", "ജില്ല ഏതാണ്?", "District", { suggestions: "districts" }),
       t("institution", "ജോലി ആവശ്യത്തിനായി സർട്ടിഫിക്കറ്റ് എവിടെയാണ് സമർപ്പിക്കേണ്ടത്?", "Institution / office to submit to"),
       t("mobile", "ഫോൺ നമ്പർ നൽകുക", "Phone number", { type: "tel", translit: false, inputMode: "tel", placeholder: "10 അക്ക മൊബൈൽ നമ്പർ" }),
       { key: "signature", label: "ഒപ്പ് വരയ്ക്കുക", labelEn: "Signature", type: "signature", optional: true },
@@ -138,11 +142,12 @@ export const FORMS: Record<FormType, FormDef> = {
     descMl: "റേഷൻ കാർഡിൽ നിന്ന് അംഗങ്ങളെ നീക്കം ചെയ്യാനുള്ള അപേക്ഷ",
     steps: [
       t("name", "റേഷൻ കാർഡ് ഉടമയുടെ പേര് എന്താണ്?", "Ration card owner name"),
-      t("taluk", "താലൂക്ക് ഏതാണ്?", "Taluk"),
-      t("village", "വില്ലേജ് ഏതാണ്?", "Village"),
+      t("taluk", "താലൂക്ക് ഏതാണ്?", "Taluk", { suggestions: "taluks" }),
+      t("village", "വില്ലേജ് ഏതാണ്?", "Village", { suggestions: "villages" }),
       t("rationCard", "റേഷൻ കാർഡ് നമ്പർ നൽകുക", "Ration card number", { translit: false }),
       t("mobile", "മൊബൈൽ നമ്പർ നൽകുക", "Mobile number", { type: "tel", translit: false, inputMode: "tel", placeholder: "10 അക്ക മൊബൈൽ നമ്പർ" }),
       { key: "removeMembers", label: "നീക്കം ചെയ്യേണ്ട അംഗങ്ങളുടെ വിവരങ്ങൾ നൽകുക (പരമാവധി 5 പേർ)", labelEn: "Members to remove (max 5)", type: "members" },
+      { key: "signature", label: "ഒപ്പ് വരയ്ക്കുക", labelEn: "Signature", type: "signature", optional: true },
       { key: "review", label: "വിവരങ്ങൾ പരിശോധിക്കുക", labelEn: "Review", type: "review" },
     ],
   },
@@ -154,11 +159,11 @@ export const FORMS: Record<FormType, FormDef> = {
     steps: [
       t("name", "സത്യവാങ്മൂലം സമർപ്പിക്കുന്ന നിങ്ങളുടെ പേര് എന്താണ്?", "Your name (declarant)"),
       t("age", "നിങ്ങളുടെ വയസ്സ് എത്രയാണ്?", "Your age", { type: "number", translit: false, inputMode: "numeric" }),
-      t("taluk", "നിങ്ങൾ താമസിക്കുന്ന താലൂക്ക് ഏതാണ്?", "Taluk"),
-      t("village", "നിങ്ങൾ താമസിക്കുന്ന വില്ലേജ് ഏതാണ്?", "Village"),
+      t("taluk", "നിങ്ങൾ താമസിക്കുന്ന താലൂക്ക് ഏതാണ്?", "Taluk", { suggestions: "taluks" }),
+      t("village", "നിങ്ങൾ താമസിക്കുന്ന വില്ലേജ് ഏതാണ്?", "Village", { suggestions: "villages" }),
       t("address", "നിങ്ങളുടെ മേൽവിലാസം നൽകുക", "Your address", { placeholder: "വീട്ടുപേര്, സ്ഥലം, പോസ്റ്റ്" }),
       t("mobile", "മൊബൈൽ നമ്പർ നൽകുക", "Mobile number", { type: "tel", translit: false, inputMode: "tel", placeholder: "10 അക്ക മൊബൈൽ നമ്പർ" }),
-      t("purpose", "സർട്ടിഫിക്കറ്റ് എന്ത് ആവശ്യത്തിനാണ്?", "Purpose of certificate", { placeholder: "ഉദാ: കേന്ദ്ര സർക്കാർ ജോലി, വിദ്യാഭ്യാസം" }),
+      t("purpose", "സർട്ടിഫിക്കറ്റ് എന്ത് ആവശ്യത്തിനാണ്?", "Purpose of certificate", { placeholder: "ഉദാ: കേന്ദ്ര സർക്കാർ ജോലി, വിദ്യാഭ്യാസം", suggestions: "purposes" }),
       t("applicantName", "സർട്ടിഫിക്കറ്റ് ആവശ്യമുള്ളയാളുടെ പേര് എന്താണ്?", "Applicant name"),
       t("applicantBornPlace", "സർട്ടിഫിക്കറ്റ് ആവശ്യമുള്ളയാൾ ജനിച്ചു വളർന്ന താലൂക്ക്, വില്ലേജ് ഏതാണ്?", "Applicant born/raised taluk, village",
         { placeholder: "ഉദാ: തിരൂരങ്ങാടി താലൂക്ക്, എടയൂർ വില്ലേജ്" }),
@@ -222,13 +227,13 @@ export function displayValue(step: StepDef, value: any): string {
     return parts.length ? parts.join(", ") : "ആരുമില്ല";
   }
   if (step.type === "family") {
-    return (value as any[]).filter(m => m?.name?.trim())
-      .map(m => `${m.name} (${m.relation}${m.age ? `, ${m.age} വയസ്സ്` : ""}${m.occupation ? `, ${m.occupation}` : ""})`)
+    return (value as any[]).filter(m => m?.name?.trim() || m?.age || m?.relation || m?.occupation)
+      .map(m => `${m.name || "—"}${m.relation || m.age || m.occupation ? ` (${[m.relation, m.age ? `${m.age} വയസ്സ്` : "", m.occupation].filter(Boolean).join(", ")})` : ""}`)
       .join("; ") || "—";
   }
   if (step.type === "members") {
-    return (value as any[]).filter(m => m?.name?.trim())
-      .map(m => `${m.name}${m.serialNo ? ` (ക്രമ നമ്പർ ${m.serialNo})` : ""}${m.age ? `, ${m.age} വയസ്സ്` : ""}${m.relation ? `, ${m.relation}` : ""}`).join("; ") || "—";
+    return (value as any[]).filter(m => m?.name?.trim() || m?.age || m?.relation || m?.serialNo)
+      .map(m => `${m.name || "—"}${m.serialNo ? ` (ക്രമ നമ്പർ ${m.serialNo})` : ""}${m.age ? `, ${m.age} വയസ്സ്` : ""}${m.relation ? `, ${m.relation}` : ""}`).join("; ") || "—";
   }
   if (step.type === "income") {
     const num = (k: string) => Number(String(value?.[k] ?? "").replace(/[^0-9]/g, "") || 0);
@@ -247,41 +252,31 @@ export function displayValue(step: StepDef, value: any): string {
   return String(value);
 }
 
-export function validateStep(step: StepDef, value: any, data?: FormData): string | null {
-  const required = "ദയവായി ഈ വിവരം നൽകുക";
-  if (data && !isStepVisible(step, data)) return null; // conditional step not asked
-  if (step.optional && (value === undefined || value === null || String(value).trim() === "")) return null;
-  switch (step.type) {
-    case "review": return null;
-    case "signature": return null; // optional: elderly customers may sign by hand on the printout
-    case "counts": return null; // zero earners is a valid answer
-    case "income": return null; // every §7 row may legitimately be zero/blank
-    case "family": {
-      const rows = (value as any[]).filter(m => m?.name?.trim());
-      if (!rows.length) return "കുറഞ്ഞത് ഒരു കുടുംബാംഗത്തിന്റെ പേരെങ്കിലും നൽകുക";
-      if (rows.some(m => !String(m.age || "").trim())) return "എല്ലാ അംഗങ്ങളുടെയും വയസ്സ് നൽകുക";
-      return null;
-    }
-    case "members": {
-      const rows = (value as any[]).filter(m => m?.name?.trim());
-      if (!rows.length) return "നീക്കം ചെയ്യേണ്ട അംഗത്തിന്റെ പേര് നൽകുക";
-      if (rows.length > 5) return "പരമാവധി 5 അംഗങ്ങളെ മാത്രമേ നൽകാനാകൂ";
-      if (rows.some(m => !String(m.age || "").trim())) return "എല്ലാ അംഗങ്ങളുടെയും വയസ്സ് നൽകുക";
-      if (rows.some(m => !String(m.relation || "").trim())) return "ബന്ധം നൽകുക";
-      return null;
-    }
-    case "tel": {
-      const digits = String(value || "").replace(/\D/g, "");
-      if (!digits) return required;
-      if (digits.length !== 10) return "10 അക്ക മൊബൈൽ നമ്പർ നൽകുക";
-      return null;
-    }
-    default: {
-      if (step.key === "aadhaar" && String(value ?? "").trim()) {
-        const digits = String(value).replace(/\D/g, "");
-        if (digits.length !== 12) return "12 അക്ക ആധാർ നമ്പർ നൽകുക";
-      }
-      return String(value ?? "").trim() ? null : required;
-    }
-  }
+/**
+ * Hard digit caps while typing/pasting (Irfan 2026-12-30): mobile 10,
+ * ration card 10, Aadhaar 12 — digits only, stop at the cap. Partial
+ * numbers are fine; caps never block Continue.
+ */
+export function digitCapFor(step: StepDef): number | null {
+  if (step.key === "mobile") return 10;
+  if (step.key === "rationCard") return 10;
+  if (step.key === "aadhaar") return 12;
+  return null;
+}
+
+/** Apply the hard digit cap (digits only) for capped fields. */
+export function capDigits(step: StepDef, value: string): string {
+  const cap = digitCapFor(step);
+  return cap ? String(value ?? "").replace(/[^0-9]/g, "").slice(0, cap) : value;
+}
+
+/**
+ * NO mandatory fields (Irfan 2026-12-30): every step in all four forms
+ * may be left blank — Continue always goes to the next step and submit
+ * always works, including partial family/member rows and skipped
+ * signature. Blank prints blank/—/ഇല്ല per each exact format. Kept as
+ * the shared client+server hook so both sides agree.
+ */
+export function validateStep(_step: StepDef, _value: any, _data?: FormData): string | null {
+  return null;
 }

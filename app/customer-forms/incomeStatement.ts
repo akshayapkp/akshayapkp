@@ -30,6 +30,7 @@ export interface IncomeStatementData {
   inc_adult: string; inc_earning: string; inc_tech: string; inc_wage: string;
   inc_dis: string; inc_fixed: string; inc_biz: string; inc_total: string;
   docs: string; sign_place: string; sign_date: string; signer: string;
+  signature?: string; // optional drawn signature (data URL); absent = blank hand-sign line, as before
   members: StatementMember[]; // fixed 9 slots, STATEMENT_MEMBERS order
 }
 
@@ -64,7 +65,8 @@ export const INCOME_STATEMENT_CSS = `
 .ia-doc-decl{text-align:center;font-weight:900;margin:13px 0 6px}
 .ia-sign{display:flex;justify-content:space-between;gap:25px;margin-top:30px;font-size:10.5px}
 .ia-sign-right{text-align:center;min-width:210px}
-.ia-sigline{height:20px;border-bottom:1px solid #111}
+.ia-sigline{height:20px;border-bottom:1px solid #111;position:relative}
+.ia-sigimg{position:absolute;left:50%;transform:translateX(-50%);bottom:2px;height:44px;max-width:96%;object-fit:contain}
 .ia-foot{margin-top:26px;font-size:9.5px}
 .ia-dash{border-top:1px dashed #64748b;margin-bottom:6px}
 `;
@@ -91,7 +93,7 @@ ${STATEMENT_MEMBERS.map((m, i) => {
     const fm = form.members[i] || { name: "", age: "", job: "" };
     return `<tr><td class="n">${i + 1}</td><td>${m[0]}<small>${m[1]}</small></td><td class="a">${esc(fm.name) || "—"}</td><td class="a">${esc(fm.age) || "—"}</td><td class="a">${esc(fm.job) || "—"}</td></tr>`;
   }).join("\n")}
-<tr><td colspan="2"><b>ആകെ എണ്ണം</b></td><td class="a" colspan="3">${esc(form.fam_total) || String(form.members.filter(m => m.name).length) || "—"}</td></tr></tbody></table>
+<tr><td colspan="2"><b>ആകെ എണ്ണം</b></td><td class="a" colspan="3">${esc(form.fam_total) || (form.members.filter(m => m.name).length ? String(form.members.filter(m => m.name).length) : "—")}</td></tr></tbody></table>
 <div class="ia-doc-head">4. താമസ സ്ഥലം സംബന്ധിച്ച വിവരങ്ങൾ</div>${q([[1, "കുടുംബത്തിന് സ്വന്തമായി വീടുണ്ടോ", form.own_house], [2, "വീടിന്റെ തരം (ഓല, ഓട്, ഷീറ്റ്, ടെറസ് - ഒരു നില, ഇരുനില)", form.house_type], [3, "വീടിന്റെ തറ വിസ്തീർണ്ണം", form.floor_area], [4, "വാടക വീടാണെങ്കിൽ വാടക എത്ര", form.rent]])}
 <div class="ia-doc-head">5. കുടുംബാംഗങ്ങളുടെ കൈവശത്തിലുള്ള ഭൂമിയുടെ വിവരണം</div>${q([[1, "കുടുംബാംഗങ്ങളുടെ കൈവശത്തിലുള്ള ഭൂമിയുടെ ആകെ വിസ്തീർണ്ണം", form.land_total], [2, "കൃഷിഭൂമിയെത്ര, വാസഗൃഹം സ്ഥിതിചെയ്യുന്ന ഭൂമിയെത്ര", land], [3, "കൃഷി ഭൂമിയാണെങ്കിൽ ഏതു തരം കൃഷിയാണ് ചെയ്തു വരുന്നത്", form.crop]])}
 <div class="ia-doc-head">6. കുടുംബാംഗങ്ങളുടെ ഉടമസ്ഥതയിലുള്ള വാഹനങ്ങളുടെ വിവരം</div>${q([[1, "കുടുംബാംഗങ്ങളുടെ ഉടമസ്ഥതയിൽ വാഹനങ്ങൾ ഉണ്ടോ", form.has_vehicle], [2, "വാഹനത്തിന്റെ തരം (കാർ, ബൈക്ക്, ഓട്ടോ റിക്ഷ, വാൻ, ഹെവി വാഹനം)", form.veh_type], [3, "സ്വകാര്യ വാഹനമോ, പാസഞ്ചർ വാഹനമോ, ഗുഡ്സ് വാഹനമോ, കാരിയറോ", form.veh_use]])}`;
@@ -110,7 +112,7 @@ ${STATEMENT_MEMBERS.map((m, i) => {
 ${incomeRows.map((r, i) => `<tr><td class="n">${i + 1}</td><td style="width:60%">${r[0]}</td><td class="a">${esc(r[1]) || "—"}</td></tr>`).join("\n")}<tr><td colspan="3" class="ia-note">(എല്ലാ കുടുംബാംഗങ്ങളും കഴിഞ്ഞ ഒരു വർഷം എല്ലാ സ്രോതസ്സുകളിൽ നിന്നും ആർജ്ജിച്ച വരുമാനം കൂട്ടിയെടുത്ത് ആകെ തുക എഴുതണം.)</td></tr></tbody></table>
 <div class="ia-doc-head">9. തെളിവിനായി നൽകിയിട്ടുള്ള രേഖകളുടെ വിവരം</div><div class="ia-doc-small">(ശമ്പള സർട്ടിഫിക്കറ്റ്, ബാങ്ക് സ്റ്റേറ്റ്മെന്റ്, ആദായനികുതി റിട്ടേൺ, ബാങ്ക് പാസ് ബുക്ക്, കരം അടച്ച രസീത് തുടങ്ങിയവ)</div><div class="ia-doc-box">${esc(form.docs)}</div>
 <div class="ia-doc-decl">സത്യപ്രസ്താവന</div><p class="ia-doc-p">മുകളിൽ നൽകിയിട്ടുള്ള വിവരങ്ങൾ പൂർണ്ണവും, ശരിയും, സത്യവുമാകുന്നു. ആയതിന് വിരുദ്ധമായി തെളിയുന്നതു വഴി സർക്കാരിനോ മറ്റാർക്കെങ്കിലുമോ എന്തെങ്കിലും കഷ്ടനഷ്ടങ്ങൾക്ക് ഇടവരികയാണെങ്കിൽ ആയത് എന്നിൽ നിന്നും ഈടാക്കുന്നതിനും, തെറ്റായ വിവരങ്ങളുടെ അടിസ്ഥാനത്തിൽ നൽകാനിടയായ സർട്ടിഫിക്കറ്റ് റദ്ദു ചെയ്യുന്നതിനും ആയതു വഴി ലഭിച്ച എല്ലാ ആനുകൂല്യങ്ങളും റദ്ദു ചെയ്യുന്നതിനും എനിക്ക് പൂർണ്ണ സമ്മതമാണ്.</p>
-<div class="ia-sign"><div>സ്ഥലം - ${esc(form.sign_place) || esc(form.place) || "____________"}<br/>തീയതി - ${esc(dateFmt(form.sign_date)) || "____________"}</div><div class="ia-sign-right"><div class="ia-sigline"></div><b>${esc(form.signer) || esc(form.applicant) || "________________"}</b><div>അപേക്ഷകന്റെ / രക്ഷിതാവിന്റെ പേരും ഒപ്പും.</div></div></div>
+<div class="ia-sign"><div>സ്ഥലം - ${esc(form.sign_place) || esc(form.place) || "____________"}<br/>തീയതി - ${esc(dateFmt(form.sign_date)) || "____________"}</div><div class="ia-sign-right"><div class="ia-sigline">${form.signature?.startsWith("data:image/") ? `<img class="ia-sigimg" src="${form.signature}" alt=""/>` : ""}</div><b>${esc(form.signer) || esc(form.applicant) || "________________"}</b><div>അപേക്ഷകന്റെ / രക്ഷിതാവിന്റെ പേരും ഒപ്പും.</div></div></div>
 <div class="ia-foot"><div class="ia-dash"></div><div>റിമാർക്ക്: ______________________________</div><div>[അന്വേഷണ ഉദ്യോഗസ്ഥൻ / വില്ലേജ് ഓഫീസർ]</div></div>`;
 
   return [page1, page2];
@@ -142,7 +144,7 @@ export function familyToSlots(rows: any[]): StatementMember[] {
     };
   };
   const firstFree = (idxs: number[]) => idxs.find(i => !slots[i].name) ?? 8;
-  for (const m of (rows || []).filter((r: any) => r?.name?.trim())) {
+  for (const m of (rows || []).filter((r: any) => r?.name?.trim() || r?.age || r?.relation || r?.occupation)) {
     switch (String(m.relation || "")) {
       case "അപേക്ഷകൻ/അപേക്ഷക": put(0, m); break;
       case "ഭാര്യ/ഭർത്താവ്": put(1, m); break;
@@ -159,7 +161,7 @@ export function familyToSlots(rows: any[]): StatementMember[] {
 /** New Customer Forms wizard data -> exact statement data. */
 export function statementFromWizard(d: Record<string, any>): IncomeStatementData {
   const s = (v: any) => String(v ?? "").trim();
-  const family = (d.familyMembers || []).filter((m: any) => m?.name?.trim());
+  const family = (d.familyMembers || []).filter((m: any) => m?.name?.trim() || m?.age || m?.relation || m?.occupation);
   const adults = family.filter((m: any) => Number(m.age) >= 18).length;
   const inc = d.incomeDetails || {};
   const fixed = Number(String(inc.fixedIncome ?? "").replace(/[^0-9]/g, "") || 0);
@@ -191,6 +193,7 @@ export function statementFromWizard(d: Record<string, any>): IncomeStatementData
     inc_total: fixed + biz ? String(fixed + biz) : "",
     docs: s(d.documents), sign_place: s(d.place), sign_date: today,
     signer: s(d.guardianName),
+    signature: typeof d.signature === "string" && d.signature.startsWith("data:image/") ? d.signature : undefined,
     members: familyToSlots(family),
   };
 }
