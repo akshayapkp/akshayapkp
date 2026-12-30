@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -695,7 +695,9 @@ if (loadedServices.length > 0) {
     };
   }, []);
 
-  useEffect(() => {
+  // Same anchored-popup model as the calendar: right below the bell,
+  // zoom-compensated, Esc/outside-click close.
+  useLayoutEffect(() => {
   if (!isNotificationsOpen) return;
 
   const updateNotificationPopupPosition = () => {
@@ -710,12 +712,21 @@ if (loadedServices.length > 0) {
     setNotificationPopupPosition({ top: (rect.bottom + 8) / zoom, left: left / zoom });
   };
 
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === "Escape") setIsNotificationsOpen(false);
+  };
   updateNotificationPopupPosition();
+  // Header settles/shrinks a few px just after opening; re-anchor so
+  // the popup stays exactly under the bell (8px gap, right-aligned).
+  const settleTimers = [120, 400].map(ms => window.setTimeout(updateNotificationPopupPosition, ms));
   window.addEventListener("resize", updateNotificationPopupPosition);
   window.addEventListener("scroll", updateNotificationPopupPosition, true);
+  document.addEventListener("keydown", onKey);
   return () => {
+    settleTimers.forEach(timer => window.clearTimeout(timer));
     window.removeEventListener("resize", updateNotificationPopupPosition);
     window.removeEventListener("scroll", updateNotificationPopupPosition, true);
+    document.removeEventListener("keydown", onKey);
   };
   }, [isNotificationsOpen]);
 
@@ -1203,6 +1214,9 @@ if (loadedServices.length > 0) {
                   if (nextOpen) { refreshBellNotices(); refreshAnnouncements(); }
                 }}
                 className={`${styles.iconButton} relative shrink-0`}
+                data-testid="notification-bell"
+                aria-haspopup="dialog"
+                aria-expanded={isNotificationsOpen}
                 aria-label={bellCount > 0 ? `അറിയിപ്പുകൾ (${bellCount})` : "അറിയിപ്പുകൾ"}
                 title="അറിയിപ്പുകൾ"
               >
@@ -1217,6 +1231,9 @@ if (loadedServices.length > 0) {
             {isNotificationsOpen && typeof document !== "undefined" &&
               createPortal(
               <div
+                data-testid="notification-popup"
+                role="dialog"
+                aria-label="അറിയിപ്പുകൾ"
                 className="fixed z-[2147483647] w-[min(24rem,calc(100vw-1.5rem))] max-h-[calc(100vh-1.5rem)] overflow-y-auto overflow-x-hidden bg-white rounded-2xl shadow-[0_18px_45px_rgba(15,23,42,0.18)] border border-slate-100 animate-in fade-in slide-in-from-top-2"
                 style={{ top: notificationPopupPosition.top, left: notificationPopupPosition.left }}
                 onMouseDown={(event) => event.stopPropagation()}

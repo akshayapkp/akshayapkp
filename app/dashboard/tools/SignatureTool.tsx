@@ -107,6 +107,8 @@ export default function SignatureTool() {
                     className="pointer-events-none max-w-none select-none"
                     style={{
                       width: 200,
+                      height: 130,
+                      objectFit: "contain",
                     }}
                   />
 

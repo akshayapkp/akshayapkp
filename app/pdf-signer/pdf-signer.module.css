@@ -238,7 +238,7 @@
   background: repeating-conic-gradient(#e5e0f5 0% 25%, #fff 0% 50%) 0 0/18px 18px;
   border: 1px solid var(--staff-border, #e4d9fb);
 }
-.previewBox img { max-width: 100%; max-height: 190px; object-fit: contain; }
+.previewBox img { max-width: 100%; max-height: 150px; object-fit: contain; }
 .swatchRow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .swatch {
   width: 34px; height: 34px; border-radius: 10px; cursor: pointer;
@@ -246,5 +246,13 @@
 }
 .swatchActive { border-color: var(--staff-primary, #6d28d9); box-shadow: 0 0 0 2px var(--staff-primary, #6d28d9); }
 .rowFlex { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+/* Action buttons always visible at the modal's bottom edge. */
+.modalFooter {
+  position: sticky; bottom: -20px; z-index: 6; justify-content: flex-end;
+  margin: 16px -20px -20px; padding: 14px 20px;
+  background: var(--staff-card, #fff);
+  border-top: 1px solid var(--staff-border, #e4d9fb);
+  border-radius: 0 0 22px 22px;
+}
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 @media (max-width: 720px) { .grid2 { grid-template-columns: 1fr; } .sliderRow { grid-template-columns: 104px 1fr 40px; } }

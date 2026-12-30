@@ -627,7 +627,7 @@ export default function PSCPhotoTool({
                 />
 
                 {/* BUTTONS */}
-                <div className="grid grid-cols-1 gap-2 pt-2 sm:grid-cols-2">
+                <div className="sticky bottom-3 z-10 grid grid-cols-1 gap-2 rounded-2xl bg-white/95 p-2 shadow-lg backdrop-blur sm:grid-cols-2">
 
                   <button
                     disabled={!psc.photo}
@@ -661,6 +661,7 @@ export default function PSCPhotoTool({
 
       </div>
       <RectCropDialog
+        targetAspect={225 / 247}
         open={Boolean(pendingCropImage)}
         image={pendingCropImage}
         onCancel={() => {

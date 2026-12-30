@@ -40,6 +40,7 @@ export default function PassportSize({ onClose, standalone = false }: { onClose?
   } = passport;
 
   const [faceStatus, setFaceStatus] = useState("");
+  const [cropAspect, setCropAspect] = useState(31 / 41);
   const [perspectiveOpen, setPerspectiveOpen] = useState(false);
 
   const ensureCutout = useCallback(() => setRemoveBackground(true), [setRemoveBackground]);
@@ -70,7 +71,7 @@ export default function PassportSize({ onClose, standalone = false }: { onClose?
         return;
       }
       const img = await loadImageEl(source);
-      const rect = computeFaceFraming(found.box, found.imgW, found.imgH, 35 / 45);
+      const rect = computeFaceFraming(found.box, found.imgW, found.imgH, cropAspect);
       const canvas = document.createElement("canvas");
       canvas.width = rect.w;
       canvas.height = rect.h;
@@ -107,6 +108,7 @@ export default function PassportSize({ onClose, standalone = false }: { onClose?
         <input ref={fileInputRef} hidden type="file" accept="image/*" onChange={handleSelectImage}/>
 
         <PassportPhotoEnhancements
+          onSizeChange={(w, h) => setCropAspect(w / h)}
           image={enhance.enhancedImage ?? image}
           backgroundColor={enhance.bgMode === "colour" ? enhance.bgColour : "#ffffff"}
           transparentBackground={enhance.bgMode === "transparent"}
@@ -141,7 +143,7 @@ export default function PassportSize({ onClose, standalone = false }: { onClose?
       </div>
 
       <RectCropDialog
-        targetAspect={35 / 45}
+        targetAspect={cropAspect}
         open={cropOpen}
         image={cropImage}
         onCancel={() => { setCropOpen(false); setCropImage(null); }}

@@ -32,14 +32,17 @@ export default function RectCropDialog({ open, image, onCancel, onDone, targetAs
   const [hasTransparency, setHasTransparency] = useState(false);
   const [backgroundColor, setBackgroundColor] = useState("#ffffff");
   const validTarget = Number.isFinite(targetAspect) && (targetAspect ?? 0) > 0;
-  const ratios = [
-    { key: "free", label: "Free", value: null as number | null },
-    ...(validTarget ? [{ key: "output", label: "Output size", value: targetAspect as number }] : []),
-    { key: "1:1", label: "1:1", value: 1 },
-    { key: "7:9", label: "7:9 (35×45)", value: 7 / 9 },
-    { key: "3:4", label: "3:4", value: 3 / 4 },
-    { key: "4:3", label: "4:3", value: 4 / 3 },
-  ];
+  // When the caller already chose an output shape, lock the crop to it:
+  // offering Free/other ratios only caused a silent cover-crop later.
+  const ratios = validTarget
+    ? [{ key: "output", label: "Output size", value: targetAspect as number }]
+    : [
+        { key: "free", label: "Free", value: null as number | null },
+        { key: "1:1", label: "1:1", value: 1 },
+        { key: "7:9", label: "7:9 (35×45)", value: 7 / 9 },
+        { key: "3:4", label: "3:4", value: 3 / 4 },
+        { key: "4:3", label: "4:3", value: 4 / 3 },
+      ];
   const ratio = ratios.find(r => r.key === ratioKey)?.value ?? null;
 
   useEffect(() => {
@@ -204,6 +207,7 @@ export default function RectCropDialog({ open, image, onCancel, onDone, targetAs
     try {
       const out = document.createElement("canvas"); out.width = src.width; out.height = src.height;
       const ctx = out.getContext("2d"); if (!ctx) throw new Error("Cannot prepare the photo.");
+      if (hasTransparency) { ctx.fillStyle = backgroundColor; ctx.fillRect(0, 0, out.width, out.height); }
       ctx.drawImage(src, 0, 0);
       onDone(out.toDataURL("image/png"));
     } catch { setError("Could not prepare the rotated photo."); }
@@ -214,6 +218,7 @@ export default function RectCropDialog({ open, image, onCancel, onDone, targetAs
       setError("");
       const out = document.createElement("canvas"); out.width = Math.max(1, Math.round(rect.w)); out.height = Math.max(1, Math.round(rect.h));
       const ctx = out.getContext("2d"); if (!ctx) throw new Error("Cannot prepare the cropped image.");
+      if (hasTransparency) { ctx.fillStyle = backgroundColor; ctx.fillRect(0, 0, out.width, out.height); }
       ctx.drawImage(src, rect.x, rect.y, rect.w, rect.h, 0, 0, out.width, out.height);
       onDone(out.toDataURL("image/png"));
     } catch (e) { setError(e instanceof Error ? e.message : "Could not crop this image."); }
@@ -232,12 +237,12 @@ export default function RectCropDialog({ open, image, onCancel, onDone, targetAs
             <div className="rounded-xl bg-slate-50 p-3"><p className="text-sm font-bold text-slate-800">Shape</p><div className="mt-2 flex flex-wrap gap-2">{ratios.map(r => <button key={r.key} type="button" onClick={() => { setRatioKey(r.key); setRect(fitRect(r.value, size.width, size.height)); }} className={`rounded-lg border px-3 py-1.5 text-xs font-bold ${ratioKey === r.key ? "border-cyan-600 bg-cyan-50 text-cyan-800" : "border-slate-200 bg-white text-slate-600"}`}>{r.label}</button>)}</div><p className="mt-2 text-[11px] leading-4 text-slate-500">{ratio ? "Shape is locked. Use the corners to resize." : "Free shape: corners and edges both work."}</p></div>
             {hasTransparency && <div className="rounded-xl border border-cyan-200 bg-cyan-50/60 p-2.5">
               <p className="text-sm font-bold text-slate-800">Transparent PNG Background</p>
-              <p className="mt-1 text-xs text-slate-600">Transparent areas detected. This color is for crop preview; choose the final background in Photo Studio.</p>
+              <p className="mt-1 text-xs text-slate-600">Transparent areas detected. This colour is filled behind the photo in the cropped result.</p>
               <div className="mt-2 grid grid-cols-2 gap-1.5">
                 {[{ label: "White", value: "#ffffff" }, { label: "Light Blue", value: "#d9eaf7" }, { label: "Light Grey", value: "#eeeeee" }, { label: "Cream", value: "#f5f0e6" }].map(option => <button key={option.value} type="button" onClick={() => setBackgroundColor(option.value)} className={`flex items-center gap-2 rounded-lg border px-2 py-2 text-xs font-semibold ${backgroundColor === option.value ? "border-cyan-600 bg-white text-cyan-800" : "border-slate-200 bg-white text-slate-700"}`}><span className="h-5 w-5 rounded border border-slate-300" style={{ backgroundColor: option.value }}/>{option.label}</button>)}
               </div>
               <label className="mt-2 flex items-center justify-between gap-2 text-xs font-semibold text-slate-700">Custom color <input aria-label="Custom background color" type="color" value={backgroundColor} onChange={e => setBackgroundColor(e.target.value)} className="h-9 w-14 cursor-pointer rounded border border-slate-300 bg-white p-1"/></label>
-              <p className="mt-2 text-[11px] text-slate-500">Preview color only. Final background is selected in Photo Studio.</p>
+              <p className="mt-2 text-[11px] text-slate-500">This colour is saved with the cropped photo.</p>
             </div>}
             <div className="rounded-xl border bg-white p-2.5">
               <p className="text-sm font-bold text-slate-800">Fine rotation</p>
@@ -253,7 +258,7 @@ export default function RectCropDialog({ open, image, onCancel, onDone, targetAs
               <button type="button" onClick={resetRotation} disabled={!size.width || rotation === 0} className="mt-2 w-full rounded-lg border px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40">Reset Rotation</button>
             </div>
             <button type="button" onClick={() => setRect(fitRect(ratio, size.width, size.height))} className="w-full rounded-xl border px-4 py-3 text-sm font-bold hover:bg-slate-50">Reset box</button>
-            <button type="button" onClick={saveFullPhoto} className="w-full rounded-xl border border-dashed px-4 py-3 text-xs font-bold text-slate-600 hover:bg-slate-50">Skip crop: use full photo</button>
+            {!validTarget && <button type="button" onClick={saveFullPhoto} className="w-full rounded-xl border border-dashed px-4 py-3 text-xs font-bold text-slate-600 hover:bg-slate-50">Skip crop: use full photo</button>}
             {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-700">{error}</p>}
           </aside>
         </div>

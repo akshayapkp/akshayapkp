@@ -3,6 +3,7 @@
 import { ChangeEvent, useRef, useState } from "react";
 import { detectFaceBox, type FaceBox } from "../lib/faceCentre";
 import { useBackgroundRemoval } from "./useBackgroundRemoval";
+import { screenFitZoom } from "@/lib/screen-fit";
 
 type Position = { x: number; y: number };
 
@@ -46,7 +47,7 @@ export function usePSCPhoto() {
   const [photoDate, setPhotoDate] = useState("");
   const [nameFontSize, setNameFontSize] = useState(14);
   const [dateFontSize, setDateFontSize] = useState(12);
-  const [zoom, setZoom] = useState(120);
+  const [zoom, setZoom] = useState(100);
   const [position, setPosition] = useState<Position>({ x: 0, y: 0 });
   const [faceStatus, setFaceStatus] = useState("");
   const bg = useBackgroundRemoval(photo);
@@ -79,7 +80,7 @@ export function usePSCPhoto() {
     setPhotoDate("");
     setNameFontSize(14);
     setDateFontSize(12);
-    setZoom(120);
+    setZoom(100);
     setPosition({ x: 0, y: 0 });
     setFaceStatus("");
     bg.reset();
@@ -88,7 +89,7 @@ export function usePSCPhoto() {
   const setPhotoFromPerspective = (image: string, name = fileName) => {
     setPhoto(image);
     setFileName(name);
-    setZoom(120);
+    setZoom(100);
     setPosition({ x: 0, y: 0 });
     void autoCentreFace(image);
   };
@@ -104,7 +105,7 @@ export function usePSCPhoto() {
     reader.onload = () => {
       const result = reader.result as string;
       setPhoto(result);
-      setZoom(120);
+      setZoom(100);
       setPosition({ x: 0, y: 0 });
       void autoCentreFace(result);
     };
@@ -112,20 +113,21 @@ export function usePSCPhoto() {
     reader.readAsDataURL(file);
   };
 
+  // position is in layout px; mouse deltas are physical px, scaled down
+  // by the screen-fit zoom — divide so drag tracks the cursor exactly.
+  const dragOrigin = useRef<Position>({ x: 0, y: 0 });
   const startDrag = (x: number, y: number) => {
     dragging.current = true;
-    dragStart.current = {
-      x: x - position.x,
-      y: y - position.y,
-    };
+    dragStart.current = { x, y };
+    dragOrigin.current = { ...position };
   };
 
   const moveDrag = (x: number, y: number) => {
     if (!dragging.current) return;
-
+    const fit = screenFitZoom() || 1;
     setPosition({
-      x: x - dragStart.current.x,
-      y: y - dragStart.current.y,
+      x: dragOrigin.current.x + (x - dragStart.current.x) / fit,
+      y: dragOrigin.current.y + (y - dragStart.current.y) / fit,
     });
   };
 

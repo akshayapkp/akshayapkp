@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import { useCropResize } from "../hooks/useCropResize";
 import RectCropDialog from "../components/RectCropDialog";
 import AiPhotoPanel from "./AiPhotoPanel";
+import { screenFitZoom } from "@/lib/screen-fit";
 
 interface CropResizeToolProps {
   onClose: () => void;
@@ -209,7 +210,7 @@ export default function CropResizeTool({
                   );
                 }}
                 onMouseDown={(e) =>
-                  crop.startDrag(e.clientX, e.clientY)
+                  crop.startDrag(e.clientX, e.clientY, coverScale * previewScale * screenFitZoom())
                 }
                 onMouseMove={(e) =>
                   crop.moveDrag(e.clientX, e.clientY)
@@ -443,7 +444,7 @@ export default function CropResizeTool({
                 type="button"
                 disabled={!crop.selectedImage || crop.isProcessingBackground}
                 onClick={crop.handleProcessAndDownloadImage}
-                className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-indigo-600 py-3.5 font-black text-white shadow-[0_14px_32px_rgba(79,70,229,0.22)] transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_40px_rgba(79,70,229,0.3)] disabled:cursor-not-allowed disabled:opacity-40"
+                className="sticky bottom-3 z-10 mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-indigo-600 py-3.5 font-black text-white shadow-[0_14px_32px_rgba(79,70,229,0.22)] transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_40px_rgba(79,70,229,0.3)] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Download size={17} />
                 {crop.isProcessingBackground
@@ -502,6 +503,7 @@ export default function CropResizeTool({
       </div>
     </div>
     <RectCropDialog
+      targetAspect={previewAspect}
       open={isActive && Boolean(crop.pendingUpload)}
       image={crop.pendingUpload?.dataUrl ?? null}
       onCancel={crop.cancelUploadedImage}

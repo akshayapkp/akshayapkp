@@ -3,11 +3,14 @@
 import BackToTop from "./components/BackToTop";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, Clock, Copy, FileText, ListChecks, Mail, MapPin, MessageCircle, Navigation, Phone, Search, ShieldCheck, X, Sparkles } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, FileText, ListChecks, Mail, MapPin, MessageCircle, Navigation, Phone, Search, ShieldCheck, X, Sparkles } from "lucide-react";
 import { CENTRE_CONTACT_DEFAULTS, BOOKING_DEFAULTS, mergeContact, mergeBooking, telHref, whatsappHref, mapLinks, fillTemplate, type CentreContact, type BookingSettings } from "./lib/homepage-contact";
 import { supabase } from "@/lib/supabase";
 import { SERVICE_CATALOG } from "@/app/dashboard/tools/serviceDocumentCatalog";
 import { DEFAULT_MANAGED_SERVICES } from "@/app/dashboard/lib/defaultServices";
+import { CATEGORY_ORDER, categoryLabel, isServiceHidden, normalizeServiceKey, serviceCategory } from "@/lib/homepage-services";
+
+const normalizeKey = normalizeServiceKey;
 import styles from "./home.module.css";
 import BrandLoader from "./BrandLoader";
 import HeroAurora from "./HeroAurora";
@@ -36,6 +39,7 @@ type HomepageSettings = {
   theme: { primary: string; accent: string; background: string };
   posters: HomepagePoster[];
   serviceConfigs: Record<string, { fields: string[]; documents: string[] }>;
+  hiddenServices: string[];
 };
 
 const CENTRAL_STORAGE_ROW_ID = 999999;
@@ -57,47 +61,6 @@ const iconFor = (name: string) => {
 
 const serviceName = (s: ServiceItem) => String(s.name || s.title || s.serviceName || "").trim();
 
-const serviceCategory = (name: string) => {
-  const n = name.toLowerCase();
-  if (n.includes("aadhaar") || n.includes("aadhar")) return "Aadhaar";
-  if (/\bpan\b/.test(n) || n.includes("pancard")) return "PAN";
-  if (n.includes("passport")) return "Passport";
-  if (n.includes("ration") || n.includes("food card")) return "Ration";
-  if (n.includes("driving") || n.includes("licence") || n.includes("license") || n.includes("vehicle") || n.includes("rc ") || n.includes("fastag")) return "Driving / Vehicle";
-  if (n.includes("scholarship") || n.includes("exam") || n.includes("psc") || n.includes("neet") || n.includes("keam") || n.includes("cuet") || n.includes("upsc") || n.includes("ssc") || n.includes("rrb") || n.includes("ibps") || n.includes("education") || n.includes("sslc") || n.includes("plus two") || n.includes("degree") || n.includes("abc id") || n.includes("nad /")) return "Education / Exam";
-  if (n.includes("land") || n.includes("property") || n.includes("mutation") || n.includes("pokkuvaravu") || n.includes("encumbrance") || n.includes("deed") || n.includes("possession") || n.includes("building permit") || n.includes("ownership transfer of building") || n.includes("panchayat") || n.includes("municipality tax")) return "Land / Revenue";
-  if (n.includes("bank") || n.includes("epf") || n.includes("esic") || n.includes("income tax") || n.includes("itr") || n.includes("gst") || n.includes("professional tax")) return "Bank / Tax";
-  if (n.includes("udyam") || n.includes("fssai") || n.includes("trade license") || n.includes("food license") || n.includes("food safety") || n.includes("arms license") || n.includes("fire noc") || n.includes("tree cutting")) return "Business / Licence";
-  if (n.includes("ticket") || n.includes("irctc") || n.includes("flight") || n.includes("bus")) return "Ticket / Travel";
-  if (n.includes("ayushman") || n.includes("e-shram") || n.includes("pm kisan") || n.includes("lpg") || n.includes("solar") || n.includes("employment exchange") || n.includes("voter") || n.includes("digilocker") || n.includes("police") || n.includes("attestation") || n.includes("apostille") || n.includes("mea ") || n.includes("senior citizen") || n.includes("life certificate") || n.includes("k-fon") || n.includes("welfare") || n.includes("fisheries") || n.includes("handloom") || n.includes("veterinary") || n.includes("court")) return "Govt / Welfare";
-  if (n.includes("bill") || n.includes("recharge") || n.includes("utility") || n.includes("electricity") || n.includes("water") || n.includes("tax payment")) return "Bill / Recharge";
-  if (n.includes("certificate") || n.includes("birth") || n.includes("death") || n.includes("income") || n.includes("caste") || n.includes("community") || n.includes("residence") || n.includes("marriage")) return "Certificates";
-  return "Other";
-};
-
-/* Malayalam-first category labels + display order for the customer
-   All Services section. Keys stay English internally. */
-const CATEGORY_LABELS: Record<string, string> = {
-  "": "എല്ലാ സേവനങ്ങളും",
-  Aadhaar: "ആധാർ",
-  PAN: "PAN കാർഡ്",
-  Passport: "പാസ്‌പോർട്ട്",
-  Certificates: "സർട്ടിഫിക്കറ്റുകൾ",
-  Ration: "റേഷൻ കാർഡ്",
-  "Driving / Vehicle": "ഡ്രൈവിംഗ് / വാഹനം",
-  "Education / Exam": "വിദ്യാഭ്യാസം / പരീക്ഷ",
-  "Land / Revenue": "ഭൂമി / റവന്യൂ",
-  "Bank / Tax": "ബാങ്ക് / നികുതി",
-  "Business / Licence": "ബിസിനസ് / ലൈസൻസ്",
-  "Ticket / Travel": "ടിക്കറ്റ് / യാത്ര",
-  "Govt / Welfare": "സർക്കാർ / ക്ഷേമം",
-  "Bill / Recharge": "ബിൽ / റീചാർജ്",
-  Other: "മറ്റുള്ളവ",
-};
-const CATEGORY_ORDER = Object.keys(CATEGORY_LABELS).filter(Boolean);
-const categoryLabel = (category: string) => CATEGORY_LABELS[category] || category;
-
-const normalizeKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9\u0D00-\u0D7F]+/g, "");
 /* Malayalam service names from the document catalogue, for display +
    Malayalam search. Exact normalized-name match only. */
 const CATALOG_ML = new Map(SERVICE_CATALOG.map(item => [normalizeKey(item.name), item.ml]));
@@ -126,7 +89,13 @@ const defaultFeaturedServices: HomepagePoster[] = [
 ];
 
 /* Services marquee strip (animation round 2): popular services, decorative. */
-const MARQUEE_SERVICES = ["ആധാർ സേവനങ്ങൾ", "PAN കാർഡ്", "പാസ്‌പോർട്ട്", "സർട്ടിഫിക്കറ്റുകൾ", "റേഷൻ കാർഡ്", "ഡ്രൈവിംഗ് ലൈസൻസ്", "സ്കോളർഷിപ്പ്", "ബിൽ പേയ്‌മെന്റ്", "PSC അപേക്ഷകൾ", "വോട്ടർ ID"];
+const MARQUEE_SERVICES: { label: string; category: string }[] = [
+  { label: "ആധാർ സേവനങ്ങൾ", category: "Aadhaar" }, { label: "PAN കാർഡ്", category: "PAN" },
+  { label: "പാസ്‌പോർട്ട്", category: "Passport" }, { label: "സർട്ടിഫിക്കറ്റുകൾ", category: "Certificates" },
+  { label: "റേഷൻ കാർഡ്", category: "Ration" }, { label: "ഡ്രൈവിംഗ് ലൈസൻസ്", category: "Driving / Vehicle" },
+  { label: "സ്കോളർഷിപ്പ്", category: "Education / Exam" }, { label: "ബിൽ പേയ്‌മെന്റ്", category: "Bill / Recharge" },
+  { label: "PSC അപേക്ഷകൾ", category: "Education / Exam" }, { label: "വോട്ടർ ID", category: "Govt / Welfare" },
+];
 
 const maskMobile = (mobile: string) => {
   const digits = String(mobile || "").replace(/\D/g, "");
@@ -182,6 +151,9 @@ export default function HomePage() {
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
   const [showAllFiltered, setShowAllFiltered] = useState(false);
+  // Collapsed by default (Irfan, 2026-12-30): the full list only
+  // appears on click / search / category, so the homepage stays short.
+  const [servicesExpanded, setServicesExpanded] = useState(false);
   const [documentListService, setDocumentListService] = useState<ServiceItem | null>(null);
   const [documentActionMessage, setDocumentActionMessage] = useState("");
   const documentShareRef = useRef<HTMLDivElement>(null);
@@ -217,6 +189,7 @@ export default function HomePage() {
     theme: { primary: "#0b4fd6", accent: "#06b6d4", background: "#f7faff" },
     posters: [],
     serviceConfigs: {},
+    hiddenServices: [],
   });
 
   const contact = mergeContact(homepageSettings.contact);
@@ -296,6 +269,7 @@ export default function HomePage() {
             theme: { ...prev.theme, ...(savedSettings.theme || {}) },
             posters: Array.isArray(savedSettings.posters) ? savedSettings.posters : [],
             serviceConfigs: savedSettings.serviceConfigs || {},
+            hiddenServices: Array.isArray(savedSettings.hiddenServices) ? savedSettings.hiddenServices : [],
           }));
         }
       })
@@ -313,21 +287,28 @@ export default function HomePage() {
     return () => { cancelled = true; };
   }, []);
 
+  // Services stopped in Settings -> Homepage Services never appear
+  // on the customer homepage (list, search, counts, marquee).
+  const visibleCatalog = useMemo(
+    () => services.filter(s => !isServiceHidden(serviceName(s), homepageSettings.hiddenServices)),
+    [services, homepageSettings.hiddenServices]
+  );
+
   const categories = useMemo(() => {
     const counts = new Map<string, number>();
-    services.forEach(s => {
+    visibleCatalog.forEach(s => {
       const category = serviceCategory(serviceName(s));
       counts.set(category, (counts.get(category) || 0) + 1);
     });
     return CATEGORY_ORDER
       .filter(category => counts.has(category))
       .map(category => ({ category, count: counts.get(category) || 0 }));
-  }, [services]);
+  }, [visibleCatalog]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const qKey = normalizeKey(search);
-    return services.filter(s => {
+    return visibleCatalog.filter(s => {
       const name = serviceName(s);
       const category = serviceCategory(name);
       const matchesCategory = !selectedCategory || category === selectedCategory;
@@ -338,17 +319,17 @@ export default function HomePage() {
         || (qKey.length > 1 && normalizeKey(name).includes(qKey));
       return matchesCategory && matchesSearch;
     });
-  }, [services, search, selectedCategory]);
+  }, [visibleCatalog, search, selectedCategory]);
 
   const isFiltering = Boolean(search.trim() || selectedCategory);
   const visibleServices = useMemo(() => {
     if (isFiltering || showAllFiltered) return filtered;
     const popular = POPULAR_SERVICES
-      .map(name => services.find(s => normalizeKey(serviceName(s)) === normalizeKey(name)))
+      .map(name => visibleCatalog.find(s => normalizeKey(serviceName(s)) === normalizeKey(name)))
       .filter((s): s is ServiceItem => Boolean(s));
-    const rest = services.filter(s => !popular.includes(s));
+    const rest = visibleCatalog.filter(s => !popular.includes(s));
     return [...popular, ...rest].slice(0, 12);
-  }, [services, filtered, isFiltering, showAllFiltered]);
+  }, [visibleCatalog, filtered, isFiltering, showAllFiltered]);
 
   // Official Akshaya Kerala posters (server-cached, see
   // app/api/official-posters). Any failure simply leaves the
@@ -383,7 +364,7 @@ export default function HomePage() {
 
   // Count-up for the verified catalogue size in the hero stats strip.
   useEffect(() => {
-    const target = SERVICE_CATALOG.length;
+    const target = visibleCatalog.length;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || localStorage.getItem("akshaya-animation") === "off") {
       setServiceCount(target);
       return;
@@ -397,7 +378,7 @@ export default function HomePage() {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [visibleCatalog.length]);
 
   // Hero parallax: orbs/chips drift with mouse (desktop) and scroll.
   useEffect(() => {
@@ -604,7 +585,7 @@ export default function HomePage() {
     const targetKey = normalizeServiceKey(targetName);
 
     if (targetKey) {
-      const service = services.find(s => normalizeServiceKey(serviceName(s)) === targetKey);
+      const service = visibleCatalog.find(s => normalizeServiceKey(serviceName(s)) === targetKey);
       if (service) {
         openService(service);
         return;
@@ -613,7 +594,7 @@ export default function HomePage() {
       // A custom service can exist in the poster/settings data before the
       // service list has refreshed on the homepage. Open the request form
       // directly instead of only scrolling to the service list.
-      const partial = services.find(s => {
+      const partial = visibleCatalog.find(s => {
         const key = normalizeServiceKey(serviceName(s));
         return key && (key.includes(targetKey) || targetKey.includes(key));
       });
@@ -868,8 +849,8 @@ export default function HomePage() {
       <div className={styles.marqueeTrack}>
         {[0, 1].map(copy => (
           <div className={styles.marqueeGroup} key={copy} aria-hidden={copy === 1 ? true : undefined}>
-            {MARQUEE_SERVICES.map(name => (
-              <span className={styles.marqueeChip} key={name}><i aria-hidden="true">{iconFor(name)}</i>{name}</span>
+            {MARQUEE_SERVICES.filter(item => categories.some(c => c.category === item.category)).map(item => (
+              <span className={styles.marqueeChip} key={item.label}><i aria-hidden="true">{iconFor(item.label)}</i>{item.label}</span>
             ))}
           </div>
         ))}
@@ -933,7 +914,7 @@ export default function HomePage() {
                     <span className={styles.posterBadge}><Sparkles size={13}/> അക്ഷയ പൂക്കിപ്പറമ്പ്</span>
                     <h3>{item.title}</h3>
                     {!item.official && <p>{item.subtitle}</p>}
-                    {item.apply !== false && isCenter && <button type="button" onClick={() => applyFeatured(item)}>ഇപ്പോൾ അപേക്ഷിക്കൂ <ArrowRight size={16}/></button>}
+                    {item.apply !== false && isCenter && !isServiceHidden(item.serviceName, homepageSettings.hiddenServices) && <button type="button" onClick={() => applyFeatured(item)}>ഇപ്പോൾ അപേക്ഷിക്കൂ <ArrowRight size={16}/></button>}
                   </div>
                 </div>)}
               </article>
@@ -977,7 +958,7 @@ export default function HomePage() {
         <div className={styles.sectionHeading} data-reveal>
           <span>സേവനങ്ങൾ · All Services</span>
           <h2>ഒരു സേവനം തിരഞ്ഞെടുക്കൂ</h2>
-          <p>പേര് Search ചെയ്യാം, അല്ലെങ്കിൽ താഴെയുള്ള വിഭാഗം തിരഞ്ഞെടുക്കാം. രേഖകളുടെ ലിസ്റ്റ് ആദ്യം കാണാം, എന്നിട്ട് അപേക്ഷിക്കാം.</p>
+          <p>പേര് Search ചെയ്യാം, വിഭാഗം തിരഞ്ഞെടുക്കാം, അല്ലെങ്കിൽ എല്ലാ സേവനങ്ങളും കാണൂ എന്ന് അമർത്താം. രേഖകളുടെ ലിസ്റ്റ് ആദ്യം കാണാം, എന്നിട്ട് അപേക്ഷിക്കാം.</p>
         </div>
 
         <div className={styles.servicesPanel}>
@@ -986,7 +967,7 @@ export default function HomePage() {
             <input
               data-testid="service-search"
               value={search}
-              onChange={e => { setSearch(e.target.value); setShowAllFiltered(false); }}
+              onChange={e => { setSearch(e.target.value); setShowAllFiltered(false); if (e.target.value.trim()) setServicesExpanded(true); }}
               placeholder="സേവനം തിരയുക… ഉദാ: ആധാർ, PAN, passport"
               aria-label="സേവനം തിരയുക"
             />
@@ -1002,9 +983,9 @@ export default function HomePage() {
               aria-selected={!selectedCategory}
               data-testid="category-chip-all"
               className={!selectedCategory ? styles.categoryChipActive : styles.categoryChip}
-              onClick={() => { setSelectedCategory(""); setShowAllFiltered(false); }}
+              onClick={() => { setSelectedCategory(""); setShowAllFiltered(false); setServicesExpanded(true); }}
             >
-              {categoryLabel("")}<em>{services.length}</em>
+              {categoryLabel("")}<em>{visibleCatalog.length}</em>
             </button>
             {categories.map(({ category, count }) => (
               <button
@@ -1014,19 +995,33 @@ export default function HomePage() {
                 aria-selected={selectedCategory === category}
                 data-testid={`category-chip-${category}`}
                 className={selectedCategory === category ? styles.categoryChipActive : styles.categoryChip}
-                onClick={() => { setSelectedCategory(selectedCategory === category ? "" : category); setShowAllFiltered(false); }}
+                onClick={() => { setSelectedCategory(selectedCategory === category ? "" : category); setShowAllFiltered(false); setServicesExpanded(true); }}
               >
                 {categoryLabel(category)}<em>{count}</em>
               </button>
             ))}
           </div>
 
+          <button
+            type="button"
+            data-testid="toggle-services"
+            aria-expanded={servicesExpanded}
+            aria-controls="services-list-region"
+            className={styles.servicesToggleBtn}
+            onClick={() => setServicesExpanded(open => !open)}
+          >
+            {servicesExpanded ? "സേവനങ്ങൾ അടയ്ക്കൂ" : "എല്ലാ സേവനങ്ങളും കാണൂ"}
+            <ChevronDown size={19} className={servicesExpanded ? styles.servicesToggleIconOpen : styles.servicesToggleIcon}/>
+          </button>
+
+          {servicesExpanded && (
+          <div id="services-list-region" className={styles.servicesExpandRegion}>
           <div className={styles.servicesMeta} aria-live="polite">
             <strong data-testid="service-count">
               {isFiltering
                 ? `${filtered.length} സേവനങ്ങൾ കണ്ടെത്തി`
                 : showAllFiltered
-                  ? `എല്ലാ ${services.length} സേവനങ്ങളും`
+                  ? `എല്ലാ ${visibleCatalog.length} സേവനങ്ങളും`
                   : "ജനപ്രിയ സേവനങ്ങൾ"}
             </strong>
             {isFiltering && (
@@ -1086,14 +1081,14 @@ export default function HomePage() {
             </div>
           )}
 
-          {!isFiltering && !showAllFiltered && services.length > visibleServices.length && (
+          {!isFiltering && !showAllFiltered && visibleCatalog.length > visibleServices.length && (
             <button
               type="button"
               data-testid="show-all-services"
               className={styles.showAllServicesBtn}
               onClick={() => setShowAllFiltered(true)}
             >
-              എല്ലാ {services.length} സേവനങ്ങളും കാണൂ <ArrowRight size={17}/>
+              എല്ലാ {visibleCatalog.length} സേവനങ്ങളും കാണൂ <ArrowRight size={17}/>
             </button>
           )}
           {!isFiltering && showAllFiltered && (
@@ -1104,6 +1099,18 @@ export default function HomePage() {
             >
               ജനപ്രിയ സേവനങ്ങൾ മാത്രം കാണൂ
             </button>
+          )}
+          <button
+            type="button"
+            data-testid="collapse-services"
+            aria-expanded={servicesExpanded}
+            aria-controls="services-list-region"
+            className={styles.servicesCollapseBtn}
+            onClick={() => { setServicesExpanded(false); setShowAllFiltered(false); document.getElementById("services")?.scrollIntoView({ behavior: "smooth" }); }}
+          >
+            സേവനങ്ങൾ അടയ്ക്കൂ <ChevronDown size={17} className={styles.servicesToggleIconOpen}/>
+          </button>
+          </div>
           )}
         </div>
       </div>

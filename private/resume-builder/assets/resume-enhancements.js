@@ -517,6 +517,7 @@
     out.width = Math.max(1, Math.round(w)); out.height = Math.max(1, Math.round(h));
     const outCtx = out.getContext('2d');
     if (!outCtx) throw new Error('Could not prepare this photo.');
+    outCtx.fillStyle = '#ffffff'; outCtx.fillRect(0, 0, out.width, out.height);
     outCtx.drawImage(source, x, y, w, h, 0, 0, out.width, out.height);
     return out.toDataURL('image/jpeg', .96);
   }
@@ -548,11 +549,15 @@
         originalSource = document.createElement('canvas');
         originalSource.width = img.naturalWidth; originalSource.height = img.naturalHeight;
         originalSource.getContext('2d').drawImage(img, 0, 0);
-        source = originalSource; rotation = 0; ratio = null;
+        source = originalSource; rotation = 0;
+        // Start locked to the chosen photo shape (circle 1:1, else 3:4)
+        // so the resume preview does not cover-crop a Free crop again.
+        const shapeEl = document.getElementById('profilePhotoShape');
+        ratio = shapeEl && shapeEl.value === 'circle' ? 1 : 3 / 4;
         if (!overlay) build();
         fit(ratio); updateAngle(); overlay.style.display = 'flex';
-        const firstRatio = overlay.querySelector('[data-ratios] button');
-        firstRatio?.click();
+        const wanted = overlay.querySelector(`[data-ratios] button[data-ratio-value="${ratio}"]`);
+        wanted?.click();
       };
       img.onerror = () => alert('Could not open this image.');
       img.src = reader.result;

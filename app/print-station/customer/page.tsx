@@ -3301,7 +3301,8 @@ function PhotoEditor({
     }
   }
 
-  const aspect = dims.w && dims.h ? dims.w / dims.h : 4 / 3;
+  const baseAspect = dims.w && dims.h ? dims.w / dims.h : 4 / 3;
+  const aspect = turns % 2 !== 0 ? 1 / baseAspect : baseAspect;
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-slate-100">
       <header className="bg-white p-4 text-center font-black">
@@ -3336,8 +3337,10 @@ function PhotoEditor({
                 h: e.currentTarget.naturalHeight,
               })
             }
-            className="absolute inset-0 h-full w-full object-cover"
-            style={{ transform: `rotate(${turns * 90}deg)` }}
+            className="absolute object-cover"
+            style={turns % 2 !== 0
+              ? { width: `${baseAspect * 100}%`, height: `${100 / baseAspect}%`, left: `${(1 - baseAspect) * 50}%`, top: `${(1 - 1 / baseAspect) * 50}%`, transform: `rotate(${turns * 90}deg)` }
+              : { inset: 0, width: "100%", height: "100%", transform: `rotate(${turns * 90}deg)` }}
           />
           <svg
             className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
@@ -3512,6 +3515,7 @@ function PassportEditor({
     y: number;
     panX: number;
     panY: number;
+    fit: number;
   } | null>(null);
 
   useEffect(() => {
@@ -3541,7 +3545,8 @@ function PassportEditor({
       // Same in-browser @imgly model as the staff Passport tool; the
       // photo never leaves this phone. First use downloads the model.
       const { removeBackground } = await import("@imgly/background-removal");
-      const blob = await removeBackground(doc.file);
+      const currentBlob = await (await fetch(src)).blob();
+      const blob = await removeBackground(currentBlob);
       setCutout(URL.createObjectURL(blob));
     } catch {
       setBgError(
@@ -3683,7 +3688,7 @@ function PassportEditor({
         </div>
         <span className="w-8" />
       </header>
-      <div className="flex flex-1 items-center justify-center bg-slate-50 p-6">
+      <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto bg-slate-50 p-6">
         <div
           className="relative touch-none overflow-hidden rounded-lg border bg-white shadow"
           style={{ width: 220, height: 291, background: bgColour || "#fff" }}
@@ -3693,6 +3698,7 @@ function PassportEditor({
               y: e.clientY,
               panX: pan.x,
               panY: pan.y,
+              fit: parseFloat(getComputedStyle(document.documentElement).zoom) || 1,
             };
             (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
           }}
@@ -3700,8 +3706,8 @@ function PassportEditor({
             const drag = dragRef.current;
             if (!drag) return;
             setPan({
-              x: Math.max(-120, Math.min(120, drag.panX + e.clientX - drag.x)),
-              y: Math.max(-120, Math.min(120, drag.panY + e.clientY - drag.y)),
+              x: Math.max(-120, Math.min(120, drag.panX + (e.clientX - drag.x) / drag.fit)),
+              y: Math.max(-120, Math.min(120, drag.panY + (e.clientY - drag.y) / drag.fit)),
             });
           }}
           onPointerUp={() => (dragRef.current = null)}
@@ -3821,7 +3827,7 @@ function PassportEditor({
               </div>
               <input
                 type="range"
-                min={1}
+                min={0.5}
                 max={3}
                 step={0.05}
                 value={zoom}

@@ -124,7 +124,7 @@ const TOOL_NAMES = ["SSLC Percentage","Photo Studio","Passport Size","Translator
 
 check("round2: all 19 tools + extras in catalog, defaults preserve access", () => {
   const merged = mergePermissions(oldSaved); // round-1 saved rows only
-  assert.equal(merged.length, 55); // + Connections (2026-12-30)
+  assert.equal(merged.length, 56); // + Connections + Homepage Services (2026-12-30)
   for (const name of TOOL_NAMES) {
     const item = merged.find((i) => i.featureName === name);
     assert.ok(item, name);
@@ -208,7 +208,7 @@ check("future-proof guard: every staff route is registered or public", () => {
   for (const item of [...sidebarFeatures(), ...settingsCardFeatures()])
     assert.ok(PERMISSION_CATALOG.some((c) => c.featureName === item.permissionName), item.permissionName);
   assert.equal(sidebarFeatures().length, 16);
-  assert.equal(settingsCardFeatures().length, 15); // round 3 settings + Connections card
+  assert.equal(settingsCardFeatures().length, 16); // round 3 settings + Connections + Homepage Services cards
   assert.equal(toolFeatures().length, 19);
 });
 
@@ -220,7 +220,7 @@ import { readFileSync } from "node:fs";
 
 check("round3: all settings have an icon card in Settings, grouped", () => {
   const cards = settingsCardFeatures();
-  assert.equal(cards.length, 15);
+  assert.equal(cards.length, 16);
   const titles = cards.map((c) => c.settingsCard.title);
   for (const t of ["Customer Homepage", "Posters & Notices", "Service Forms",
     "Appearance", "Staff Management", "Feature Permissions",
@@ -235,7 +235,7 @@ check("round3: all settings have an icon card in Settings, grouped", () => {
   const groups = [...new Set(cards.map((c) => c.settingsCard.group))];
   assert.deepEqual(groups, ["Website", "Staff & Access", "Services & Print"]);
   // Catalog grew only by Connections (admin-only default OFF).
-  assert.equal(PERMISSION_CATALOG.length, 55);
+  assert.equal(PERMISSION_CATALOG.length, 56);
   const merged = mergePermissions(oldSaved);
   for (const n of ["Attendance QR", "Print Station", "Service Management"])
     assert.deepEqual(

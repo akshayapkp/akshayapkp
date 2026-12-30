@@ -1,6 +1,7 @@
 "use client";
 
 import { ChangeEvent, useRef, useState } from "react";
+import { screenFitZoom } from "@/lib/screen-fit";
 
 type Position = {
   x: number;
@@ -46,21 +47,19 @@ export function useSignature() {
     reader.readAsDataURL(file);
   };
 
+  const dragOrigin = useRef<Position>({ x: 0, y: 0 });
   const startDrag = (x: number, y: number) => {
     dragging.current = true;
-
-    dragStart.current = {
-      x: x - position.x,
-      y: y - position.y,
-    };
+    dragStart.current = { x, y };
+    dragOrigin.current = { ...position };
   };
 
   const moveDrag = (x: number, y: number) => {
     if (!dragging.current) return;
-
+    const fit = screenFitZoom() || 1;
     setPosition({
-      x: x - dragStart.current.x,
-      y: y - dragStart.current.y,
+      x: dragOrigin.current.x + (x - dragStart.current.x) / fit,
+      y: dragOrigin.current.y + (y - dragStart.current.y) / fit,
     });
   };
 

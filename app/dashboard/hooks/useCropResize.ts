@@ -45,6 +45,8 @@ export function useCropResize() {
 
   const isDraggingImageRef = useRef(false);
   const dragStartRef = useRef<Position>({ x: 0, y: 0 });
+  const dragOriginRef = useRef<Position>({ x: 0, y: 0 });
+  const dragScaleRef = useRef(1);
 
   const getComputedDimensions = () => {
     const rawW = parseFloat(targetWidth) || 150;
@@ -101,20 +103,22 @@ export function useCropResize() {
 
   const cancelUploadedImage = () => setPendingUpload(null);
 
-  const startDrag = (x: number, y: number) => {
+  // imagePosition is in source-photo pixels, but the mouse moves in
+  // physical screen pixels. `scale` (physical px per source px, incl.
+  // screen-fit zoom) converts between them so drag tracks the cursor 1:1
+  // at any photo/output size instead of crawling for large photos.
+  const startDrag = (x: number, y: number, scale = 1) => {
     isDraggingImageRef.current = true;
-    dragStartRef.current = {
-      x: x - imagePosition.x,
-      y: y - imagePosition.y,
-    };
+    dragStartRef.current = { x, y };
+    dragOriginRef.current = { ...imagePosition };
+    dragScaleRef.current = scale > 0 ? scale : 1;
   };
 
   const moveDrag = (x: number, y: number) => {
     if (!isDraggingImageRef.current) return;
-
     setImagePosition({
-      x: x - dragStartRef.current.x,
-      y: y - dragStartRef.current.y,
+      x: dragOriginRef.current.x + (x - dragStartRef.current.x) / dragScaleRef.current,
+      y: dragOriginRef.current.y + (y - dragStartRef.current.y) / dragScaleRef.current,
     });
   };
 

@@ -146,7 +146,7 @@ export default function PerspectiveDialog({
         <div className="p-4 sm:p-5">
           <canvas
             ref={canvasRef}
-            className="h-[52vh] w-full touch-none rounded-2xl bg-slate-900"
+            className="h-[calc(52vh/var(--screen-fit,1))] w-full touch-none rounded-2xl bg-slate-900"
             onPointerDown={(e) => {
               const p = pointFromEvent(e);
               if (!p) return;

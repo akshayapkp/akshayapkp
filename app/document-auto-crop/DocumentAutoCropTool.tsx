@@ -1284,7 +1284,7 @@ function AdjustCorners({ doc, onClose, onChange, onRedetect }: {
         <p className="mb-2 text-xs font-medium text-slate-500">
           Drag the blue corners to the 4 corners of the document.
         </p>
-        <div ref={boxRef} className="relative mx-auto w-fit max-w-full touch-none select-none overflow-hidden rounded-xl bg-slate-100"
+        <div ref={boxRef} className="relative mx-auto w-fit max-w-full touch-none select-none rounded-xl bg-slate-100"
           onPointerMove={(e) => move(e.clientX, e.clientY)}
           onPointerUp={() => { dragIdx.current = null; }}
           onPointerLeave={() => { dragIdx.current = null; }}>

@@ -129,7 +129,7 @@
 
 .posterWrap { display: grid; justify-items: center; }
 .posterImg {
-  max-width: min(520px, 100%); max-height: 68vh; width: auto; height: auto;
+  max-width: min(520px, 100%); max-height: calc(68vh / var(--screen-fit, 1)); width: auto; height: auto;
   border-radius: 16px; box-shadow: 0 24px 54px rgba(42, 20, 88, 0.28);
   border: 1px solid var(--staff-border, #e4d9fb);
 }

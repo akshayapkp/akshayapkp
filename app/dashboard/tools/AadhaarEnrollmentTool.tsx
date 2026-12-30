@@ -14,6 +14,7 @@ import {
   RotateCcw,
   Trash2,
 } from "lucide-react";
+import RectCropDialog from "../components/RectCropDialog";
 
 const TEMPLATE_URL = "/aadhaar-template.pdf";
 
@@ -192,27 +193,26 @@ async function lookupPin(pin: string): Promise<PinResult | null> {
   return null;
 }
 
-/** Centre-crop an uploaded photo to the certificate photo-box aspect. */
-async function cropPhotoToBox(file: File): Promise<{ dataUrl: string; bytes: Uint8Array }> {
-  const bitmap = await createImageBitmap(file);
+/** Normalise the staff-cropped photo to the certificate box size. */
+async function photoFromDataUrl(dataUrl: string): Promise<{ dataUrl: string; bytes: Uint8Array }> {
+  const img = new Image();
+  await new Promise<void>((resolve, reject) => {
+    img.onload = () => resolve();
+    img.onerror = () => reject(new Error("image"));
+    img.src = dataUrl;
+  });
   const targetW = 610;
   const targetH = Math.round((targetW * PHOTO_BOX.height) / PHOTO_BOX.width);
-  const scale = Math.max(targetW / bitmap.width, targetH / bitmap.height);
-  const sw = targetW / scale;
-  const sh = targetH / scale;
-  const sx = (bitmap.width - sw) / 2;
-  const sy = Math.max(0, (bitmap.height - sh) / 3); // bias crop towards the face/top
   const canvas = document.createElement("canvas");
   canvas.width = targetW;
   canvas.height = targetH;
   const ctx = canvas.getContext("2d")!;
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, targetW, targetH);
-  ctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, targetW, targetH);
-  bitmap.close();
-  const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
-  const bytes = Uint8Array.from(atob(dataUrl.split(",")[1]), (c) => c.charCodeAt(0));
-  return { dataUrl, bytes };
+  ctx.drawImage(img, 0, 0, targetW, targetH);
+  const out = canvas.toDataURL("image/jpeg", 0.92);
+  const bytes = Uint8Array.from(atob(out.split(",")[1]), (c) => c.charCodeAt(0));
+  return { dataUrl: out, bytes };
 }
 
 export default function AadhaarEnrollmentTool({ onBack }: { onBack?: () => void }) {
@@ -224,6 +224,7 @@ export default function AadhaarEnrollmentTool({ onBack }: { onBack?: () => void 
   const [pinStatus, setPinStatus] = useState<"idle" | "loading" | "found" | "manual">("idle");
   const [pinNote, setPinNote] = useState("");
   const [photo, setPhoto] = useState<{ dataUrl: string; bytes: Uint8Array } | null>(null);
+  const [pendingPhoto, setPendingPhoto] = useState<string | null>(null);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [pdfStale, setPdfStale] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -444,10 +445,28 @@ export default function AadhaarEnrollmentTool({ onBack }: { onBack?: () => void 
   const onPhoto = async (file: File | undefined) => {
     if (!file) return;
     try {
-      setPhoto(await cropPhotoToBox(file));
+      // Staff frame the face themselves in the crop dialog (whole
+      // photo visible, box aspect locked) — no silent auto-crop.
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error("read"));
+        reader.readAsDataURL(file);
+      });
+      setPendingPhoto(dataUrl);
+    } catch {
+      setFormError("Photo വായിക്കാൻ പറ്റിയില്ല — JPG/PNG photo തിരഞ്ഞെടുക്കൂ.");
+    }
+  };
+
+  const onPhotoCropped = async (image: string) => {
+    try {
+      setPhoto(await photoFromDataUrl(image));
       setPdfStale(true);
     } catch {
       setFormError("Photo വായിക്കാൻ പറ്റിയില്ല — JPG/PNG photo തിരഞ്ഞെടുക്കൂ.");
+    } finally {
+      setPendingPhoto(null);
     }
   };
 
@@ -589,6 +608,9 @@ export default function AadhaarEnrollmentTool({ onBack }: { onBack?: () => void 
                     <img src={photo.dataUrl} alt="Uploaded" className="h-24 w-[76px] rounded-md border object-cover" />
                     <div className="text-[11px] font-semibold text-slate-500">
                       <p>Photo form-ലെ box-ൽ crop ചെയ്ത് വെക്കും.</p>
+                      <button type="button" onClick={() => setPendingPhoto(photo.dataUrl)} className="mt-1 mr-3 inline-flex items-center gap-1 font-bold text-orange-600 hover:underline">
+                        <ImagePlus size={12} /> Crop ശരിയാക്കൂ
+                      </button>
                       <button type="button" onClick={() => { setPhoto(null); setPdfStale(true); }} className="mt-1 inline-flex items-center gap-1 font-bold text-red-600 hover:underline">
                         <Trash2 size={12} /> Photo മാറ്റൂ
                       </button>
@@ -636,6 +658,13 @@ export default function AadhaarEnrollmentTool({ onBack }: { onBack?: () => void 
             )}
           </div>
         </div>
+      <RectCropDialog
+        open={Boolean(pendingPhoto)}
+        image={pendingPhoto}
+        targetAspect={PHOTO_BOX.width / PHOTO_BOX.height}
+        onCancel={() => setPendingPhoto(null)}
+        onDone={(image) => void onPhotoCropped(image)}
+      />
     </div>
   );
 }

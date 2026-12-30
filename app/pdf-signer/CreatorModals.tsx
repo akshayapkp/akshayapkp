@@ -71,6 +71,7 @@ export default function CreatorModal({
   const [whiteBg, setWhiteBg] = useState(true); // white background ON by default
   const [bgNote, setBgNote] = useState("");
   const autoWhiteTriedRef = useRef(false);
+  const bgRunRef = useRef(0);
   const [bgStrength, setBgStrength] = useState(70);
   const [cutoutUrl, setCutoutUrl] = useState("");
 
@@ -173,6 +174,7 @@ export default function CreatorModal({
 
   const makeBgWhite = useCallback(async () => {
     if (!croppedUrl) return;
+    const run = ++bgRunRef.current;
     setBusy(true);
     setBgNote("");
     try {
@@ -206,7 +208,9 @@ export default function CreatorModal({
         setError("Background white ആക്കാൻ കഴിഞ്ഞില്ല. Internet ഉണ്ടോ എന്ന് നോക്കി വീണ്ടും ശ്രമിക്കൂ, അല്ലെങ്കിൽ toggle OFF ചെയ്ത് അതില്ലാതെ തുടരാം.");
       }
     } finally {
-      setBusy(false);
+      // Only the latest run clears busy: toggling OFF mid-download
+      // frees the UI immediately instead of sticking on "processing".
+      if (bgRunRef.current === run) setBusy(false);
     }
   }, [croppedUrl, bgStrength]);
 
@@ -231,8 +235,13 @@ export default function CreatorModal({
   };
 
   const aspects = isSign ? SIGN_ASPECTS : PHOTO_ASPECTS;
-  const stageW = Math.round(620 * zoom);
-  const stageH = Math.round(stageW / Math.max(transformedAspect(), 0.05));
+  const imgAspect = Math.max(transformedAspect(), 0.05);
+  // Whole photo visible initially: stage fits modal width AND a
+  // viewport-height budget (portrait phone photos were 620px wide x
+  // 800px+ tall and overflowed). Zooming in may exceed and scroll.
+  const stageWidth = zoom <= 1
+    ? `min(${Math.round(620 * zoom)}px, 100%, calc(54dvh * ${imgAspect.toFixed(4)} * ${zoom}))`
+    : `min(${Math.round(620 * zoom)}px, calc(54dvh * ${imgAspect.toFixed(4)} * ${zoom}))`;
 
   return (
     <div className={styles.modalBack} role="dialog" aria-modal="true" aria-label={isSign ? "Add signature" : "Add photo"}>
@@ -274,9 +283,10 @@ export default function CreatorModal({
                   onClick={() => applyAspect(a.value)}>{a.label}</button>
               ))}
             </div>
-            <div style={{ overflow: "auto", maxHeight: "52vh", padding: 4 }}>
+            <div style={{ overflow: "auto", maxHeight: "66dvh", padding: 4, display: "grid", placeItems: "center" }}>
               <div ref={stageRef} className={styles.cropStage}
-                style={{ width: stageW, height: stageH }}
+                data-testid="crop-stage"
+                style={{ width: stageWidth, aspectRatio: String(imgAspect) }}
                 onPointerMove={onStageMove}
                 onPointerUp={() => { dragRef.current = null; }}>
                 {displayUrl && <img src={displayUrl} alt="Crop preview" draggable={false} />}
@@ -305,14 +315,14 @@ export default function CreatorModal({
                 <FlipVertical2 size={15} /> Flip ↕
               </button>
               <span className={styles.label} style={{ margin: 0 }}>Zoom</span>
-              <input type="range" min={0.6} max={2.2} step={0.1} value={zoom}
+              <input type="range" min={0.5} max={2.2} step={0.1} value={zoom}
                 onChange={(e) => setZoom(Number(e.target.value))} className={styles.range} style={{ width: 130 }} aria-label="Crop zoom" />
               <button type="button" className={styles.btn} onClick={() => { setZoom(1); applyAspect(aspect); }}>
                 <RefreshCcw size={15} /> Reset
               </button>
             </div>
             <p className={styles.muted}>Box drag ചെയ്ത് നീക്കാം, മൂലകൾ വലിച്ച് size മാറ്റാം.</p>
-            <div className={styles.rowFlex} style={{ justifyContent: "flex-end" }}>
+            <div className={`${styles.rowFlex} ${styles.modalFooter}`}>
               <button type="button" className={styles.btn} onClick={() => setStep("choose")}>Back</button>
               <button type="button" className={styles.btnPrimary} onClick={toAdjust}><Check size={16} /> Crop &amp; adjust</button>
             </div>
@@ -360,10 +370,22 @@ export default function CreatorModal({
                   <button type="button" role="switch" aria-checked={whiteBg}
                     className={whiteBg ? styles.chipActive : styles.chip}
                     style={{ width: "100%", padding: "13px 16px", fontSize: 14.5, marginBottom: 12 }}
+                    data-testid="white-bg-toggle"
                     onClick={() => {
                       const next = !whiteBg;
                       setWhiteBg(next);
-                      if (next && !cutoutUrl) { autoWhiteTriedRef.current = false; }
+                      if (!next) {
+                        // OFF must work instantly even while the AI
+                        // model is still downloading: cancel the run's
+                        // claim on the UI, preview falls back to the
+                        // original photo, Use photo re-enables.
+                        bgRunRef.current++;
+                        setBusy(false);
+                        setError("");
+                      } else if (!cutoutUrl) {
+                        autoWhiteTriedRef.current = true;
+                        void makeBgWhite();
+                      }
                     }}>
                     <Wand2 size={16} style={{ verticalAlign: -3 }} /> Make background white: {whiteBg ? "ON" : "OFF"}
                   </button>
@@ -377,7 +399,7 @@ export default function CreatorModal({
                   <div className={styles.sliderRow}><span>Saturation</span>
                     <input type="range" min={-50} max={50} value={adj.saturation} className={styles.range} aria-label="Saturation"
                       onChange={(e) => setAdj({ ...adj, saturation: Number(e.target.value) })} /><output>{adj.saturation}</output></div>
-                  <button type="button" className={styles.btn} disabled={busy} onClick={() => void makeBgWhite()}>
+                  <button type="button" className={styles.btn} disabled={busy && whiteBg} onClick={() => { setWhiteBg(true); void makeBgWhite(); }}>
                     {busy ? <Loader2 size={15} /> : <Wand2 size={15} />}
                     {busy ? "Background നീക്കുന്നു… (ആദ്യതവണ model download ~95 MB)" : cutoutUrl ? "Background വീണ്ടും white ആക്കൂ" : "Make background white"}
                   </button>
@@ -397,14 +419,17 @@ export default function CreatorModal({
                   </div>
                 </>
               )}
-              <div className={styles.rowFlex} style={{ marginTop: 18, justifyContent: "flex-end" }}>
-                <button type="button" className={styles.btn} onClick={() => setStep("crop")}>Back</button>
-                <button type="button" className={styles.btnPrimary} disabled={!previewUrl || busy}
-                  onClick={() => void finishPrepared(previewUrl, isSign ? "Uploaded signature" : "Photo")}>
-                  <Check size={16} /> {isSign ? "Use signature" : "Use photo"}
-                </button>
-              </div>
             </div>
+          </div>
+        )}
+        {step === "adjust" && (
+          <div className={`${styles.rowFlex} ${styles.modalFooter}`}>
+            <button type="button" className={styles.btn} onClick={() => setStep("crop")}>Back</button>
+            <button type="button" className={styles.btnPrimary} data-testid="use-photo"
+              disabled={!previewUrl || (whiteBg && busy)}
+              onClick={() => void finishPrepared(previewUrl, isSign ? "Uploaded signature" : "Photo")}>
+              <Check size={16} /> {isSign ? "Use signature" : "Use photo"}
+            </button>
           </div>
         )}
 

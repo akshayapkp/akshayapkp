@@ -607,7 +607,7 @@ const [previewReceipt, setPreviewReceipt] = useState<{
       </div>
 {previewReceipt && (
   <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md">
-    <div className="relative h-[92vh] w-full max-w-6xl overflow-hidden rounded-3xl border border-white/80 bg-white shadow-[0_30px_80px_rgba(15,23,42,0.3)]">
+    <div className="relative flex h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-white/80 bg-white shadow-[0_30px_80px_rgba(15,23,42,0.3)]">
 
       <div className="flex items-center justify-between border-b border-slate-200 bg-white px-5 py-4">
         <h2 className="text-xl font-black tracking-tight text-slate-900">
@@ -693,7 +693,7 @@ const [previewReceipt, setPreviewReceipt] = useState<{
         </div>
       </div>
 
-      <div className="h-[calc(92vh-72px)] overflow-auto bg-slate-100">
+      <div className="min-h-0 flex-1 overflow-auto bg-slate-100">
 
         {previewReceipt.type === "pdf" ? (
 <iframe

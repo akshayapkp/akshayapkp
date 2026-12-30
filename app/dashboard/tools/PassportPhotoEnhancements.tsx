@@ -17,6 +17,8 @@ type Props = {
   onEnableUpscale?: () => void;
   /** Numbered enhancement sections rendered at the top of the control column. */
   enhancePanel?: React.ReactNode;
+  /** Reports selected output size so the crop dialog locks to its aspect. */
+  onSizeChange?: (width: number, height: number) => void;
 };
 type Size = { label: string; width: number; height: number };
 type Paper = "A4" | "6x4";
@@ -111,7 +113,7 @@ function downloadBlob(blob: Blob, name: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
-export default function PassportPhotoEnhancements({
+export default function PassportPhotoEnhancements({ onSizeChange,
   image, onCropAgain, onChoosePhoto = onCropAgain,
   backgroundColor = "#ffffff", transparentBackground = false,
   sourceSize = null, upscaleOn = false, onEnableUpscale, enhancePanel,
@@ -187,6 +189,7 @@ export default function PassportPhotoEnhancements({
   const selectedSize = customSize
     ? { label: "Custom", width: Math.max(10, Math.min(100, Number(customW) || 35)), height: Math.max(10, Math.min(100, Number(customH) || 45)) }
     : SIZES[sizeIndex];
+  useEffect(() => { onSizeChange?.(selectedSize.width, selectedSize.height); }, [onSizeChange, selectedSize.width, selectedSize.height]);
   const page = PAPER_MM[paper];
   const portraitFit = Math.floor((page.width - 2 * margin + border) / (selectedSize.width + border)) *
     Math.floor((page.height - 2 * margin + border) / (selectedSize.height + border));
@@ -331,9 +334,15 @@ export default function PassportPhotoEnhancements({
     }
     setBusy(true); setError("");
     try {
-      const canvas = kind === "photo-png" || kind === "photo-jpg"
+      let canvas = kind === "photo-png" || kind === "photo-jpg"
         ? await drawPhoto()
         : await makePortraitPrintSheet();
+      if (canvas && kind === "photo-jpg" && transparentBackground) {
+        const flat = document.createElement("canvas");
+        flat.width = canvas.width; flat.height = canvas.height;
+        const fctx = flat.getContext("2d");
+        if (fctx) { fctx.fillStyle = "#ffffff"; fctx.fillRect(0, 0, flat.width, flat.height); fctx.drawImage(canvas, 0, 0); canvas = flat; }
+      }
       if (!canvas) throw new Error("Upload a photo before exporting.");
       if (kind === "photo-png" || kind === "photo-jpg" || kind === "sheet") {
         const mime = kind === "photo-jpg" ? "image/jpeg" : "image/png";
@@ -391,7 +400,7 @@ export default function PassportPhotoEnhancements({
             </div>
             {image ? (
               <div className="flex flex-1 items-center justify-center overflow-auto rounded-xl bg-indigo-100/70 p-3 dark:bg-slate-800/60">
-                <canvas ref={previewRef} className="h-auto max-h-[650px] max-w-full border border-indigo-200 bg-white/85 shadow-[0_18px_45px_rgba(79,70,229,0.16)]" />
+                <canvas ref={previewRef} className="h-auto max-h-[650px] max-w-full border border-indigo-200 bg-white/85 shadow-[0_18px_45px_rgba(79,70,229,0.16)]" style={transparentBackground && activeTab === "photo" ? { backgroundImage: "repeating-conic-gradient(#cbd5e1 0% 25%, #ffffff 0% 50%)", backgroundSize: "16px 16px" } : undefined} />
               </div>
             ) : (
               <button type="button" onClick={onChoosePhoto} className="flex min-h-[430px] flex-1 flex-col items-center justify-center rounded-xl border-2 border-dashed border-indigo-200 bg-white/85 px-6 dark:border-slate-600 dark:bg-slate-900/60 text-center hover:border-indigo-400">
@@ -400,6 +409,13 @@ export default function PassportPhotoEnhancements({
                 <span className="mt-2 max-w-sm text-sm text-slate-500">Choose a photo to open the crop tool and start creating your passport photo.</span>
                 <span className="mt-4 rounded-lg bg-gradient-to-r from-indigo-600 to-teal-500 px-5 py-2.5 text-sm font-bold text-white">Choose Photo</span>
               </button>
+            )}
+            {image && (
+              <div className="sticky bottom-2 z-10 mt-3 grid grid-cols-3 gap-2 rounded-2xl border border-indigo-100 bg-white/95 p-2 shadow-lg backdrop-blur">
+                <button disabled={busy} onClick={() => runExport("photo-png")} className="rounded-lg bg-gradient-to-r from-indigo-600 to-teal-500 px-3 py-2.5 text-xs font-bold text-white disabled:opacity-40">PNG Photo</button>
+                <button disabled={busy} onClick={() => runExport("photo-jpg")} className="rounded-lg bg-gradient-to-r from-indigo-600 to-teal-500 px-3 py-2.5 text-xs font-bold text-white disabled:opacity-40">JPG Photo</button>
+                <button disabled={busy} onClick={() => runExport("print")} className="rounded-lg border border-indigo-200 px-3 py-2.5 text-xs font-bold text-slate-700 disabled:opacity-40">Print Sheet</button>
+              </div>
             )}
             {image && <p className="mt-3 text-xs text-slate-500">{activeTab === "photo" ? "The preview updates when you change photo size, crop and light settings." : "The sheet preview updates automatically when you change paper, copies, margin or border."}</p>}
             {image && sourceSize && !upscaleOn && sourceSize.w < mmPx(selectedSize.width, dpi) * 0.9 && (

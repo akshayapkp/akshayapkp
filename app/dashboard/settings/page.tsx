@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteHomepagePoster, uploadHomepagePoster } from "@/lib/homepage-poster-storage";
-import { ArrowLeft, ImagePlus, Save, Settings2, Trash2, X, ArrowRight, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ImagePlus, Save, Search, Settings2, Trash2, X, ArrowRight, ShieldCheck } from "lucide-react";
+import { DEFAULT_MANAGED_SERVICES } from "@/app/dashboard/lib/defaultServices";
+import { CATEGORY_ORDER, categoryLabel, isServiceHidden, normalizeServiceKey, serviceCategory } from "@/lib/homepage-services";
 import { featureIcon } from "@/app/components/feature-icons";
 import { settingsCardFeatures } from "@/lib/site-features";
 
@@ -59,6 +61,7 @@ const DEFAULT_SETTINGS = {
   appearance: DEFAULT_APPEARANCE as AppearanceSettings,
   posters: [] as Poster[],
   serviceConfigs: {} as Record<string, ServiceConfig>,
+  hiddenServices: [] as string[],
 };
 
 function serviceName(s: ServiceItem) {
@@ -69,7 +72,9 @@ export default function SettingsPage() {
   const router = useRouter();
   const [authChecked, setAuthChecked] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [tab, setTab] = useState<"overview"|"home"|"posters"|"forms"|"appearance">("overview");
+  const [tab, setTab] = useState<"overview"|"home"|"services"|"posters"|"forms"|"appearance">("overview");
+  const [visibilitySearch, setVisibilitySearch] = useState("");
+  const [visibilityCategory, setVisibilityCategory] = useState("");
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [selectedService, setSelectedService] = useState("");
@@ -113,6 +118,7 @@ export default function SettingsPage() {
           appearance,
           posters: Array.isArray(saved.posters) ? saved.posters : [],
           serviceConfigs: saved.serviceConfigs || {},
+          hiddenServices: Array.isArray(saved.hiddenServices) ? saved.hiddenServices : [],
         });
         const serviceResponse = await fetch("/api/admin-settings", { cache: "no-store" });
         const servicePayload = await serviceResponse.json();
@@ -125,7 +131,9 @@ export default function SettingsPage() {
         if (managed.length) setServices(managed.filter((s: ServiceItem) => serviceName(s)));
         else {
           const local = JSON.parse(localStorage.getItem("managedServices") || "[]");
-          setServices(Array.isArray(local) ? local.filter((s: ServiceItem) => serviceName(s)) : []);
+          const localList = Array.isArray(local) ? local.filter((s: ServiceItem) => serviceName(s)) : [];
+          // Same fallback as the customer homepage: built-in catalogue.
+          setServices(localList.length ? localList : DEFAULT_MANAGED_SERVICES.map(s => ({ id: s.id, name: s.name })));
         }
       } catch (e) {
         console.error(e);
@@ -378,6 +386,15 @@ export default function SettingsPage() {
     }
   }
 
+  function toggleHomepageService(name: string, show: boolean) {
+    setSettings(s => ({
+      ...s,
+      hiddenServices: show
+        ? s.hiddenServices.filter(h => normalizeServiceKey(h) !== normalizeServiceKey(name))
+        : [...s.hiddenServices.filter(h => normalizeServiceKey(h) !== normalizeServiceKey(name)), name],
+    }));
+  }
+
   function toggleField(field: string) {
     const current = selectedConfig.fields.includes(field);
     const fields = current ? selectedConfig.fields.filter(f => f !== field) : [...selectedConfig.fields, field];
@@ -500,6 +517,84 @@ export default function SettingsPage() {
                 </div>
               </div>
             )}
+
+            {tab==="services" && (() => {
+              const q = visibilitySearch.trim().toLowerCase();
+              const rows = services
+                .map(s => serviceName(s))
+                .filter(Boolean)
+                .filter(name => !visibilityCategory || serviceCategory(name) === visibilityCategory)
+                .filter(name => !q || name.toLowerCase().includes(q) || categoryLabel(serviceCategory(name)).includes(visibilitySearch.trim()));
+              const stoppedCount = services.filter(s => isServiceHidden(serviceName(s), settings.hiddenServices)).length;
+              return (
+              <div>
+                <h2 className="text-xl font-black text-slate-900">Homepage Services</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Customer homepage-ൽ കാണിക്കേണ്ട സേവനങ്ങൾ ഇവിടെ ON/OFF ചെയ്യാം. OFF ആക്കിയ സേവനം homepage list-ലും search-ലും വരില്ല.
+                  മാറ്റം വരുത്തിയ ശേഷം താഴെ <b>Save Settings</b> അമർത്തുക.
+                </p>
+                <div className="mt-4 flex flex-wrap gap-2 text-xs font-black">
+                  <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">കാണിക്കുന്നു: {services.length - stoppedCount}</span>
+                  <span className="rounded-full bg-rose-50 px-3 py-1.5 text-rose-700 dark:bg-rose-950 dark:text-rose-300">നിർത്തിയത്: {stoppedCount}</span>
+                  <span className="rounded-full bg-slate-100 px-3 py-1.5 text-slate-600 dark:bg-slate-800 dark:text-slate-300">ആകെ: {services.length}</span>
+                </div>
+                <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+                  <label className="flex flex-1 items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
+                    <Search size={17} className="shrink-0 text-slate-400"/>
+                    <input
+                      data-testid="homepage-service-search"
+                      value={visibilitySearch}
+                      onChange={e => setVisibilitySearch(e.target.value)}
+                      placeholder="സേവനം തിരയുക… ഉദാ: PAN, ആധാർ"
+                      className="min-w-0 flex-1 bg-transparent text-sm font-semibold outline-none"
+                    />
+                  </label>
+                  <select
+                    data-testid="homepage-service-category"
+                    value={visibilityCategory}
+                    onChange={e => setVisibilityCategory(e.target.value)}
+                    className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold dark:border-slate-700 dark:bg-slate-800"
+                  >
+                    <option value="">എല്ലാ വിഭാഗങ്ങളും</option>
+                    {CATEGORY_ORDER.map(category => (
+                      <option key={category} value={category}>{categoryLabel(category)}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="mt-5 divide-y divide-slate-100 rounded-3xl border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
+                  {rows.map(name => {
+                    const hidden = isServiceHidden(name, settings.hiddenServices);
+                    return (
+                      <div key={name} className={`flex items-center gap-3 px-4 py-3 ${hidden ? "bg-rose-50/60 dark:bg-rose-950/30" : ""}`}>
+                        <div className="min-w-0 flex-1">
+                          <b className={`block truncate text-sm ${hidden ? "text-slate-400 line-through dark:text-slate-500" : "text-slate-800 dark:text-slate-100"}`}>{name}</b>
+                          <span className="text-xs font-semibold text-slate-400">{categoryLabel(serviceCategory(name))}</span>
+                        </div>
+                        <span className={`hidden shrink-0 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider sm:inline-block ${hidden ? "bg-rose-100 text-rose-700 dark:bg-rose-900 dark:text-rose-200" : "bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-200"}`}>
+                          {hidden ? "നിർത്തി · OFF" : "കാണിക്കുന്നു · ON"}
+                        </span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={!hidden}
+                          aria-label={`${name} homepage-ൽ കാണിക്കുക`}
+                          data-testid="homepage-service-toggle"
+                          data-service-name={name}
+                          onClick={() => toggleHomepageService(name, hidden)}
+                          className={`relative h-8 w-14 shrink-0 cursor-pointer rounded-full transition-colors ${hidden ? "bg-slate-300 dark:bg-slate-600" : "bg-emerald-500"}`}
+                        >
+                          <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${hidden ? "left-1" : "left-7"}`}/>
+                        </button>
+                      </div>
+                    );
+                  })}
+                  {rows.length === 0 && (
+                    <p className="px-4 py-8 text-center text-sm font-bold text-slate-400">സേവനം കണ്ടെത്താനായില്ല.</p>
+                  )}
+                </div>
+              </div>
+              );
+            })()}
 
             {tab==="posters" && (
               <div>
