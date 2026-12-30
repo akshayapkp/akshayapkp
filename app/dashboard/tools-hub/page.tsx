@@ -20,6 +20,7 @@ import {
   Save,
   Search,
   Settings,
+  Star,
   X,
 } from "lucide-react";
 import styles from "../dashboard-home.module.css";
@@ -27,6 +28,11 @@ import hub from "./tools-hub.module.css";
 import { useFeaturePermissions } from "@/app/components/FeatureGate";
 import { featureIcon } from "@/app/components/feature-icons";
 import { canAccessTool, registryEntry, toolPermissionForUrl } from "@/lib/feature-permissions";
+import {
+  MAX_DASHBOARD_CARDS, dashboardCardsForUser, dashboardCardsOrDefault,
+  withPersonalDashboardCards, type HubData,
+} from "@/lib/quick-hub";
+import { loadHubData, saveHubData } from "@/lib/quick-hub-store";
 import {
   isRecentlyAdded,
   loadQuickTools,
@@ -69,6 +75,13 @@ export default function ToolsHubPage() {
   const [quickLinks, setQuickLinks] = useState<QuickLinkItem[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [isCustomizing, setIsCustomizing] = useState(false);
+  /* Star/pin a tool to the dashboard quick boxes. Staff pin to
+     their own panel only; admin pins to the common dashboard
+     (own-panel choice lives in Quick Hub / dashboard Arrange). */
+  const [hubData, setHubData] = useState<HubData | null>(null);
+  const [hubSyncOk, setHubSyncOk] = useState(false);
+  const [pinNotice, setPinNotice] = useState("");
+  const [pinUsername, setPinUsername] = useState("");
   const draggedItemIndex = useRef<number | null>(null);
   const draggedOverItemIndex = useRef<number | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -95,18 +108,61 @@ export default function ToolsHubPage() {
 
   useEffect(() => {
     setQuickLinks(loadQuickTools());
+    try {
+      setPinUsername(String(JSON.parse(localStorage.getItem("loggedInUser") || "{}")?.username || ""));
+    } catch { /* pin stays common-scope only */ }
+    void loadHubData().then((hub) => {
+      setHubData(hub.data);
+      setHubSyncOk(hub.synced);
+    });
   }, []);
 
-  /* When the login's saved layout arrives (own override, else admin
-     common), apply it over the localStorage paint. Once only, and
-     never mid-drag. */
-  useEffect(() => {
-    if (!prefs.ready || layoutAppliedRef.current || isCustomizing) return;
-    layoutAppliedRef.current = true;
-    const saved = prefs.get<ToolsLayout>("toolsLayout");
-    if (saved?.order?.length) setQuickLinks(loadQuickTools(saved.order));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefs.ready, isCustomizing]);
+  const isAdmin = role.trim().toLowerCase() === "admin";
+  const pinnedHrefs = new Set(
+    (!hubData
+      ? []
+      : isAdmin
+        ? dashboardCardsOrDefault(hubData)
+        : dashboardCardsForUser(hubData, pinUsername).cards
+    ).map((c) => c.href),
+  );
+  const togglePin = async (tool: QuickLinkItem) => {
+    if (!hubData) return;
+    const permission = toolPermissionForUrl(tool.url);
+    const current = isAdmin
+      ? dashboardCardsOrDefault(hubData)
+      : dashboardCardsForUser(hubData, pinUsername).cards;
+    const pinned = current.some((c) => c.href === tool.url);
+    let nextCards;
+    if (pinned) {
+      nextCards = current.filter((c) => c.href !== tool.url);
+    } else {
+      if (current.length >= MAX_DASHBOARD_CARDS) {
+        setPinNotice(`Dashboard already has ${MAX_DASHBOARD_CARDS} boxes — remove one first.`);
+        return;
+      }
+      nextCards = [...current, {
+        id: `card-${Date.now()}`,
+        label: tool.name,
+        sub: toolDescriptionFor(tool),
+        href: tool.url,
+        icon: permission ? (registryEntry(permission)?.icon ?? "globe") : "globe",
+        ...(permission ? { permissionName: permission } : {}),
+      }];
+    }
+    const next = isAdmin
+      ? { ...hubData, dashboardCards: nextCards }
+      : withPersonalDashboardCards(hubData, pinUsername, nextCards);
+    setHubData(next);
+    const synced = await saveHubData(next, hubSyncOk);
+    setHubSyncOk(synced);
+    setPinNotice(
+      pinned
+        ? `"${tool.name}" removed from ${isAdmin ? "the common dashboard" : "your dashboard"}.`
+        : `"${tool.name}" pinned to ${isAdmin ? "the common dashboard" : "your dashboard"}${synced ? "" : " (this computer only — sync will retry)"}.`,
+    );
+    window.setTimeout(() => setPinNotice(""), 4200);
+  };
 
   // Ctrl+K focuses the tool search on this page (Portal Websites
   // keeps its own Ctrl+K service search on its page).
@@ -226,6 +282,11 @@ export default function ToolsHubPage() {
           </div>
         </div>
 
+        {pinNotice && (
+          <p role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
+            ★ {pinNotice}
+          </p>
+        )}
         <div className={`${hub.searchBox} ${styles.rise} relative flex items-center`} style={{ "--delay": "90ms" } as React.CSSProperties}>
           <Search size={19} className={`${hub.searchIcon} pointer-events-none absolute left-4`} aria-hidden="true" />
           <input
@@ -291,6 +352,28 @@ export default function ToolsHubPage() {
                       New
                     </span>
                   )}
+                  {!isCustomizing && hubData && (
+                    <button
+                      type="button"
+                      onClick={() => void togglePin(tool)}
+                      aria-pressed={pinnedHrefs.has(tool.url)}
+                      aria-label={pinnedHrefs.has(tool.url)
+                        ? `Remove ${tool.name} from dashboard boxes`
+                        : `Pin ${tool.name} to dashboard boxes`}
+                      title={pinnedHrefs.has(tool.url)
+                        ? "Pinned to dashboard — tap to remove"
+                        : isAdmin
+                          ? "Pin to common dashboard boxes"
+                          : "Pin to my dashboard boxes"}
+                      className={`absolute right-3 top-3 z-20 flex h-9 w-9 items-center justify-center rounded-full border shadow-md backdrop-blur transition hover:scale-110 active:scale-95 ${
+                        pinnedHrefs.has(tool.url)
+                          ? "border-amber-300 bg-amber-400 text-slate-900"
+                          : "border-white/50 bg-white/20 text-white hover:bg-white/35"
+                      }`}
+                    >
+                      <Star size={17} fill={pinnedHrefs.has(tool.url) ? "currentColor" : "none"} />
+                    </button>
+                  )}
                   <a
                     href={isCustomizing ? undefined : tool.url}
                     onClick={(e) => {
@@ -315,7 +398,7 @@ export default function ToolsHubPage() {
                       {isCustomizing ? (
                         <GripHorizontal size={20} className="text-white/80" />
                       ) : (
-                        !tool.isInternal && <ExternalLink size={16} className="opacity-75" />
+                        !tool.isInternal && !hubData && <ExternalLink size={16} className="opacity-75" />
                       )}
                     </div>
                     <div className={`${styles.toolText} relative z-10 pr-6`}>
@@ -336,11 +419,7 @@ export default function ToolsHubPage() {
 
         <p className="flex items-center gap-1.5 px-1 text-xs font-semibold text-slate-400 dark:text-slate-500">
           <FileText size={13} aria-hidden="true" />
-          Tip: use Customize Layout to arrange these tools in your own order — saved to your login only
-          {prefs.ready && prefs.source("toolsLayout") === "common"
-            ? " (you are seeing the common layout set by admin; your own arrangement will replace it for you only)"
-            : ""}
-          .
+          Tip: ★ pins a tool to your dashboard quick boxes. Customize Layout arranges these tools in your own order — your saved order is kept.
           {hiddenCount > 0 && <> {hiddenCount} tool{hiddenCount === 1 ? " is" : "s are"} hidden by Feature Permissions for your role.</>}
         </p>
       </div>

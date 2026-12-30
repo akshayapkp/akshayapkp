@@ -10,7 +10,7 @@ import {
   Sun,
   Moon,
   Menu,
-  ChevronRight,
+  X,
 } from "lucide-react";
 import { featureIcon } from "@/app/components/feature-icons";
 import { sidebarFeatures } from "@/lib/site-features";
@@ -91,13 +91,24 @@ export default function DashboardLayout({
   const [allowedMenus, setAllowedMenus] = useState<MenuItem[]>([]);
   const [accessDeniedFeature, setAccessDeniedFeature] = useState<string | null>(null);
   const [sidebarPinned, setSidebarPinned] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  /* Per-login dark/light + sidebar (Area 10): localStorage paints
-     instantly (no flash), the login's server preference then wins and
-     follows them across centre computers. Own panel only. */
   const prefs = useUserPreferences();
   const prefsAppliedRef = useRef(false);
-  const [railScrollIndex, setRailScrollIndex] = useState(0);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [railTooltip, setRailTooltip] = useState<{ label: string; top: number } | null>(null);
+  const showRailTooltip = (label: string, el: HTMLElement) => {
+    const wrapper = el.closest<HTMLElement>('[aria-label="Collapsed navigation"]');
+    if (!wrapper) return;
+    // Rect difference, divided by the screen-fit CSS zoom factor
+    // (rect width / layout width), so the tooltip lands on the
+    // button at every zoom and rail scroll position.
+    const wrapRect = wrapper.getBoundingClientRect();
+    const btnRect = el.getBoundingClientRect();
+    const scale = wrapper.offsetWidth ? wrapRect.width / wrapper.offsetWidth : 1;
+    setRailTooltip({
+      label,
+      top: (btnRect.top + btnRect.height / 2 - wrapRect.top) / (scale || 1),
+    });
+  };
   // Animation round 2: sliding sidebar active indicator (measured pill
   // that glides to the active menu item; falls back to the static
   // .navActive background until measured / when Settings is active).
@@ -512,6 +523,8 @@ export default function DashboardLayout({
 
   const isActive = (path: string) => pathname === path;
   const settingsMenu = allowedMenus.find((item) => item.permissionKey === "Settings");
+  // Collapsed rail scroll list excludes Settings (pinned below it).
+  const railMenus = allowedMenus.filter((item) => item.permissionKey !== "Settings");
 
   const displayRole =
     currentUser.role.charAt(0).toUpperCase() +
@@ -576,9 +589,16 @@ export default function DashboardLayout({
         }
       `}</style>
 
-      {/* Collapsed desktop navigation rail — locked until the blue expand button is clicked */}
+      {/* Collapsed desktop navigation rail. Redesign (2026-12-30):
+          native scroll (wheel/keyboard/focus all work — the old
+          wheel-hijack transform is gone), Settings pinned once at
+          the bottom instead of duplicated in the scroll list, bigger
+          44px icons, clear active ring + dot, and tooltips rendered
+          outside the rail panel so overflow can never clip them
+          (the old in-button tooltips were clipped by overflow-hidden
+          and never visible). */}
       <div
-        className={`fixed left-2 top-1/2 z-50 hidden -translate-y-1/2 md:flex md:flex-col md:items-center transition-all duration-500 ease-[cubic-bezier(.22,1,.36,1)] ${
+        className={`fixed left-2 top-1/2 z-50 hidden -translate-y-1/2 md:block transition-all duration-500 ease-[cubic-bezier(.22,1,.36,1)] ${
           sidebarOpen
             ? "-translate-x-6 opacity-0 pointer-events-none scale-90 invisible"
             : "translate-x-0 opacity-100 scale-100 visible"
@@ -587,29 +607,18 @@ export default function DashboardLayout({
         aria-hidden={sidebarOpen}
       >
         <div
-          className={`${shell.rail} relative flex h-[min(calc(100vh-120px),720px)] min-h-[500px] w-[58px] flex-col items-center justify-start overflow-hidden rounded-[30px] p-2`}
-          onWheel={(event) => {
-            if (allowedMenus.length <= 1) return;
-            event.preventDefault();
-            const direction = event.deltaY > 0 ? 1 : -1;
-            const visibleSlots = 7;
-            const maxIndex = Math.max(0, allowedMenus.length - visibleSlots);
-            setRailScrollIndex((current) =>
-              Math.max(0, Math.min(maxIndex, current + direction))
-            );
-          }}
+          className={`${shell.rail} relative flex h-[min(calc(100dvh-24px),760px)] w-[64px] flex-col items-center overflow-hidden rounded-[30px] px-2 py-3`}
         >
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-8 rounded-t-[30px] bg-gradient-to-b from-[#171233]/90 to-transparent" />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-14 rounded-b-[30px] bg-gradient-to-t from-[#08061a]/90 to-transparent" />
-
           <div
-            className={`absolute left-2 right-2 top-10 overflow-hidden ${settingsMenu ? "bottom-[192px]" : "bottom-[144px]"}`}
+            className="flex min-h-0 w-full flex-1 flex-col items-center gap-2 overflow-y-auto overflow-x-hidden py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            style={{
+              maskImage:
+                "linear-gradient(180deg, transparent, black 14px, black calc(100% - 14px), transparent)",
+              WebkitMaskImage:
+                "linear-gradient(180deg, transparent, black 14px, black calc(100% - 14px), transparent)",
+            }}
           >
-            <div
-              className="flex flex-col items-center gap-2 transition-transform duration-500 ease-[cubic-bezier(.22,1,.36,1)] will-change-transform"
-              style={{ transform: `translateY(-${railScrollIndex * 48}px)` }}
-            >
-            {allowedMenus.map((item, index) => {
+            {railMenus.map((item, index) => {
               const IconComponent = item.icon;
               const gradients = [
                 "from-blue-500 to-cyan-400",
@@ -624,80 +633,78 @@ export default function DashboardLayout({
                 "from-red-500 to-orange-400",
               ];
               const gradient = gradients[index % gradients.length];
-
+              const active = isActive(item.path);
               return (
                 <button
                   key={item.path}
                   type="button"
-                  title={item.name}
                   aria-label={item.name}
+                  aria-current={active ? "page" : undefined}
                   onClick={() => navigateFromSidebar(item.path)}
+                  onMouseEnter={(e) => showRailTooltip(item.name, e.currentTarget)}
+                  onMouseLeave={() => setRailTooltip(null)}
+                  onFocus={(e) => showRailTooltip(item.name, e.currentTarget)}
+                  onBlur={() => setRailTooltip(null)}
                   tabIndex={sidebarOpen ? -1 : 0}
-                  className={`${shell.railButton} group relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/25 bg-white/10 shadow-[0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-md active:scale-95 ${
-                    isActive(item.path)
-                      ? "ring-2 ring-amber-300/90 ring-offset-2 ring-offset-[#120b33]"
-                      : ""
+                  className={`${shell.railButton} relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border backdrop-blur-md active:scale-95 ${
+                    active
+                      ? "border-amber-300/90 shadow-[0_10px_24px_rgba(245,197,66,0.35)] ring-2 ring-amber-300/90 ring-offset-2 ring-offset-[#120b33]"
+                      : "border-white/25 bg-white/10 shadow-[0_8px_20px_rgba(0,0,0,0.35)]"
                   }`}
                 >
-                  <span className={`absolute inset-[3px] rounded-[14px] bg-gradient-to-br ${gradient} opacity-95 transition-all duration-300 group-hover:inset-[2px] group-hover:rotate-6`} />
-                  <IconComponent size={17} className="relative z-10 text-white drop-shadow-sm" strokeWidth={2.2} />
-                  <span className="pointer-events-none absolute left-12 whitespace-nowrap rounded-lg bg-slate-950 px-2.5 py-1.5 text-[11px] font-semibold text-white opacity-0 shadow-xl transition-opacity duration-200 group-hover:opacity-100">
-                    {item.name}
-                  </span>
+                  <span
+                    className={`absolute inset-[3px] rounded-[14px] bg-gradient-to-br ${gradient} transition-all duration-300 ${
+                      active ? "opacity-100" : "opacity-75"
+                    }`}
+                  />
+                  <IconComponent size={19} className="relative z-10 text-white drop-shadow-sm" strokeWidth={2.2} />
+                  {active && (
+                    <span aria-hidden="true" className="absolute -left-[7px] top-1/2 z-10 h-5 w-[3px] -translate-y-1/2 rounded-full bg-amber-300 shadow-[0_0_8px_rgba(245,197,66,0.9)]" />
+                  )}
                 </button>
               );
-              })}
-            </div>
+            })}
           </div>
+
+          <div aria-hidden="true" className="my-2 h-px w-9 shrink-0 bg-gradient-to-r from-transparent via-amber-300/50 to-transparent" />
 
           {settingsMenu && (
             <button
               type="button"
-              title="Settings"
               aria-label="Settings"
+              aria-current={isActive(settingsMenu.path) ? "page" : undefined}
               onClick={() => navigateFromSidebar(settingsMenu.path)}
+              onMouseEnter={(e) => showRailTooltip("Settings", e.currentTarget)}
+              onMouseLeave={() => setRailTooltip(null)}
+              onFocus={(e) => showRailTooltip("Settings", e.currentTarget)}
+              onBlur={() => setRailTooltip(null)}
               tabIndex={sidebarOpen ? -1 : 0}
-              className={`${shell.railButton} group absolute bottom-[148px] z-30 flex h-10 w-10 items-center justify-center rounded-2xl border border-white/25 bg-white/10 shadow-[0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-md active:scale-95 ${
-                isActive(settingsMenu.path) ? "ring-2 ring-amber-300/90 ring-offset-2 ring-offset-[#120b33]" : ""
+              className={`${shell.railButton} relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border backdrop-blur-md active:scale-95 ${
+                isActive(settingsMenu.path)
+                  ? "border-amber-300/90 ring-2 ring-amber-300/90 ring-offset-2 ring-offset-[#120b33]"
+                  : "border-white/25 bg-white/10 shadow-[0_8px_20px_rgba(0,0,0,0.35)]"
               }`}
             >
-              <span className="absolute inset-[3px] rounded-[14px] bg-gradient-to-br from-slate-600 to-slate-400 opacity-95" />
-              <Settings2 size={17} className="relative z-10 text-white drop-shadow-sm" strokeWidth={2.2} />
-              <span className="pointer-events-none absolute left-12 whitespace-nowrap rounded-lg bg-slate-950 px-2.5 py-1.5 text-[11px] font-semibold text-white opacity-0 shadow-xl transition-opacity duration-200 group-hover:opacity-100">
-                Settings
-              </span>
+              <span className="absolute inset-[3px] rounded-[14px] bg-gradient-to-br from-slate-500 to-slate-300 opacity-95" />
+              <Settings2 size={19} className="relative z-10 text-white drop-shadow-sm" strokeWidth={2.2} />
+              {isActive(settingsMenu.path) && (
+                <span aria-hidden="true" className="absolute -left-[7px] top-1/2 z-10 h-5 w-[3px] -translate-y-1/2 rounded-full bg-amber-300 shadow-[0_0_8px_rgba(245,197,66,0.9)]" />
+              )}
             </button>
           )}
 
           <button
             type="button"
             onClick={handleLogout}
-            title="Log out"
             aria-label="Log out"
+            onMouseEnter={(e) => showRailTooltip("Log out", e.currentTarget)}
+            onMouseLeave={() => setRailTooltip(null)}
+            onFocus={(e) => showRailTooltip("Log out", e.currentTarget)}
+            onBlur={() => setRailTooltip(null)}
             tabIndex={sidebarOpen ? -1 : 0}
-            className={`${shell.railButton} group absolute bottom-[104px] z-30 flex h-9 w-9 items-center justify-center rounded-xl border border-white/25 bg-white/10 text-slate-200 shadow-[0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-md hover:bg-rose-500 hover:text-white`}
+            className={`${shell.railButton} mt-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-white/10 text-slate-200 shadow-[0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-md hover:bg-rose-500 hover:text-white`}
           >
             <LogOut size={17} strokeWidth={2.2} />
-            <span className="pointer-events-none absolute left-12 whitespace-nowrap rounded-lg bg-slate-950 px-2.5 py-1.5 text-[11px] font-semibold text-white opacity-0 shadow-xl transition-opacity duration-200 group-hover:opacity-100">
-              Log out
-            </span>
-          </button>
-
-          {/* Expand + theme stay reachable while collapsed */}
-          <button
-            type="button"
-            onClick={toggleSidebarArrow}
-            tabIndex={sidebarOpen ? -1 : 0}
-            aria-label="Expand sidebar"
-            aria-expanded={sidebarOpen}
-            aria-controls="dashboard-sidebar"
-            title="Expand sidebar"
-            className={`${shell.railButton} group absolute bottom-[60px] z-30 flex h-9 w-9 items-center justify-center rounded-xl border border-amber-300/50 bg-white/10 text-amber-200 shadow-[0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-md hover:bg-violet-600 hover:text-white`}
-          >
-            <PanelLeftOpen size={17} strokeWidth={2.2} />
-            <span className="pointer-events-none absolute left-12 whitespace-nowrap rounded-lg bg-slate-950 px-2.5 py-1.5 text-[11px] font-semibold text-white opacity-0 shadow-xl transition-opacity duration-200 group-hover:opacity-100">
-              Expand sidebar
-            </span>
           </button>
 
           <button
@@ -706,18 +713,32 @@ export default function DashboardLayout({
             tabIndex={sidebarOpen ? -1 : 0}
             aria-label={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
             aria-pressed={isDarkMode}
-            title={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
-            className={`${shell.railButton} group absolute bottom-[16px] z-30 flex h-9 w-9 items-center justify-center rounded-xl border border-amber-300/50 bg-white/10 text-amber-200 shadow-[0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-md hover:bg-violet-600 hover:text-white`}
+            onMouseEnter={(e) => showRailTooltip(isDarkMode ? "Light mode" : "Dark mode", e.currentTarget)}
+            onMouseLeave={() => setRailTooltip(null)}
+            onFocus={(e) => showRailTooltip(isDarkMode ? "Light mode" : "Dark mode", e.currentTarget)}
+            onBlur={() => setRailTooltip(null)}
+            className={`${shell.railButton} mt-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-300/50 bg-white/10 text-amber-200 shadow-[0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-md hover:bg-violet-600 hover:text-white`}
           >
             {isDarkMode ? <Sun size={17} strokeWidth={2.2} /> : <Moon size={17} strokeWidth={2.2} />}
-            <span className="pointer-events-none absolute left-12 whitespace-nowrap rounded-lg bg-slate-950 px-2.5 py-1.5 text-[11px] font-semibold text-white opacity-0 shadow-xl transition-opacity duration-200 group-hover:opacity-100">
-              {isDarkMode ? "Light mode" : "Dark mode"}
-            </span>
           </button>
         </div>
+
+        {/* Rail tooltip — sibling of the panel, never clipped. */}
+        {railTooltip && !sidebarOpen && (
+          <span
+            role="tooltip"
+            className="pointer-events-none absolute left-[calc(100%+12px)] z-[80] -translate-y-1/2 whitespace-nowrap rounded-xl border border-amber-300/40 bg-slate-950/95 px-3 py-1.5 text-xs font-bold text-white shadow-2xl backdrop-blur"
+            style={{ top: railTooltip.top }}
+          >
+            {railTooltip.label}
+          </span>
+        )}
       </div>
 
-      {/* The arrow stays at the sidebar's top edge; click to pin/open or collapse/unpin. */}
+      {/* THE one desktop collapse/expand control (2026-12-30): the
+          duplicate PanelLeftClose beside the dark-mode toggle and
+          the duplicate expand button inside the rail were removed.
+          Mobile keeps its own drawer close (X) in the sidebar head. */}
       <button
         type="button"
         aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
@@ -725,9 +746,13 @@ export default function DashboardLayout({
         aria-controls="dashboard-sidebar"
         title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
         onClick={toggleSidebarArrow}
-        className={`${shell.toggleArrow} fixed top-[22px] z-[70] hidden h-8 w-8 items-center justify-center rounded-full active:scale-90 md:flex ${sidebarOpen ? "left-[280px] rotate-180" : "left-[52px]"}`}
+        className={`${shell.toggleArrow} fixed top-[22px] z-[70] hidden h-9 w-9 items-center justify-center rounded-full active:scale-90 md:flex ${sidebarOpen ? "left-[278px]" : "left-[62px]"}`}
       >
-        <ChevronRight size={15} strokeWidth={2.8} className="transition-transform duration-300" />
+        {sidebarOpen ? (
+          <PanelLeftClose size={16} strokeWidth={2.4} />
+        ) : (
+          <PanelLeftOpen size={16} strokeWidth={2.4} />
+        )}
       </button>
 
       <div className={`${shell.surface} dashboard-surface relative flex h-screen w-full overflow-hidden font-sans`}>
@@ -739,7 +764,7 @@ export default function DashboardLayout({
             fixed inset-y-3 left-3
             z-50
             h-[calc(100vh-24px)] w-[min(86vw,288px)]
-            flex flex-col justify-between p-4
+            flex min-h-0 flex-col justify-between p-4
             rounded-[28px]
             md:relative md:inset-auto md:left-auto md:z-20 md:h-full md:min-h-screen md:shrink-0 md:overflow-hidden md:rounded-none
             ${
@@ -749,7 +774,7 @@ export default function DashboardLayout({
             }
           `}
         >
-          <div className="flex flex-col flex-1 overflow-hidden md:min-w-[264px]">
+          <div className="flex min-h-0 flex-col flex-1 overflow-hidden md:min-w-[264px]">
             <div className="mb-4 flex shrink-0 items-start justify-between px-1 pt-1">
               <div className="flex items-center gap-3">
                 <div className={`${shell.brandLogo} flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl`}>
@@ -776,16 +801,17 @@ export default function DashboardLayout({
                 >
                   {isDarkMode ? <Sun size={16} className="text-amber-300" /> : <Moon size={16} />}
                 </button>
+                {/* Mobile drawer close only. Desktop collapse is the
+                    single edge button (toggleArrow) — the duplicate
+                    collapse beside the dark-mode toggle was removed. */}
                 <button
                   type="button"
-                  onClick={() => (window.innerWidth >= 768 ? setDesktopSidebar(false) : setSidebarOpen(false))}
-                  aria-label="Collapse sidebar"
-                  aria-expanded={sidebarOpen}
-                  aria-controls="dashboard-sidebar"
-                  title="Collapse sidebar"
-                  className={shell.iconButton}
+                  onClick={() => setSidebarOpen(false)}
+                  aria-label="Close navigation"
+                  title="Close navigation"
+                  className={`${shell.iconButton} md:hidden`}
                 >
-                  <PanelLeftClose size={16} />
+                  <X size={16} />
                 </button>
               </div>
             </div>
@@ -793,7 +819,7 @@ export default function DashboardLayout({
             <nav
               ref={navRef}
               data-indicator={navIndicator ? "true" : undefined}
-              className={`${shell.navList} flex-1 space-y-3 overflow-y-auto pr-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+              className={`${shell.navList} min-h-0 flex-1 space-y-3 overflow-y-auto pr-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
               style={{ msOverflowStyle: "none" }}
             >
               {navIndicator && (
@@ -848,14 +874,14 @@ export default function DashboardLayout({
               type="button"
               onClick={() => navigateFromSidebar(settingsMenu.path)}
               aria-current={isActive(settingsMenu.path) ? "page" : undefined}
-              className={`${shell.navItem} ${isActive(settingsMenu.path) ? shell.navActive : ""} mb-2 mt-3 flex w-full items-center gap-3 rounded-2xl px-3.5 py-2 text-left text-sm font-semibold`}
+              className={`${shell.navItem} ${isActive(settingsMenu.path) ? shell.navActive : ""} mb-2 mt-3 flex w-full shrink-0 items-center gap-3 rounded-2xl px-3.5 py-2 text-left text-sm font-semibold`}
             >
               <Settings2 size={18} />
               <span>Settings</span>
             </button>
           )}
 
-          <div className="flex shrink-0 items-center justify-between border-t border-amber-300/20 pt-4 mt-3">
+          <div className="flex shrink-0 items-center justify-between border-t border-amber-300/20 pt-3 mt-1">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-amber-300/50 bg-gradient-to-br from-violet-600 to-fuchsia-600 text-sm font-black uppercase text-white shadow-lg shadow-violet-950/50">
                 {userInitial}
@@ -924,9 +950,12 @@ export default function DashboardLayout({
           ) : children}
         </main>
       </div>
-      {/* Petty Service quick entry: floating round button on every staff
-          page (this layout never wraps the public homepage). */}
-      <PettyService positionClass="left-6 md:left-[320px]" />
+      {/* Quick (Petty Service) entry: floating round button on every
+          staff page. Sits clear of the sidebar edge and moves in
+          when the sidebar collapses to the rail. */}
+      <PettyService
+        positionClass={sidebarOpen ? "left-6 md:left-[340px]" : "left-6 md:left-[104px]"}
+      />
       <StaffAssistant />
     </>
   );
