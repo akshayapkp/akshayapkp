@@ -11,6 +11,7 @@
  */
 import { FORMS, type FormData, type FormType } from "./forms";
 import { captureElementCanvas } from "@/lib/screen-fit";
+import { compressPageCanvas } from "@/lib/pdf-image-compress";
 import {
   INCOME_STATEMENT_CSS, incomeStatementPages, statementFromWizard,
 } from "./incomeStatement";
@@ -98,7 +99,10 @@ export async function buildCustomerFormPdf(formType: FormType, data: FormData): 
     for (let i = 0; i < els.length; i++) {
       const canvas = await captureElementCanvas(els[i], { scale: 2, backgroundColor: "#ffffff" });
       if (i) pdf.addPage();
-      pdf.addImage(canvas.toDataURL("image/jpeg", 0.97), "JPEG", 0, 0, 210, 297);
+      // Adaptive compression: <95 KB/page for upload limits (see
+      // lib/pdf-image-compress.ts); preview = download, same file.
+      const img = await compressPageCanvas(canvas);
+      pdf.addImage(img.dataUrl, img.format, 0, 0, 210, 297, undefined, "SLOW");
     }
     pdf.setProperties({ title: `${FORMS[formType].name} - AKSHAYA POOKIPARAMB` });
     return pdf.output("blob");
