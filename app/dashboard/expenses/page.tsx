@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { Search, Calendar, Plus, Pencil, Trash2, Receipt, X } from "lucide-react";
+import { ensureManagedWallets, loadWalletOptions } from "@/app/dashboard/lib/wallets";
 
 interface ExpenseItem {
   id: string;
@@ -89,21 +90,11 @@ export default function ExpensesPage() {
   const [formWalletId, setFormWalletId] = useState("");
 
   const loadExpenseWallets = () => {
-    try {
-      const savedWallets = localStorage.getItem("managedWallets");
-      const parsed = savedWallets ? JSON.parse(savedWallets) : [];
-      const allowed = Array.isArray(parsed)
-        ? parsed.filter(
-            (wallet: WalletItem) =>
-              wallet &&
-              typeof wallet.name === "string" &&
-              ["cash", "bank"].includes(wallet.name.trim().toLowerCase())
-          )
-        : [];
-      setWallets(allowed);
-    } catch {
-      setWallets([]);
-    }
+    // Shared loader (lib/wallets.ts): seeds defaults when storage is
+    // empty/corrupt so the Cash/BANK select always appears — same root
+    // cause as the Service Entry wallet bug. UI unchanged (Area 3).
+    ensureManagedWallets();
+    setWallets(loadWalletOptions({ onlyNames: ["cash", "bank"] }) as WalletItem[]);
   };
 
   useEffect(() => {
@@ -268,7 +259,7 @@ export default function ExpensesPage() {
 
       setWallets(
         walletList.filter((wallet) =>
-          ["cash", "bank"].includes(wallet.name.trim().toLowerCase())
+          ["cash", "bank"].includes(String(wallet.name || "").trim().toLowerCase())
         )
       );
     } catch (error) {
