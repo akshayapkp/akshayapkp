@@ -29,10 +29,12 @@ type Msg = { id: string; role: "user" | "assistant"; text: string; sources?: Sou
 
 const STORAGE_KEY = "staff_assistant_chat_v1";
 const QUICK_CHIPS = [
+  "ഇന്നത്തെ service charge എത്ര?",
+  "Credit balance എത്ര?",
+  "ഇന്ന് എത്ര PAN card ചെയ്തു?",
+  "ഇന്നത്തെ report",
   "Ration card പുതുക്കാൻ documents എന്തൊക്കെ?",
   "PAN card fee എത്ര?",
-  "Income certificate എങ്ങനെ എടുക്കാം?",
-  "പുതിയ service doubt — എങ്ങനെ verify ചെയ്യാം?",
 ];
 
 const subscribeToLogin = (onChange: () => void) => {
@@ -43,7 +45,7 @@ const subscribeToLogin = (onChange: () => void) => {
 const GREETING: Msg = {
   id: "greeting",
   role: "assistant",
-  text: "നമസ്കാരം! ഞാൻ AKSHAYA assistant ആണ്. ഏത് service-നെ കുറിച്ചും സംശയം ചോദിക്കൂ — documents, portal, പുതിയ service എന്നിവ പറഞ്ഞുതരാം.\n\nCustomer-ന്റെ Aadhaar / mobile / password ഇവിടെ type ചെയ്യരുത്.",
+  text: "നമസ്കാരം! ഞാൻ AKSHAYA assistant ആണ്. Service സംശയങ്ങളും report-ഉം ചോദിക്കാം — ഉദാ: \"ഇന്നത്തെ service charge എത്ര?\", \"Credit balance എത്ര?\", \"ഇന്ന് എത്ര PAN card ചെയ്തു?\"\n\nനിങ്ങളുടെ login-ലെ data മാത്രമേ കാണിക്കൂ. Customer-ന്റെ Aadhaar / mobile / password ഇവിടെ type ചെയ്യരുത്.",
 };
 
 function renderText(text: string) {

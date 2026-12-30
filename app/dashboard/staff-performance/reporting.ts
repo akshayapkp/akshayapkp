@@ -11,8 +11,8 @@
 // office start 10:00; marking after 10:00 counts the minutes past 10:00
 // as late (10:01 = 1 minute late). Flagged for owner confirmation.
 
-import { normalizeLocalDateKey } from "./utils";
-import { dedupeByBillId } from "../lib/billingLedger";
+import { normalizeLocalDateKey } from "./utils.ts";
+import { dedupeByBillId } from "../lib/billingLedger.ts";
 
 export const OFFICE_START_MINUTES = 10 * 60; // 10:00
 export const EDIT_WINDOW_MINUTES = 5;

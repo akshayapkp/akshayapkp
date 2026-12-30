@@ -25,7 +25,7 @@ for (const f of files) {
   });
   const dest = join(out, f.replace(/\.ts$/, ".js"));
   mkdirSync(dirname(dest), { recursive: true });
-  writeFileSync(dest, outputText);
+  writeFileSync(dest, outputText.replace(/\.ts(["'])/g, ".js$1")); // .ts-extension imports -> transpiled .js
 }
 const require = createRequire(import.meta.url);
 const R = require(join(out, "app/dashboard/staff-performance/reporting.js"));

@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getResumeSession } from "@/lib/resume-auth";
 import { generateTextAi } from "@/lib/ai-text-server";
 import { seedPortalMaster } from "@/app/portal-websites/portalMaster";
+import { getIstDayKey, getResumeSession } from "@/lib/resume-auth";
+import {
+  buildReportReply,
+  numbersPreserved,
+  parseReportQuestion,
+} from "@/lib/staff-assistant/report";
+import { loadReportContext } from "@/lib/staff-assistant/report-server";
 import {
   buildAssistantPrompt,
   buildLocalAnswer,
@@ -113,6 +119,45 @@ export async function POST(req: NextRequest) {
             text: stripPersonalNumbers(h.text).slice(0, 500),
           }))
       : [];
+
+    /* Report control: deterministic server-side engine over real site
+       data. Staff see only their own login's data; admin sees all.
+       Numbers come from the engine, never from the AI model. */
+    const report = parseReportQuestion(question, getIstDayKey());
+    if (report) {
+      const ctx = await loadReportContext(session);
+      if (!ctx.chatbotAllowed) {
+        return NextResponse.json(
+          { error: "Ask AI is turned off for your role. (നിങ്ങളുടെ role-ന് Ask AI OFF ആണ്.)" },
+          { status: 403 },
+        );
+      }
+      if (!ctx.dataAvailable) {
+        return NextResponse.json({
+          answer:
+            report.lang === "en"
+              ? "Report data is unavailable right now. Please try again in a little while."
+              : "ഇപ്പോൾ report data കിട്ടുന്നില്ല. കുറച്ച് കഴിഞ്ഞ് വീണ്ടും ചോദിക്കൂ.",
+          sources: [],
+          mode: "report",
+        });
+      }
+      const reply = buildReportReply(ctx.actor, report, question, ctx.data);
+      let answer = reply.text;
+      let mode = "report";
+      if (!reply.refused) {
+        const rephrased = await askGemini(
+          `Rephrase this staff report reply in the same language and script, friendly and short. ` +
+            `Keep EVERY number, amount, name and date exactly as written — do not add, remove or change any number. ` +
+            `Reply with the rephrased text only.\n\n${reply.text}`,
+        ).catch(() => null);
+        if (rephrased && rephrased.length < 1200 && numbersPreserved(reply.text, rephrased)) {
+          answer = rephrased;
+          mode = "report-ai";
+        }
+      }
+      return NextResponse.json({ answer, sources: [], mode });
+    }
 
     const matches = retrieveServices(catalogueServices(), question, 4);
     const sources = matches.map(({ service: s }) => ({
