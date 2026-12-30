@@ -268,9 +268,15 @@ export function sanitizePreference(key: PrefKey, value: unknown): unknown {
       const primary = colour(custom.primary);
       const accent = colour(custom.accent);
       const background = colour(custom.background);
+      const accentVariant =
+        typeof r.accentVariant === "string" &&
+        /^[a-z0-9][a-z0-9-]{0,31}$/.test(r.accentVariant)
+          ? r.accentVariant
+          : undefined;
       return {
         template,
         animation,
+        ...(accentVariant ? { accentVariant } : {}),
         ...(primary && accent && background
           ? { custom: { primary, accent, background } }
           : {}),

@@ -169,6 +169,18 @@ export default function ThemeManager() {
       }
     };
 
+    // Dark-mode toggle (.dark on <html>): templates with a night palette
+    // (Planner Cream) swap to it; others re-apply unchanged.
+    const darkObserver = new MutationObserver(() => {
+      if (!previewingRef.current) {
+        applyAppearance(appearanceRef.current, pathnameRef.current, { cache: false });
+      }
+    });
+    darkObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+
     const onFocus = () => void fetchSaved();
     const interval = window.setInterval(() => void fetchSaved(), 5 * 60 * 1000);
 
@@ -178,6 +190,7 @@ export default function ThemeManager() {
     window.addEventListener("focus", onFocus);
     return () => {
       cancelled = true;
+      darkObserver.disconnect();
       window.clearInterval(interval);
       window.removeEventListener(APPEARANCE_EVENT, onAppearanceEvent);
       window.removeEventListener("storage", onStorage);
