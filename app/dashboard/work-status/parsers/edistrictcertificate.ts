@@ -6,12 +6,16 @@ export function parseEdistrictCertificateReceipt(
   const upperText = text.toUpperCase();
 
   // Detect Kerala e-District receipt
-  if (
-    !upperText.includes("GOVERNMENT OF KERALA") &&
-    !upperText.includes("APPLICATION NO") &&
-    !upperText.includes("REGISTRATION NO") &&
-    !upperText.includes("TRANSACTION")
-  ) {
+  // Strong markers only: generic "Application No / Transaction"
+  // labels appear on PAN and other receipts and must not hijack them.
+  const isEdistrict =
+    upperText.includes("GOVERNMENT OF KERALA") ||
+    upperText.includes("E-DISTRICT") ||
+    upperText.includes("EDISTRICT") ||
+    (upperText.includes("APPLICATION NO") && upperText.includes("REGISTRATION NO")) ||
+    /NON[-\s]?CREAMY\s+LAYER\s+CERTIFICATE/.test(upperText) ||
+    /INCOME\s+CERTIFICATE/.test(upperText);
+  if (!isEdistrict) {
     return null;
   }
 
@@ -184,15 +188,6 @@ name = name
   // DEBUG
   // =========================================================
 
-  console.log("========== E-DISTRICT PARSED ==========");
-  console.log({
-    name,
-    applicationNo,
-    registrationNo,
-    date,
-    service,
-  });
-  console.log("=======================================");
 
   // =========================================================
   // RETURN
@@ -202,7 +197,7 @@ name = name
     id: crypto.randomUUID(),
     service: service || "e-District Certificate",
     name: name || "Unknown Name",
-    phone: "",
+    phone: (oneLine.match(/(?:mobile|phone|contact)[^\d+]{0,30}(?:\+?91[\s-]?)?([6-9]\d{9})\b/i)?.[1] || oneLine.match(/\+91[\s-]?([6-9]\d{9})\b/)?.[1] || ""),
     reference: applicationNo || "N/A",
     registrationNo: registrationNo || "",
     date: date || "N/A",

@@ -1,7 +1,6 @@
 import type { WorkItem } from "../types";
 export function parsePanReceipt(text: string): WorkItem | null {
   const upperText = text.toUpperCase();
-  console.log(text);
 if (
   !upperText.includes("MODE OF PAN CARD") &&
   !upperText.includes("PAN SERVICE CENTER") &&
@@ -76,12 +75,6 @@ if (
     }
   }
 
-  console.log("OCR TEXT PARSED:", {
-    name,
-    mobile,
-    couponNumber,
-    date,
-  });
 
 const item: WorkItem = {
   id: crypto.randomUUID(),

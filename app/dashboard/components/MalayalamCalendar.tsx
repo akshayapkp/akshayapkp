@@ -401,9 +401,13 @@ export default function MalayalamCalendar({ buttonClassName }: { buttonClassName
       const button = buttonRef.current;
       if (!button) return;
       const rect = button.getBoundingClientRect();
-      const popupWidth = Math.min(416, window.innerWidth - 24);
+      // Screen-fit CSS zoom: rect is visual px; fixed top/left inside
+      // the zoomed tree would scale again and drift toward centre.
+      // Divide by zoom so the popup anchors right under the icon.
+      const zoom = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+      const popupWidth = Math.min(416, window.innerWidth - 24) * zoom;
       const left = Math.max(12, Math.min(rect.right - popupWidth, window.innerWidth - popupWidth - 12));
-      setPosition({ top: rect.bottom + 8, left });
+      setPosition({ top: (rect.bottom + 8) / zoom, left: left / zoom });
     };
     update();
     window.addEventListener("resize", update);

@@ -137,14 +137,15 @@ export default function PrintStationAdmin({
       const sj = await sr.json(),
         dj = await dr.json();
       if (!sr.ok) throw Error(sj.error);
+      const loaded = sj.settings || {};
       setS({
         ...initial,
-        ...sj.settings,
-        pricing: { ...initial.pricing, ...sj.settings.pricing },
-        location: { ...initial.location, ...sj.settings.location },
-        qr: { ...initial.qr, ...sj.settings.qr },
-        payment: normalizePaymentSettings(sj.settings.payment),
-        driveCleanup: normalizeDriveCleanup(sj.settings.driveCleanup),
+        ...loaded,
+        pricing: { ...initial.pricing, ...(loaded.pricing || {}) },
+        location: { ...initial.location, ...(loaded.location || {}) },
+        qr: { ...initial.qr, ...(loaded.qr || {}) },
+        payment: normalizePaymentSettings(loaded.payment),
+        driveCleanup: normalizeDriveCleanup(loaded.driveCleanup),
       });
       if (dr.ok) setDrive(dj);
       // Once-a-day opportunistic auto-cleanup (server dedupes per IST

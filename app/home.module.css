@@ -1605,3 +1605,63 @@
 .brand strong{font-size:14.5px}
 .nav{gap:14px}
 .nav a{font-size:14px}
+
+/* --- All Services redesign (2026-12-30): Malayalam-first, instant --- */
+.serviceSection{background:linear-gradient(180deg,var(--home-card),color-mix(in srgb,var(--home-primary) 4%,#ffffff))}
+.servicesPanel{max-width:1120px;margin:26px auto 0}
+.servicesSearch{display:flex;align-items:center;gap:11px;max-width:720px;margin:0 auto;height:60px;padding:0 18px;border-radius:18px;background:var(--home-card);border:1.5px solid var(--home-border);box-shadow:0 14px 34px color-mix(in srgb,var(--home-deep) 8%,transparent);color:var(--home-primary);transition:border-color .2s,box-shadow .2s}
+.servicesSearch:focus-within{border-color:var(--home-primary);box-shadow:0 0 0 4px color-mix(in srgb,var(--home-primary) 14%,transparent),0 16px 36px color-mix(in srgb,var(--home-deep) 10%,transparent)}
+.servicesSearch input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:16px;font-weight:700;color:var(--home-ink)}
+.servicesSearch input::placeholder{color:var(--home-muted);font-weight:600}
+.servicesSearch button{flex:none;width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:10px;background:color-mix(in srgb,var(--home-primary) 8%,#ffffff);color:var(--home-primary);cursor:pointer}
+.categoryChips{display:flex;gap:9px;margin:18px -4px 4px;padding:4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.categoryChips::-webkit-scrollbar{display:none}
+.categoryChip,.categoryChipActive{flex:0 0 auto;display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:10px 16px;border-radius:999px;border:1.5px solid var(--home-border);background:var(--home-card);color:var(--home-muted);font-size:14.5px;font-weight:800;cursor:pointer;transition:transform .18s,background .18s,color .18s,border-color .18s}
+.categoryChip em,.categoryChipActive em{font-style:normal;font-size:12px;font-weight:900;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--home-primary) 10%,#ffffff);color:var(--home-primary)}
+.categoryChip:hover{transform:translateY(-2px);border-color:var(--home-primary);color:var(--home-primary)}
+.categoryChipActive{background:linear-gradient(110deg,var(--home-primary),var(--home-deep));border-color:transparent;color:#fff;box-shadow:0 12px 26px color-mix(in srgb,var(--home-primary) 30%,transparent)}
+.categoryChipActive em{background:rgba(255,255,255,.22);color:#fff}
+.servicesMeta{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:16px 2px 14px}
+.servicesMeta strong{font-size:15px;color:var(--home-ink)}
+.servicesMeta button{border:0;background:transparent;color:var(--home-primary);font-size:14px;font-weight:900;cursor:pointer;padding:6px 2px}
+.servicesGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
+.serviceTile{position:relative;display:flex;flex-direction:column;padding:19px;border-radius:20px;background:var(--home-card);border:1px solid var(--home-border);box-shadow:0 10px 28px color-mix(in srgb,var(--home-deep) 5%,transparent);overflow:hidden;animation:serviceTileIn .45s cubic-bezier(.22,1,.36,1) both;animation-delay:var(--tile-delay,0ms);transition:transform .22s,border-color .22s,box-shadow .22s}
+.serviceTile::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(220px circle at var(--spot-x,50%) var(--spot-y,50%),color-mix(in srgb,var(--home-accent) 14%,transparent),transparent 65%);opacity:0;transition:opacity .25s}
+.serviceTile:hover{transform:translateY(-4px);border-color:color-mix(in srgb,var(--home-primary) 38%,#ffffff);box-shadow:0 20px 40px color-mix(in srgb,var(--home-deep) 11%,transparent)}
+.serviceTile:hover::after{opacity:1}
+.serviceTile>*{position:relative;z-index:1}
+@keyframes serviceTileIn{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
+.serviceTileTop{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px}
+.serviceTileIcon{width:48px;height:48px;display:grid;place-items:center;border-radius:15px;font-size:24px;background:linear-gradient(145deg,color-mix(in srgb,var(--home-primary) 12%,#ffffff),color-mix(in srgb,var(--home-accent) 14%,#ffffff))}
+.serviceTileCategory{font-size:12px;font-weight:900;color:var(--home-primary);background:color-mix(in srgb,var(--home-primary) 8%,#ffffff);padding:5px 10px;border-radius:999px;white-space:nowrap}
+.serviceTile h3{margin:0;font-size:16.5px;line-height:1.45;color:var(--home-ink)}
+.serviceTileEn{margin:4px 0 0;font-size:13px;font-weight:700;color:var(--home-muted);line-height:1.4}
+.serviceTileActions{display:flex;gap:9px;margin-top:auto;padding-top:16px}
+.serviceApplyBtn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:46px;border:0;border-radius:13px;background:linear-gradient(110deg,var(--home-primary),var(--home-deep));color:#fff;font-size:14.5px;font-weight:900;cursor:pointer;transition:transform .18s,box-shadow .18s}
+.serviceApplyBtn:hover{transform:translateY(-2px);box-shadow:0 12px 24px color-mix(in srgb,var(--home-primary) 28%,transparent)}
+.serviceDocsBtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 15px;border-radius:13px;border:1.5px solid var(--home-border);background:var(--home-card);color:var(--home-primary);font-size:14px;font-weight:900;cursor:pointer;transition:border-color .18s,transform .18s}
+.serviceDocsBtn:hover{border-color:var(--home-primary);transform:translateY(-2px)}
+.showAllServicesBtn{display:flex;align-items:center;justify-content:center;gap:9px;margin:24px auto 0;min-height:54px;padding:14px 28px;border:0;border-radius:16px;background:linear-gradient(110deg,var(--home-deep),var(--home-primary));color:#fff;font-size:15.5px;font-weight:900;cursor:pointer;box-shadow:0 16px 34px color-mix(in srgb,var(--home-primary) 26%,transparent);transition:transform .2s}
+.showAllServicesBtn:hover{transform:translateY(-2px) scale(1.01)}
+.servicesEmpty{text-align:center;padding:44px 22px;border-radius:20px;background:var(--home-card);border:1.5px dashed var(--home-border)}
+.servicesEmpty span{font-size:34px}
+.servicesEmpty strong{display:block;margin-top:10px;font-size:17px;color:var(--home-ink)}
+.servicesEmpty p{margin:7px auto 0;max-width:440px;color:var(--home-muted);font-size:14px;line-height:1.6}
+.servicesEmpty div{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:18px}
+.servicesEmpty button,.servicesEmpty a{display:inline-flex;align-items:center;gap:7px;min-height:46px;padding:11px 18px;border-radius:13px;font-size:14px;font-weight:900;cursor:pointer;text-decoration:none}
+.servicesEmpty button{border:0;background:linear-gradient(110deg,var(--home-primary),var(--home-deep));color:#fff}
+.servicesEmpty a{background:#0b7a55;color:#fff}
+@media(max-width:900px){.servicesGrid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:620px){
+  .servicesPanel{margin-top:20px}
+  .servicesSearch{height:56px;padding:0 14px;border-radius:16px}
+  .servicesGrid{grid-template-columns:1fr;gap:12px}
+  .serviceTile{padding:17px;border-radius:18px}
+  .serviceTile h3{font-size:16px}
+  .categoryChip,.categoryChipActive{min-height:44px;padding:9px 14px;font-size:14px}
+  .showAllServicesBtn{width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+  .serviceTile{animation:none}
+  .serviceTile:hover,.categoryChip:hover,.serviceApplyBtn:hover,.serviceDocsBtn:hover,.showAllServicesBtn:hover{transform:none}
+}

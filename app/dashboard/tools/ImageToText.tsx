@@ -25,6 +25,7 @@ export default function ImageToTextTool({ onClose, standalone = false }: ImageTo
   const [historyText, setHistoryText] = useState("");
   const [historyBusy, setHistoryBusy] = useState(false);
   const [historyMessage, setHistoryMessage] = useState("");
+  const [workMessage, setWorkMessage] = useState("");
 
   const loadHistory = async () => {
     setHistoryBusy(true);
@@ -143,6 +144,11 @@ await renderTask.promise;
 
         setOcrText(fullExtractedText);
         setOcrProgress(100);
+        const pdfWork = extractWorkData(fullExtractedText);
+        if (pdfWork) {
+          const { created } = addWork(pdfWork);
+          setWorkMessage(created ? `Work Status-ൽ save ചെയ്തു ✓ ${pdfWork.name || pdfWork.service}` : "ഈ Application ഇതിനകം Work Status-ൽ ഉണ്ട് ✓");
+        }
       } else {
         // ഇമേജ് ഫയലുകൾക്കായി (JPG, PNG, WEBP)
         const imageUrl = URL.createObjectURL(file);
@@ -157,10 +163,10 @@ await renderTask.promise;
         
         setOcrText(result.data.text);
         const work = extractWorkData(result.data.text);
-
-if (work) {
-  addWork(work);
-}
+        if (work) {
+          const { created } = addWork(work);
+          setWorkMessage(created ? `Work Status-ൽ save ചെയ്തു ✓ ${work.name || work.service}` : "ഈ Application ഇതിനകം Work Status-ൽ ഉണ്ട് ✓");
+        }
         URL.revokeObjectURL(imageUrl);
       }
     } catch (error) {
@@ -312,6 +318,22 @@ if (work) {
                 className="rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 px-4 py-3 font-black sm:px-5 sm:py-3.5 text-white shadow-[0_12px_30px_rgba(16,185,129,0.2)] transition-all hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Download TXT
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              {workMessage && <p role="status" className="text-xs font-bold text-emerald-600">{workMessage}</p>}
+              <button
+                type="button"
+                disabled={!ocrText.trim()}
+                onClick={() => {
+                  const work = extractWorkData(ocrText);
+                  if (!work) { setWorkMessage("Name / Mobile / Application No കണ്ടെത്താനായില്ല"); return; }
+                  const { created } = addWork(work);
+                  setWorkMessage(created ? `Work Status-ൽ save ചെയ്തു ✓ ${work.name || work.service}` : "ഈ Application ഇതിനകം Work Status-ൽ ഉണ്ട് ✓");
+                }}
+                className="rounded-2xl bg-gradient-to-r from-cyan-600 to-blue-600 px-4 py-3 text-sm font-black text-white shadow-lg shadow-cyan-500/20 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Work Status-ലേക്ക് Save
               </button>
             </div>
             {copyMessage && <p role="status" className="text-right text-xs font-bold text-emerald-600">{copyMessage}</p>}

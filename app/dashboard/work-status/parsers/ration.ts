@@ -11,8 +11,9 @@ export function parseRationCardReceipt(text: string): WorkItem | null {
   // Ration Card detection
   // -----------------------------
   if (
-    !upperText.includes("RATION") &&
+    !/\bRATION\b/.test(upperText) &&
     !upperText.includes("RATIONCARD") &&
+    !upperText.includes("RATION CARD") &&
     !cleanText.includes("റേഷന്‍") &&
     !cleanText.includes("റേഷൻ")
   ) {
@@ -76,13 +77,6 @@ export function parseRationCardReceipt(text: string): WorkItem | null {
     }
   }
 
-  // അവസാന ഫാള്ട്ട്: ടെക്സ്റ്റിൽ KATHIYAMU ഉണ്ടെങ്കിൽ അത് നേരെ എടുക്കാൻ
-  if (!name || name.includes("EXTRA")) {
-    const directName = cleanText.match(/\b(KATHIYAMU)\b/);
-    if (directName) {
-      name = directName[1];
-    }
-  }
   // -----------------------------
   // Mobile Number
   // -----------------------------
@@ -218,13 +212,6 @@ export function parseRationCardReceipt(text: string): WorkItem | null {
     name = "";
   }
 
-  console.log("========== RATION CARD PARSED ==========");
-  console.log({
-    name,
-    phone,
-    reference,
-    date,
-  });
 
   // -----------------------------
   // Return WorkItem

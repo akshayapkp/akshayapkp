@@ -207,7 +207,7 @@ check("future-proof guard: every staff route is registered or public", () => {
   // Sidebar + Settings cards all derive from registry entries with toggles.
   for (const item of [...sidebarFeatures(), ...settingsCardFeatures()])
     assert.ok(PERMISSION_CATALOG.some((c) => c.featureName === item.permissionName), item.permissionName);
-  assert.equal(sidebarFeatures().length, 20);
+  assert.equal(sidebarFeatures().length, 16);
   assert.equal(settingsCardFeatures().length, 15); // round 3 settings + Connections card
   assert.equal(toolFeatures().length, 19);
 });
@@ -224,7 +224,7 @@ check("round3: all settings have an icon card in Settings, grouped", () => {
   const titles = cards.map((c) => c.settingsCard.title);
   for (const t of ["Customer Homepage", "Posters & Notices", "Service Forms",
     "Appearance", "Staff Management", "Feature Permissions",
-    "Attendance QR Settings", "Service Management", "Print Station Settings",
+    "Attendance QR Settings", "Service Management", "Print Station — Live Jobs & Settings",
     "TV Management", "Portal Websites — Master", "Smart Contacts Import",
     "Quick Hub & Announcements", "Application Forms Library", "Connections"])
     assert.ok(titles.includes(t), t);
@@ -260,7 +260,7 @@ check("round3: QR + Print settings moved, not duplicated", () => {
   const staffPerf = readFileSync("app/dashboard/staff-performance/page.tsx", "utf8");
   assert.ok(!staffPerf.includes('href="/dashboard/attendance-qr"'),
     "Staff Performance no longer hosts QR settings");
-  assert.ok(staffPerf.includes("/dashboard/settings/attendance-qr"));
+  assert.ok(!staffPerf.includes("attendance-qr"), "QR settings link removed from Staff Performance (Irfan 2026-12-30); Settings only");
   const oldQr = readFileSync("app/dashboard/attendance-qr/page.tsx", "utf8");
   assert.ok(oldQr.includes('redirect("/dashboard/settings/attendance-qr")'));
   const qrPage = readFileSync("app/dashboard/settings/attendance-qr/page.tsx", "utf8");

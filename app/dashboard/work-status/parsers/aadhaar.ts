@@ -32,7 +32,7 @@ export function parseAadhaarReceipt(text: string): WorkItem | null {
   }
 
   // Mobile
-  const mobileMatch = text.match(/\+91\s*([6-9]\d{9})/);
+  const mobileMatch = text.match(/(?:mobile|phone|contact)[^\d+]{0,30}(?:\+?91[\s-]?|0)?([6-9]\d{9})\b/i) || text.match(/\+91[\s-]?([6-9]\d{9})\b/) || text.match(/\b([6-9]\d{9})\b/);
   if (mobileMatch) {
     phone = mobileMatch[1];
   }
@@ -61,13 +61,6 @@ export function parseAadhaarReceipt(text: string): WorkItem | null {
       .trim();
   }
 
-  console.log({
-    name,
-    dob,
-    phone,
-    reference,
-    date,
-  });
 
   return {
     id: crypto.randomUUID(),

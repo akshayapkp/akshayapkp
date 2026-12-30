@@ -12,7 +12,8 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { WorkItem } from "./types";
 import { supabase } from "@/lib/supabase";
-import { getWorks, updateWork, deleteWork } from "./storage";
+import { getWorks, updateWork, deleteWork, addWork } from "./storage";
+import { extractWorkData } from "./parser";
 
 type WorkStatus =
   | "Pending"
@@ -35,6 +36,8 @@ export default function WorkStatusPage() {
   const [customerApplications, setCustomerApplications] = useState<CustomerApplication[]>([]);
   const [applicationSearch, setApplicationSearch] = useState("");
   const [applicationsLoading, setApplicationsLoading] = useState(true);
+  const [pasteText, setPasteText] = useState("");
+  const [pasteMessage, setPasteMessage] = useState("");
 
 const [previewReceipt, setPreviewReceipt] = useState<{
   url: string;
@@ -43,6 +46,20 @@ const [previewReceipt, setPreviewReceipt] = useState<{
     useEffect(() => {
     setWorks(getWorks());
   }, []);
+
+  const handlePasteAdd = () => {
+    const work = extractWorkData(pasteText);
+    if (!work) {
+      setPasteMessage("Name / Mobile / Application No കണ്ടെത്താനായില്ല. Receipt-ലെ വിവരങ്ങൾ മുഴുവൻ paste ചെയ്യൂ.");
+      return;
+    }
+    const { created } = addWork(work);
+    setWorks(getWorks());
+    setPasteText("");
+    setPasteMessage(created
+      ? `Saved ✓ ${work.name || work.service}${work.phone ? " · " + work.phone : ""}${work.reference ? " · " + work.reference : ""}`
+      : `ഈ Application ഇതിനകം list-ൽ ഉണ്ട് ✓ ${work.reference || work.name || work.service}`);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -84,14 +101,12 @@ const [previewReceipt, setPreviewReceipt] = useState<{
     return counts;
   }, [works]);
 
-  const currentUser = useMemo(() => {
-    if (typeof window === "undefined") return "";
-
-    const user = JSON.parse(
-      localStorage.getItem("loggedInUser") || "{}"
-    );
-
-    return user.username || "";
+  const [currentUser, setCurrentUser] = useState("");
+  useEffect(() => {
+    try {
+      const user = JSON.parse(localStorage.getItem("loggedInUser") || "{}");
+      setCurrentUser(user.username || "");
+    } catch {}
   }, []);
     const handleStatusChange = (
     id: string,
@@ -298,6 +313,33 @@ const [previewReceipt, setPreviewReceipt] = useState<{
               {counts.total}
             </h2>
           </div>
+        </div>
+      </div>
+      <div className="rounded-3xl border border-cyan-200/80 bg-white/95 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:p-6">
+        <h2 className="text-lg font-black tracking-tight text-slate-800">Receipt / Data Paste ചെയ്ത് Add ചെയ്യൂ</h2>
+        <p className="mt-1 text-xs font-medium text-slate-500 sm:text-sm">
+          Service centre data അല്ലെങ്കിൽ QR scan text ഇവിടെ paste ചെയ്യൂ — Name, Mobile, Application No സ്വയം കണ്ടെത്തി list-ൽ ചേർക്കും.
+          Receipt photo ആണെങ്കിൽ Service Entry-യിലെ Quick Scan-ൽ paste ചെയ്യൂ.
+        </p>
+        <textarea
+          data-testid="work-paste-text"
+          value={pasteText}
+          onChange={(e) => setPasteText(e.target.value)}
+          rows={4}
+          placeholder={"ഉദാ:\nName: ...\nMobile: ...\nApplication No: ...\nService: ..."}
+          className="mt-4 w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm font-semibold outline-none transition-all focus:border-cyan-400 focus:bg-white focus:ring-4 focus:ring-cyan-500/10"
+        />
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            data-testid="work-paste-add"
+            disabled={!pasteText.trim()}
+            onClick={handlePasteAdd}
+            className="rounded-2xl bg-gradient-to-r from-cyan-600 to-blue-600 px-6 py-3 text-sm font-black text-white shadow-lg shadow-cyan-500/20 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Detect ചെയ്ത് Save ചെയ്യൂ
+          </button>
+          {pasteMessage && <p role="status" className="text-sm font-bold text-slate-600">{pasteMessage}</p>}
         </div>
       </div>
             <div className="rounded-3xl border border-slate-200/80 bg-white/95 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl">

@@ -3,11 +3,11 @@
 import BackToTop from "./components/BackToTop";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Camera, CheckCircle2, ChevronLeft, ChevronRight, Clock, Copy, FileText, ListChecks, Mail, MapPin, MessageCircle, Navigation, Phone, Search, ShieldCheck, X, Sparkles } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, Clock, Copy, FileText, ListChecks, Mail, MapPin, MessageCircle, Navigation, Phone, Search, ShieldCheck, X, Sparkles } from "lucide-react";
 import { CENTRE_CONTACT_DEFAULTS, BOOKING_DEFAULTS, mergeContact, mergeBooking, telHref, whatsappHref, mapLinks, fillTemplate, type CentreContact, type BookingSettings } from "./lib/homepage-contact";
-import Tesseract from "tesseract.js";
 import { supabase } from "@/lib/supabase";
 import { SERVICE_CATALOG } from "@/app/dashboard/tools/serviceDocumentCatalog";
+import { DEFAULT_MANAGED_SERVICES } from "@/app/dashboard/lib/defaultServices";
 import styles from "./home.module.css";
 import BrandLoader from "./BrandLoader";
 import HeroAurora from "./HeroAurora";
@@ -60,15 +60,56 @@ const serviceName = (s: ServiceItem) => String(s.name || s.title || s.serviceNam
 const serviceCategory = (name: string) => {
   const n = name.toLowerCase();
   if (n.includes("aadhaar") || n.includes("aadhar")) return "Aadhaar";
-  if (n.includes("pan")) return "PAN";
+  if (/\bpan\b/.test(n) || n.includes("pancard")) return "PAN";
   if (n.includes("passport")) return "Passport";
-  if (n.includes("certificate") || n.includes("birth") || n.includes("death") || n.includes("income") || n.includes("caste") || n.includes("community") || n.includes("residence")) return "Certificates";
   if (n.includes("ration") || n.includes("food card")) return "Ration";
-  if (n.includes("driving") || n.includes("licence") || n.includes("license") || n.includes("vehicle") || n.includes("rc")) return "Driving / Vehicle";
-  if (n.includes("scholarship") || n.includes("exam") || n.includes("psc") || n.includes("neet") || n.includes("keam") || n.includes("education")) return "Education / Exam";
-  if (n.includes("bill") || n.includes("recharge") || n.includes("utility") || n.includes("electricity")) return "Bill / Recharge";
+  if (n.includes("driving") || n.includes("licence") || n.includes("license") || n.includes("vehicle") || n.includes("rc ") || n.includes("fastag")) return "Driving / Vehicle";
+  if (n.includes("scholarship") || n.includes("exam") || n.includes("psc") || n.includes("neet") || n.includes("keam") || n.includes("cuet") || n.includes("upsc") || n.includes("ssc") || n.includes("rrb") || n.includes("ibps") || n.includes("education") || n.includes("sslc") || n.includes("plus two") || n.includes("degree") || n.includes("abc id") || n.includes("nad /")) return "Education / Exam";
+  if (n.includes("land") || n.includes("property") || n.includes("mutation") || n.includes("pokkuvaravu") || n.includes("encumbrance") || n.includes("deed") || n.includes("possession") || n.includes("building permit") || n.includes("ownership transfer of building") || n.includes("panchayat") || n.includes("municipality tax")) return "Land / Revenue";
+  if (n.includes("bank") || n.includes("epf") || n.includes("esic") || n.includes("income tax") || n.includes("itr") || n.includes("gst") || n.includes("professional tax")) return "Bank / Tax";
+  if (n.includes("udyam") || n.includes("fssai") || n.includes("trade license") || n.includes("food license") || n.includes("food safety") || n.includes("arms license") || n.includes("fire noc") || n.includes("tree cutting")) return "Business / Licence";
+  if (n.includes("ticket") || n.includes("irctc") || n.includes("flight") || n.includes("bus")) return "Ticket / Travel";
+  if (n.includes("ayushman") || n.includes("e-shram") || n.includes("pm kisan") || n.includes("lpg") || n.includes("solar") || n.includes("employment exchange") || n.includes("voter") || n.includes("digilocker") || n.includes("police") || n.includes("attestation") || n.includes("apostille") || n.includes("mea ") || n.includes("senior citizen") || n.includes("life certificate") || n.includes("k-fon") || n.includes("welfare") || n.includes("fisheries") || n.includes("handloom") || n.includes("veterinary") || n.includes("court")) return "Govt / Welfare";
+  if (n.includes("bill") || n.includes("recharge") || n.includes("utility") || n.includes("electricity") || n.includes("water") || n.includes("tax payment")) return "Bill / Recharge";
+  if (n.includes("certificate") || n.includes("birth") || n.includes("death") || n.includes("income") || n.includes("caste") || n.includes("community") || n.includes("residence") || n.includes("marriage")) return "Certificates";
   return "Other";
 };
+
+/* Malayalam-first category labels + display order for the customer
+   All Services section. Keys stay English internally. */
+const CATEGORY_LABELS: Record<string, string> = {
+  "": "എല്ലാ സേവനങ്ങളും",
+  Aadhaar: "ആധാർ",
+  PAN: "PAN കാർഡ്",
+  Passport: "പാസ്‌പോർട്ട്",
+  Certificates: "സർട്ടിഫിക്കറ്റുകൾ",
+  Ration: "റേഷൻ കാർഡ്",
+  "Driving / Vehicle": "ഡ്രൈവിംഗ് / വാഹനം",
+  "Education / Exam": "വിദ്യാഭ്യാസം / പരീക്ഷ",
+  "Land / Revenue": "ഭൂമി / റവന്യൂ",
+  "Bank / Tax": "ബാങ്ക് / നികുതി",
+  "Business / Licence": "ബിസിനസ് / ലൈസൻസ്",
+  "Ticket / Travel": "ടിക്കറ്റ് / യാത്ര",
+  "Govt / Welfare": "സർക്കാർ / ക്ഷേമം",
+  "Bill / Recharge": "ബിൽ / റീചാർജ്",
+  Other: "മറ്റുള്ളവ",
+};
+const CATEGORY_ORDER = Object.keys(CATEGORY_LABELS).filter(Boolean);
+const categoryLabel = (category: string) => CATEGORY_LABELS[category] || category;
+
+const normalizeKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9\u0D00-\u0D7F]+/g, "");
+/* Malayalam service names from the document catalogue, for display +
+   Malayalam search. Exact normalized-name match only. */
+const CATALOG_ML = new Map(SERVICE_CATALOG.map(item => [normalizeKey(item.name), item.ml]));
+const serviceNameMl = (name: string) => CATALOG_ML.get(normalizeKey(name)) || "";
+
+/* Popular services shown first (existing catalogue names only). */
+const POPULAR_SERVICES = [
+  "Aadhaar online Demographic Update", "PAN Card Application", "Passport Application",
+  "Income Certificate", "Ration Card Services", "Driving Licence Application",
+  "Birth Certificate", "Voter ID Registration", "Electricity Bill Payment",
+  "Scholarship Application (E-Grantz)", "PSC Exam Application", "Marriage Registration (Common)",
+];
 
 
 const maskName = (name: string) => {
@@ -133,15 +174,17 @@ function getFlow(name: string): { audiences: string[]; fields: FieldKey[]; docs:
 }
 
 export default function HomePage() {
-  const [services, setServices] = useState<ServiceItem[]>([]);
+  // Instant first paint: built-in catalogue renders immediately; the
+  // fetched centre list replaces it when it arrives (never blocks).
+  const [services, setServices] = useState<ServiceItem[]>(() =>
+    DEFAULT_MANAGED_SERVICES.map(s => ({ id: s.id, name: s.name, portalUrl: s.portalUrl || "" }))
+  );
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
-  const [showCategoryMenu, setShowCategoryMenu] = useState(false);
-  const [showAllServices, setShowAllServices] = useState(false);
+  const [showAllFiltered, setShowAllFiltered] = useState(false);
   const [documentListService, setDocumentListService] = useState<ServiceItem | null>(null);
   const [documentActionMessage, setDocumentActionMessage] = useState("");
   const documentShareRef = useRef<HTMLDivElement>(null);
-  const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<ServiceItem | null>(null);
   const [audience, setAudience] = useState("");
   const [form, setForm] = useState<Record<FieldKey, string>>({ name: "", mobile: "", address: "", dob: "", aadhaar: "", parentName: "" });
@@ -168,8 +211,6 @@ export default function HomePage() {
   const activeFestival = festivalState.active;
   const scrollProgressRef = useRef<HTMLSpanElement>(null);
   const marqueeRef = useRef<HTMLDivElement>(null);
-  const [receiptBusy, setReceiptBusy] = useState(false);
-  const [receiptMessage, setReceiptMessage] = useState("");
   const [homepageSettings, setHomepageSettings] = useState<HomepageSettings>({
     contact: { ...CENTRE_CONTACT_DEFAULTS },
     booking: { ...BOOKING_DEFAULTS },
@@ -177,37 +218,6 @@ export default function HomePage() {
     posters: [],
     serviceConfigs: {},
   });
-
-  async function handleReceiptCamera(file?: File) {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setReceiptMessage("ദയവായി ക്യാമറയിൽ നിന്ന് ഒരു ഫോട്ടോ എടുക്കുക.");
-      return;
-    }
-    if (file.size > 12 * 1024 * 1024) {
-      setReceiptMessage("ഫോട്ടോ 12 MB-ൽ താഴെയായിരിക്കണം.");
-      return;
-    }
-    setReceiptBusy(true);
-    setReceiptMessage("ഫോട്ടോ പ്രോസസ് ചെയ്യുന്നു...");
-    try {
-      const result = await Tesseract.recognize(file, "eng+mal");
-      const text = String(result.data.text || "").trim();
-      if (text.length < 2) throw new Error("ഫോട്ടോയിൽ നിന്ന് വായിക്കാവുന്ന ടെക്സ്റ്റ് കണ്ടെത്താനായില്ല.");
-      const response = await fetch("/api/receipt-ocr", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
-      });
-      const saved = await response.json();
-      if (!response.ok || !saved.success) throw new Error(saved.message || "ഫോട്ടോ സൂക്ഷിക്കാൻ കഴിഞ്ഞില്ല.");
-      setReceiptMessage("ഫോട്ടോ ലഭിച്ചു. ടെക്സ്റ്റ് സ്റ്റാഫ് History-യിൽ സൂക്ഷിച്ചു.");
-    } catch (error) {
-      setReceiptMessage(error instanceof Error ? error.message : "പ്രോസസ് ചെയ്യാൻ കഴിഞ്ഞില്ല. വീണ്ടും ശ്രമിക്കുക.");
-    } finally {
-      setReceiptBusy(false);
-    }
-  }
 
   const contact = mergeContact(homepageSettings.contact);
   const booking = mergeBooking(homepageSettings.booking);
@@ -249,15 +259,34 @@ export default function HomePage() {
 
   useEffect(() => {
     let cancelled = false;
-    async function loadServices() {
-      setLoading(true);
+    // This browser's saved list (centre PC) applies instantly.
+    try {
+      const local = JSON.parse(localStorage.getItem("managedServices") || "[]");
+      if (Array.isArray(local) && local.length) {
+        const list = local.filter((item: ServiceItem) => serviceName(item));
+        if (list.length) setServices(list);
+      }
+    } catch {}
+    // Homepage settings and the central service list load IN PARALLEL
+    // and independently, each with a timeout: a slow/failed API
+    // (e.g. preview env) can never block or empty the services
+    // section, which already shows the built-in catalogue.
+    const fetchJson = async (url: string) => {
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 6000);
       try {
-        const local = typeof window !== "undefined" ? JSON.parse(localStorage.getItem("managedServices") || "[]") : [];
-        const localList = Array.isArray(local) ? local : [];
-        const homepageResponse = await fetch("/api/homepage-settings", { cache: "no-store" });
-        const homepagePayload = await homepageResponse.json();
-        if (!homepageResponse.ok) throw new Error(homepagePayload.error || "Homepage settings could not be loaded.");
-        const savedSettings = homepagePayload.homepageSettings;
+        const response = await fetch(url, { cache: "no-store", signal: controller.signal });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(url + " " + response.status);
+        return payload;
+      } finally {
+        window.clearTimeout(timer);
+      }
+    };
+    fetchJson("/api/homepage-settings")
+      .then(payload => {
+        if (cancelled) return;
+        const savedSettings = payload?.homepageSettings;
         if (savedSettings) {
           setHomepageSettings(prev => ({
             ...prev,
@@ -269,37 +298,57 @@ export default function HomePage() {
             serviceConfigs: savedSettings.serviceConfigs || {},
           }));
         }
-        const serviceResponse = await fetch("/api/admin-settings", { cache: "no-store" });
-        const servicePayload = await serviceResponse.json();
-        if (!serviceResponse.ok) throw new Error(servicePayload.error || "Service list could not be loaded.");
-        const central = servicePayload.data?.managedServices;
-        const list = Array.isArray(central) && central.length ? central : localList;
-        if (!cancelled) setServices(list.filter((s: ServiceItem) => serviceName(s)));
-      } catch {
-        if (!cancelled) {
-          try {
-            const local = JSON.parse(localStorage.getItem("managedServices") || "[]");
-            setServices(Array.isArray(local) ? local : []);
-          } catch { setServices([]); }
+      })
+      .catch(() => {});
+    fetchJson("/api/admin-settings")
+      .then(payload => {
+        if (cancelled) return;
+        const central = payload?.data?.managedServices;
+        if (Array.isArray(central) && central.length) {
+          const list = central.filter((item: ServiceItem) => serviceName(item));
+          if (list.length) setServices(list);
         }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    loadServices();
+      })
+      .catch(() => {});
     return () => { cancelled = true; };
   }, []);
 
-  const categories = useMemo(() => Array.from(new Set(services.map(s => serviceCategory(serviceName(s))))), [services]);
+  const categories = useMemo(() => {
+    const counts = new Map<string, number>();
+    services.forEach(s => {
+      const category = serviceCategory(serviceName(s));
+      counts.set(category, (counts.get(category) || 0) + 1);
+    });
+    return CATEGORY_ORDER
+      .filter(category => counts.has(category))
+      .map(category => ({ category, count: counts.get(category) || 0 }));
+  }, [services]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const qKey = normalizeKey(search);
     return services.filter(s => {
-      const matchesCategory = !selectedCategory || serviceCategory(serviceName(s)) === selectedCategory;
-      const matchesSearch = !q || serviceName(s).toLowerCase().includes(q);
+      const name = serviceName(s);
+      const category = serviceCategory(name);
+      const matchesCategory = !selectedCategory || category === selectedCategory;
+      const matchesSearch = !q
+        || name.toLowerCase().includes(q)
+        || serviceNameMl(name).includes(search.trim())
+        || categoryLabel(category).includes(search.trim())
+        || (qKey.length > 1 && normalizeKey(name).includes(qKey));
       return matchesCategory && matchesSearch;
     });
   }, [services, search, selectedCategory]);
+
+  const isFiltering = Boolean(search.trim() || selectedCategory);
+  const visibleServices = useMemo(() => {
+    if (isFiltering || showAllFiltered) return filtered;
+    const popular = POPULAR_SERVICES
+      .map(name => services.find(s => normalizeKey(serviceName(s)) === normalizeKey(name)))
+      .filter((s): s is ServiceItem => Boolean(s));
+    const rest = services.filter(s => !popular.includes(s));
+    return [...popular, ...rest].slice(0, 12);
+  }, [services, filtered, isFiltering, showAllFiltered]);
 
   // Official Akshaya Kerala posters (server-cached, see
   // app/api/official-posters). Any failure simply leaves the
@@ -768,7 +817,7 @@ export default function HomePage() {
     <header className={styles.header}>
       <div className={styles.container + " " + styles.headerInner}>
         <Link href="/" className={styles.brand}><img src="/akshaya-pookiparamb-logo-violet.svg" alt="അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ് ലോഗോ" className={styles.logo}/><div><strong>അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ്</strong><span>ഡിജിറ്റൽ സേവന കേന്ദ്രം</span></div></Link>
-        <nav className={styles.nav}><a href="#services">സേവനങ്ങൾ</a><a href="/print-station/customer" className={styles.printNavLink}><Printer size={15}/> <span className={styles.printNavFull}>മൊബൈലിൽ നിന്ന് പ്രിന്റ്</span><span className={styles.printNavShort}>പ്രിന്റ്</span></a><a href="#status">അപേക്ഷാ സ്റ്റാറ്റസ്</a><a href="#contact">ബന്ധപ്പെടുക</a><label className={styles.receiptCamera} title="Receipt photo to text" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:44,height:44,borderRadius:12,border:"1px solid var(--home-border)",color:"var(--home-primary)",cursor:receiptBusy?"wait":"pointer",opacity:receiptBusy?0.55:1}}><Camera size={17}/><input type="file" accept="image/*" capture="environment" disabled={receiptBusy} onChange={e=>{const file=e.target.files?.[0];void handleReceiptCamera(file);e.currentTarget.value="";}} style={{display:"none"}} aria-label="Receipt camera"/></label><Link href="/login" className={styles.loginButton}>Official Login</Link></nav>
+        <nav className={styles.nav}><a href="#services">സേവനങ്ങൾ</a><a href="/print-station/customer" className={styles.printNavLink}><Printer size={15}/> <span className={styles.printNavFull}>മൊബൈലിൽ നിന്ന് പ്രിന്റ്</span><span className={styles.printNavShort}>പ്രിന്റ്</span></a><a href="#status">അപേക്ഷാ സ്റ്റാറ്റസ്</a><a href="#contact">ബന്ധപ്പെടുക</a><Link href="/login" className={styles.loginButton}>Official Login</Link></nav>
       </div>
     </header>
 
@@ -925,67 +974,138 @@ export default function HomePage() {
 
     <section id="services" className={styles.serviceSection}>
       <div className={styles.container}>
-        <div className={styles.sectionHeading} data-reveal><span>Services · സേവനങ്ങൾ</span><h2>ഒരു സേവനം തിരഞ്ഞെടുക്കൂ</h2><p>നിങ്ങളുടെ ആവശ്യമായ സേവനം Search ചെയ്ത് തിരഞ്ഞെടുക്കാം.</p></div>
-        <div className={styles.serviceControls}>
-          <div className={styles.categoryPickerWrap}>
-            <button
-              type="button"
-              className={styles.categoryPicker}
-              onClick={() => setShowCategoryMenu(v => !v)}
-            >
-              <span className={styles.controlIcon}>☰</span>
-              <span>
-                <small>Category</small>
-                <strong>{selectedCategory || "Select Category"}</strong>
-              </span>
-              <span className={styles.controlChevron}>⌄</span>
-            </button>
-            {showCategoryMenu && (
-              <div className={styles.categoryMenu}>
-                <button type="button" onClick={() => { setSelectedCategory(""); setShowCategoryMenu(false); }}>All Categories</button>
-                {categories.map(category => (
-                  <button key={category} type="button" onClick={() => { setSelectedCategory(category); setShowCategoryMenu(false); }}>
-                    {category}
-                  </button>
-                ))}
-              </div>
+        <div className={styles.sectionHeading} data-reveal>
+          <span>സേവനങ്ങൾ · All Services</span>
+          <h2>ഒരു സേവനം തിരഞ്ഞെടുക്കൂ</h2>
+          <p>പേര് Search ചെയ്യാം, അല്ലെങ്കിൽ താഴെയുള്ള വിഭാഗം തിരഞ്ഞെടുക്കാം. രേഖകളുടെ ലിസ്റ്റ് ആദ്യം കാണാം, എന്നിട്ട് അപേക്ഷിക്കാം.</p>
+        </div>
+
+        <div className={styles.servicesPanel}>
+          <div className={styles.servicesSearch}>
+            <Search size={20}/>
+            <input
+              data-testid="service-search"
+              value={search}
+              onChange={e => { setSearch(e.target.value); setShowAllFiltered(false); }}
+              placeholder="സേവനം തിരയുക… ഉദാ: ആധാർ, PAN, passport"
+              aria-label="സേവനം തിരയുക"
+            />
+            {search && (
+              <button type="button" aria-label="Search മായ്ക്കുക" onClick={() => setSearch("")}><X size={17}/></button>
             )}
           </div>
 
-          <button
-            type="button"
-            className={styles.allServicesCard}
-            onClick={() => setShowAllServices(true)}
-          >
-            <span className={styles.allServicesIcon}>☷</span>
-            <span>
-              <small>Service List</small>
-              <strong>All Services</strong>
-            </span>
-            <ArrowRight size={17} />
-          </button>
-
-          <div className={styles.searchBox}>
-            <Search size={19}/>
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="സേവനം തിരയുക... / Search service..."/>
-          </div>
-        </div>
-
-        {!loading && (selectedCategory || search) && (
-          <div className={styles.serviceGrid}>
-            {filtered.map((s, i) => (
-              <button key={String(s.id || i)} onClick={() => openService(s)} onMouseMove={handleCardSpotlight} className={styles.serviceCard} data-reveal style={{ "--reveal-delay": `${(i % 6) * 110}ms` } as React.CSSProperties}>
-                <div className={styles.serviceEmoji}>{iconFor(serviceName(s))}</div>
-                <div className={styles.serviceText}>
-                  <h3>{serviceName(s)}</h3>
-                  <p>സേവനത്തിന്റെ ആവശ്യകതകളും രേഖകളും കാണാൻ ക്ലിക്ക് ചെയ്യുക</p>
-                  <span>വിശദാംശങ്ങൾ കാണുക <ArrowRight size={15}/></span>
-                </div>
+          <div className={styles.categoryChips} role="tablist" aria-label="സേവന വിഭാഗങ്ങൾ">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!selectedCategory}
+              data-testid="category-chip-all"
+              className={!selectedCategory ? styles.categoryChipActive : styles.categoryChip}
+              onClick={() => { setSelectedCategory(""); setShowAllFiltered(false); }}
+            >
+              {categoryLabel("")}<em>{services.length}</em>
+            </button>
+            {categories.map(({ category, count }) => (
+              <button
+                key={category}
+                type="button"
+                role="tab"
+                aria-selected={selectedCategory === category}
+                data-testid={`category-chip-${category}`}
+                className={selectedCategory === category ? styles.categoryChipActive : styles.categoryChip}
+                onClick={() => { setSelectedCategory(selectedCategory === category ? "" : category); setShowAllFiltered(false); }}
+              >
+                {categoryLabel(category)}<em>{count}</em>
               </button>
             ))}
           </div>
-        )}
-        {!loading && filtered.length === 0 && <div className={styles.emptyState}>സേവനം കണ്ടെത്താനായില്ല. മറ്റൊരു പേര് Search ചെയ്യൂ.</div>}
+
+          <div className={styles.servicesMeta} aria-live="polite">
+            <strong data-testid="service-count">
+              {isFiltering
+                ? `${filtered.length} സേവനങ്ങൾ കണ്ടെത്തി`
+                : showAllFiltered
+                  ? `എല്ലാ ${services.length} സേവനങ്ങളും`
+                  : "ജനപ്രിയ സേവനങ്ങൾ"}
+            </strong>
+            {isFiltering && (
+              <button type="button" onClick={() => { setSearch(""); setSelectedCategory(""); }}>എല്ലാം കാണൂ</button>
+            )}
+          </div>
+
+          {filtered.length === 0 ? (
+            <div className={styles.servicesEmpty}>
+              <span aria-hidden="true">🔍</span>
+              <strong>സേവനം കണ്ടെത്താനായില്ല</strong>
+              <p>മറ്റൊരു പേര് Search ചെയ്യൂ, അല്ലെങ്കിൽ WhatsApp-ൽ ചോദിക്കൂ — ഞങ്ങൾ സഹായിക്കാം.</p>
+              <div>
+                <button type="button" onClick={() => { setSearch(""); setSelectedCategory(""); }}>എല്ലാ സേവനങ്ങളും കാണൂ</button>
+                <a href={whatsappLink} target="_blank" rel="noopener noreferrer"><MessageCircle size={16}/> WhatsApp</a>
+              </div>
+            </div>
+          ) : (
+            <div className={styles.servicesGrid}>
+              {visibleServices.map((s, i) => {
+                const name = serviceName(s);
+                const nameMl = serviceNameMl(name);
+                const category = serviceCategory(name);
+                return (
+                  <article
+                    key={String(s.id || name) + "-" + i}
+                    data-testid="service-card"
+                    className={styles.serviceTile}
+                    onMouseMove={handleCardSpotlight}
+                    style={{ "--tile-delay": `${(i % 12) * 45}ms` } as React.CSSProperties}
+                  >
+                    <div className={styles.serviceTileTop}>
+                      <span className={styles.serviceTileIcon} aria-hidden="true">{iconFor(name)}</span>
+                      <span className={styles.serviceTileCategory}>{categoryLabel(category)}</span>
+                    </div>
+                    <h3>{nameMl || name}</h3>
+                    {nameMl && <p className={styles.serviceTileEn}>{name}</p>}
+                    <div className={styles.serviceTileActions}>
+                      <button
+                        type="button"
+                        className={styles.serviceApplyBtn}
+                        onClick={() => openService(s)}
+                      >
+                        അപേക്ഷിക്കൂ <ArrowRight size={15}/>
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.serviceDocsBtn}
+                        onClick={() => { setDocumentActionMessage(""); setDocumentListService(s); }}
+                      >
+                        <FileText size={15}/> രേഖകൾ
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+
+          {!isFiltering && !showAllFiltered && services.length > visibleServices.length && (
+            <button
+              type="button"
+              data-testid="show-all-services"
+              className={styles.showAllServicesBtn}
+              onClick={() => setShowAllFiltered(true)}
+            >
+              എല്ലാ {services.length} സേവനങ്ങളും കാണൂ <ArrowRight size={17}/>
+            </button>
+          )}
+          {!isFiltering && showAllFiltered && (
+            <button
+              type="button"
+              className={styles.showAllServicesBtn}
+              onClick={() => { setShowAllFiltered(false); document.getElementById("services")?.scrollIntoView({ behavior: "smooth" }); }}
+            >
+              ജനപ്രിയ സേവനങ്ങൾ മാത്രം കാണൂ
+            </button>
+          )}
+        </div>
       </div>
     </section>
 
@@ -1080,47 +1200,6 @@ export default function HomePage() {
       </div>
     )}
 
-    {showAllServices && (
-      <div className={styles.modalOverlay} onMouseDown={e => { if (e.target === e.currentTarget) setShowAllServices(false); }}>
-        <div className={styles.allServicesModal}>
-          <div className={styles.allServicesModalHeader}>
-            <div>
-              <span>All Services</span>
-              <h2>സേവനങ്ങളുടെ മുഴുവൻ ലിസ്റ്റ്</h2>
-              <p>ഒരു service തിരഞ്ഞെടുക്കാൻ താഴെയുള്ള card ക്ലിക്ക് ചെയ്യുക.</p>
-            </div>
-            <button type="button" onClick={() => setShowAllServices(false)}><X/></button>
-          </div>
-          <div className={styles.allServicesModalBody}>
-            {loading ? (
-              <div className={styles.emptyState}>സേവനങ്ങളുടെ ലിസ്റ്റ് ലോഡ് ചെയ്യുന്നു...</div>
-            ) : (
-              <div className={styles.allServicesGrid}>
-                {services.map((s, i) => (
-                  <button
-                    key={String(s.id || i)}
-                    type="button"
-                    className={styles.allServiceItem}
-                    onMouseMove={handleCardSpotlight}
-                    data-reveal
-                    style={{ "--reveal-delay": `${(i % 6) * 110}ms` } as React.CSSProperties}
-                    onClick={() => { setShowAllServices(false); setDocumentActionMessage(""); setDocumentListService(s); }}
-                  >
-                    <div className={styles.allServiceIcon}>{iconFor(serviceName(s))}</div>
-                    <div>
-                      <strong>{serviceName(s)}</strong>
-                      <span>{serviceCategory(serviceName(s))}</span>
-                    </div>
-                    <ArrowRight size={16}/>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    )}
-
     <section id="contact" className={styles.infoSection}>
       <div className={styles.container}>
         <div className={styles.sectionHeading} data-reveal>
@@ -1167,7 +1246,6 @@ export default function HomePage() {
       <MessageCircle size={26}/>
     </a>
 
-    {receiptMessage && <div role="status" aria-live="polite" style={{position:"fixed",right:14,bottom:96,zIndex:100,background:"#10213f",color:"#fff",padding:"11px 14px",borderRadius:12,maxWidth:320,fontSize:13,boxShadow:"0 10px 30px #10213f33"}}>{receiptBusy ? "ഫോട്ടോ പ്രോസസ് ചെയ്യുന്നു..." : receiptMessage}<button type="button" onClick={()=>setReceiptMessage("")} aria-label="Close" style={{marginLeft:10,color:"#fff",fontWeight:800}}>×</button></div>}
     {selected && flow && <div className={styles.modalOverlay} onMouseDown={e => { if (e.target === e.currentTarget) closeService(); }}>
       <div className={styles.serviceModal}>
         <div className={styles.modalHeader}><div><span>Service Request</span><h2>{serviceName(selected)}</h2></div><button onClick={closeService}><X/></button></div>

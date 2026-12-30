@@ -74,20 +74,22 @@ export default function QuickReceiptScan({ theme }: QuickReceiptScanProps) {
 
   useEffect(() => {
     const handlePaste = async (e: ClipboardEvent) => {
+      // Never hijack paste while staff is typing in a field.
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
       const items = e.clipboardData?.items;
-
-      if (!items) return;
-
-      for (const item of items) {
-        if (item.kind !== "file") continue;
-
-        const file = item.getAsFile();
-
-        if (!file) continue;
-
-        await handleFile(file);
-        break;
+      if (items) {
+        for (const item of items) {
+          if (item.kind !== "file") continue;
+          const file = item.getAsFile();
+          if (!file) continue;
+          await handleFile(file);
+          return;
+        }
       }
+      // Pasted service-centre / QR text: detect name/mobile/reference.
+      const text = e.clipboardData?.getData("text/plain")?.trim();
+      if (text) handleText(text);
     };
 
     window.addEventListener("paste", handlePaste);
@@ -273,13 +275,6 @@ export default function QuickReceiptScan({ theme }: QuickReceiptScanProps) {
       const numericText =
         await runNumericOCR(processed);
 
-      console.log(
-        "========== NUMERIC OCR =========="
-      );
-      console.log(numericText);
-      console.log(
-        "================================="
-      );
 
       return numericText;
     } catch (error) {
@@ -288,6 +283,49 @@ export default function QuickReceiptScan({ theme }: QuickReceiptScanProps) {
         error
       );
 
+      return "";
+    }
+  };
+
+  const saveWork = (work: NonNullable<ReturnType<typeof extractWorkData>>, receiptUrl = "", receiptType: "image" | "pdf" = "image") => {
+    const loggedUser = JSON.parse(localStorage.getItem("loggedInUser") || "{}");
+    work.addedBy = loggedUser.username || work.addedBy || "";
+    work.staff = loggedUser.username || work.staff || "";
+    if (receiptUrl) work.receiptUrl = receiptUrl;
+    work.receiptType = receiptType;
+    const { created } = addWork(work);
+    setMessage(created
+      ? `Saved: ${work.name || work.service}${work.reference ? " · " + work.reference : ""}`
+      : `Already in Work Status: ${work.reference || work.name || work.service}`);
+  };
+
+  const handleText = (text: string) => {
+    if (loading) return;
+    const work = extractWorkData(text);
+    if (work) saveWork(work);
+    else setMessage("Name / Mobile / Application No കണ്ടെത്താനായില്ല");
+  };
+
+  // Downscale receipt photo before storing (localStorage quota).
+  const receiptDataUrl = async (file: File): Promise<string> => {
+    try {
+      const url = URL.createObjectURL(file);
+      try {
+        const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = reject;
+          img.src = url;
+        });
+        const max = 1400;
+        const scale = Math.min(1, max / Math.max(image.naturalWidth, image.naturalHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(image.naturalWidth * scale);
+        canvas.height = Math.round(image.naturalHeight * scale);
+        canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL("image/jpeg", 0.82);
+      } finally { URL.revokeObjectURL(url); }
+    } catch {
       return "";
     }
   };
@@ -310,13 +348,6 @@ export default function QuickReceiptScan({ theme }: QuickReceiptScanProps) {
       const normalText =
         await runNormalOCR(file);
 
-      console.log(
-        "========== OCR =========="
-      );
-      console.log(normalText);
-      console.log(
-        "========================="
-      );
 
       // -----------------------------------------------------
       // 2. EXTRA NUMERIC OCR
@@ -336,13 +367,6 @@ export default function QuickReceiptScan({ theme }: QuickReceiptScanProps) {
         numericText,
       ].join("\n");
 
-      console.log(
-        "========== COMBINED OCR =========="
-      );
-      console.log(combinedText);
-      console.log(
-        "=================================="
-      );
 
       // -----------------------------------------------------
       // 4. PARSE
@@ -352,67 +376,11 @@ export default function QuickReceiptScan({ theme }: QuickReceiptScanProps) {
         extractWorkData(combinedText);
 
       if (work) {
-        const loggedUser = JSON.parse(
-          localStorage.getItem(
-            "loggedInUser"
-          ) || "{}"
-        );
-
-        // ---------------------------------------------------
-        // SAVE ORIGINAL RECEIPT IMAGE
-        // ---------------------------------------------------
-
-        const receiptUrl =
-          await new Promise<string>(
-            (resolve, reject) => {
-              const reader =
-                new FileReader();
-
-              reader.onload = () =>
-                resolve(
-                  reader.result as string
-                );
-
-              reader.onerror = reject;
-
-              reader.readAsDataURL(file);
-            }
-          );
-
-        work.addedBy =
-          loggedUser.username || "";
-
-        work.staff =
-          loggedUser.username || "";
-
-        work.receiptUrl =
-          receiptUrl;
-
-        work.receiptType =
-          file.type.includes("pdf")
-            ? "pdf"
-            : "image";
-
-        // ---------------------------------------------------
-        // SAVE
-        // ---------------------------------------------------
-
-        addWork(work);
-
-        console.log(
-          "========== FINAL WORK =========="
-        );
-        console.log(work);
-        console.log(
-          "================================"
-        );
-
-        setMessage(
-          "Saved to Work Status"
-        );
+        const receiptUrl = await receiptDataUrl(file);
+        saveWork(work, receiptUrl, file.type.includes("pdf") ? "pdf" : "image");
       } else {
         setMessage(
-          "Required fields not detected."
+          "Name / Mobile / Application No കണ്ടെത്താനായില്ല"
         );
       }
     } catch (err) {
@@ -499,7 +467,7 @@ export default function QuickReceiptScan({ theme }: QuickReceiptScanProps) {
           >
             {loading
               ? "Scanning..."
-              : "Paste Image"}
+              : "Paste Image / Text"}
           </p>
 
           {message && (
@@ -510,11 +478,10 @@ export default function QuickReceiptScan({ theme }: QuickReceiptScanProps) {
                 text-[8px]
                 font-bold
                 ${
-                  message ===
-                  "Saved to Work Status"
+                  message.startsWith("Saved:") || message.startsWith("Already")
                     ? "text-emerald-300"
                     : message ===
-                      "Required fields not detected."
+                      "Name / Mobile / Application No കണ്ടെത്താനായില്ല"
                     ? "text-yellow-300"
                     : "text-red-300"
                 }

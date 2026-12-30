@@ -107,15 +107,32 @@ export default function DashboardLayout({
       raf = requestAnimationFrame(() => {
         const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
         if (!active || !sidebarOpen) { setNavIndicator(null); return; }
-        const navRect = nav.getBoundingClientRect();
-        const rect = active.getBoundingClientRect();
-        if (rect.height === 0) { setNavIndicator(null); return; }
-        setNavIndicator({ top: rect.top - navRect.top + nav.scrollTop, height: rect.height });
+        if (active.offsetHeight === 0) { setNavIndicator(null); return; }
+        // Use layout coordinates (offsetTop/offsetHeight), NOT
+        // getBoundingClientRect: screen-fit applies CSS zoom to
+        // <html>, so rect values are already zoom-scaled visual px.
+        // Feeding those back into translateY/height inside the zoomed
+        // tree scaled them a second time and the pill sat shifted up
+        // (and shorter) on 1366/1536 centre screens. Offset values are
+        // unzoomed layout px, exactly what the pill's CSS expects, at
+        // every zoom factor. Accumulate up the offsetParent chain to
+        // the nav (the pill's containing block).
+        let top = 0;
+        let node: HTMLElement | null = active;
+        while (node && node !== nav) {
+          top += node.offsetTop;
+          node = node.offsetParent as HTMLElement | null;
+        }
+        setNavIndicator({ top, height: active.offsetHeight });
       });
     };
     measure();
+    // Font swap can change row heights after first paint; re-measure.
+    document.fonts?.ready.then(measure).catch(() => {});
     const observer = "ResizeObserver" in window ? new ResizeObserver(measure) : null;
     observer?.observe(nav);
+    const activeNow = nav.querySelector<HTMLElement>('[aria-current="page"]');
+    if (activeNow) observer?.observe(activeNow);
     window.addEventListener("resize", measure);
     return () => {
       cancelAnimationFrame(raf);

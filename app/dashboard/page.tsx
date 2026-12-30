@@ -311,19 +311,14 @@ export default function DashboardPage() {
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   /* Notices toggle also controls the bell + notices panel here. */
   const canSeeNotices = useFeatureAccess("Notices") === true;
-  const canSeePortal = useFeatureAccess("Portal Websites") === true;
   const notificationRef = useRef<HTMLDivElement>(null);
   const notificationButtonRef = useRef<HTMLButtonElement>(null);
   const [notificationPopupPosition, setNotificationPopupPosition] = useState({ top: 0, left: 0 });
 
-  const [isLatestEntryOpen, setIsLatestEntryOpen] = useState(false);
   const [latestEntry, setLatestEntry] = useState<LatestEntry | null>(null);
   const [latestEntryStaff, setLatestEntryStaff] = useState("ALL");
   const [latestEntryStaffList, setLatestEntryStaffList] = useState<string[]>([]);
   const [latestEntryLoading, setLatestEntryLoading] = useState(false);
-  const latestEntryRef = useRef<HTMLDivElement>(null);
-  const latestEntryButtonRef = useRef<HTMLButtonElement>(null);
-  const [latestEntryPopupPosition, setLatestEntryPopupPosition] = useState({ top: 0, left: 0 });
 
   // Latest Billed Entry visibility follows the Feature Permissions page.
   // The two permissions are independent: Accountant Access controls Accountant/
@@ -691,10 +686,6 @@ if (loadedServices.length > 0) {
         setIsNotificationsOpen(false);
       }
 
-      if (latestEntryRef.current && !latestEntryRef.current.contains(target)) {
-        const insideLatestPopup = (target as HTMLElement)?.closest?.("[data-latest-entry-popup]");
-        if (!insideLatestPopup) setIsLatestEntryOpen(false);
-      }
     };
     document.addEventListener("mousedown", handleClickOutside);
 
@@ -711,9 +702,12 @@ if (loadedServices.length > 0) {
     const button = notificationButtonRef.current;
     if (!button) return;
     const rect = button.getBoundingClientRect();
-    const popupWidth = Math.min(384, window.innerWidth - 24);
+    // Screen-fit CSS zoom: rect is visual px, fixed top/left inside
+    // the zoomed tree render scaled again — divide by zoom to anchor.
+    const zoom = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    const popupWidth = Math.min(384, window.innerWidth - 24) * zoom;
     const left = Math.max(12, Math.min(rect.right - popupWidth, window.innerWidth - popupWidth - 12));
-    setNotificationPopupPosition({ top: rect.bottom + 8, left });
+    setNotificationPopupPosition({ top: (rect.bottom + 8) / zoom, left: left / zoom });
   };
 
   updateNotificationPopupPosition();
@@ -724,36 +718,6 @@ if (loadedServices.length > 0) {
     window.removeEventListener("scroll", updateNotificationPopupPosition, true);
   };
   }, [isNotificationsOpen]);
-
-  useEffect(() => {
-  if (!isLatestEntryOpen) return;
-
-
-    const updateLatestEntryPopupPosition = () => {
-      const button = latestEntryButtonRef.current;
-      if (!button) return;
-
-      const rect = button.getBoundingClientRect();
-      const popupWidth = Math.min(416, window.innerWidth - 24);
-      const sidePadding = 12;
-
-      const left = Math.max(sidePadding, Math.min(rect.right - popupWidth, window.innerWidth - popupWidth - sidePadding));
-
-      // Keep the popup clearly below the topbar so the trigger icon remains visible.
-      const top = rect.bottom + 14;
-      setLatestEntryPopupPosition({ top, left });
-    };
-
-    const frame = window.requestAnimationFrame(updateLatestEntryPopupPosition);
-    window.addEventListener("resize", updateLatestEntryPopupPosition);
-    window.addEventListener("scroll", updateLatestEntryPopupPosition, true);
-
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.removeEventListener("resize", updateLatestEntryPopupPosition);
-      window.removeEventListener("scroll", updateLatestEntryPopupPosition, true);
-    };
-  }, [isLatestEntryOpen]);
 
   const refreshLatestEntry = async (requestedStaff = latestEntryStaff) => {
     setLatestEntryLoading(true);
@@ -887,15 +851,6 @@ if (loadedServices.length > 0) {
     }
   };
 
-  const handleLatestEntryToggle = async () => {
-    const nextOpen = !isLatestEntryOpen;
-    setIsLatestEntryOpen(nextOpen);
-
-    if (nextOpen) {
-      await refreshLatestEntry("ALL");
-    }
-  };
-
   const handleLatestEntryStaffChange = async (staff: string) => {
     setLatestEntryStaff(staff);
     await refreshLatestEntry(staff);
@@ -957,7 +912,6 @@ if (loadedServices.length > 0) {
 
   // Keep the Latest Billed Entry trigger visible in the dashboard header.
   // Its popup/data loading remains unchanged.
-  const canViewLatestEntry = true;
 
   const displayRoleTitle = isAdmin ? "Admin User" : `${currentUser.username} User`;
 
@@ -1237,7 +1191,7 @@ if (loadedServices.length > 0) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2" style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, position: "relative", zIndex: 50, visibility: "visible", opacity: 1 }}>
+          <div data-testid="dashboard-topbar-cluster" className="flex items-center gap-1.5 rounded-2xl border border-violet-200/70 bg-white/70 p-1 shadow-sm backdrop-blur dark:border-white/10 dark:bg-white/5" style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0, position: "relative", zIndex: 50, visibility: "visible", opacity: 1 }}>
             <MalayalamCalendar buttonClassName={styles.iconButton} />
             {canSeeNotices && (<div className="relative" ref={notificationRef}>
               <button
@@ -1370,21 +1324,6 @@ if (loadedServices.length > 0) {
             )}
             </div>)}
 
-            {canViewLatestEntry && (
-            <div className="relative z-[20]" ref={latestEntryRef}>
-              <button
-                type="button"
-                ref={latestEntryButtonRef}
-                onClick={handleLatestEntryToggle}
-                className={`${styles.primaryIconButton} relative shrink-0 ${isLatestEntryOpen ? "ring-2 ring-amber-300" : ""}`}
-                aria-label="Latest billed entry"
-                title="Latest billed entry"
-              >
-                <FileText size={20} strokeWidth={2.5} aria-hidden="true" style={{ color: "#ffffff", stroke: "#ffffff" }} />
-              </button>
-            </div>
-            )}
-            {canSeePortal && (<button type="button" onClick={() => router.push("/portal-websites")} className="relative flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-violet-200 bg-gradient-to-br from-violet-600 to-fuchsia-600 px-2.5 text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md" aria-label="Portal Websites" title="Portal Websites — all essential websites & documents"><Globe size={19} /><span className="hidden text-[11px] font-extrabold xl:inline">Portals</span></button>)}
           </div>
         </div>
         <div className={`${styles.welcome} ${styles.rise} relative overflow-hidden px-5 py-4 text-white sm:px-6 sm:py-5`} style={{ "--delay": "70ms" } as React.CSSProperties}>
@@ -1910,98 +1849,6 @@ if (loadedServices.length > 0) {
           <a href="/dashboard/notices">അറിയിപ്പുകൾ</a>
         </footer>
 
-      {canViewLatestEntry && isLatestEntryOpen && typeof document !== "undefined" &&
-        createPortal(
-          <div
-            data-latest-entry-popup
-            className="fixed z-[999999] w-[min(26rem,calc(100vw-1.5rem))] max-h-[calc(100vh-1.5rem)] overflow-y-auto rounded-2xl border border-slate-100 bg-white shadow-2xl animate-in fade-in slide-in-from-top-2"
-            style={{
-              top: latestEntryPopupPosition.top,
-              left: latestEntryPopupPosition.left,
-            }}
-            onMouseDown={(e) => e.stopPropagation()}
-          >
-            <div className="border-b border-slate-100 bg-slate-50/60 p-4">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h4 className="text-sm font-bold text-slate-800">Latest Billed Entry</h4>
-                  <p className="mt-0.5 text-xs text-slate-500">Latest bill from all staff</p>
-                </div>
-                <History size={18} className="shrink-0 text-indigo-600" />
-              </div>
-
-              <select
-                value={latestEntryStaff}
-                onChange={(e) => void handleLatestEntryStaffChange(e.target.value)}
-                className="mt-3 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
-              >
-                <option value="ALL">All Staff — Latest Entry</option>
-                {latestEntryStaffList.map((staff) => (
-                  <option key={staff} value={staff}>
-                    {staff}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {latestEntryLoading ? (
-              <div className="p-8 text-center text-sm text-slate-400">
-                Loading latest entry...
-              </div>
-            ) : latestEntry ? (
-              <div className="p-4">
-                <div className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-500">Staff</p>
-                      <p className="truncate text-sm font-bold text-slate-800">{latestEntry.staffName}</p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total</p>
-                      <p className="text-lg font-black text-indigo-700">₹{latestEntry.totalAmount.toFixed(2)}</p>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 space-y-2.5">
-                    <div>
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Service</p>
-                      <p className="text-sm font-semibold text-slate-700">{latestEntry.serviceName}</p>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Customer</p>
-                        <p className="truncate text-xs font-semibold text-slate-700">{latestEntry.customerName}</p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Mobile</p>
-                        <p className="truncate text-xs font-semibold text-slate-700">{latestEntry.phone}</p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="rounded-xl border border-slate-100 bg-white p-2.5">
-                        <p className="text-[10px] text-slate-400">Paid</p>
-                        <p className="text-sm font-bold text-emerald-600">₹{latestEntry.totalPaid.toFixed(2)}</p>
-                      </div>
-                      <div className="rounded-xl border border-slate-100 bg-white p-2.5">
-                        <p className="text-[10px] text-slate-400">Balance</p>
-                        <p className={`text-sm font-bold ${latestEntry.balance > 0 ? "text-rose-600" : "text-emerald-600"}`}>
-                          ₹{latestEntry.balance.toFixed(2)}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="pt-1 text-[10px] text-slate-400">{latestEntry.dateTime}</div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="p-8 text-center text-sm text-slate-400">No billed entries found.</div>
-            )}
-          </div>,
-          document.body
-        )}
       </div>
     </div>
   );
