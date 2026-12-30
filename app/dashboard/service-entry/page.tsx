@@ -1001,7 +1001,7 @@ function ServiceEntryForm() {
           <div class="header">
             <div class="left">
               <div class="company">AKSHAYA CENTRE<br>POOKIPARAMBA</div>
-              <div class="small">MPM250<br>Ph : 9037298582<br>Email : akshayapkp@gmail.com</div>
+              <div class="small">MPM250<br>Ph : 9037296582<br>Email : akshayapkp@gmail.com</div>
             </div>
             <div class="center">
               <div class="title">INVOICE</div>
@@ -1119,7 +1119,7 @@ function ServiceEntryForm() {
           <h2 style="margin:0;">Akshaya e Centre</h2>
           <h3 style="margin:4px 0;">MPM250</h3>
           <div>POOKIPARAMBA</div>
-          <div>Ph : 9037298582</div>
+          <div>Ph : 9037296582</div>
           <hr>
           <h2>INVOICE</h2>
         </div>

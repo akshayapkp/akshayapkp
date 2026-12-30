@@ -3,8 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { 
-  CreditCard, Search, Calendar, RefreshCw, Download, 
-  User, Phone, ChevronDown, CheckCircle2, AlertCircle, ShieldCheck
+  CreditCard, Search, RefreshCw, Download,
+  User, Phone, ChevronDown, ChevronUp, AlertCircle, ShieldCheck, MessageCircle
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { deleteBillEverywhere } from '@/app/dashboard/lib/billingLedger';
@@ -19,6 +19,7 @@ import {
   isOutstandingCreditBill,
 } from '@/lib/credit-bills';
 
+import { formatINR, whatsappWebUrl } from '@/app/dashboard/lib/untouchedHelpers';
 import {
   CREDIT_ACCESS_KEY,
   CREDIT_ACCESS_ROW_ID,
@@ -39,6 +40,7 @@ interface CreditBill {
   totalAmount: number;
   paidAmount: number;
   owedAmount: number;
+  items: { name: string; qty?: number; srvChg?: number; walletChg?: number }[];
 }
 
 export default function CreditDetailsPage() {
@@ -50,8 +52,12 @@ export default function CreditDetailsPage() {
   };
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [startDate, setStartDate] = useState(getToday);
-  const [endDate, setEndDate] = useState(getToday);
+  // Outstanding credit must show in full by default — older owed bills
+  // were hidden by the old today-only default.
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [preset, setPreset] = useState('all');
+  const [expandedId, setExpandedId] = useState('');
   const [isAdmin, setIsAdmin] = useState(false);
   const [accountantCanViewAll, setAccountantCanViewAll] = useState(false);
   const [canViewAll, setCanViewAll] = useState(false);
@@ -155,9 +161,13 @@ export default function CreditDetailsPage() {
             .filter(
               (b: any) =>
                 isOutstandingCreditBill(b) &&
-                creditStaffValues(b).some((value) =>
-                  registeredStaffSet.has(normalizeStaffName(value))
-                )
+                // If the staff register could not be loaded (offline /
+                // empty), never hide every credit — show the bills with
+                // their recorded staff name instead.
+                (registeredStaffSet.size === 0 ||
+                  creditStaffValues(b).some((value) =>
+                    registeredStaffSet.has(normalizeStaffName(value))
+                  ))
             )
             .map((b: any) => ({
               id: creditBillRef(b),
@@ -176,12 +186,14 @@ export default function CreditDetailsPage() {
               totalAmount: Number(b?.totalAmount ?? b?.total ?? 0) || 0,
               paidAmount: Number(b?.paidAmount ?? b?.receivedAmount ?? 0) || 0,
               owedAmount: Number(b?.owedAmount || 0),
+              items: Array.isArray(b?.items) ? b.items : [],
             }))
         : [];
 
-      const allStaff = registeredStaffNames
-        .filter((name) => registeredStaffSet.has(normalizeStaffName(name)))
-        .sort((a, b) => a.localeCompare(b));
+      const allStaff = (registeredStaffNames.length > 0
+        ? registeredStaffNames
+        : Array.from(new Set(creditOnly.map((b) => b.staffName).filter(Boolean)))
+      ).sort((a, b) => a.localeCompare(b));
 
       if (!cancelled) setStaffList(allStaff);
 
@@ -189,11 +201,11 @@ export default function CreditDetailsPage() {
 
       const visibleBills = canSeeAll
         ? creditOnly
-        : creditOnly.filter(
-            (b: any) =>
-              normalizeStaffName(b?.staffName) ===
-              normalizeStaffName(currentUser?.username)
-          );
+        : creditOnly.filter((b: any) => {
+            const mine = [currentUser?.username, currentUser?.name]
+              .map(normalizeStaffName).filter(Boolean);
+            return mine.includes(normalizeStaffName(b?.staffName));
+          });
 
       if (!cancelled) setBills(visibleBills);
     };
@@ -272,6 +284,7 @@ export default function CreditDetailsPage() {
       bill.customerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       bill.mobileNumber.includes(searchQuery) ||
       bill.staffName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      bill.items.some((item) => String(item.name || '').toLowerCase().includes(searchQuery.toLowerCase())) ||
       (bill.displayBillNumber || '').toLowerCase().includes(searchQuery.toLowerCase());
 
     const billDateKey = normalizeLocalDateKey(bill.date);
@@ -286,8 +299,43 @@ export default function CreditDetailsPage() {
   });
 
   const totalBalanceOwed = filteredBills.reduce((acc, b) => acc + b.owedAmount, 0);
-  const uniqueCustomers = new Set(filteredBills.map(b => b.customerName.toLowerCase())).size;
+  const uniqueCustomers = new Set(filteredBills.map(b => `${b.mobileNumber}-${b.customerName.toLowerCase()}`)).size;
   const totalCreditBookings = filteredBills.length;
+
+  const applyPreset = (value: string) => {
+    setPreset(value);
+    const today = getToday();
+    if (value === 'all') { setStartDate(''); setEndDate(''); }
+    else if (value === 'today') { setStartDate(today); setEndDate(today); }
+    else if (value === 'month') {
+      const now = new Date();
+      setStartDate(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`);
+      setEndDate(today);
+    } else if (value === '30days') {
+      const from = new Date(); from.setDate(from.getDate() - 29);
+      setStartDate(`${from.getFullYear()}-${String(from.getMonth() + 1).padStart(2, '0')}-${String(from.getDate()).padStart(2, '0')}`);
+      setEndDate(today);
+    }
+  };
+
+  const exportCsv = () => {
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = [
+      ['Bill', 'Customer', 'Mobile', 'Date', 'Staff', 'Status', 'Total', 'Paid', 'Owed'],
+      ...filteredBills.map((b) => [
+        b.displayBillNumber || b.id, b.customerName, b.mobileNumber, b.date,
+        b.staffName, b.status, b.totalAmount.toFixed(2),
+        b.paidAmount.toFixed(2), b.owedAmount.toFixed(2),
+      ]),
+    ];
+    const blob = new Blob(['\ufeff' + rows.map((r) => r.map(esc).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `credit-details-${getToday()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const handleSettleBill = (bill: CreditBill) => {
     router.push(`/dashboard/service-entry?resume=${bill.id}`);
@@ -317,7 +365,7 @@ export default function CreditDetailsPage() {
   };
 
   return (
-    <div className="luxury-portal mx-auto min-h-screen w-full max-w-[1500px] space-y-5 p-4 font-sans sm:p-5 lg:p-6">
+    <div className="luxury-portal tool-page-rise mx-auto min-h-screen w-full max-w-[1500px] space-y-5 p-4 font-sans sm:p-5 lg:p-6">
       
       {/* Header Banner */}
       <div className="relative mb-5 overflow-hidden rounded-[30px] border border-rose-400/20 bg-gradient-to-br from-slate-950 via-rose-950 to-indigo-950 p-6 text-white shadow-[0_22px_55px_rgba(15,23,42,0.2)] sm:p-7">
@@ -434,13 +482,13 @@ export default function CreditDetailsPage() {
 
           <div className="flex items-center gap-3">
             <button 
-              onClick={() => { const today = getToday(); setSearchQuery(''); setStartDate(today); setEndDate(today); }}
+              onClick={() => { setSearchQuery(''); applyPreset('all'); setSelectedStaff('ALL'); }}
               className="p-2.5 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 transition"
               title="Reset Filters"
             >
               <RefreshCw size={18} />
             </button>
-            <button className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold text-xs hover:bg-slate-50 transition">
+            <button onClick={exportCsv} disabled={filteredBills.length === 0} className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold text-xs hover:bg-slate-50 transition disabled:cursor-not-allowed disabled:opacity-50">
               <Download size={16} />
               Export CSV
             </button>
@@ -464,7 +512,7 @@ export default function CreditDetailsPage() {
             <input 
               type="date"
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
+              onChange={(e) => { setStartDate(e.target.value); setPreset('custom'); }}
               className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-600 focus:outline-none focus:ring-2 focus:ring-purple-500"
             />
           </div>
@@ -473,14 +521,18 @@ export default function CreditDetailsPage() {
             <input 
               type="date"
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
+              onChange={(e) => { setEndDate(e.target.value); setPreset('custom'); }}
               className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-600 focus:outline-none focus:ring-2 focus:ring-purple-500"
             />
           </div>
 
           <div className="flex gap-2">
-            <select className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 focus:outline-none">
-              <option>Presets</option>
+            <select value={preset} onChange={(e) => applyPreset(e.target.value)} aria-label="Date preset" className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 focus:outline-none">
+              <option value="all">All Dates</option>
+              <option value="today">Today</option>
+              <option value="month">This Month</option>
+              <option value="30days">Last 30 Days</option>
+              <option value="custom">Custom Range</option>
             </select>
             {canViewAll ? (
               <select
@@ -511,7 +563,7 @@ export default function CreditDetailsPage() {
             filteredBills.map((bill) => (
               <div 
                 key={bill.id}
-                className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_25px_rgba(15,23,42,0.04)] transition-all hover:-translate-y-0.5 hover:border-rose-200 hover:shadow-lg sm:flex-row sm:items-center"
+                className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_25px_rgba(15,23,42,0.04)] transition-all hover:-translate-y-0.5 hover:border-rose-200 hover:shadow-lg sm:flex-row sm:flex-wrap sm:items-center"
               >
                 <div className="flex items-center gap-4">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-500 to-pink-600 text-sm font-black uppercase text-white shadow-lg shadow-rose-500/20">
@@ -533,8 +585,30 @@ export default function CreditDetailsPage() {
                 <div className="flex items-center justify-between sm:justify-end gap-6 w-full sm:w-auto border-t sm:border-0 pt-3 sm:pt-0">
                   <div className="text-left sm:text-right">
                     <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">OWED</span>
-                    <span className="text-base font-black text-red-500">₹{bill.owedAmount.toFixed(2)}</span>
+                    <span className="text-base font-black text-red-500">{formatINR(bill.owedAmount)}</span>
+                    <span className="block text-[10px] font-bold text-slate-400">
+                      Total {formatINR(bill.totalAmount)} · Paid {formatINR(bill.paidAmount)}
+                    </span>
                   </div>
+
+                  <button
+                    onClick={() => setExpandedId(expandedId === bill.id ? '' : bill.id)}
+                    className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-black text-slate-600 transition hover:bg-slate-100"
+                    title="Verify bill items"
+                  >
+                    Verify {expandedId === bill.id ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  </button>
+                  {bill.mobileNumber && (
+                    <a
+                      href={whatsappWebUrl(bill.mobileNumber)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-black text-emerald-700 transition hover:bg-emerald-100"
+                      title="WhatsApp customer (WhatsApp Web)"
+                    >
+                      <MessageCircle size={14} /> WhatsApp
+                    </a>
+                  )}
 
                   <button 
                     onClick={() => handleSettleBill(bill)}
@@ -554,6 +628,27 @@ export default function CreditDetailsPage() {
                     </button>
                   )}
                 </div>
+                {expandedId === bill.id && (
+                  <div className="w-full rounded-2xl border border-rose-100 bg-rose-50/40 p-4 text-xs">
+                    {bill.items.length > 0 ? (
+                      <ul className="space-y-1.5">
+                        {bill.items.map((item, idx) => (
+                          <li key={idx} className="flex items-center justify-between font-semibold text-slate-600">
+                            <span>{item.name}{item.qty ? ` × ${item.qty}` : ''}</span>
+                            <span className="font-black text-slate-800">{formatINR((Number(item.srvChg || 0) + Number(item.walletChg || 0)) * Number(item.qty || 1))}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="font-semibold text-slate-400">No service items recorded on this credit bill.</p>
+                    )}
+                    <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 border-t border-rose-100 pt-3 font-bold text-slate-600">
+                      <span>Total: <b className="text-slate-900">{formatINR(bill.totalAmount)}</b></span>
+                      <span>Paid: <b className="text-emerald-600">{formatINR(bill.paidAmount)}</b></span>
+                      <span>Owed: <b className="text-rose-600">{formatINR(bill.owedAmount)}</b></span>
+                    </div>
+                  </div>
+                )}
               </div>
             ))
           )}

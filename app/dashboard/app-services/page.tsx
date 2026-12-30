@@ -3,7 +3,7 @@
 import { CalendarDays, FileText, Search, Save, UserRound, Hash, Filter, RotateCcw, ShieldAlert, Trash2, MessageCircle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabase";
+import { whatsappWebUrl } from "@/app/dashboard/lib/untouchedHelpers";
 
 type CustomerApplication = {
   applicationNumber: string;
@@ -17,9 +17,6 @@ type CustomerApplication = {
   updatedAt?: string;
 };
 
-const CENTRAL_STORAGE_ROW_ID = 999999;
-const CENTRAL_STORAGE_KEY = "__smart_akshaya_shared_storage__";
-
 const APPLICATION_STATUSES = [
   "Submitted",
   "Under Review",
@@ -32,17 +29,6 @@ const APPLICATION_STATUSES = [
   "Rejected",
   "Completed",
 ];
-
-function whatsappUrl(mobile: string) {
-  const digits = String(mobile || "").replace(/\D/g, "");
-  if (!digits) return "#";
-  const normalized = digits.startsWith("91") && digits.length >= 12
-    ? digits
-    : digits.replace(/^0+/, "").length === 10
-      ? `91${digits.replace(/^0+/, "")}`
-      : digits.replace(/^0+/, "");
-  return `https://wa.me/${normalized}`;
-}
 
 function formatDate(value: string) {
   if (!value) return "—";
@@ -78,6 +64,8 @@ export default function AppServicesPage() {
   const [loading, setLoading] = useState(true);
   const [savingNumber, setSavingNumber] = useState("");
   const [message, setMessage] = useState("");
+  const [savedSnapshot, setSavedSnapshot] = useState<Record<string, string>>({});
+  const snapshotOf = (a: CustomerApplication) => `${a.status || "Submitted"}|${a.note || ""}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -101,7 +89,11 @@ export default function AppServicesPage() {
         const response = await fetch("/api/customer-applications", { cache: "no-store" });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || result.diagnostic || "Load failed");
-        if (!cancelled) setApplications(Array.isArray(result.applications) ? result.applications : []);
+        if (!cancelled) {
+          const list: CustomerApplication[] = Array.isArray(result.applications) ? result.applications : [];
+          setApplications(list);
+          setSavedSnapshot(Object.fromEntries(list.map((a) => [a.applicationNumber, snapshotOf(a)])));
+        }
       } catch (error) {
         console.error("App Services load error:", error);
         if (!cancelled) setMessage("Customer applications load ചെയ്യാൻ കഴിഞ്ഞില്ല.");
@@ -156,6 +148,7 @@ export default function AppServicesPage() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || result.diagnostic || "Update failed");
       setApplications(current => current.map(item => item.applicationNumber === application.applicationNumber ? { ...item, updatedAt: new Date().toISOString() } : item));
+      setSavedSnapshot(current => ({ ...current, [application.applicationNumber]: snapshotOf(application) }));
       setMessage(`Application ${application.applicationNumber} updated.`);
     } catch (error) {
       console.error("App Services save error:", error);
@@ -215,30 +208,34 @@ export default function AppServicesPage() {
   }
 
   return (
-    <main className="min-h-screen w-full bg-gradient-to-br from-slate-50 via-white to-cyan-50/40 p-4 sm:p-6 lg:p-8">
+    <main className="luxury-portal tool-page-rise min-h-screen w-full p-4 sm:p-5 lg:p-6">
       <div className="mx-auto max-w-[1500px]">
-        <section className="rounded-[28px] border border-slate-200/80 bg-white/90 p-5 shadow-[0_18px_50px_rgba(15,23,42,0.07)] backdrop-blur-xl sm:p-7">
+        <section className="relative overflow-hidden rounded-[30px] border border-cyan-400/20 bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 p-6 text-white shadow-[0_22px_55px_rgba(15,23,42,0.2)] sm:p-7">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1 text-[10px] font-black uppercase tracking-[0.16em] text-cyan-700">
+              <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-black uppercase tracking-[0.16em] text-cyan-200">
                 <FileText size={13} />
                 App Services
               </div>
-              <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
+              <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">
                 Customer Applications
               </h1>
-              <p className="mt-1 text-sm font-medium text-slate-500">
+              <p className="mt-1 text-sm font-medium text-cyan-100/75">
                 Website വഴി വന്ന customer applications date, number, name, mobile എന്നിവ ഉപയോഗിച്ച് കണ്ടെത്തി status / note update ചെയ്യാം.
               </p>
             </div>
 
-            <div className="rounded-2xl border border-cyan-200 bg-gradient-to-r from-cyan-50 to-blue-50 px-5 py-3">
-              <p className="text-[10px] font-black uppercase tracking-wider text-cyan-700">
-                Total Applications
-              </p>
-              <p className="mt-1 text-2xl font-black text-slate-900">
-                {applications.length}
-              </p>
+            <div className="flex gap-3">
+              <div className="rounded-2xl border border-white/10 bg-white/10 px-5 py-3 backdrop-blur-xl">
+                <p className="text-[10px] font-black uppercase tracking-wider text-cyan-200">Total Applications</p>
+                <p className="mt-1 text-2xl font-black">{applications.length}</p>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-white/10 px-5 py-3 backdrop-blur-xl">
+                <p className="text-[10px] font-black uppercase tracking-wider text-amber-200">Pending</p>
+                <p className="mt-1 text-2xl font-black">
+                  {applications.filter((a) => !["Completed", "Rejected", "Ready for Collection"].includes(a.status || "Submitted")).length}
+                </p>
+              </div>
             </div>
           </div>
 
@@ -252,11 +249,11 @@ export default function AppServicesPage() {
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder="Application No / Name / Mobile / Service"
-                className="w-full rounded-2xl border border-slate-200 bg-slate-50/80 py-3.5 pl-11 pr-4 text-sm font-semibold outline-none transition focus:border-cyan-400 focus:bg-white focus:ring-4 focus:ring-cyan-500/10"
+                className="w-full rounded-2xl border border-white/20 bg-white py-3.5 pl-11 text-slate-800 pr-4 text-sm font-semibold outline-none transition focus:border-cyan-400 focus:bg-white focus:ring-4 focus:ring-cyan-500/10"
               />
             </div>
 
-            <label className="flex min-w-[170px] items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50/80 px-4 py-2.5">
+            <label className="flex min-w-[170px] items-center gap-2 rounded-2xl border border-white/20 bg-white px-4 py-2.5">
               <CalendarDays size={18} className="text-slate-500" />
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">From</span>
               <input
@@ -267,7 +264,7 @@ export default function AppServicesPage() {
               />
             </label>
 
-            <label className="flex min-w-[170px] items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50/80 px-4 py-2.5">
+            <label className="flex min-w-[170px] items-center gap-2 rounded-2xl border border-white/20 bg-white px-4 py-2.5">
               <CalendarDays size={18} className="text-slate-500" />
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">To</span>
               <input
@@ -278,7 +275,7 @@ export default function AppServicesPage() {
               />
             </label>
 
-            <div className="flex items-center gap-2 rounded-2xl border border-cyan-200 bg-cyan-50/60 px-4 py-2.5">
+            <div className="flex items-center gap-2 rounded-2xl border border-white/20 bg-white px-4 py-2.5">
               <Filter size={17} className="text-cyan-700" />
               <select
                 value={selectedStatus}
@@ -294,8 +291,8 @@ export default function AppServicesPage() {
           </div>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px] font-bold text-slate-400">
-              Showing <span className="text-slate-700">{filteredApplications.length}</span> of {applications.length} applications
+            <p className="text-[11px] font-bold text-cyan-200/70">
+              Showing <span className="text-white">{filteredApplications.length}</span> of {applications.length} applications
             </p>
             {(fromDate || toDate || selectedStatus !== "All" || searchQuery) && (
               <button
@@ -306,12 +303,28 @@ export default function AppServicesPage() {
                   setToDate("");
                   setSelectedStatus("All");
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[10px] font-black text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[10px] font-black text-cyan-100 transition hover:bg-white/10 hover:text-white"
               >
                 <RotateCcw size={13} />
                 Clear Filters
               </button>
             )}
+          </div>
+
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {["All", ...APPLICATION_STATUSES].map((status) => {
+              const count = status === "All"
+                ? applications.length
+                : applications.filter((a) => (a.status || "Submitted") === status).length;
+              if (status !== "All" && count === 0) return null;
+              const active = selectedStatus === status;
+              return (
+                <button key={status} type="button" onClick={() => setSelectedStatus(status)}
+                  className={`rounded-full px-3 py-1.5 text-[11px] font-black transition ${active ? "bg-cyan-500 text-white shadow-md shadow-cyan-500/30" : "border border-white/20 bg-white/10 text-cyan-100 hover:bg-white/20"}`}>
+                  {status} · {count}
+                </button>
+              );
+            })}
           </div>
 
           {message && (
@@ -365,7 +378,7 @@ export default function AppServicesPage() {
                           <span><span className="text-slate-400">Mobile:</span> {application.customer?.mobile || "—"}</span>
                           {application.customer?.mobile && (
                             <a
-                              href={whatsappUrl(application.customer.mobile)}
+                              href={whatsappWebUrl(application.customer.mobile)}
                               target="_blank"
                               rel="noopener noreferrer"
                               aria-label={`WhatsApp ${application.customer.name || "customer"}`}
@@ -417,11 +430,15 @@ export default function AppServicesPage() {
                         <button
                           type="button"
                           onClick={() => saveApplication(application)}
-                          disabled={savingNumber === application.applicationNumber}
+                          disabled={savingNumber === application.applicationNumber || savedSnapshot[application.applicationNumber] === snapshotOf(application)}
                           className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-cyan-500/20 transition hover:-translate-y-0.5 hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           <Save size={16} />
-                          {savingNumber === application.applicationNumber ? "Saving..." : "Save"}
+                          {savingNumber === application.applicationNumber
+                            ? "Saving..."
+                            : savedSnapshot[application.applicationNumber] === snapshotOf(application)
+                              ? "Saved ✓"
+                              : "Save Changes"}
                         </button>
                         <button
                           type="button"
@@ -451,6 +468,13 @@ export default function AppServicesPage() {
                           className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm font-medium text-slate-700 outline-none placeholder:text-slate-400 focus:border-cyan-400 focus:ring-4 focus:ring-cyan-500/10"
                         />
                       </label>
+
+                      {savedSnapshot[application.applicationNumber] !== undefined &&
+                        savedSnapshot[application.applicationNumber] !== snapshotOf(application) && (
+                        <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-700">
+                          Unsaved changes — tap Save Changes to update the customer.
+                        </div>
+                      )}
 
                       {application.note && (
                         <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-800">
