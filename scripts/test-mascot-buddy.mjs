@@ -1,0 +1,294 @@
+/* Dummy-data logic tests for Mascot Buddy (അക്ഷയ ചേച്ചി, 2026-12-30).
+   Run: node scripts/test-mascot-buddy.mjs
+   Covers: true-random entry/exit sides (both occur, no alternation
+   logic), shuffled note order, note-topic → character mapping,
+   login/logout timing maths vs centre open/close, route exclusions,
+   settings sanitizers, and the Feature Permissions registry entry. */
+import assert from "node:assert";
+import { readFileSync } from "node:fs";
+import {
+  CUSTOMER_NOTES,
+  DEFAULT_MASCOT_SETTINGS,
+  TOPIC_CHARACTER,
+  characterForNote,
+  clickRunTarget,
+  clockLineKey,
+  effectiveMascotOptions,
+  frequencyBaseMs,
+  istMinutes,
+  jitter,
+  loginTiming,
+  logoutTiming,
+  mascotModeForPath,
+  parseTimeToMinutes,
+  pickIdleAction,
+  randomSide,
+  randomStopSpot,
+  resolveAreaCharacter,
+  sanitizeMascotPersonalPref,
+  sanitizeMascotSettings,
+  shuffled,
+  sizeScale,
+} from "../lib/mascot-buddy.ts";
+import { PERMISSION_CATALOG, hasFeatureAccess, mergePermissions } from "../lib/feature-permissions.ts";
+import { FEATURE_REGISTRY, settingsCardFeatures } from "../lib/site-features.ts";
+
+let passed = 0;
+const check = (name, fn) => { fn(); passed++; console.log("ok -", name); };
+
+/* ---- 🎲 randomness: both sides occur, no alternation pattern ---- */
+check("randomSide: both sides occur over many rolls", () => {
+  const sides = Array.from({ length: 400 }, () => randomSide());
+  assert.ok(sides.includes("left") && sides.includes("right"));
+  const lefts = sides.filter((s) => s === "left").length;
+  assert.ok(lefts > 120 && lefts < 280, `roughly balanced, got ${lefts}/400 left`);
+});
+
+check("randomSide: NOT alternating (same side repeats happen)", () => {
+  // With alternation logic, L/R would strictly take turns and a
+  // repeat would be impossible. True random must repeat sometimes.
+  const sides = Array.from({ length: 200 }, () => randomSide());
+  let repeats = 0;
+  for (let i = 1; i < sides.length; i++) if (sides[i] === sides[i - 1]) repeats++;
+  assert.ok(repeats > 40, `expected many same-side repeats, got ${repeats}`);
+});
+
+check("randomSide: seeded rng proves pure coin flip (no memory)", () => {
+  assert.equal(randomSide(() => 0.1), "left");
+  assert.equal(randomSide(() => 0.9), "right");
+  // Same rng value twice = same side twice: no alternation state.
+  assert.equal(randomSide(() => 0.1), randomSide(() => 0.1));
+});
+
+check("component source: entry/exit use randomSide, no alternation state", () => {
+  const src = readFileSync("app/components/mascot/MascotBuddy.tsx", "utf8");
+  assert.ok(src.includes("enterFrom(randomSide()"), "entry side random");
+  assert.ok(src.includes("exitTo(randomSide()"), "exit side random");
+  assert.ok(!/lastSide|toggleSide|sideRef|prevSide/.test(src), "no alternation logic");
+});
+
+check("stop spot: random within the entry half", () => {
+  const leftSpots = new Set(Array.from({ length: 60 }, () => Math.round(randomStopSpot("left", 1200))));
+  const rightSpots = new Set(Array.from({ length: 60 }, () => Math.round(randomStopSpot("right", 1200))));
+  assert.ok(leftSpots.size > 30, "left spots vary");
+  assert.ok(rightSpots.size > 30, "right spots vary");
+  assert.ok([...leftSpots].every((x) => x < 600), "left entry stops in left half");
+  assert.ok([...rightSpots].every((x) => x >= 600), "right entry stops in right half");
+});
+
+check("click-run: mostly away, sometimes turns back", () => {
+  // Standing left of centre: away = right side, turn-back = left.
+  let away = 0, back = 0;
+  for (let i = 0; i < 400; i++) {
+    const t = clickRunTarget(100, 1200);
+    if (t > 600) away++; else back++;
+  }
+  assert.ok(away > back, `away ${away} should beat turn-back ${back}`);
+  assert.ok(back > 30, `turn-back must really happen, got ${back}`);
+});
+
+check("note order shuffled: same notes, different order each round", () => {
+  const a = shuffled(CUSTOMER_NOTES).map((n) => n.text);
+  const b = shuffled(CUSTOMER_NOTES).map((n) => n.text);
+  assert.equal(a.length, CUSTOMER_NOTES.length);
+  assert.deepEqual([...a].sort(), [...b].sort(), "same set of notes");
+  // Two shuffles of 16 items matching exactly is ~impossible.
+  const orders = new Set(
+    Array.from({ length: 8 }, () => shuffled(CUSTOMER_NOTES).map((n) => n.topic + n.text.slice(0, 6)).join("|"))
+  );
+  assert.ok(orders.size > 4, "orders vary between rounds");
+});
+
+check("timing jitter: 0.7x–1.4x, not fixed", () => {
+  const values = new Set(Array.from({ length: 80 }, () => jitter(10000)));
+  assert.ok(values.size > 40, "jittered values vary");
+  assert.ok([...values].every((v) => v >= 7000 && v <= 14000));
+});
+
+check("idle action: random incl. dance/wave/sit; sleep staff-only", () => {
+  const staff = new Set(Array.from({ length: 300 }, () => pickIdleAction("staff")));
+  assert.ok(staff.has("dance") && staff.has("wave") && staff.has("sit") && staff.has("sleep"));
+  const customer = new Set(Array.from({ length: 300 }, () => pickIdleAction("customer")));
+  assert.ok(!customer.has("sleep"), "customer never sleeps");
+});
+
+/* ---- customer notes: exact voice, topics, no staff reminders ---- */
+check("16 customer notes in the ഇതുവരെ…എടുത്തില്ലേ voice", () => {
+  assert.equal(CUSTOMER_NOTES.length, 16);
+  const joined = CUSTOMER_NOTES.map((n) => n.text).join(" ");
+  for (const must of ["ആധാർ photo മാറ്റാൻ സുവർണ്ണ അവസരം", "പഞ്ചായത്ത് നികുതിയും വില്ലേജ് നികുതിയും",
+    "KSEB bill", "വെള്ളത്തിന്റെ bill", "പോലീസ് ക്ലിയറൻസ്", "ആരോഗ്യ ഇൻഷുറൻസ്", "PAN card", "പാസ്പോർട്ട്"])
+    assert.ok(joined.includes(must), must);
+  assert.ok(CUSTOMER_NOTES.slice(0, 9).every((n) => n.text.includes("ഇതുവരെ") && n.text.includes("ഞങ്ങൾ സഹായിക്കാം")));
+  // Water/food/tea REMINDERS are staff-only (water BILL note is fine).
+  assert.ok(!joined.includes("വെള്ളം കുടിച്ചോ"), "no water reminder for customers");
+  assert.ok(!joined.includes("ഭക്ഷണം കഴിച്ചോ"), "no lunch reminder for customers");
+  assert.ok(!joined.includes("ചായ കുടിച്ചോ"), "no tea reminder for customers");
+});
+
+check("note-topic mapping: aadhaar→Udai, police→Police, health→Doctor, else Chechi", () => {
+  assert.equal(TOPIC_CHARACTER.aadhaar, "udai");
+  assert.equal(TOPIC_CHARACTER.police, "police");
+  assert.equal(TOPIC_CHARACTER.health, "doctor");
+  assert.equal(TOPIC_CHARACTER.general, "chechi");
+  const mixed = { ...DEFAULT_MASCOT_SETTINGS, characterMode: "mixed" };
+  for (const note of CUSTOMER_NOTES) {
+    assert.equal(characterForNote(mixed, note), TOPIC_CHARACTER[note.topic], note.text);
+  }
+  const aadhaarNotes = CUSTOMER_NOTES.filter((n) => n.topic === "aadhaar");
+  assert.equal(aadhaarNotes.length, 2, "aadhaar update + aadhaar photo");
+  assert.ok(aadhaarNotes.every((n) => n.text.includes("ആധാർ")));
+});
+
+check("character resolution: chechi default / mixed / fixed per area", () => {
+  const d = DEFAULT_MASCOT_SETTINGS;
+  assert.equal(resolveAreaCharacter(d, "customer"), "chechi");
+  assert.equal(resolveAreaCharacter(d, "staff"), "chechi");
+  const mixed = { ...d, characterMode: "mixed", staffCharacter: "akku" };
+  assert.equal(resolveAreaCharacter(mixed, "customer"), "mixed");
+  assert.equal(resolveAreaCharacter(mixed, "staff"), "akku");
+  const mixedStaffMixed = { ...d, characterMode: "mixed", staffCharacter: "mixed" };
+  assert.equal(resolveAreaCharacter(mixedStaffMixed, "staff"), "chechi");
+  const fixed = { ...d, characterMode: "fixed", customerCharacter: "doctor", staffCharacter: "police" };
+  assert.equal(resolveAreaCharacter(fixed, "customer"), "doctor");
+  assert.equal(resolveAreaCharacter(fixed, "staff"), "police");
+  // Fixed Chechi ignores a stray note topic.
+  assert.equal(characterForNote(d, CUSTOMER_NOTES.find((n) => n.topic === "police")), "chechi");
+});
+
+/* ---- login/logout timing vs centre open 10:00 / close 17:30 ---- */
+check("login timing: late scold with minutes, on-time praise, early praise", () => {
+  const s = DEFAULT_MASCOT_SETTINGS;
+  const late = loginTiming(parseTimeToMinutes("10:25", 0), s);
+  assert.equal(late.kind, "late");
+  assert.equal(late.minutesLate, 25);
+  assert.ok(late.message.includes("25 മിനിറ്റ് late"), late.message);
+  assert.ok(late.message.includes("വൈകിയത്"), late.message);
+  const onTime = loginTiming(parseTimeToMinutes("09:55", 0), s);
+  assert.equal(onTime.kind, "on-time");
+  assert.ok(onTime.message.includes("കൃത്യസമയത്ത്"), onTime.message);
+  assert.equal(loginTiming(parseTimeToMinutes("10:10", 0), s).kind, "on-time");
+  assert.equal(loginTiming(parseTimeToMinutes("10:11", 0), s).kind, "late");
+  const early = loginTiming(parseTimeToMinutes("09:30", 0), s);
+  assert.equal(early.kind, "early");
+  assert.ok(early.message.includes("30 മിനിറ്റ് മുമ്പേ"), early.message);
+  // Admin-changed open time is honoured.
+  const custom = { ...s, openTime: "09:00" };
+  assert.equal(loginTiming(parseTimeToMinutes("09:25", 0), custom).minutesLate, 25);
+});
+
+check("logout timing: early-out question, after-close goodbye", () => {
+  const s = DEFAULT_MASCOT_SETTINGS;
+  const earlyOut = logoutTiming(parseTimeToMinutes("16:45", 0), s);
+  assert.equal(earlyOut.kind, "early-out");
+  assert.equal(earlyOut.minutesLeft, 45);
+  assert.ok(earlyOut.message.includes("നേരത്തെ പോകുകയാണോ?"), earlyOut.message);
+  assert.ok(earlyOut.message.includes("45 മിനിറ്റ് ബാക്കി"), earlyOut.message);
+  const after = logoutTiming(parseTimeToMinutes("17:35", 0), s);
+  assert.equal(after.kind, "after-close");
+  assert.ok(after.message.includes("നാളെ കാണാം"), after.message);
+  assert.equal(logoutTiming(parseTimeToMinutes("17:30", 0), s).kind, "on-time");
+  const custom = { ...s, closeTime: "18:00" };
+  assert.equal(logoutTiming(parseTimeToMinutes("17:30", 0), custom).kind, "early-out");
+});
+
+check("IST clock helpers", () => {
+  // 04:30 UTC = 10:00 IST.
+  assert.equal(istMinutes(new Date("2026-12-30T04:30:00Z")), 600);
+  // 12:00 UTC = 17:30 IST.
+  assert.equal(istMinutes(new Date("2026-12-30T12:00:00Z")), 1050);
+  assert.equal(clockLineKey(9 * 60), "morning");
+  assert.equal(clockLineKey(13 * 60), "lunch");
+  assert.equal(clockLineKey(16 * 60 + 30), "tea");
+  assert.equal(clockLineKey(18 * 60), "evening");
+  assert.equal(clockLineKey(21 * 60), "night");
+});
+
+/* ---- route modes + exclusions ---- */
+check("route modes: customer / login / staff", () => {
+  assert.equal(mascotModeForPath("/", false), "customer");
+  assert.equal(mascotModeForPath("/smart-contacts", false), "customer");
+  assert.equal(mascotModeForPath("/login", false), "login");
+  assert.equal(mascotModeForPath("/dashboard", true), "staff");
+  assert.equal(mascotModeForPath("/dashboard/tools-hub", true), "staff");
+  assert.equal(mascotModeForPath("/photo-studio", true), "staff");
+  assert.equal(mascotModeForPath("/dashboard/settings/mascot-buddy", true), "staff");
+  // Staff tool opened signed-out = login face, not staff reminders.
+  assert.equal(mascotModeForPath("/dashboard", false), "login");
+});
+
+check("exclusions: TV / share-view / print-station customer / forms / scan / print routes", () => {
+  for (const p of ["/tv", "/tv/abc123", "/share-view", "/print-station/customer",
+    "/customer-forms/income", "/customer-forms/police", "/income-affidavit/customer",
+    "/attendance/scan", "/dashboard/billed-services/print", "/api/print"])
+    assert.equal(mascotModeForPath(p, true), null, p);
+  // Staff print-station admin still gets her (print:hidden covers paper).
+  assert.equal(mascotModeForPath("/print-station-admin", true), "staff");
+});
+
+/* ---- settings sanitizers + effective options ---- */
+check("settings sanitizer: defaults + invalid values rejected", () => {
+  assert.deepEqual(sanitizeMascotSettings(null), DEFAULT_MASCOT_SETTINGS);
+  assert.deepEqual(sanitizeMascotSettings("junk"), DEFAULT_MASCOT_SETTINGS);
+  const clean = sanitizeMascotSettings({
+    enabled: false, characterMode: "mixed", customerCharacter: "mixed",
+    staffCharacter: "bogus", openTime: "25:99", closeTime: "18:00",
+    size: "huge", frequency: "high", waterInterval: 45,
+  });
+  assert.equal(clean.enabled, false);
+  assert.equal(clean.characterMode, "mixed");
+  assert.equal(clean.customerCharacter, "mixed");
+  assert.equal(clean.staffCharacter, "chechi");
+  assert.equal(clean.openTime, "10:00");
+  assert.equal(clean.closeTime, "18:00");
+  assert.equal(clean.size, "normal");
+  assert.equal(clean.frequency, "high");
+  assert.equal(clean.waterInterval, 60);
+  assert.equal(DEFAULT_MASCOT_SETTINGS.openTime, "10:00");
+  assert.equal(DEFAULT_MASCOT_SETTINGS.closeTime, "17:30");
+  assert.equal(DEFAULT_MASCOT_SETTINGS.waterInterval, 60);
+});
+
+check("personal pref + effective options: personal wins, admin master OFF wins all", () => {
+  assert.equal(sanitizeMascotPersonalPref(null), null);
+  assert.equal(sanitizeMascotPersonalPref({ size: "huge" }), null);
+  assert.deepEqual(
+    sanitizeMascotPersonalPref({ enabled: false, size: "small", waterInterval: 0, extra: 1 }),
+    { enabled: false, size: "small", waterInterval: 0 }
+  );
+  const s = DEFAULT_MASCOT_SETTINGS;
+  assert.deepEqual(effectiveMascotOptions(s, null),
+    { enabled: true, size: "normal", frequency: "normal", waterInterval: 60 });
+  assert.equal(effectiveMascotOptions(s, { enabled: false }).enabled, false);
+  assert.equal(effectiveMascotOptions(s, { size: "large" }).size, "large");
+  assert.equal(
+    effectiveMascotOptions({ ...s, enabled: false }, { enabled: true }).enabled,
+    false,
+    "personal cannot re-enable past admin master OFF"
+  );
+  assert.ok(frequencyBaseMs("normal", "customer") > frequencyBaseMs("normal", "staff"),
+    "customer calmer than staff");
+  assert.ok(sizeScale("normal", 390) < sizeScale("normal", 1536), "smaller on phone");
+});
+
+/* ---- registry: Feature Permissions + Settings card auto-created ---- */
+check("registry entry: Mascot Buddy permission defaults ON, settings card present", () => {
+  const entry = FEATURE_REGISTRY.find((f) => f.permissionName === "Mascot Buddy");
+  assert.ok(entry, "registered in lib/site-features.ts");
+  assert.equal(entry.group, "Extra Features");
+  assert.deepEqual(entry.defaults, [true, true, true]);
+  assert.ok(entry.settingsCard, "settings card");
+  assert.equal(entry.settingsCard.action, "route:/dashboard/settings/mascot-buddy");
+  const catalog = PERMISSION_CATALOG.find((p) => p.featureName === "Mascot Buddy");
+  assert.ok(catalog, "permission toggle auto-created");
+  const merged = mergePermissions([]);
+  assert.equal(hasFeatureAccess(merged, "Mascot Buddy", "staff"), true);
+  assert.equal(hasFeatureAccess(merged, "Mascot Buddy", "admin"), true);
+  const off = merged.map((p) =>
+    p.featureName === "Mascot Buddy" ? { ...p, staffAccess: false } : p);
+  assert.equal(hasFeatureAccess(off, "Mascot Buddy", "staff"), false);
+  assert.equal(hasFeatureAccess(off, "Mascot Buddy", "accountant"), true);
+  assert.ok(settingsCardFeatures().some((f) => f.permissionName === "Mascot Buddy"));
+});
+
+console.log(`\n${passed} checks passed`);

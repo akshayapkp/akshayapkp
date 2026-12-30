@@ -4,6 +4,7 @@ import "./globals.css";
 import SessionActivity from "./session-activity";
 import RevealManager from "./components/RevealManager";
 import ThemeManager from "./components/ThemeManager";
+import MascotBuddy from "./components/mascot/MascotBuddy";
 import { AppPopupProvider } from "@/lib/components/AppPopup";
 import { APPEARANCE_PREPAINT_SCRIPT } from "@/lib/appearance-themes";
 
@@ -67,6 +68,7 @@ export default function RootLayout({
         {children}
         <AppPopupProvider />
         <RevealManager />
+        <MascotBuddy />
       </body>
     </html>
   );

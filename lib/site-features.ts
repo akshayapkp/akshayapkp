@@ -263,6 +263,10 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
   f({ id: "54", permissionName: "Cash Counter", group: "Extra Features", icon: "banknote",
     description: "Cash Counter page (direct link only — not a Tools page card).", defaults: ON,
     routes: ["/cash-counter"] }),
+  f({ id: "58", permissionName: "Mascot Buddy", group: "Extra Features", icon: "heart-handshake",
+    description: "Mascot Buddy (അക്ഷയ ചേച്ചി) on staff pages — she walks in with water/food/tea reminders and reacts to login/logout time. OFF hides her for that role on staff pages. The customer homepage mascot and her mini-game are public and never locked by this; character/timing settings stay admin-only.",
+    defaults: ON,
+    settingsCard: { key: "mascot-buddy", title: "Mascot Buddy — അക്ഷയ ചേച്ചി", desc: "Character (ചേച്ചി / Mixed / fixed), customer + staff choice, centre open/close time, on/off, size, frequency and water reminder", sub: "Open mascot settings", tone: "rose", group: "Website", order: 6, action: "route:/dashboard/settings/mascot-buddy" } }),
 
   // ---- Settings & Admin ------------------------------------------------
   f({ id: "5", permissionName: "Service Management", group: "Settings & Admin", icon: "settings",

@@ -518,6 +518,9 @@ export default function DashboardLayout({
     } catch {}
     clearLoginSession();
     localStorage.removeItem("akshayaLastActivity");
+    // Mascot Buddy reacts to the real logout time on the login page
+    // (early-out scold / after-close goodbye vs centre close time).
+    try { sessionStorage.setItem("mascot-logout-at", String(Date.now())); } catch {}
     router.replace("/login");
   };
 

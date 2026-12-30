@@ -81,6 +81,9 @@ export default function LoginPage() {
       localStorage.setItem("loggedInUser", JSON.stringify({ username: result.username, role: result.role }));
       localStorage.setItem("loginSessionDate", getLocalDateKey());
       localStorage.setItem("akshayaLastActivity", String(Date.now()));
+      // Mascot Buddy reacts to the real login time on the dashboard
+      // (on-time praise / late scold vs centre open time).
+      try { sessionStorage.setItem("mascot-login-at", String(Date.now())); } catch {}
       router.push("/dashboard");
     } catch (error) {
       console.error("Login request failed:", error);
