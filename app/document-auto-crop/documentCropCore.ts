@@ -1062,10 +1062,20 @@ export type LevelsPoints = {
   black?: Rgb | null;
   gray?: Rgb | null;
   white?: Rgb | null;
+  /** Photoshop Input Levels sliders: black 0..253, gamma 0.1..9.99,
+   *  white 2..255. Defaults 0 / 1 / 255 = no change. */
+  sliders?: { black: number; gamma: number; white: number } | null;
 };
 
 export const hasLevelsPoints = (p?: LevelsPoints | null): boolean =>
-  !!(p && (p.black || p.gray || p.white));
+  !!(
+    p &&
+    (p.black ||
+      p.gray ||
+      p.white ||
+      (p.sliders &&
+        (p.sliders.black > 0 || p.sliders.gamma !== 1 || p.sliders.white < 255)))
+  );
 
 /** Average RGB over a (2*radius+1)^2 patch — Photoshop's sample size.
  *  Averaging avoids one noisy/JPEG-artifact pixel skewing the point. */
@@ -1131,6 +1141,11 @@ export function levelsLuts(points: LevelsPoints): {
     }
   }
 
+  const sl = points.sliders;
+  const slBlack = sl ? clampN(sl.black, 0, 253) : 0;
+  const slWhite = sl ? clampN(sl.white, slBlack + 2, 255) : 255;
+  const slGamma = sl ? clampN(sl.gamma, 0.1, 9.99) : 1;
+
   const make = (ch: "r" | "g" | "b") => {
     const lut = new Uint8ClampedArray(256);
     for (let v = 0; v < 256; v++) {
@@ -1139,7 +1154,13 @@ export function levelsLuts(points: LevelsPoints): {
       // Soft knee: last 4% rolls off instead of hard-clipping, so
       // photo highlights / stamp detail survive a white-point click.
       if (t > 0.96) t = 0.96 + (t - 0.96) * 0.72;
-      lut[v] = clampN(t * 255, 0, 255);
+      let out = t * 255;
+      // Photoshop Input Levels sliders on top of the eyedroppers.
+      if (sl) {
+        const s = clampN((out - slBlack) / (slWhite - slBlack), 0, 1);
+        out = 255 * Math.pow(s, 1 / slGamma);
+      }
+      lut[v] = clampN(out, 0, 255);
     }
     return lut;
   };

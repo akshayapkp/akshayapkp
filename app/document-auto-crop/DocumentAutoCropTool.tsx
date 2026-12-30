@@ -8,9 +8,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft, Camera, Crop, Download, FileImage, ImagePlus, Loader2,
-  Pipette, Printer, RefreshCw, RotateCcw, RotateCw, ShieldCheck, Sparkles,
-  Trash2, TriangleAlert, Wand2, X,
+  ArrowLeft, Camera, Copy, Crop, Download, FileImage, ImagePlus, Loader2,
+  Maximize, Minus, Pipette, Plus, Printer, RefreshCw, RotateCcw, RotateCw,
+  ShieldCheck, Sparkles, Trash2, TriangleAlert, Wand2, X,
 } from "lucide-react";
 import {
   canvasToRgba, imageToCanvas, loadImageEl, perspectiveOutputSize,
@@ -18,7 +18,7 @@ import {
 } from "@/app/dashboard/lib/photoEnhance";
 import {
   PRESETS, applyLevelsEyedropperRgba, autoColourRgba, detectDocumentCorners,
-  enhanceRgba, fitInsideBox, hasLevelsPoints, invertLevelsRgb, isSpreadAspect, levelsMapRgb, orderCorners,
+  enhanceRgba, fitInsideBox, hasLevelsPoints, isSpreadAspect, orderCorners,
   quadAspect, ratioMismatch, sampleAverageRgba, suggestPreset,
   type ColourStrength, type LevelsPoints, type Preset, type Pt, type Rgb,
 } from "./documentCropCore";
@@ -177,7 +177,10 @@ async function warpDoc(doc: DocItem): Promise<{ warped: string; original: string
   return { warped: rgbaToCanvas(rgba).toDataURL("image/jpeg", 0.92), original };
 }
 
-type Placement = { doc: DocItem; x: number; y: number; w: number; h: number };
+type Placement = { doc: DocItem; x: number; y: number; w: number; h: number; rot?: number };
+/** Free-canvas placement (Photoshop-style): staff dragged / resized /
+ *  rotated this image on the sheet. mm from sheet top-left, rot degrees. */
+type FreePlacement = { docId: string; sheet: number; x: number; y: number; w: number; h: number; rot: number };
 export type Sheet = { orientation: SheetOrientation; placements: Placement[] };
 const dimsOf = (o: SheetOrientation) => (o === "landscape" ? A4_LANDSCAPE : A4_PORTRAIT);
 
@@ -290,7 +293,15 @@ async function renderSheetCanvas(
   for (const p of placements) {
     if (!p.doc.warped) continue;
     const img = await loadImageEl(p.doc.warped);
-    ctx.drawImage(img, p.x * mm, p.y * mm, p.w * mm, p.h * mm);
+    if (p.rot) {
+      ctx.save();
+      ctx.translate((p.x + p.w / 2) * mm, (p.y + p.h / 2) * mm);
+      ctx.rotate((p.rot * Math.PI) / 180);
+      ctx.drawImage(img, (-p.w / 2) * mm, (-p.h / 2) * mm, p.w * mm, p.h * mm);
+      ctx.restore();
+    } else {
+      ctx.drawImage(img, p.x * mm, p.y * mm, p.w * mm, p.h * mm);
+    }
   }
   return canvas;
 }
@@ -344,17 +355,52 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
   const slotRef = useRef<HTMLInputElement>(null);
   const slotIndex = useRef(0);
   const [adjustOpen, setAdjustOpen] = useState(false);
-  const [whiteSignal, setWhiteSignal] = useState(0);
+  const [levelsOpen, setLevelsOpen] = useState<DropperKind | null>(null);
+  // Free canvas (Photoshop-style): null = automatic layout. First drag /
+  // resize / rotate / add snapshots the auto layout, then staff arrange
+  // freely. "Auto arrange" returns to automatic.
+  const [free, setFree] = useState<FreePlacement[] | null>(null);
+  const [freeOrient, setFreeOrient] = useState<SheetOrientation[]>([]);
+  const [zoom, setZoom] = useState(1);
 
   const selected = docs.find((d) => d.id === selectedId) || docs[0] || null;
   // One orientation per sheet (Auto): A4 page = own full sheet (landscape
   // A4 photo -> landscape sheet), booklet spreads = landscape rows,
   // ID cards pack on portrait. Staff can force Portrait/Landscape in
   // Sheet layout.
-  const sheets = useMemo(
+  const autoSheets = useMemo(
     () => layoutSheets(docs, margin, gap, stacked, orientationMode),
     [docs, margin, gap, stacked, orientationMode]
   );
+  const sheets: Sheet[] = useMemo(() => {
+    if (!free) return autoSheets;
+    const byId = new Map(docs.map((d) => [d.id, d]));
+    const count = Math.max(1, freeOrient.length, ...free.map((f) => f.sheet + 1));
+    return Array.from({ length: count }, (_, si) => ({
+      orientation: freeOrient[si] || "portrait",
+      placements: free
+        .filter((f) => f.sheet === si && byId.has(f.docId))
+        .map((f) => ({ doc: byId.get(f.docId) as DocItem, x: f.x, y: f.y, w: f.w, h: f.h, rot: f.rot })),
+    })).filter((s, si) => s.placements.length || si === 0);
+  }, [free, freeOrient, docs, autoSheets]);
+
+  const snapshotFree = useCallback((): FreePlacement[] => {
+    if (free) return free;
+    const snap: FreePlacement[] = [];
+    autoSheets.forEach((sheet, si) =>
+      sheet.placements.forEach((p) =>
+        snap.push({ docId: p.doc.id, sheet: si, x: p.x, y: p.y, w: p.w, h: p.h, rot: 0 })
+      )
+    );
+    setFreeOrient(autoSheets.map((s) => s.orientation));
+    setFree(snap);
+    return snap;
+  }, [free, autoSheets]);
+
+  const updateFree = useCallback((docId: string, p: Partial<FreePlacement>) => {
+    const base = snapshotFree();
+    setFree(base.map((f) => (f.docId === docId ? { ...f, ...p } : f)));
+  }, [snapshotFree]);
   const sheetRefs = useRef<(HTMLElement | null)[]>([]);
   const [sheetIdx, setSheetIdx] = useState(0);
   const goSheet = (i: number) => {
@@ -492,7 +538,30 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
         );
         setDocs(applySpreadAuto(combined));
         setSelectedId(newDocs[0].id);
-        setSheetIdx(0);
+        if (free) {
+          // Free canvas: new image lands on the current sheet, ready
+          // to drag anywhere (Photoshop-style + Add Image).
+          const dims = dimsOf(freeOrient[sheetIdx] || "portrait");
+          setFree((prev) => [
+            ...(prev || []),
+            ...newDocs.map((d, i) => {
+              const preset = presetOf(d);
+              const fit = fitInsideBox(
+                Math.min(preset.wMm, dims.w - 20),
+                Math.min(preset.hMm, dims.h - 20),
+                d.aspect
+              );
+              return {
+                docId: d.id, sheet: sheetIdx,
+                x: Math.max(5, (dims.w - fit.w) / 2 + i * 8),
+                y: Math.max(5, (dims.h - fit.h) / 2 + i * 8),
+                w: fit.w, h: fit.h, rot: 0,
+              };
+            }),
+          ]);
+        } else {
+          setSheetIdx(0);
+        }
         // Never silently do nothing: if detection failed, show the
         // drag handles straight away.
         const undetected = newDocs.find((d) => !d.detected);
@@ -504,7 +573,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     } finally {
       setBusy("");
     }
-  }, [docs]);
+  }, [docs, free, freeOrient, sheetIdx]);
 
   const addFiles = useCallback(
     (files: FileList | File[]) => importFiles(files),
@@ -642,6 +711,85 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     } finally { setBusy(""); }
   };
 
+  const duplicateSelected = () => {
+    if (!selected) return;
+    const base = snapshotFree();
+    const orig = base.find((f) => f.docId === selected.id);
+    const slot = Math.max(0, ...docs.map((d) => (d.slot ?? 0) + 1));
+    const copy: DocItem = { ...selected, id: nextId(), slot, label: labelFor(slot) };
+    setDocs((prev) => [...prev, copy]);
+    setFree([
+      ...base,
+      orig
+        ? { ...orig, docId: copy.id, x: orig.x + 8, y: orig.y + 8 }
+        : { docId: copy.id, sheet: sheetIdx, x: 15, y: 15, w: 100, h: 100 / copy.aspect, rot: 0 },
+    ]);
+    setSelectedId(copy.id);
+  };
+
+  const deleteSelected = () => {
+    if (!selected) return;
+    setDocs((prev) => applySpreadAuto(prev.filter((d) => d.id !== selected.id)));
+    setFree((prev) => (prev ? prev.filter((f) => f.docId !== selected.id) : prev));
+  };
+
+  // Free-canvas pointer drag: move / corner resize (free size; hold
+  // Shift to keep shape) / rotate handle. mm math from the sheet rect,
+  // so zoom and screen-fit never skew it.
+  const dragRef = useRef<{
+    id: string; mode: "move" | "resize" | "rotate";
+    startX: number; startY: number; orig: FreePlacement;
+    rect: DOMRect; dims: { w: number; h: number };
+  } | null>(null);
+
+  const startDrag = (
+    e: React.PointerEvent, p: Placement, si: number,
+    mode: "move" | "resize" | "rotate"
+  ) => {
+    e.preventDefault(); e.stopPropagation();
+    setSelectedId(p.doc.id); setSheetIdx(si);
+    const sheetEl = (e.currentTarget as HTMLElement).closest("[data-sheet]") as HTMLElement | null;
+    if (!sheetEl) return;
+    const base = snapshotFree();
+    const orig = base.find((f) => f.docId === p.doc.id) || {
+      docId: p.doc.id, sheet: si, x: p.x, y: p.y, w: p.w, h: p.h, rot: p.rot || 0,
+    };
+    dragRef.current = {
+      id: p.doc.id, mode, startX: e.clientX, startY: e.clientY,
+      orig: { ...orig }, rect: sheetEl.getBoundingClientRect(),
+      dims: dimsOf(sheets[si].orientation),
+    };
+    const move = (ev: PointerEvent) => {
+      const d = dragRef.current;
+      if (!d) return;
+      const mmX = ((ev.clientX - d.startX) / d.rect.width) * d.dims.w;
+      const mmY = ((ev.clientY - d.startY) / d.rect.height) * d.dims.h;
+      if (d.mode === "move") {
+        updateFree(d.id, {
+          x: Math.min(d.dims.w - 10, Math.max(-d.orig.w + 10, d.orig.x + mmX)),
+          y: Math.min(d.dims.h - 10, Math.max(-d.orig.h + 10, d.orig.y + mmY)),
+        });
+      } else if (d.mode === "resize") {
+        let w = Math.max(10, d.orig.w + mmX);
+        let h = Math.max(10, d.orig.h + mmY);
+        if (ev.shiftKey) h = w / (d.orig.w / d.orig.h);
+        updateFree(d.id, { w, h });
+      } else {
+        const cx = d.rect.left + ((d.orig.x + d.orig.w / 2) / d.dims.w) * d.rect.width;
+        const cy = d.rect.top + ((d.orig.y + d.orig.h / 2) / d.dims.h) * d.rect.height;
+        const ang = (Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180) / Math.PI + 90;
+        updateFree(d.id, { rot: Math.round(ang * 10) / 10 });
+      }
+    };
+    const up = () => {
+      dragRef.current = null;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
   const adjustDoc = docs.find((d) => d.id === adjustId) || null;
 
   return (
@@ -720,7 +868,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                       <DocChips doc={doc} onFix={() => { setSelectedId(doc.id); setAdjustId(doc.id); }} />
                       <button title="Remove" aria-label={`Remove ${doc.label}`}
                         className="absolute right-2 top-2 rounded-lg bg-white/90 p-1.5 text-red-600 shadow-sm ring-1 ring-slate-200 hover:bg-red-50"
-                        onClick={(e) => { e.stopPropagation(); setDocs((prev) => applySpreadAuto(prev.filter((d) => d.id !== doc.id))); }}>
+                        onClick={(e) => { e.stopPropagation(); setDocs((prev) => applySpreadAuto(prev.filter((d) => d.id !== doc.id))); setFree((prev) => prev ? prev.filter((f) => f.docId !== doc.id) : prev); }}>
                         <Trash2 size={16} />
                       </button>
                     </>
@@ -782,7 +930,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                   <DocChips doc={doc} onFix={() => { setSelectedId(doc.id); setAdjustId(doc.id); }} />
                   <button title="Remove" aria-label={`Remove ${doc.label}`}
                     className="absolute right-2 top-2 rounded-lg bg-white/90 p-1.5 text-red-600 shadow-sm ring-1 ring-slate-200 hover:bg-red-50"
-                    onClick={(e) => { e.stopPropagation(); setDocs((prev) => applySpreadAuto(prev.filter((d) => d.id !== doc.id))); }}>
+                    onClick={(e) => { e.stopPropagation(); setDocs((prev) => applySpreadAuto(prev.filter((d) => d.id !== doc.id))); setFree((prev) => prev ? prev.filter((f) => f.docId !== doc.id) : prev); }}>
                     <Trash2 size={16} />
                   </button>
                 </div>
@@ -798,7 +946,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                   Adjust / More Options {adjustOpen ? "▾" : "▸"}
                 </button>
                 <button
-                  onClick={() => { setAdjustOpen(true); setWhiteSignal((s) => s + 1); }}
+                  onClick={() => setLevelsOpen("white")}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-indigo-500">
                   <span className="inline-block h-3.5 w-3.5 rounded-full border-2 border-white/70 bg-white" />
                   White Point
@@ -892,7 +1040,11 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                     </label>
                   </div>
 
-                  <LevelsEyedropper key={whiteSignal} doc={selected} patch={patch} armWhiteSignal={whiteSignal} />
+                  <button onClick={() => setLevelsOpen("white")}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-50 px-3 py-2.5 text-sm font-extrabold text-indigo-900 ring-1 ring-indigo-200 transition hover:bg-indigo-100">
+                    <Pipette size={16} /> Levels… (Photoshop Ctrl+L)
+                    {hasLevelsPoints(selected.levels) ? " ✓" : ""}
+                  </button>
 
                   <label className="block text-xs font-bold text-slate-600">
                     Size scale: {Math.round(selected.scale * 100)}%
@@ -979,6 +1131,53 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
             </button>
           </div>
 
+          {docs.length > 0 && (
+            <div className="mb-3 flex flex-wrap items-center gap-1.5 rounded-2xl bg-white/85 p-2 shadow-sm ring-1 ring-violet-200">
+              <button onClick={() => fileRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-2 text-xs font-extrabold text-white transition hover:bg-violet-500">
+                <Plus size={15} /> Add Image
+              </button>
+              <button onClick={duplicateSelected} disabled={!selected}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-violet-50 px-3 py-2 text-xs font-extrabold text-violet-800 ring-1 ring-violet-200 transition hover:bg-violet-100 disabled:opacity-40">
+                <Copy size={15} /> Duplicate
+              </button>
+              <button disabled={!selected}
+                onClick={() => selected && updateFree(selected.id, { rot: ((free?.find((f) => f.docId === selected.id)?.rot || 0) - 90) })}
+                className="inline-flex items-center gap-1 rounded-lg bg-violet-50 px-2.5 py-2 text-xs font-extrabold text-violet-800 ring-1 ring-violet-200 transition hover:bg-violet-100 disabled:opacity-40">
+                <RotateCcw size={15} /> 90°
+              </button>
+              <button disabled={!selected}
+                onClick={() => selected && updateFree(selected.id, { rot: ((free?.find((f) => f.docId === selected.id)?.rot || 0) + 90) })}
+                className="inline-flex items-center gap-1 rounded-lg bg-violet-50 px-2.5 py-2 text-xs font-extrabold text-violet-800 ring-1 ring-violet-200 transition hover:bg-violet-100 disabled:opacity-40">
+                <RotateCw size={15} /> 90°
+              </button>
+              <button onClick={deleteSelected} disabled={!selected}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-xs font-extrabold text-red-700 ring-1 ring-red-200 transition hover:bg-red-100 disabled:opacity-40">
+                <Trash2 size={15} /> Delete
+              </button>
+              {free && (
+                <button onClick={() => setFree(null)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3 py-2 text-xs font-extrabold text-white transition hover:bg-teal-500">
+                  <Wand2 size={15} /> Auto arrange
+                </button>
+              )}
+              <span className="ml-auto inline-flex items-center gap-1 text-xs font-extrabold text-slate-600">
+                <button aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.5, Math.round((z - 0.1) * 10) / 10))}
+                  className="rounded-lg bg-white p-1.5 ring-1 ring-slate-300 hover:bg-violet-50"><Minus size={15} /></button>
+                {Math.round(zoom * 100)}%
+                <button aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(2, Math.round((z + 0.1) * 10) / 10))}
+                  className="rounded-lg bg-white p-1.5 ring-1 ring-slate-300 hover:bg-violet-50"><Plus size={15} /></button>
+                <button onClick={() => setZoom(1)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-1.5 ring-1 ring-slate-300 hover:bg-violet-50">
+                  <Maximize size={14} /> Fit
+                </button>
+              </span>
+              <p className="w-full text-[11px] font-semibold text-slate-500">
+                Drag image to move · corner to resize (Shift = keep shape) · top handle to rotate · Ctrl + mouse wheel = zoom
+              </p>
+            </div>
+          )}
+
           {docs.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-violet-300 bg-white/70 p-8 text-center">
               <Camera size={48} className="text-violet-400" />
@@ -993,18 +1192,57 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                 return (
                 <figure key={si}
                   ref={(el) => { sheetRefs.current[si] = el; }}
-                  className={`w-full scroll-mt-2 ${sheet.orientation === "landscape" ? "max-w-[760px]" : "max-w-[520px]"}`}>
-                  <div className="relative w-full overflow-hidden rounded-md bg-white shadow-xl ring-1 ring-slate-300"
-                    style={{ aspectRatio: `${dims.w} / ${dims.h}` }}>
-                    {sheet.placements.filter((p) => p.doc.warped).map((p) => (
-                      <img key={p.doc.id} src={p.doc.warped} alt={p.doc.label}
-                        className="absolute cursor-pointer outline outline-1 outline-violet-200 transition hover:outline-violet-500"
+                  className="scroll-mt-2 shrink-0"
+                  style={{ width: zoom <= 1 ? `min(${(sheet.orientation === "landscape" ? 760 : 520) * zoom}px, 100%, calc((100dvh - 235px) * ${dims.w / dims.h}))` : `${(sheet.orientation === "landscape" ? 760 : 520) * zoom}px` }}>
+                  <div data-sheet className="relative w-full overflow-hidden rounded-md bg-white shadow-xl ring-1 ring-slate-300"
+                    style={{ aspectRatio: `${dims.w} / ${dims.h}` }}
+                    onWheel={(e) => {
+                      if (!e.ctrlKey) return;
+                      e.preventDefault();
+                      setZoom((z) => Math.min(2, Math.max(0.5, Math.round((z + (e.deltaY < 0 ? 0.1 : -0.1)) * 10) / 10)));
+                    }}>
+                    {sheet.placements.filter((p) => p.doc.warped).map((p) => {
+                      const isSel = selected?.id === p.doc.id;
+                      return (
+                      <div key={p.doc.id}
+                        className={`absolute touch-none select-none ${isSel ? "z-20" : "z-10"}`}
                         style={{
                           left: `${(p.x / dims.w) * 100}%`, top: `${(p.y / dims.h) * 100}%`,
                           width: `${(p.w / dims.w) * 100}%`, height: `${(p.h / dims.h) * 100}%`,
+                          transform: p.rot ? `rotate(${p.rot}deg)` : undefined,
                         }}
-                        onClick={() => { setSelectedId(p.doc.id); setSheetIdx(si); }} />
-                    ))}
+                        onPointerDown={(e) => startDrag(e, p, si, "move")}>
+                        <img src={p.doc.warped} alt={p.doc.label} draggable={false}
+                          className={`h-full w-full cursor-move ${isSel ? "outline outline-2 outline-blue-600" : "outline outline-1 outline-violet-200 hover:outline-violet-500"}`} />
+                        {isSel && (
+                          <>
+                            <span aria-hidden className="absolute left-1/2 top-0 h-5 w-0.5 -translate-x-1/2 -translate-y-full bg-blue-600" />
+                            <button aria-label="Rotate" title="Drag to rotate"
+                              className="absolute left-1/2 top-0 flex h-6 w-6 -translate-x-1/2 -translate-y-[26px] cursor-grab items-center justify-center rounded-full border-2 border-white bg-blue-600 text-white shadow"
+                              onPointerDown={(e) => startDrag(e, p, si, "rotate")}>
+                              <RotateCw size={13} />
+                            </button>
+                            {(["nw", "ne", "sw", "se"] as const).map((c) => (
+                              <span key={c} aria-hidden
+                                className="absolute h-3 w-3 border-2 border-blue-600 bg-white"
+                                style={{
+                                  left: c.includes("w") ? -6 : undefined,
+                                  right: c.includes("e") ? -6 : undefined,
+                                  top: c.includes("n") ? -6 : undefined,
+                                  bottom: c.includes("s") ? -6 : undefined,
+                                }} />
+                            ))}
+                            <button aria-label="Resize" title="Drag to resize (Shift = keep shape)"
+                              className="absolute -bottom-2 -right-2 h-5 w-5 cursor-nwse-resize rounded-full border-2 border-white bg-blue-600 shadow"
+                              onPointerDown={(e) => startDrag(e, p, si, "resize")} />
+                            <span className="absolute left-1 top-1 whitespace-nowrap rounded bg-blue-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                              {Math.round(p.w)} × {Math.round(p.h)} mm{p.rot ? ` · ${Math.round(p.rot)}°` : ""}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      );
+                    })}
                   </div>
                   <figcaption className="mt-1.5 text-center text-xs font-semibold text-slate-500">
                     {sheets.length > 1 ? `Sheet ${si + 1} / ${sheets.length} · ` : ""}A4 {sheet.orientation === "landscape" ? "Landscape" : "Portrait"}
@@ -1016,6 +1254,21 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
           )}
         </section>
       </div>
+
+      {levelsOpen && selected && (
+        <LevelsDialog
+          doc={selected}
+          initialKind={levelsOpen}
+          onClose={() => setLevelsOpen(null)}
+          onApply={(levels) => {
+            patch(selected.id, {
+              levels,
+              ...(selected.enhance === "xerox" ? { enhance: "auto" as EnhanceMode } : {}),
+            });
+            setLevelsOpen(null);
+          }}
+        />
+      )}
 
       {adjustDoc && (
         <AdjustCorners
@@ -1045,171 +1298,170 @@ const DROPPERS: {
 const rgbCss = (c: Rgb) =>
   `rgb(${Math.round(c.r)},${Math.round(c.g)},${Math.round(c.b)})`;
 
-/** Photoshop Levels eyedroppers (Ctrl+L droppers) as manual refinement.
- *  Fully-automatic flow is untouched: Auto Colour already ran; staff
- *  only come here when they want the Photoshop white-point trick.
- *  Points are sampled from the displayed preview, converted back to
- *  pre-eyedropper space, and stored per document. */
-function LevelsEyedropper({ doc, patch, armWhiteSignal = 0 }: {
+/** Photoshop Levels dialog (Ctrl+L): eyedroppers + Input Levels
+ *  sliders, live preview on the document, OK applies / Cancel
+ *  reverts. Base image = auto-colour result WITHOUT levels, so
+ *  sampling and preview are exact. */
+function LevelsDialog({ doc, initialKind, onClose, onApply }: {
   doc: DocItem;
-  patch: (id: string, p: Partial<DocItem>) => void;
-  armWhiteSignal?: number;
+  initialKind: DropperKind;
+  onClose: () => void;
+  onApply: (levels: LevelsPoints) => void;
 }) {
-  const [armed, setArmed] = useState<DropperKind | null>(armWhiteSignal > 0 ? "white" : null);
-  const [hover, setHover] = useState<Rgb | null>(null);
-  const pixelsRef = useRef<{ src: string; data: Uint8ClampedArray; w: number; h: number } | null>(null);
-  const loadingRef = useRef<Promise<void> | null>(null);
-  const levels = doc.levels || {};
+  const [draft, setDraft] = useState<LevelsPoints>(() => ({
+    black: doc.levels?.black || null,
+    gray: doc.levels?.gray || null,
+    white: doc.levels?.white || null,
+    sliders: doc.levels?.sliders || { black: 0, gamma: 1, white: 255 },
+  }));
+  const [armed, setArmed] = useState<DropperKind | null>(initialKind);
+  const [baseSrc, setBaseSrc] = useState("");
+  const [previewSrc, setPreviewSrc] = useState("");
+  const basePixels = useRef<{ data: Uint8ClampedArray; w: number; h: number } | null>(null);
+  const sliders = draft.sliders || { black: 0, gamma: 1, white: 255 };
 
-
-  const ensurePixels = useCallback(async () => {
-    if (pixelsRef.current?.src === doc.warped) return;
-    if (loadingRef.current) return loadingRef.current;
-    loadingRef.current = (async () => {
-      const img = await loadImageEl(doc.warped);
-      const canvas = imageToCanvas(img, 1600);
-      const rgba = canvasToRgba(canvas);
-      pixelsRef.current = { src: doc.warped, data: rgba.data, w: rgba.width, h: rgba.height };
-    })();
-    try { await loadingRef.current; } finally { loadingRef.current = null; }
-  }, [doc.warped]);
-
-  // "White Point" shortcut button outside Adjust remounts this panel
-  // with the white dropper already armed (see initial state above).
+  // Base = same crop + Auto Colour, no levels.
   useEffect(() => {
-    if (armWhiteSignal > 0) void ensurePixels();
+    let cancelled = false;
+    (async () => {
+      const { warped } = await warpDoc({ ...doc, levels: {} });
+      if (cancelled) return;
+      const img = await loadImageEl(warped);
+      const canvas = imageToCanvas(img, 1200);
+      const rgba = canvasToRgba(canvas);
+      basePixels.current = { data: rgba.data, w: rgba.width, h: rgba.height };
+      setBaseSrc(warped);
+    })();
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [doc.id]);
 
-  const sampleAt = async (e: React.PointerEvent<HTMLImageElement>): Promise<Rgb | null> => {
-    // Capture geometry synchronously: currentTarget is null after await.
+  // Live preview: draft levels applied to base pixels.
+  useEffect(() => {
+    const base = basePixels.current;
+    if (!base || !baseSrc) return;
+    const copy = new Uint8ClampedArray(base.data);
+    applyLevelsEyedropperRgba(copy, draft);
+    const canvas = rgbaToCanvas({ data: copy, width: base.w, height: base.h });
+    setPreviewSrc(canvas.toDataURL("image/jpeg", 0.9));
+  }, [draft, baseSrc]);
+
+  const pick = (e: React.PointerEvent<HTMLImageElement>) => {
+    if (!armed || !basePixels.current) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = (e.clientX - rect.left) / rect.width;
     const ny = (e.clientY - rect.top) / rect.height;
-    await ensurePixels();
-    const px = pixelsRef.current;
-    if (!px) return null;
-    if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return null;
-    // 11x11 average, like Photoshop's sample size (noise-proof).
-    return sampleAverageRgba(px.data, px.w, px.h, nx * px.w, ny * px.h, 5);
-  };
-
-  const pick = async (e: React.PointerEvent<HTMLImageElement>) => {
-    if (!armed) return;
-    const sampled = await sampleAt(e);
-    if (!sampled) return;
-    // Preview already includes current points; store in pre-point space.
-    const stored = invertLevelsRgb(levels, sampled);
-    patch(doc.id, {
-      levels: { ...levels, [armed]: stored },
-      // Eyedropper on top of Xerox B/W is meaningless; go back to colour.
-      ...(doc.enhance === "xerox" ? { enhance: "auto" as EnhanceMode } : {}),
-    });
-    setArmed(null);
-    setHover(null);
+    if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
+    const base = basePixels.current;
+    const sampled = sampleAverageRgba(base.data, base.w, base.h, nx * base.w, ny * base.h, 5);
+    setDraft((d) => ({ ...d, [armed]: sampled }));
   };
 
   const armedInfo = DROPPERS.find((d) => d.kind === armed);
-  const hoverResult = armed && hover
-    ? levelsMapRgb(
-        { ...levels, [armed]: invertLevelsRgb(levels, hover) },
-        invertLevelsRgb(levels, hover)
-      )
-    : null;
 
   return (
-    <div className="rounded-xl bg-indigo-50/70 p-2.5 ring-1 ring-indigo-200">
-      <p className="flex items-center gap-1.5 text-xs font-extrabold text-indigo-900">
-        <Pipette size={15} /> Levels Eyedropper
-        <span className="font-semibold text-indigo-600">(Photoshop Ctrl+L)</span>
-      </p>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-3 backdrop-blur-sm">
+      <div className="flex max-h-[96dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-slate-100 shadow-2xl">
+        <div className="flex items-center gap-2 bg-slate-800 px-4 py-2.5 text-white">
+          <Pipette size={17} />
+          <h2 className="mr-auto text-sm font-extrabold">
+            Levels — {doc.label} <span className="font-semibold text-slate-300">(Photoshop Ctrl+L)</span>
+          </h2>
+          <button onClick={onClose} aria-label="Close levels"
+            className="rounded-lg bg-white/10 p-1.5 hover:bg-white/20"><X size={16} /></button>
+        </div>
 
-      {/* Irfan's Photoshop habit: the third (white) dropper. */}
-      <button
-        onClick={() => { setArmed(armed === "white" ? null : "white"); void ensurePixels(); }}
-        className={`mt-2 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-extrabold shadow-sm ring-1 transition ${
-          armed === "white"
-            ? "bg-indigo-600 text-white ring-indigo-600"
-            : "bg-white text-indigo-900 ring-indigo-300 hover:bg-indigo-100"
-        }`}>
-        <span className="inline-block h-4 w-4 rounded-full border-2 border-slate-400 bg-white" />
-        White Point — click on the paper
-        <span className="text-[11px] font-bold opacity-75">(Photoshop)</span>
-      </button>
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 sm:grid-cols-[1fr_250px]">
+          <div className="flex min-h-0 flex-col items-center justify-center rounded-xl bg-[repeating-conic-gradient(#e2e8f0_0%_25%,#f8fafc_0%_50%)] bg-[length:18px_18px] p-2">
+            {previewSrc || baseSrc ? (
+              <img src={previewSrc || baseSrc} alt={`${doc.label} levels preview`}
+                draggable={false}
+                className={`max-h-[62dvh] w-auto max-w-full rounded shadow ${armed ? "cursor-crosshair outline outline-2 outline-blue-600" : ""}`}
+                onPointerDown={pick} />
+            ) : (
+              <Loader2 className="animate-spin text-violet-600" size={30} />
+            )}
+            <p className="mt-2 text-center text-xs font-bold text-slate-600">
+              {armedInfo
+                ? `💧 ${armedInfo.label}: ${armedInfo.hint}`
+                : "Pick an eyedropper, then click on the document."}
+            </p>
+          </div>
 
-      <div className="mt-1.5 grid grid-cols-3 gap-1.5">
-        {DROPPERS.map((d) => (
-          <button key={d.kind}
-            onClick={() => { setArmed(armed === d.kind ? null : d.kind); void ensurePixels(); }}
-            className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-extrabold ring-1 transition ${
-              armed === d.kind
-                ? "bg-indigo-600 text-white ring-indigo-600"
-                : "bg-white text-slate-700 ring-slate-300 hover:bg-indigo-100"
-            }`}>
-            <span className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-slate-400"
-              style={{ background: d.dot }} />
-            {d.label}
-            {levels[d.kind] ? " ✓" : ""}
-          </button>
-        ))}
-      </div>
-
-      {armedInfo && (
-        <p className="mt-2 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white">
-          💧 {armedInfo.label}: {armedInfo.hint}
-          <span className="block font-medium text-indigo-100">
-            Click on the preview below. Press again to cancel.
-          </span>
-        </p>
-      )}
-
-      {doc.warped && (
-        <img src={doc.warped} alt={`${doc.label} — eyedropper preview`}
-          draggable={false}
-          className={`mt-2 w-full rounded-lg border bg-white object-contain ${
-            armed ? "cursor-crosshair outline outline-2 outline-indigo-500" : ""
-          }`}
-          onPointerMove={(e) => { if (armed) void sampleAt(e).then(setHover); }}
-          onPointerLeave={() => setHover(null)}
-          onClick={(e) => void pick(e as unknown as React.PointerEvent<HTMLImageElement>)} />
-      )}
-
-      {armed && hover && hoverResult && (
-        <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700">
-          <span className="inline-block h-5 w-8 rounded border border-slate-300"
-            style={{ background: rgbCss(hover) }} />
-          Now
-          <span aria-hidden>→</span>
-          <span className="inline-block h-5 w-8 rounded border border-slate-300"
-            style={{ background: rgbCss(hoverResult) }} />
-          After click
-        </p>
-      )}
-
-      {hasLevelsPoints(levels) && (
-        <div className="mt-2 space-y-1">
-          {DROPPERS.filter((d) => levels[d.kind]).map((d) => {
-            const c = levels[d.kind] as Rgb;
-            return (
-              <p key={d.kind} className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700">
-                <span className="inline-block h-4 w-6 rounded border border-slate-300"
-                  style={{ background: rgbCss(c) }} />
+          <div className="space-y-3 rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
+            <p className="text-xs font-extrabold uppercase tracking-wide text-slate-500">Eyedroppers</p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {DROPPERS.map((d) => (
+                <button key={d.kind}
+                  onClick={() => setArmed(armed === d.kind ? null : d.kind)}
+                  className={`flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-[11px] font-extrabold ring-1 transition ${
+                    armed === d.kind
+                      ? "bg-blue-600 text-white ring-blue-600"
+                      : "bg-white text-slate-700 ring-slate-300 hover:bg-blue-50"
+                  }`}>
+                  <span className="inline-block h-4 w-4 rounded-full border border-slate-400"
+                    style={{ background: d.dot }} />
+                  {d.label.replace(" Point", "")}{draft[d.kind] ? " ✓" : ""}
+                </button>
+              ))}
+            </div>
+            {DROPPERS.filter((d) => draft[d.kind]).map((d) => (
+              <p key={d.kind} className="flex items-center gap-2 text-xs font-bold text-slate-700">
+                <span className="inline-block h-4 w-7 rounded border border-slate-300"
+                  style={{ background: rgbCss(draft[d.kind] as Rgb) }} />
                 {d.label} ✓
                 <button aria-label={`${d.label} remove`}
-                  className="rounded px-1 text-red-600 hover:bg-red-50"
-                  onClick={() => patch(doc.id, { levels: { ...levels, [d.kind]: null } })}>
+                  className="ml-auto rounded px-1 text-red-600 hover:bg-red-50"
+                  onClick={() => setDraft((v) => ({ ...v, [d.kind]: null }))}>
                   <X size={14} />
                 </button>
               </p>
-            );
-          })}
-          <button
-            onClick={() => { patch(doc.id, { levels: {} }); setArmed(null); }}
-            className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-extrabold text-red-700 ring-1 ring-red-200 transition hover:bg-red-50">
-            <RotateCcw size={14} /> Reset eyedropper
+            ))}
+
+            <div className="border-t border-slate-100 pt-2">
+              <p className="text-xs font-extrabold uppercase tracking-wide text-slate-500">
+                Input Levels
+              </p>
+              <label className="mt-2 block text-xs font-bold text-slate-600">
+                Black: {sliders.black}
+                <input type="range" min={0} max={200} value={sliders.black}
+                  onChange={(e) => setDraft((v) => ({ ...v, sliders: { ...sliders, black: Number(e.target.value) } }))}
+                  className="w-full accent-slate-800" />
+              </label>
+              <label className="block text-xs font-bold text-slate-600">
+                Midtone (gamma): {sliders.gamma.toFixed(2)}
+                <input type="range" min={20} max={300} value={Math.round(sliders.gamma * 100)}
+                  onChange={(e) => setDraft((v) => ({ ...v, sliders: { ...sliders, gamma: Number(e.target.value) / 100 } }))}
+                  className="w-full accent-slate-500" />
+              </label>
+              <label className="block text-xs font-bold text-slate-600">
+                White: {sliders.white}
+                <input type="range" min={55} max={255} value={sliders.white}
+                  onChange={(e) => setDraft((v) => ({ ...v, sliders: { ...sliders, white: Number(e.target.value) } }))}
+                  className="w-full accent-slate-300" />
+              </label>
+              <div aria-hidden className="h-2.5 rounded bg-gradient-to-r from-black via-slate-400 to-white ring-1 ring-slate-300" />
+            </div>
+
+            <button
+              onClick={() => setDraft({ black: null, gray: null, white: null, sliders: { black: 0, gamma: 1, white: 255 } })}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-extrabold text-red-700 ring-1 ring-red-200 transition hover:bg-red-50">
+              <RotateCcw size={14} /> Reset
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3">
+          <button onClick={onClose}
+            className="rounded-xl bg-white px-5 py-2.5 text-sm font-extrabold text-slate-700 ring-1 ring-slate-300 transition hover:bg-slate-50">
+            Cancel
+          </button>
+          <button onClick={() => onApply(draft)}
+            className="rounded-xl bg-blue-600 px-7 py-2.5 text-sm font-extrabold text-white shadow transition hover:bg-blue-500">
+            OK ✓
           </button>
         </div>
-      )}
+      </div>
     </div>
   );
 }
