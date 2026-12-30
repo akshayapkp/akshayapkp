@@ -64,6 +64,20 @@ function safeColour(value: string, fallback: string): string {
   return HEX_COLOUR.test(value) ? value : fallback;
 }
 
+
+/** Original sunrise-over-hills motif for the Planner Cream preview card. */
+function HillsMotif({ palette }: { palette: ThemePalette }) {
+  return (
+    <svg viewBox="0 0 200 44" width="100%" height="34" aria-hidden="true" style={{ display: "block", borderRadius: 10 }}>
+      <rect width="200" height="44" fill={palette.surface} />
+      <circle cx="158" cy="14" r="8" fill={palette.gold} />
+      <path d="M0 44 L0 30 Q40 12 78 26 T200 24 L200 44 Z" fill={palette.primary} opacity="0.45" />
+      <path d="M0 44 L0 36 Q55 20 105 32 T200 32 L200 44 Z" fill={palette.primary} opacity="0.75" />
+      <path d="M0 44 L0 41 Q70 30 130 38 T200 39 L200 44 Z" fill={palette.accent} opacity="0.55" />
+    </svg>
+  );
+}
+
 function HomeMock({ palette }: { palette: ThemePalette }) {
   return (
     <div className={styles.mock} style={{ background: palette.background }}>
@@ -86,6 +100,7 @@ function HomeMock({ palette }: { palette: ThemePalette }) {
           <span className={styles.mockButtonGhost} style={{ borderColor: palette.border, background: palette.card }} />
         </div>
       </div>
+      {palette.motif === "planner-hills" && <HillsMotif palette={palette} />}
       <div className={styles.mockCards}>
         {[0, 1, 2].map((i) => (
           <span key={i} className={styles.mockCard} style={{ background: palette.card, borderColor: palette.border }}>
@@ -104,7 +119,11 @@ function StaffMock({ palette }: { palette: ThemePalette }) {
     <div className={styles.mockStaff} style={{ background: palette.background }}>
       <div
         className={styles.mockSidebar}
-        style={{ background: `linear-gradient(180deg, ${palette.deep}, ${palette.primary} 130%)` }}
+        style={{
+          background:
+            palette.sidebar ??
+            `linear-gradient(180deg, ${palette.deep}, ${palette.primary} 130%)`,
+        }}
       >
         <span className={styles.mockLogo} style={{ background: `linear-gradient(135deg, ${palette.accent}, ${palette.gold})` }} />
         {[0, 1, 2, 3, 4].map((i) => (
@@ -114,7 +133,9 @@ function StaffMock({ palette }: { palette: ThemePalette }) {
             style={{
               background: i === 0
                 ? `linear-gradient(100deg, ${palette.primary}, ${palette.accent})`
-                : "rgba(255,255,255,0.16)",
+                : palette.sidebarInk
+                  ? `color-mix(in srgb, ${palette.sidebarInk} 16%, transparent)`
+                  : "rgba(255,255,255,0.16)",
               width: i === 0 ? "92%" : `${70 - i * 6}%`,
             }}
           />
@@ -134,6 +155,7 @@ function StaffMock({ palette }: { palette: ThemePalette }) {
           <span className={styles.mockLineLight} style={{ width: "46%" }} />
           <span className={styles.mockLineLight} style={{ width: "30%", opacity: 0.65 }} />
         </div>
+        {palette.motif === "planner-hills" && <HillsMotif palette={palette} />}
         <div className={styles.mockCards}>
           {[0, 1, 2].map((i) => (
             <span key={i} className={styles.mockCard} style={{ background: palette.card, borderColor: palette.border }}>
@@ -600,11 +622,18 @@ function AppearanceStudioSection({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   function pickTemplate(template: AppearanceTemplate) {
-    onChange({ ...value, template: template.id });
+    // Keep the accent variant only when re-picking the same template.
+    const { accentVariant, ...rest } = value;
+    onChange({
+      ...rest,
+      template: template.id,
+      ...(value.template === template.id && accentVariant ? { accentVariant } : {}),
+    });
   }
 
   function pickCustomTheme(theme: CustomTheme) {
-    onChange({ ...value, template: customThemeTemplateId(theme.id) });
+    const { accentVariant: _dropped, ...rest } = value;
+    onChange({ ...rest, template: customThemeTemplateId(theme.id) });
   }
 
   function pickCustom() {
@@ -659,7 +688,8 @@ function AppearanceStudioSection({
       <div className={styles.grid}>
         {APPEARANCE_TEMPLATES.map((template) => {
           const selected = value.template === template.id;
-          const p = template.palette;
+          // Selected card previews the chosen accent variant live.
+          const p = selected ? selectedPalette : template.palette;
           return (
             <button
               key={template.id}
@@ -816,6 +846,42 @@ function AppearanceStudioSection({
           </span>
         </button>
       </div>
+
+      {(() => {
+        const selectedTemplate = APPEARANCE_TEMPLATES.find((t) => t.id === value.template);
+        if (!selectedTemplate?.accentVariants?.length) return null;
+        const activeVariant =
+          value.accentVariant ?? selectedTemplate.accentVariants[0].id;
+        return (
+          <div className={styles.controlsRow}>
+            <div>
+              <div className={styles.controlsLabel}>
+                Accent Colour <span className={styles.cardMalayalam}>രണ്ടാം നിറം</span>
+              </div>
+              <div className={styles.controlsHelp}>
+                {selectedTemplate.name}-ന്റെ accent നിറം തിരഞ്ഞെടുക്കാം — base നിറം മാറില്ല.
+              </div>
+            </div>
+            <div className={styles.segmented} role="group" aria-label="Accent colour">
+              {selectedTemplate.accentVariants.map((variant) => (
+                <button
+                  key={variant.id}
+                  type="button"
+                  onClick={() => onChange({ ...value, accentVariant: variant.id })}
+                  className={activeVariant === variant.id ? styles.segmentActive : ""}
+                  aria-pressed={activeVariant === variant.id}
+                >
+                  <span
+                    className={styles.dot}
+                    style={{ background: variant.accent, display: "inline-block", verticalAlign: "-2px", marginRight: 6 }}
+                  />
+                  {variant.name} <small>{variant.malayalam}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
 
       {value.template === "custom" && (
         <div className={styles.customPickers}>

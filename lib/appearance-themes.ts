@@ -49,6 +49,12 @@ export interface SurfaceSelection {
   template: string;
   animation: AnimationIntensity;
   custom?: CustomColours;
+  /**
+   * Accent variant id for templates that offer them (Soft Violet:
+   * mint / coral / gold / blue). Stored inside the same selection JSON —
+   * no schema change. Ignored for templates without variants.
+   */
+  accentVariant?: string;
 }
 
 /** A named theme the admin created in the My Themes builder. */
@@ -105,6 +111,28 @@ export interface ThemePalette {
   ink: string;
   muted: string;
   border: string;
+  /**
+   * Sidebar background (colour or gradient). Absent = the classic deep
+   * ink gradient derived from `deep`, so existing templates are exact.
+   * Light-sidebar templates (Soft Violet, Bluebird, Navy Sandal) set a
+   * light tint here plus dark sidebarInk/sidebarMuted text.
+   */
+  sidebar?: string;
+  sidebarInk?: string;
+  sidebarMuted?: string;
+  /** Soft accent tint for chips; defaults to `surface`. */
+  accentSoft?: string;
+  /** Decorative preview-card motif id (Planner Cream hills). */
+  motif?: string;
+}
+
+/** One selectable accent colour for a template (Soft Violet variants). */
+export interface AccentVariant {
+  id: string;
+  name: string;
+  malayalam: string;
+  accent: string;
+  accentSoft: string;
 }
 
 export interface AppearanceTemplate {
@@ -116,7 +144,15 @@ export interface AppearanceTemplate {
   animationName: string;
   /** Dark luxury template: surfaces flip dark on both sides. */
   dark?: boolean;
+  /** Optional accent sub-options shown when this template is selected. */
+  accentVariants?: AccentVariant[];
   palette: ThemePalette;
+  /**
+   * Optional "night" palette used when staff dark mode (.dark) is on
+   * (Planner Cream's Good-night variant). Other templates keep the
+   * generic dark-mode surface flips.
+   */
+  darkPalette?: ThemePalette;
 }
 
 /**
@@ -243,6 +279,159 @@ export const APPEARANCE_TEMPLATES: AppearanceTemplate[] = [
       ink: "#3d0f26",
       muted: "#71505f",
       border: "#f5d3e4",
+    },
+  },
+  {
+    // Approved 2026-12-30 night from Irfan's reel demo: light violet on
+    // white, never over-dark; accent colour is his sub-choice.
+    id: "soft-violet",
+    name: "Soft Violet",
+    malayalam: "സോഫ്റ്റ് വയലറ്റ്",
+    description: "Light violet on white — soft, bright, never over-dark.",
+    animationStyle: "aurora",
+    animationName: "Aurora Flow",
+    accentVariants: [
+      { id: "mint", name: "Mint", malayalam: "മിന്റ്", accent: "#047857", accentSoft: "#d9f5e9" },
+      { id: "coral", name: "Coral", malayalam: "കോറൽ", accent: "#d92d20", accentSoft: "#ffe4de" },
+      { id: "gold", name: "Gold", malayalam: "സ്വർണം", accent: "#b45309", accentSoft: "#fef0d3" },
+      { id: "blue", name: "Blue", malayalam: "നീല", accent: "#1d4ed8", accentSoft: "#dceaff" },
+    ],
+    palette: {
+      primary: "#7c3aed",
+      accent: "#047857",
+      deep: "#6d28d9",
+      background: "#fbf9ff",
+      surface: "#ede9fe",
+      card: "#ffffff",
+      gold: "#f6d98a",
+      ink: "#241243",
+      muted: "#5b4b7a",
+      border: "#e3d9f7",
+      sidebar: "#f1ebff",
+      sidebarInk: "#241243",
+      sidebarMuted: "#5b4b7a",
+      accentSoft: "#d9f5e9",
+    },
+  },
+  {
+    id: "velvet-room",
+    name: "Velvet Room",
+    malayalam: "വെൽവെറ്റ് റൂം",
+    description: "Dusty purple and gold, charcoal sidebar — quiet luxury.",
+    animationStyle: "hairline",
+    animationName: "Hairline Lines",
+    palette: {
+      primary: "#6b587c",
+      // Dark gold so white text on accent gradients stays readable;
+      // the bright reel gold lives in `gold` for flourishes.
+      accent: "#8c6d1f",
+      deep: "#2c2830",
+      background: "#f4f0f7",
+      surface: "#e9e1ef",
+      card: "#ffffff",
+      gold: "#f3bf4c",
+      ink: "#2c2830",
+      muted: "#5f5766",
+      border: "#ddd3e2",
+      sidebar: "linear-gradient(172deg, #2c2830 0%, #3a3340 55%, #463d4f 100%)",
+      sidebarInk: "#f4f0f7",
+      sidebarMuted: "#cfc4d8",
+      accentSoft: "#f7ead0",
+    },
+  },
+  {
+    id: "bluebird",
+    name: "Bluebird",
+    malayalam: "ബ്ലൂബേർഡ്",
+    description: "Forest green and coral on warm cream.",
+    animationStyle: "bubbles",
+    animationName: "Rising Bubbles",
+    palette: {
+      primary: "#2d493b",
+      // Solid coral for white text; bright coral stays in `gold`.
+      accent: "#c94f24",
+      deep: "#1e3329",
+      background: "#faf5ea",
+      surface: "#f3eadb",
+      card: "#ffffff",
+      gold: "#ff7e50",
+      ink: "#22392e",
+      muted: "#54655a",
+      border: "#e3d9c6",
+      sidebar: "#f3eadb",
+      sidebarInk: "#22392e",
+      sidebarMuted: "#54655a",
+      accentSoft: "#ffe4d6",
+    },
+  },
+  {
+    id: "navy-sandal",
+    name: "Navy Sandal",
+    malayalam: "നേവി സാൻഡൽ",
+    description: "Deep navy and orange on soft sandal cream.",
+    animationStyle: "wave",
+    animationName: "Gradient Wave",
+    palette: {
+      primary: "#1b274a",
+      // Solid orange for white text; bright orange stays in `gold`.
+      accent: "#b25708",
+      deep: "#141d38",
+      background: "#f7f1e3",
+      surface: "#f1e7d2",
+      card: "#ffffff",
+      gold: "#f38c2b",
+      ink: "#1b274a",
+      muted: "#5a5f74",
+      border: "#e0d2b4",
+      sidebar: "#e7d7ba",
+      sidebarInk: "#1b274a",
+      sidebarMuted: "#4a4f63",
+      accentSoft: "#fbe3c8",
+    },
+  },
+  {
+    // Approved 2026-12-30 night from Irfan's planner reel: warm cream
+    // diary style; dark mode is its "Good night" variant. Theme only —
+    // no planner/habit features, original hills motif in preview card.
+    id: "planner-cream",
+    name: "Planner Cream",
+    malayalam: "പ്ലാനർ ക്രീം",
+    description: "Warm cream diary — sage, terracotta, soft hills. Dark mode: Good night.",
+    animationStyle: "bubbles",
+    animationName: "Rising Bubbles",
+    palette: {
+      primary: "#5f7161",
+      accent: "#c05621",
+      deep: "#44543f",
+      background: "#fff8ec",
+      surface: "#f7ecd4",
+      card: "#fffdf7",
+      gold: "#e9b44c",
+      ink: "#43302b",
+      muted: "#7a6655",
+      border: "#ebdcc0",
+      sidebar: "#f7ecd4",
+      sidebarInk: "#43302b",
+      sidebarMuted: "#6e5847",
+      accentSoft: "#fbe3d3",
+      motif: "planner-hills",
+    },
+    darkPalette: {
+      primary: "#5f7161",
+      accent: "#c05621",
+      deep: "#171410",
+      background: "#23201a",
+      surface: "#2e2a22",
+      card: "#2a261f",
+      gold: "#e9b44c",
+      ink: "#f5ebd9",
+      muted: "#cbb99f",
+      border: "#4a4234",
+      sidebar: "#1d1a15",
+      sidebarInk: "#f5ebd9",
+      sidebarMuted: "#cbb99f",
+      accentSoft: "#4a3226",
+      motif: "planner-hills",
     },
   },
   {
@@ -447,6 +636,13 @@ function cleanSelection(
       ? r.animation
       : fallback.animation;
   const selection: SurfaceSelection = { template, animation };
+  const variantId = typeof r.accentVariant === "string" ? r.accentVariant : "";
+  if (
+    variantId &&
+    templateById(template)?.accentVariants?.some((v) => v.id === variantId)
+  ) {
+    selection.accentVariant = variantId;
+  }
   const custom = r.custom as Record<string, unknown> | undefined;
   if (
     custom &&
@@ -518,6 +714,7 @@ function structuredCloneSafe<T>(value: T): T {
 export function resolvePalette(
   selection: SurfaceSelection,
   customThemes: CustomTheme[] = [],
+  dark = false,
 ): ThemePalette {
   const libraryTheme = customThemeById(
     customThemes,
@@ -526,7 +723,16 @@ export function resolvePalette(
   if (libraryTheme) return paletteFromColours(libraryTheme);
   if (selection.template !== "custom") {
     const template = templateById(selection.template);
-    if (template) return template.palette;
+    if (template) {
+      if (dark && template.darkPalette) return template.darkPalette;
+      const variant = template.accentVariants?.find(
+        (v) => v.id === selection.accentVariant,
+      );
+      // Accent variant recolours accent only — base palette untouched.
+      return variant
+        ? { ...template.palette, accent: variant.accent, accentSoft: variant.accentSoft }
+        : template.palette;
+    }
     // Deleted library theme / unknown id: safe default palette.
     return APPEARANCE_TEMPLATES[0].palette;
   }
@@ -640,6 +846,16 @@ function paletteVars(prefix: "home" | "staff", palette: ThemePalette): Record<st
     [`--${prefix}-ink`]: palette.ink,
     [`--${prefix}-muted`]: palette.muted,
     [`--${prefix}-border`]: palette.border,
+    // Sidebar: templates without an explicit sidebar keep the classic
+    // deep-ink gradient + near-white text exactly as before.
+    [`--${prefix}-sidebar`]:
+      palette.sidebar ??
+      `linear-gradient(172deg, color-mix(in srgb, ${palette.deep} 62%, #000000) 0%, color-mix(in srgb, ${palette.deep} 48%, #000000) 46%, color-mix(in srgb, ${palette.deep} 36%, #000000) 100%)`,
+    [`--${prefix}-sidebar-ink`]:
+      palette.sidebarInk ?? `color-mix(in srgb, ${palette.primary} 11%, #ffffff)`,
+    [`--${prefix}-sidebar-muted`]:
+      palette.sidebarMuted ?? `color-mix(in srgb, ${palette.primary} 28%, #ffffff)`,
+    [`--${prefix}-accent-soft`]: palette.accentSoft ?? palette.surface,
   };
 }
 
@@ -657,13 +873,13 @@ export interface AppearanceCache {
   staffAnim: AnimationIntensity;
 }
 
-export function buildCache(appearance: AppearanceSettings): AppearanceCache {
+export function buildCache(appearance: AppearanceSettings, dark = false): AppearanceCache {
   return {
     v: 1,
     appearance,
     vars: {
       ...paletteVars("home", resolvePalette(appearance.home, appearance.customThemes)),
-      ...paletteVars("staff", resolvePalette(appearance.staff, appearance.customThemes)),
+      ...paletteVars("staff", resolvePalette(appearance.staff, appearance.customThemes, dark)),
     },
     homeTemplate: appearance.home.template,
     staffTemplate: appearance.staff.template,
@@ -699,8 +915,8 @@ export function applyAppearance(
   options: { cache?: boolean } = {},
 ): void {
   if (typeof document === "undefined") return;
-  const cache = buildCache(appearance);
   const root = document.documentElement;
+  const cache = buildCache(appearance, root.classList.contains("dark"));
   for (const [name, value] of Object.entries(cache.vars)) {
     root.style.setProperty(name, value);
   }
