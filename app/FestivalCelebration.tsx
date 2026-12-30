@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   activeFestivalFallback,
+  istDateString,
   type ActiveFestival,
   type FestivalTheme,
 } from "./lib/festivals";
@@ -394,6 +395,7 @@ export function FestivalGarland({
   small?: boolean;
 }) {
   const reduced = useReducedMotion();
+  const [sway, setSway] = useState(0);
   if (!active) return null;
   const { festival, intensity } = active;
   const count = small ? 28 : 40;
@@ -407,6 +409,8 @@ export function FestivalGarland({
     <svg
       className="akshaya-fest-garland"
       data-festival={festival.id}
+      data-festival-garland={festival.id}
+      data-sway-count={sway}
       viewBox="0 0 1200 72"
       preserveAspectRatio="none"
       aria-hidden="true"
@@ -416,23 +420,35 @@ export function FestivalGarland({
         .akshaya-fest-garland{position:absolute;top:0;left:0;width:100%;pointer-events:none;z-index:3}
         .akshaya-fest-twinkle{animation:akshaya-fest-twinkle 1.6s ease-in-out infinite alternate}
         @keyframes akshaya-fest-twinkle{from{opacity:.4}to{opacity:1}}
-        @media (prefers-reduced-motion: reduce){.akshaya-fest-twinkle{animation:none;opacity:.92}}
+        .akshaya-fest-ornament{pointer-events:auto;cursor:pointer}
+        .akshaya-fest-sway{transform-origin:600px 0px;animation:akshaya-fest-sway 1.7s cubic-bezier(.34,1.2,.5,1) both}
+        @keyframes akshaya-fest-sway{0%{transform:rotate(0deg)}22%{transform:rotate(2.1deg)}48%{transform:rotate(-1.7deg)}72%{transform:rotate(.9deg)}100%{transform:rotate(0deg)}}
+        @media (prefers-reduced-motion: reduce){.akshaya-fest-twinkle{animation:none;opacity:.92}.akshaya-fest-sway{animation:none}}
       `}</style>
-      {[0, 400, 800].map((x0) => (
-        <path
-          key={x0}
-          d={`M ${x0} 6 Q ${x0 + 200} ${small ? 52 : 70} ${x0 + 400} 6`}
-          fill="none"
-          stroke="rgba(120,140,170,.55)"
-          strokeWidth="1.6"
-        />
-      ))}
-      {ornaments.map((o, i) => (
-        <g key={i}>
-          <line x1={o.x} y1={o.y - 8} x2={o.x} y2={o.y - 1} stroke="rgba(120,140,170,.7)" strokeWidth="1.4" />
-          <GarlandOrnament festival={festival} {...o} small={small} index={i} reduced={reduced} />
-        </g>
-      ))}
+      <g key={sway} className={sway > 0 && !reduced ? "akshaya-fest-sway" : undefined}>
+        {[0, 400, 800].map((x0) => (
+          <path
+            key={x0}
+            d={`M ${x0} 6 Q ${x0 + 200} ${small ? 52 : 70} ${x0 + 400} 6`}
+            fill="none"
+            stroke="rgba(120,140,170,.55)"
+            strokeWidth="1.6"
+          />
+        ))}
+        {ornaments.map((o, i) => (
+          <g
+            key={i}
+            className="akshaya-fest-ornament"
+            data-festival-ornament={i}
+            onClick={() => setSway((s) => s + 1)}
+          >
+            {/* generous invisible tap target around each bulb/ornament */}
+            <circle cx={o.x} cy={o.y} r={small ? 13 : 15} fill="transparent" />
+            <line x1={o.x} y1={o.y - 8} x2={o.x} y2={o.y - 1} stroke="rgba(120,140,170,.7)" strokeWidth="1.4" />
+            <GarlandOrnament festival={festival} {...o} small={small} index={i} reduced={reduced} />
+          </g>
+        ))}
+      </g>
     </svg>
   );
 }
@@ -476,7 +492,14 @@ export function FestivalSparkles({ active }: { active: ActiveFestival | null }) 
   );
 }
 
-/** One gentle confetti burst per session per surface per festival. */
+/**
+ * Colourful confetti RAIN falling from the top the first time the site
+ * is opened on a festival day (homepage + dashboard), in that
+ * festival's colours. Once per festival-day per surface per device
+ * (localStorage, IST date) so it never repeats annoyingly; the
+ * ?festival= preview always rains so staff can demo it. Pointer-safe,
+ * reduced-motion safe, ~4 seconds, then gone.
+ */
 export function FestivalConfetti({
   active,
   surface,
@@ -494,12 +517,15 @@ export function FestivalConfetti({
   useEffect(() => {
     if (!festivalId || intensity <= 0 || !colors) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const key = `akshaya-festival-confetti-${festivalId}-${surface}`;
-    try {
-      if (sessionStorage.getItem(key) === "1") return;
-      sessionStorage.setItem(key, "1");
-    } catch {
-      /* storage unavailable: still celebrate once for this mount */
+    const preview = new URLSearchParams(window.location.search).has("festival");
+    const key = `akshaya-festival-rain-${festivalId}-${surface}-${istDateString(new Date())}`;
+    if (!preview) {
+      try {
+        if (localStorage.getItem(key) === "1") return;
+        localStorage.setItem(key, "1");
+      } catch {
+        /* storage unavailable: still celebrate once for this mount */
+      }
     }
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -515,27 +541,29 @@ export function FestivalConfetti({
     };
     resize();
 
-    type P = { x: number; y: number; vx: number; vy: number; w: number; h: number; rot: number; vr: number; color: string; circle: boolean };
+    type P = { x: number; y: number; vy: number; w: number; h: number; rot: number; vr: number; sway: number; phase: number; color: string; shape: number };
     const particles: P[] = [];
     const spawn = () => {
-      const n = Math.round((surface === "home" ? 110 : 70) * intensity);
-      const origins = [0.18, 0.5, 0.82];
+      const n = Math.round((surface === "home" ? 240 : 170) * (0.45 + intensity * 0.55));
       for (let i = 0; i < n; i++) {
         particles.push({
-          x: origins[i % origins.length] * window.innerWidth + (Math.random() - 0.5) * 60,
-          y: window.innerHeight * 0.32,
-          vx: (Math.random() - 0.5) * 9,
-          vy: -(7 + Math.random() * 7),
-          w: 5 + Math.random() * 6,
-          h: 3 + Math.random() * 5,
+          x: Math.random() * window.innerWidth,
+          // staggered above the top edge so the rain pours in waves
+          y: -20 - Math.random() * window.innerHeight * 0.55,
+          vy: 2.6 + Math.random() * 2.6,
+          w: 6 + Math.random() * 8,
+          h: 4 + Math.random() * 7,
           rot: Math.random() * Math.PI,
-          vr: (Math.random() - 0.5) * 0.3,
+          vr: (Math.random() - 0.5) * 0.22,
+          sway: 0.6 + Math.random() * 1.5,
+          phase: Math.random() * Math.PI * 2,
           color: colors[i % colors.length],
-          circle: i % 4 === 0,
+          shape: i % 4, // rect / circle / diamond / streamer
         });
       }
     };
 
+    const DURATION = 4600;
     let last = 0;
     let elapsed = 0;
     const frame = (t: number) => {
@@ -543,37 +571,51 @@ export function FestivalConfetti({
       const dt = Math.min(t - last, 50);
       last = t;
       elapsed += dt;
+      const step = dt / 16.7;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-      ctx.globalAlpha = elapsed > 1700 ? Math.max(0, 1 - (elapsed - 1700) / 700) : 1;
+      ctx.globalAlpha = elapsed > DURATION - 900 ? Math.max(0, (DURATION - elapsed) / 900) : 1;
       for (const p of particles) {
-        p.vy += 0.22 * (dt / 16.7);
-        p.vx *= 0.99;
-        p.x += p.vx * (dt / 16.7);
-        p.y += p.vy * (dt / 16.7);
-        p.rot += p.vr * (dt / 16.7);
+        p.y += p.vy * step;
+        p.x += Math.sin(elapsed / 480 + p.phase) * p.sway * step;
+        p.rot += p.vr * step;
+        if (p.y > window.innerHeight + 24) continue;
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
         ctx.fillStyle = p.color;
-        if (p.circle) {
+        if (p.shape === 1) {
           ctx.beginPath();
           ctx.arc(0, 0, p.w / 2, 0, Math.PI * 2);
           ctx.fill();
+        } else if (p.shape === 2) {
+          ctx.beginPath();
+          ctx.moveTo(0, -p.h);
+          ctx.lineTo(p.w / 2, 0);
+          ctx.lineTo(0, p.h);
+          ctx.lineTo(-p.w / 2, 0);
+          ctx.closePath();
+          ctx.fill();
+        } else if (p.shape === 3) {
+          ctx.fillRect(-1.4, -p.h * 1.5, 2.8, p.h * 3);
         } else {
-          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          // fluttering rectangle: width squeezes as it tumbles
+          const squeeze = Math.abs(Math.cos(elapsed / 260 + p.phase));
+          ctx.fillRect((-p.w / 2) * squeeze - 0.6, -p.h / 2, p.w * squeeze + 1.2, p.h);
         }
         ctx.restore();
       }
-      if (elapsed < 2500 && !document.hidden) {
+      if (elapsed < DURATION && !document.hidden) {
         raf = requestAnimationFrame(frame);
       } else {
         ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        canvas.dataset.raining = "0";
       }
     };
 
     startTimer = window.setTimeout(() => {
       spawn();
+      canvas.dataset.raining = "1";
       raf = requestAnimationFrame(frame);
     }, delayMs);
     window.addEventListener("resize", resize);
@@ -592,6 +634,7 @@ export function FestivalConfetti({
       ref={canvasRef}
       aria-hidden="true"
       data-festival-confetti={surface}
+      data-festival-rain={surface}
       style={{ position: "fixed", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 80 }}
     />
   );
@@ -625,5 +668,144 @@ export function FestivalBadge({ active }: { active: ActiveFestival | null }) {
         <FestivalDismissButton active={active} style={{ marginLeft: 2, width: 26, height: 26, minWidth: 26, fontSize: 12 }} />
       </span>
     </div>
+  );
+}
+
+/* ---------------- festival decorations sitting on cards ---------------- */
+
+function cardOrnamentSvg(festival: FestivalTheme, color: string): string {
+  const glow = `filter:drop-shadow(0 0 5px ${color})`;
+  switch (festival.decoration) {
+    case "flowers":
+      return `<svg width="30" height="30" viewBox="0 0 24 24" style="${glow}">${[0, 72, 144, 216, 288]
+        .map((a) => `<circle cx="${12 + Math.cos((a * Math.PI) / 180) * 5.4}" cy="${12 + Math.sin((a * Math.PI) / 180) * 5.4}" r="4.1" fill="${color}"/>`)
+        .join("")}<circle cx="12" cy="12" r="3.1" fill="#fff7d6"/></svg>`;
+    case "diya":
+      return `<svg width="30" height="30" viewBox="0 0 24 24" style="${glow}"><ellipse cx="12" cy="8.5" rx="3" ry="5.4" fill="${color}"/><ellipse cx="12" cy="10" rx="1.4" ry="2.8" fill="#fff7d6"/><path d="M3.5 14.5 Q12 21.5 20.5 14.5 Z" fill="#92400e"/></svg>`;
+    case "crescent":
+      return `<svg width="30" height="30" viewBox="0 0 24 24" style="${glow}"><path d="M17 3.5 A9 9 0 1 0 17 20.5 A7.2 7.2 0 1 1 17 3.5 Z" fill="${color}"/><path d="M18.6 5.4 l.9 2 2 .3 -1.5 1.4 .4 2 -1.8-1 -1.8 1 .4-2 -1.5-1.4 2-.3 Z" fill="#f5c542"/></svg>`;
+    case "snow":
+      return `<svg width="30" height="30" viewBox="0 0 24 24" style="${glow}"><g stroke="${color === "#f8fafc" ? "#7dd3fc" : color}" stroke-width="2" stroke-linecap="round">${[0, 60, 120]
+        .map((a) => `<line x1="${12 - Math.cos((a * Math.PI) / 180) * 8}" y1="${12 - Math.sin((a * Math.PI) / 180) * 8}" x2="${12 + Math.cos((a * Math.PI) / 180) * 8}" y2="${12 + Math.sin((a * Math.PI) / 180) * 8}"/>`)
+        .join("")}</g><circle cx="12" cy="12" r="2.2" fill="#fff"/></svg>`;
+    default: // lights — glowing bulb on a tiny string
+      return `<svg width="30" height="30" viewBox="0 0 24 24" style="${glow}"><line x1="12" y1="0" x2="12" y2="5" stroke="rgba(120,140,170,.8)" stroke-width="1.6"/><rect x="9.6" y="4.6" width="4.8" height="3" rx="1" fill="#475569"/><circle cx="12" cy="14.5" r="6.4" fill="${color}"/><circle cx="9.8" cy="12" r="1.9" fill="rgba(255,255,255,.85)"/></svg>`;
+  }
+}
+
+/**
+ * Festival ornament sitting on top of each card matching `selector`
+ * (Tools cards, homepage service cards). It bobs gently; tapping it
+ * pops it with a little burst and it grows back after a few seconds.
+ * The ornament is a small corner/edge target only — the rest of the
+ * card stays fully clickable and text is never covered. Respects
+ * Animation OFF / dismiss (via FestivalState) and reduced motion.
+ * `edge` = sits overlapping the card's top edge (parent must not clip);
+ * `inside` = sits just inside the top-centre of a clipping card.
+ */
+export function FestivalCardDecor({
+  state,
+  selector,
+  placement = "edge",
+}: {
+  state: FestivalState;
+  selector: string;
+  placement?: "edge" | "inside";
+}) {
+  const active = state.active;
+  const reduced = useReducedMotion();
+  const festivalId = active?.festival.id;
+
+  useEffect(() => {
+    if (!active || reduced) return;
+    const { festival } = active;
+    const injected: HTMLElement[] = [];
+    let disposed = false;
+
+    const decorate = () => {
+      if (disposed) return;
+      document.querySelectorAll<HTMLElement>(selector).forEach((card, i) => {
+        if (card.querySelector(":scope > .akshaya-card-decor")) return;
+        if (getComputedStyle(card).position === "static") card.style.position = "relative";
+        const color = festival.colors[i % festival.colors.length];
+        const el = document.createElement("span");
+        el.className = "akshaya-card-decor";
+        el.dataset.festivalCardDecor = festival.id;
+        el.setAttribute("aria-hidden", "true");
+        el.innerHTML = cardOrnamentSvg(festival, color);
+        el.style.cssText = [
+          "position:absolute",
+          placement === "edge" ? "top:-12px;right:18px" : "top:5px;left:50%",
+          "z-index:30",
+          "width:34px;height:34px",
+          "display:grid;place-items:center",
+          "cursor:pointer",
+          "-webkit-tap-highlight-color:transparent",
+          `animation:akshaya-card-decor-bob ${2.3 + (i % 5) * 0.35}s ease-in-out ${-(i % 7) * 0.4}s infinite alternate`,
+        ].join(";");
+        el.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (el.dataset.popped === "1") return;
+          el.dataset.popped = "1";
+          el.dataset.popCount = String(Number(el.dataset.popCount || "0") + 1);
+          // pop: ornament bursts into coloured dots, then grows back
+          const dots: HTMLElement[] = [];
+          for (let d = 0; d < 7; d++) {
+            const dot = document.createElement("i");
+            const angle = (d / 7) * Math.PI * 2;
+            dot.style.cssText = `position:absolute;left:50%;top:50%;width:6px;height:6px;border-radius:50%;background:${festival.colors[d % festival.colors.length]};pointer-events:none;transition:transform .5s cubic-bezier(.2,.9,.3,1),opacity .5s;transform:translate(-50%,-50%)`;
+            el.appendChild(dot);
+            dots.push(dot);
+            requestAnimationFrame(() => {
+              dot.style.transform = `translate(calc(-50% + ${Math.cos(angle) * 26}px), calc(-50% + ${Math.sin(angle) * 26}px)) scale(.3)`;
+              dot.style.opacity = "0";
+            });
+          }
+          const svg = el.querySelector("svg");
+          if (svg) {
+            (svg as SVGElement).style.transition = "transform .18s ease,opacity .18s ease";
+            (svg as SVGElement).style.transform = "scale(1.7)";
+            (svg as SVGElement).style.opacity = "0";
+          }
+          window.setTimeout(() => {
+            dots.forEach((d) => d.remove());
+            if (svg) {
+              (svg as SVGElement).style.transform = "scale(.2)";
+              requestAnimationFrame(() => {
+                (svg as SVGElement).style.transition = "transform .45s cubic-bezier(.2,1.6,.36,1),opacity .3s ease";
+                (svg as SVGElement).style.transform = "scale(1)";
+                (svg as SVGElement).style.opacity = "1";
+              });
+            }
+            el.dataset.popped = "0";
+          }, 2600);
+        });
+        card.appendChild(el);
+        injected.push(el);
+      });
+    };
+
+    decorate();
+    const observer = new MutationObserver(() => decorate());
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      disposed = true;
+      observer.disconnect();
+      injected.forEach((el) => el.remove());
+    };
+    // festival object identity is stable per festival entry
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [festivalId, selector, placement, reduced]);
+
+  if (!active || reduced) return null;
+  return (
+    <style>{`
+      @keyframes akshaya-card-decor-bob{
+        from{transform:${placement === "inside" ? "translateX(-50%)" : ""} translateY(0) rotate(-5deg)}
+        to{transform:${placement === "inside" ? "translateX(-50%)" : ""} translateY(-4px) rotate(5deg)}
+      }
+      @media (prefers-reduced-motion: reduce){.akshaya-card-decor{animation:none !important}}
+    `}</style>
   );
 }

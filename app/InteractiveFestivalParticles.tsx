@@ -40,6 +40,8 @@ interface Particle {
   size: number; rot: number; vr: number;
   life: number; maxLife: number; color: string;
   ambient: boolean; seed: number;
+  /** Expanding ring left behind when a bubble/particle is popped. */
+  pop?: boolean;
 }
 
 export default function InteractiveFestivalParticles({
@@ -161,7 +163,29 @@ export default function InteractiveFestivalParticles({
       // Don't burst over buttons/links/inputs — their own feedback wins.
       const t = e.target as HTMLElement | null;
       if (t?.closest?.("button, a, input, select, textarea, label")) return;
-      spawnTrail(p.x, p.y, surface === "dashboard" ? 9 : 16, true);
+      // Pop any ambient bubbles/particles the finger/mouse touches:
+      // each one bursts into an expanding ring + droplets.
+      let popped = 0;
+      for (let i = particles.length - 1; i >= 0 && popped < 3; i--) {
+        const q = particles[i];
+        if (!q.ambient || q.pop) continue;
+        const reach = Math.max(q.size + 34, 52);
+        if (Math.hypot(q.x - p.x, q.y - p.y) > reach) continue;
+        particles.splice(i, 1);
+        popped++;
+        particles.push({
+          x: q.x, y: q.y, vx: 0, vy: 0,
+          size: q.size, rot: 0, vr: 0,
+          life: 0, maxLife: 26, color: q.color,
+          ambient: false, seed: q.seed, pop: true,
+        });
+        spawnTrail(q.x, q.y, 6, true);
+      }
+      if (popped > 0) {
+        canvas.dataset.popCount = String(Number(canvas.dataset.popCount || "0") + popped);
+      } else {
+        spawnTrail(p.x, p.y, surface === "dashboard" ? 9 : 16, true);
+      }
     };
     const onLeave = () => { pointer.active = false; pointer.x = -9999; pointer.y = -9999; };
 
@@ -322,7 +346,24 @@ export default function InteractiveFestivalParticles({
           continue;
         }
         if (p.ambient) ambientCount++;
-        const fade = p.ambient ? 1 : Math.max(0, 1 - p.life / p.maxLife);
+        if (p.pop) {
+        p.size += 1.5 * dt;
+        const ringAlpha = Math.max(0, 1 - p.life / p.maxLife);
+        ctx.save();
+        ctx.globalAlpha = ringAlpha * 0.9;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 0.62, 0, Math.PI * 2);
+        ctx.globalAlpha = ringAlpha * 0.45;
+        ctx.stroke();
+        ctx.restore();
+        continue;
+      }
+      const fade = p.ambient ? 1 : Math.max(0, 1 - p.life / p.maxLife);
         const twinkle = 0.78 + 0.22 * Math.sin(t / 420 + p.seed * 3);
         drawParticle(p, baseAlpha * fade * twinkle * (p.ambient ? 0.75 : 1));
       }

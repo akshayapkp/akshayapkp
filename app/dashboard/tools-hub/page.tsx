@@ -42,6 +42,7 @@ import {
 } from "../lib/quickTools";
 import { useUserPreferences } from "@/app/components/useUserPreferences";
 import PrefScopeToggle from "@/app/components/PrefScopeToggle";
+import { FestivalCardDecor, useFestivalState } from "../../FestivalCelebration";
 import type { PrefScope, ToolsLayout } from "@/lib/user-preferences";
 
 /* Distinct icon per tool — from the central feature registry, the
@@ -72,6 +73,7 @@ function resetToolTilt(event: React.MouseEvent<HTMLAnchorElement>) {
 }
 
 export default function ToolsHubPage() {
+  const festivalState = useFestivalState();
   const [quickLinks, setQuickLinks] = useState<QuickLinkItem[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [isCustomizing, setIsCustomizing] = useState(false);
@@ -236,6 +238,7 @@ export default function ToolsHubPage() {
 
   return (
     <div className={`${styles.root} relative min-h-full overflow-x-hidden bg-transparent p-2 sm:p-3 lg:p-4 xl:p-5`}>
+      <FestivalCardDecor state={festivalState} selector="[data-tool-card]" placement="edge" />
       <div className="flex flex-col gap-4">
         <div className={`${hub.hero} ${styles.rise} relative overflow-hidden px-5 py-5 sm:px-7 sm:py-6`}>
           <div className="relative z-10 flex flex-wrap items-center gap-4">
@@ -352,6 +355,7 @@ export default function ToolsHubPage() {
                   onDragEnter={() => (draggedOverItemIndex.current = index)}
                   onDragEnd={handleDragSort}
                   onDragOver={(e) => e.preventDefault()}
+                  data-tool-card=""
                   className={`${styles.toolWrap} relative flex flex-col ${isCustomizing ? "cursor-grab active:cursor-grabbing" : ""}`}
                   style={{ "--delay": `${140 + index * 45}ms` } as React.CSSProperties}
                 >

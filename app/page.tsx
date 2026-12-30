@@ -14,7 +14,7 @@ const normalizeKey = normalizeServiceKey;
 import styles from "./home.module.css";
 import BrandLoader from "./BrandLoader";
 import HeroAurora from "./HeroAurora";
-import { AnimationToggle, FestivalBadge, FestivalConfetti, FestivalGarland, FestivalSparkles, useFestivalState } from "./FestivalCelebration";
+import { AnimationToggle, FestivalBadge, FestivalCardDecor, FestivalConfetti, FestivalGarland, FestivalSparkles, useFestivalState } from "./FestivalCelebration";
 import InteractiveFestivalParticles from "./InteractiveFestivalParticles";
 import HomeNotices from "./components/HomeNotices";
 import { toPng } from "html-to-image";
@@ -808,6 +808,7 @@ export default function HomePage() {
       <FestivalSparkles active={activeFestival} />
       <InteractiveFestivalParticles state={festivalState} surface="home" />
       <FestivalConfetti active={activeFestival} surface="home" delayMs={1100} />
+      <FestivalCardDecor state={festivalState} selector='[data-testid="service-card"]' placement="inside" />
       <span className={styles.heroOrb + " " + styles.heroOrbOne} aria-hidden="true" />
       <span className={styles.heroOrb + " " + styles.heroOrbTwo} aria-hidden="true" />
       <span className={styles.heroOrb + " " + styles.heroOrbThree} aria-hidden="true" />
