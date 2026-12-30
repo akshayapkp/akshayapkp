@@ -72,6 +72,13 @@ import {
   mergePermissions,
 } from "@/lib/feature-permissions";
 import { useFeatureAccess } from "@/app/components/FeatureGate";
+import { useUserPreferences } from "@/app/components/useUserPreferences";
+import PrefScopeToggle from "@/app/components/PrefScopeToggle";
+import {
+  applyDashboardCards,
+  type DashboardCards,
+  type PrefScope,
+} from "@/lib/user-preferences";
 import { DEFAULT_MANAGED_SERVICES } from "./lib/defaultServices";
 
 interface WalletItem {
@@ -193,6 +200,15 @@ function CountUpValue({ value, decimals = 0, prefix = "" }: { value: number; dec
 const GREETING_WORDS = ["സ്വാഗതം", "ശുഭദിനം", "നല്ലൊരു ദിവസം ആകട്ടെ", "സേവനം തുടങ്ങാം"];
 
 export default function DashboardPage() {
+  /* Per-login quick-action cards (Area 10): own order/hidden wins over
+     the admin common default; staff edits touch only their panel.
+     Area 4 contract: read/write key "dashboardCards" via
+     useUserPreferences + PrefScopeToggle, apply with
+     applyDashboardCards(). */
+  const prefs = useUserPreferences();
+  const [cardsCustomizing, setCardsCustomizing] = useState(false);
+  const [cardsScope, setCardsScope] = useState<PrefScope>("own");
+  const [cardsDraft, setCardsDraft] = useState<DashboardCards | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [currentUser, setCurrentUser] = useState({
     username: "Admin User",
@@ -1084,13 +1100,51 @@ if (loadedServices.length > 0) {
     return `${pct > 0 ? "▲" : "▼"} ${Math.abs(pct).toFixed(0)}%`;
   };
 
-  const quickActions = [
+  const allQuickActions = [
     { label: "New Service Entry", sub: "Bill a customer", href: "/dashboard/service-entry", icon: Plus },
     { label: "Billed Services", sub: "Today's bills", href: "/dashboard/billed-services", icon: ClipboardList },
     { label: "Tools", sub: "All 19 tools", href: "/dashboard/tools-hub", icon: LayoutGrid },
     { label: "Print Station", sub: "Print jobs", href: "/print-station-admin", icon: Printer },
     { label: "Portal Websites", sub: "Govt portals", href: "/portal-websites", icon: Globe },
   ];
+  const savedCards = prefs.ready ? prefs.get<DashboardCards>("dashboardCards") : undefined;
+  const quickActions = applyDashboardCards(allQuickActions, cardsDraft ?? savedCards);
+
+  const startCardsCustomize = () => {
+    setCardsDraft({
+      order: quickActions.map((a) => a.href),
+      hidden: allQuickActions
+        .map((a) => a.href)
+        .filter((href) => !quickActions.some((a) => a.href === href)),
+    });
+    setCardsCustomizing(true);
+  };
+  const moveCard = (href: string, dir: -1 | 1) => {
+    if (!cardsDraft) return;
+    const order = [...cardsDraft.order];
+    const index = order.indexOf(href);
+    const swap = index + dir;
+    if (index < 0 || swap < 0 || swap >= order.length) return;
+    [order[index], order[swap]] = [order[swap], order[index]];
+    setCardsDraft({ ...cardsDraft, order });
+  };
+  const toggleCardHidden = (href: string) => {
+    if (!cardsDraft) return;
+    const hidden = cardsDraft.hidden.includes(href)
+      ? cardsDraft.hidden.filter((h) => h !== href)
+      : [...cardsDraft.hidden, href];
+    const order = hidden.includes(href)
+      ? cardsDraft.order.filter((h) => h !== href)
+      : [...cardsDraft.order, href];
+    setCardsDraft({ order, hidden });
+  };
+  const saveCards = async () => {
+    if (cardsDraft) {
+      await prefs.save("dashboardCards", cardsDraft, prefs.isAdmin ? cardsScope : "own");
+    }
+    setCardsCustomizing(false);
+    setCardsDraft(null);
+  };
   return (
     <div className={`${styles.root} relative min-h-full overflow-x-hidden bg-transparent p-2 sm:p-3 lg:p-4 xl:p-5`}>
       {showCreditVerificationPopup && pendingCreditBills.length > 0 && (
@@ -1386,19 +1440,86 @@ if (loadedServices.length > 0) {
         </div>
 
         {/* Quick actions — shortcuts only; the full tools list lives on
-            the Tools page (sidebar "Tools"). */}
+            the Tools page (sidebar "Tools"). Order/hidden are per login
+            (Area 10); admin may set the common default. */}
+        <div className="flex items-center justify-end gap-2">
+          {cardsCustomizing ? (
+            <>
+              <PrefScopeToggle
+                isAdmin={prefs.isAdmin}
+                scope={cardsScope}
+                onChange={setCardsScope}
+                compact
+              />
+              <button
+                type="button"
+                onClick={() => { setCardsCustomizing(false); setCardsDraft(null); }}
+                className="rounded-full bg-slate-500/10 px-3 py-1.5 text-[11px] font-extrabold text-slate-500 dark:text-slate-300"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void saveCards()}
+                className="rounded-full bg-emerald-600 px-3 py-1.5 text-[11px] font-extrabold text-white shadow-sm"
+              >
+                Save cards
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={startCardsCustomize}
+              className="rounded-full bg-slate-500/10 px-3 py-1.5 text-[11px] font-extrabold text-slate-500 transition hover:bg-slate-500/20 dark:text-slate-300"
+            >
+              ⚙ Customize cards{prefs.isAdmin ? "" : " (only my panel)"}
+            </button>
+          )}
+        </div>
         <nav aria-label="Quick actions" className={`${styles.quickStrip} ${styles.rise}`} style={{ "--delay": "110ms" } as React.CSSProperties}>
           {quickActions.map((action) => (
-            <a key={action.href} href={action.href} className={styles.quickAction}>
+            <a
+              key={action.href}
+              href={cardsCustomizing ? undefined : action.href}
+              onClick={cardsCustomizing ? (e) => e.preventDefault() : undefined}
+              className={styles.quickAction}
+            >
               <span className={styles.quickIcon} aria-hidden="true"><action.icon size={19} /></span>
               <span className="min-w-0">
                 <span className={styles.quickLabel}>{action.label}</span>
                 <span className={styles.quickSub}>{action.sub}</span>
               </span>
-              <ArrowUpRight size={15} className={styles.quickArrow} aria-hidden="true" />
+              {cardsCustomizing ? (
+                <span className="ml-auto flex shrink-0 gap-1">
+                  <button type="button" aria-label={`Move ${action.label} left`} onClick={() => moveCard(action.href, -1)} className="rounded-lg bg-slate-500/15 px-2 py-1 text-xs font-black">←</button>
+                  <button type="button" aria-label={`Move ${action.label} right`} onClick={() => moveCard(action.href, 1)} className="rounded-lg bg-slate-500/15 px-2 py-1 text-xs font-black">→</button>
+                  <button type="button" aria-label={`Hide ${action.label}`} onClick={() => toggleCardHidden(action.href)} className="rounded-lg bg-rose-500/15 px-2 py-1 text-xs font-black text-rose-600">Hide</button>
+                </span>
+              ) : (
+                <ArrowUpRight size={15} className={styles.quickArrow} aria-hidden="true" />
+              )}
             </a>
           ))}
         </nav>
+        {cardsCustomizing && cardsDraft && cardsDraft.hidden.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-400">
+            Hidden:
+            {cardsDraft.hidden.map((href) => {
+              const action = allQuickActions.find((a) => a.href === href);
+              if (!action) return null;
+              return (
+                <button
+                  key={href}
+                  type="button"
+                  onClick={() => toggleCardHidden(href)}
+                  className="rounded-full bg-slate-500/10 px-2.5 py-1 text-slate-500 line-through dark:text-slate-300"
+                >
+                  {action.label} — show
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className={`${styles.statCard} ${styles.rise} group flex min-h-[104px] items-center justify-between gap-2 p-3`} style={{ "--delay": "140ms" } as React.CSSProperties}>

@@ -29,6 +29,8 @@ import {
   getMillisecondsUntilNextMidnight,
   isSessionFromPreviousDay,
 } from "@/lib/session-date";
+import { useUserPreferences } from "@/app/components/useUserPreferences";
+import type { SidebarPref, ThemeMode } from "@/lib/user-preferences";
 
 
 /* Rising-bubble backdrop: deterministic layout, varied size/depth/speed so
@@ -90,6 +92,11 @@ export default function DashboardLayout({
   const [accessDeniedFeature, setAccessDeniedFeature] = useState<string | null>(null);
   const [sidebarPinned, setSidebarPinned] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  /* Per-login dark/light + sidebar (Area 10): localStorage paints
+     instantly (no flash), the login's server preference then wins and
+     follows them across centre computers. Own panel only. */
+  const prefs = useUserPreferences();
+  const prefsAppliedRef = useRef(false);
   const [railScrollIndex, setRailScrollIndex] = useState(0);
   // Animation round 2: sliding sidebar active indicator (measured pill
   // that glides to the active menu item; falls back to the static
@@ -158,6 +165,7 @@ export default function DashboardLayout({
     setSidebarOpen(open);
     const pinKey = `sidebar_pinned_${currentUser.username.toLowerCase()}`;
     localStorage.setItem(pinKey, String(open));
+    void prefs.save("sidebar", { pinned: open });
   };
 
   const toggleSidebarArrow = () => setDesktopSidebar(!sidebarOpen);
@@ -406,9 +414,43 @@ export default function DashboardLayout({
       const next = !prev;
       localStorage.setItem("theme", next ? "dark" : "light");
       document.documentElement.classList.toggle("dark", next);
+      const animation =
+        localStorage.getItem("akshaya-animation") === "off" ? "off" : "on";
+      void prefs.save("themeMode", { mode: next ? "dark" : "light", animation });
       return next;
     });
   };
+
+  /* Apply the login's saved dark/light + sidebar over the local paint. */
+  useEffect(() => {
+    if (!prefs.ready || prefsAppliedRef.current) return;
+    prefsAppliedRef.current = true;
+    const theme = prefs.get<ThemeMode>("themeMode");
+    if (theme) {
+      const dark = theme.mode === "dark";
+      setIsDarkMode(dark);
+      document.documentElement.classList.toggle("dark", dark);
+      try {
+        localStorage.setItem("theme", theme.mode);
+        localStorage.setItem("akshaya-animation", theme.animation);
+      } catch { /* ignore */ }
+      window.dispatchEvent(new Event("akshaya-festival-theme-change"));
+    }
+    const sidebar = prefs.get<SidebarPref>("sidebar");
+    if (sidebar) {
+      try {
+        localStorage.setItem(
+          `sidebar_pinned_${prefs.username.toLowerCase()}`,
+          String(sidebar.pinned)
+        );
+      } catch { /* ignore */ }
+      if (window.innerWidth >= 768) {
+        setSidebarPinned(sidebar.pinned);
+        setSidebarOpen(sidebar.pinned);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefs.ready]);
 
   const handleLogout = async () => {
     if (loggingOutRef.current) return;

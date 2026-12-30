@@ -29,6 +29,9 @@ const CARD_TONES: Record<string, { icon: string; chip: string; link: string; rin
 const SETTINGS_GROUPS = ["Website", "Staff & Access", "Services & Print"] as const;
 import { useRouter } from "next/navigation";
 import AppearanceStudio from "./AppearanceStudio";
+import PrefScopeToggle from "@/app/components/PrefScopeToggle";
+import { useUserPreferences } from "@/app/components/useUserPreferences";
+import type { PrefScope } from "@/lib/user-preferences";
 import { CENTRE_CONTACT_DEFAULTS, BOOKING_DEFAULTS, mergeContact, mergeBooking } from "@/app/lib/homepage-contact";
 import {
   DEFAULT_APPEARANCE,
@@ -90,6 +93,10 @@ export default function SettingsPage() {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const [message, setMessage] = useState("");
+  /* Staff-theme scope (Area 10): admin chooses common-for-everyone or
+     only-my-panel. Homepage theme is always common (customer surface). */
+  const prefs = useUserPreferences();
+  const [staffThemeScope, setStaffThemeScope] = useState<PrefScope>("common");
 
   useEffect(() => {
     const user = JSON.parse(localStorage.getItem("loggedInUser") || "{}");
@@ -147,7 +154,14 @@ export default function SettingsPage() {
   async function saveSettings(next = settings) {
     // Keep the legacy homepage theme fields in sync with the chosen
     // homepage template so older code keeps reading the right colours.
-    const appearance = normalizeAppearance({ appearance: next.appearance });
+    const chosenAppearance = normalizeAppearance({ appearance: next.appearance });
+    /* Only-my-panel: the staff selection goes to this admin login's
+       own preference; the common record keeps the previous staff
+       selection, so no other login changes. */
+    const ownPanelStaff = staffThemeScope === "own";
+    const appearance = ownPanelStaff
+      ? { ...chosenAppearance, staff: savedAppearanceRef.current.staff }
+      : chosenAppearance;
     const homePalette = resolvePalette(appearance.home, appearance.customThemes);
     next = {
       ...next,
@@ -171,10 +185,17 @@ export default function SettingsPage() {
         throw new Error([result.error || "Homepage settings save failed.", diagnostic].filter(Boolean).join(" "));
       }
       localStorage.setItem("homepageSettings", JSON.stringify(next));
-      setSettings(next);
-      setSavedAppearance(appearance);
-      dispatchAppearance(appearance);
-      setMessage("Settings saved successfully.");
+      if (ownPanelStaff) {
+        await prefs.save("appearanceStaff", chosenAppearance.staff);
+      }
+      setSettings({ ...next, appearance: chosenAppearance });
+      setSavedAppearance(chosenAppearance);
+      dispatchAppearance(chosenAppearance);
+      setMessage(
+        ownPanelStaff
+          ? "Settings saved — staff theme applied to ONLY your panel. Homepage theme is common for everyone."
+          : "Settings saved successfully — staff theme is now the common default for everyone."
+      );
     } catch (e) {
       console.error(e); setMessage(e instanceof Error ? "Settings save ചെയ്യാൻ കഴിഞ്ഞില്ല: " + e.message : "Settings save ചെയ്യാൻ കഴിഞ്ഞില്ല.");
     } finally { setSaving(false); }
@@ -667,6 +688,31 @@ export default function SettingsPage() {
                   Card click ചെയ്താൽ preview കാണാം — <b>Save Settings</b> അമർത്തിയാൽ മാത്രം apply permanent ആകും.
                   സ്വന്തം theme ഉണ്ടാക്കാൻ <b>My Themes</b> ഉപയോഗിക്കൂ.
                 </p>
+                <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3">
+                  <span className="text-[13px] font-black text-violet-900">
+                    Staff Dashboard theme apply ചെയ്യേണ്ടത്:
+                  </span>
+                  <PrefScopeToggle
+                    isAdmin
+                    scope={staffThemeScope}
+                    onChange={setStaffThemeScope}
+                  />
+                  <span className="text-xs font-semibold text-violet-700">
+                    {staffThemeScope === "common"
+                      ? "എല്ലാ staff-നും default ആകും (സ്വന്തം panel customize ചെയ്തവർക്ക് അവരുടേത് തന്നെ)."
+                      : "നിങ്ങളുടെ admin panel-ന് മാത്രം. മറ്റാരുടെയും theme മാറില്ല."}
+                    {" "}Homepage theme എപ്പോഴും എല്ലാവർക്കും common ആണ്.
+                  </span>
+                  {prefs.ready && prefs.own.appearanceStaff ? (
+                    <button
+                      type="button"
+                      className="rounded-full border border-violet-300 bg-white px-3 py-1 text-xs font-black text-violet-700"
+                      onClick={() => void prefs.reset("appearanceStaff")}
+                    >
+                      Remove my panel theme (use common)
+                    </button>
+                  ) : null}
+                </div>
                 {appearanceDirty && (
                   <div className="mt-4 flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-bold text-amber-800">
                     <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-amber-500" />

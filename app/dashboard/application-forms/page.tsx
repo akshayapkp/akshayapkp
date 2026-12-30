@@ -5,7 +5,10 @@
  * search, department chips, favourites, recently used (this computer),
  * preview, one-click print, download. Listing stays server-side
  * (/api/google-drive/forms); no Drive key ever reaches the browser.
- * Upload / delete / Drive connect are admin-only. */
+ * Upload / delete / Drive connect are admin-only.
+ * Favourites + view mode are per login (Area 10, /api/user-preferences)
+ * with localStorage as instant-paint cache; recently-used stays
+ * per-computer by design (it reflects this PC's counter work). */
 
 import { useCallback, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -23,6 +26,8 @@ import {
   prettyFormSize, recentlyUsedForms, recordFormUse,
   type ApplicationFormFile, type FormSortMode, type FormUsage,
 } from "@/lib/application-forms-core";
+import { useUserPreferences } from "@/app/components/useUserPreferences";
+import type { ApplicationFormFavourites } from "@/lib/user-preferences";
 
 type DriveFile = ApplicationFormFile;
 const STAR_KEY = "applicationFormStarredIds";
@@ -59,6 +64,9 @@ export default function ApplicationFormsPage() {
   const [formFile, setFormFile] = useState<File | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
+  const prefs = useUserPreferences();
+  const prefsAppliedRef = useRef(false);
+
   useEffect(() => {
     const user = loadJson<{ role?: string }>("loggedInUser", {});
     setIsAdmin(String(user.role || "").toLowerCase() === "admin");
@@ -66,6 +74,23 @@ export default function ApplicationFormsPage() {
     setUsage(loadJson<FormUsage>(USAGE_KEY, {}));
     if (localStorage.getItem(VIEW_KEY) === "list") setViewMode("list");
   }, []);
+
+  /* Per-login favourites/view replace the per-computer cache once the
+     server answer lands (own panel only — never anyone else's). */
+  useEffect(() => {
+    if (!prefs.ready || prefsAppliedRef.current) return;
+    prefsAppliedRef.current = true;
+    const saved = prefs.get<ApplicationFormFavourites>("applicationFormFavourites");
+    if (saved) {
+      setStarredIds(saved.starredIds);
+      setViewMode(saved.viewMode);
+      try {
+        localStorage.setItem(STAR_KEY, JSON.stringify(saved.starredIds));
+        localStorage.setItem(VIEW_KEY, saved.viewMode);
+      } catch {}
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefs.ready]);
 
   /* Keyboard: "/" jumps to search from anywhere on the page. */
   useEffect(() => {
@@ -141,6 +166,7 @@ export default function ApplicationFormsPage() {
     setStarredIds((current) => {
       const next = current.includes(file.id) ? current.filter((id) => id !== file.id) : [...current, file.id];
       try { localStorage.setItem(STAR_KEY, JSON.stringify(next)); } catch {}
+      void prefs.save("applicationFormFavourites", { starredIds: next, viewMode });
       return next;
     });
   };
@@ -380,7 +406,7 @@ export default function ApplicationFormsPage() {
             </label>
             <div className="flex overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700">
               {([["grid", <LayoutGrid key="g" size={15} />], ["list", <List key="l" size={15} />]] as const).map(([mode, icon]) => (
-                <button key={mode} aria-label={`${mode} view`} onClick={() => { setViewMode(mode); try { localStorage.setItem(VIEW_KEY, mode); } catch {} }}
+                <button key={mode} aria-label={`${mode} view`} onClick={() => { setViewMode(mode); try { localStorage.setItem(VIEW_KEY, mode); } catch {} void prefs.save("applicationFormFavourites", { starredIds, viewMode: mode }); }}
                   className={`p-3 transition ${viewMode === mode ? "bg-sky-500 text-white" : "bg-white text-slate-500 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"}`}>{icon}</button>
               ))}
             </div>
