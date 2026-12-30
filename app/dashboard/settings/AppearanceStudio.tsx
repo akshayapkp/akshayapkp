@@ -713,8 +713,8 @@ function AppearanceStudioSection({
                 <span className={styles.cardDesc}>{template.description}</span>
                 <span className={styles.cardMeta}>
                   <span className={styles.dots}>
-                    {[p.primary, p.accent, p.deep, p.gold].map((c) => (
-                      <span key={c} className={styles.dot} style={{ background: c }} />
+                    {[p.primary, p.accent, p.deep, p.gold].map((c, i) => (
+                      <span key={i} className={styles.dot} style={{ background: c }} />
                     ))}
                   </span>
                   <span className={styles.animChip} style={{ background: p.surface, color: p.primary }}>
