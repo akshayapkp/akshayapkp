@@ -117,6 +117,14 @@ export default function ToolsHubPage() {
     });
   }, []);
 
+  useEffect(() => {
+    if (!prefs.ready || layoutAppliedRef.current || isCustomizing) return;
+    layoutAppliedRef.current = true;
+    const saved = prefs.get<ToolsLayout>("toolsLayout");
+    if (saved?.order?.length) setQuickLinks(loadQuickTools(saved.order));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefs.ready, isCustomizing]);
+
   const isAdmin = role.trim().toLowerCase() === "admin";
   const pinnedHrefs = new Set(
     (!hubData
