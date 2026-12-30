@@ -11,7 +11,18 @@
  * UIDAI's mascot (fingerprint badge), not copied artwork. */
 
 import React, { useId } from "react";
-import type { MascotCharacterId, MascotMode } from "@/lib/mascot-buddy";
+import dynamic from "next/dynamic";
+import {
+  is3DCharacter,
+  type MascotCharacterId,
+  type MascotFace,
+  type MascotMode,
+  type MascotState,
+} from "@/lib/mascot-buddy";
+import type { MascotOrbitRef } from "./Mascot3DAvatar";
+
+/* three.js loads ONLY when a 3D character is selected. */
+const Mascot3DAvatar = dynamic(() => import("./Mascot3DAvatar"), { ssr: false });
 
 
 /** 3D-feel gradient palette (ids namespaced per instance). */
@@ -491,11 +502,42 @@ function Doctor({ g }: { g: Grad }) {
 export default function MascotCharacter({
   character,
   mode,
+  state = "idle",
+  face = "normal",
+  active = true,
+  motionOff = false,
+  orbitRef,
 }: {
   character: MascotCharacterId;
   mode: MascotMode;
+  state?: MascotState;
+  face?: MascotFace;
+  active?: boolean;
+  motionOff?: boolean;
+  orbitRef?: React.RefObject<MascotOrbitRef>;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  if (is3DCharacter(character) && orbitRef) {
+    return (
+      <Mascot3DAvatar
+        variant={
+          character === "aadhaar3d" ? "aadhaar"
+          : character === "akku3d" ? "akku"
+          : character === "police3d" ? "police"
+          : character === "doctor3d" ? "doctor"
+          : character === "kseb3d" ? "kseb"
+          : character === "farmer3d" ? "farmer"
+          : character === "student3d" ? "student"
+          : "chechi"
+        }
+        state={state}
+        face={face}
+        active={active}
+        motionOff={motionOff}
+        orbitRef={orbitRef}
+      />
+    );
+  }
   const g = grads(`mb${uid}`);
   return (
     <svg viewBox="0 0 200 240" role="img" aria-label="Mascot">
@@ -522,6 +564,33 @@ export function MascotMini({
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const g = grads(`mm${uid}`);
+  if (is3DCharacter(character)) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={
+          character === "aadhaar3d" ? "/mascot/aadhaar3d-wave.webp"
+            : character === "akku3d" ? "/mascot/akku3d-wave.webp"
+            : character === "police3d" ? "/mascot/police3d-salute.webp"
+            : character === "doctor3d" ? "/mascot/doctor3d-wave.webp"
+            : character === "kseb3d" ? "/mascot/kseb3d-wave.webp"
+            : character === "farmer3d" ? "/mascot/farmer3d-wave.webp"
+            : character === "student3d" ? "/mascot/student3d-wave.webp"
+            : "/mascot/chechi3d-namaskaram.webp"
+        }
+        alt=""
+        draggable={false}
+        style={{
+          width: "100%",
+          height: "100%",
+          objectFit: "contain",
+          filter: golden
+            ? "sepia(0.55) saturate(1.7) hue-rotate(-12deg) drop-shadow(0 0 10px #f59e0b)"
+            : "drop-shadow(0 5px 6px rgba(30,60,20,0.30))",
+        }}
+      />
+    );
+  }
   const head = (
     <>
       <ellipse cx="50" cy="34" rx="23" ry="24" fill={g.skin} />
@@ -531,7 +600,13 @@ export function MascotMini({
       <circle cx="66" cy="44" r="4.6" fill="#FDA4AF" opacity=".85" />
     </>
   );
-  const bodies: Record<MascotCharacterId, React.ReactNode> = {
+  const bodies: Record<
+    Exclude<
+      MascotCharacterId,
+      "chechi3d" | "aadhaar3d" | "akku3d" | "police3d" | "doctor3d" | "kseb3d" | "farmer3d" | "student3d"
+    >,
+    React.ReactNode
+  > = {
     chechi: (
       <>
         <circle cx="72" cy="16" r="10" fill={g.hair} />

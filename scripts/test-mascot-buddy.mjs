@@ -15,6 +15,7 @@ import {
   clockLineKey,
   effectiveMascotOptions,
   frequencyBaseMs,
+  is3DCharacter,
   istMinutes,
   jitter,
   loginTiming,
@@ -113,8 +114,8 @@ check("idle action: random incl. dance/wave/sit; sleep staff-only", () => {
 });
 
 /* ---- customer notes: exact voice, topics, no staff reminders ---- */
-check("16 customer notes in the ഇതുവരെ…എടുത്തില്ലേ voice", () => {
-  assert.equal(CUSTOMER_NOTES.length, 16);
+check("17 customer notes in the ഇതുവരെ…എടുത്തില്ലേ voice", () => {
+  assert.equal(CUSTOMER_NOTES.length, 17);
   const joined = CUSTOMER_NOTES.map((n) => n.text).join(" ");
   for (const must of ["ആധാർ photo മാറ്റാൻ സുവർണ്ണ അവസരം", "പഞ്ചായത്ത് നികുതിയും വില്ലേജ് നികുതിയും",
     "KSEB bill", "വെള്ളത്തിന്റെ bill", "പോലീസ് ക്ലിയറൻസ്", "ആരോഗ്യ ഇൻഷുറൻസ്", "PAN card", "പാസ്പോർട്ട്"])
@@ -126,10 +127,13 @@ check("16 customer notes in the ഇതുവരെ…എടുത്തില്
   assert.ok(!joined.includes("ചായ കുടിച്ചോ"), "no tea reminder for customers");
 });
 
-check("note-topic mapping: aadhaar→Udai, police→Police, health→Doctor, else Chechi", () => {
-  assert.equal(TOPIC_CHARACTER.aadhaar, "udai");
-  assert.equal(TOPIC_CHARACTER.police, "police");
-  assert.equal(TOPIC_CHARACTER.health, "doctor");
+check("note-topic mapping: aadhaar/police/health/kseb→3D avatars, else Chechi", () => {
+  assert.equal(TOPIC_CHARACTER.aadhaar, "aadhaar3d");
+  assert.equal(TOPIC_CHARACTER.police, "police3d");
+  assert.equal(TOPIC_CHARACTER.health, "doctor3d");
+  assert.equal(TOPIC_CHARACTER.kseb, "kseb3d");
+  assert.equal(TOPIC_CHARACTER.farmer, "farmer3d");
+  assert.equal(TOPIC_CHARACTER.student, "student3d");
   assert.equal(TOPIC_CHARACTER.general, "chechi");
   const mixed = { ...DEFAULT_MASCOT_SETTINGS, characterMode: "mixed" };
   for (const note of CUSTOMER_NOTES) {
@@ -154,6 +158,21 @@ check("character resolution: chechi default / mixed / fixed per area", () => {
   assert.equal(resolveAreaCharacter(fixed, "staff"), "police");
   // Fixed Chechi ignores a stray note topic.
   assert.equal(characterForNote(d, CUSTOMER_NOTES.find((n) => n.topic === "police")), "chechi");
+  // Mixed: general notes use the selected main character (incl. 3D Chechi),
+  // Aadhaar notes always bring the 3D Aadhaar kid.
+  const mixed3d = { ...d, characterMode: "mixed", customerCharacter: "chechi3d" };
+  assert.equal(characterForNote(mixed3d, CUSTOMER_NOTES.find((n) => n.topic === "general")), "chechi3d");
+  assert.equal(characterForNote(mixed3d, CUSTOMER_NOTES.find((n) => n.topic === "aadhaar")), "aadhaar3d");
+  assert.equal(is3DCharacter("chechi3d"), true);
+  assert.equal(is3DCharacter("aadhaar3d"), true);
+  assert.equal(is3DCharacter("akku3d"), true);
+  assert.equal(is3DCharacter("police3d"), true);
+  assert.equal(is3DCharacter("doctor3d"), true);
+  assert.equal(is3DCharacter("kseb3d"), true);
+  assert.equal(is3DCharacter("farmer3d"), true);
+  assert.equal(is3DCharacter("student3d"), true);
+  assert.equal(is3DCharacter("chechi"), false);
+  assert.equal(is3DCharacter("udai"), false);
 });
 
 /* ---- login/logout timing vs centre open 10:00 / close 17:30 ---- */
@@ -247,6 +266,12 @@ check("settings sanitizer: defaults + invalid values rejected", () => {
   assert.equal(DEFAULT_MASCOT_SETTINGS.openTime, "10:00");
   assert.equal(DEFAULT_MASCOT_SETTINGS.closeTime, "17:30");
   assert.equal(DEFAULT_MASCOT_SETTINGS.waterInterval, 60);
+  // 3D characters survive sanitizing (per-area selectable).
+  const clean3d = sanitizeMascotSettings({
+    characterMode: "fixed", customerCharacter: "chechi3d", staffCharacter: "akku3d",
+  });
+  assert.equal(clean3d.customerCharacter, "chechi3d");
+  assert.equal(clean3d.staffCharacter, "akku3d");
 });
 
 check("personal pref + effective options: personal wins, admin master OFF wins all", () => {

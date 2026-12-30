@@ -36,10 +36,18 @@ import {
 
 const AREA_OPTIONS: Array<{ value: MascotAreaChoice; label: string }> = [
   { value: "chechi", label: "🙏 അക്ഷയ ചേച്ചി" },
+  { value: "chechi3d", label: "✨ 3D ചേച്ചി (drag ചെയ്ത് തിരിക്കാം)" },
   { value: "akku", label: "🧢 അക്കു കുട്ടി" },
+  { value: "akku3d", label: "✨ 3D അക്കു (drag ചെയ്ത് തിരിക്കാം)" },
   { value: "udai", label: "🪪 ഉദയ് (ആധാർ)" },
+  { value: "aadhaar3d", label: "✨ 3D ആധാർ കുട്ടി (drag ചെയ്ത് തിരിക്കാം)" },
   { value: "police", label: "👮 പോലീസ് സാർ" },
+  { value: "police3d", label: "✨ 3D പോലീസ് സാർ (drag ചെയ്ത് തിരിക്കാം)" },
   { value: "doctor", label: "🩺 ഡോക്ടർ" },
+  { value: "doctor3d", label: "✨ 3D ഡോക്ടർ (drag ചെയ്ത് തിരിക്കാം)" },
+  { value: "kseb3d", label: "✨ 3D KSEB സാർ (drag ചെയ്ത് തിരിക്കാം)" },
+  { value: "farmer3d", label: "✨ 3D കർഷകൻ (drag ചെയ്ത് തിരിക്കാം)" },
+  { value: "student3d", label: "✨ 3D വിദ്യാർത്ഥിനി (drag ചെയ്ത് തിരിക്കാം)" },
   { value: "mixed", label: "🎭 Mixed (വിഷയം അനുസരിച്ച്)" },
 ];
 
@@ -228,7 +236,7 @@ export default function MascotBuddySettingsPage() {
           ))}
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
           {MASCOT_CHARACTER_IDS.map((id: MascotCharacterId) => {
             const c = MASCOT_CHARACTERS[id];
             const selected =
@@ -298,8 +306,9 @@ export default function MascotBuddySettingsPage() {
           </label>
         </div>
         <p className="mt-3 text-[13px] font-medium leading-relaxed text-slate-500 dark:text-slate-400">
-          Mixed-ൽ: ആധാർ note → <b>ഉദയ്</b> · പോലീസ് ക്ലിയറൻസ് → <b>പോലീസ് സാർ</b> ·
-          ആരോഗ്യ ഇൻഷുറൻസ് → <b>ഡോക്ടർ</b> · ബാക്കി എല്ലാം → <b>അക്ഷയ ചേച്ചി</b>.
+          Mixed-ൽ: ആധാർ note → <b>3D ആധാർ കുട്ടി</b> · പോലീസ് ക്ലിയറൻസ് → <b>3D പോലീസ് സാർ</b> ·
+          ആരോഗ്യ ഇൻഷുറൻസ് → <b>3D ഡോക്ടർ</b> · KSEB bill → <b>3D KSEB സാർ</b> ·
+          കർഷക സഹായം → <b>3D കർഷകൻ</b> · scholarship → <b>3D വിദ്യാർത്ഥിനി</b> · ബാക്കി എല്ലാം → <b>തിരഞ്ഞെടുത്ത main character</b>.
           Staff ഓർമ്മകൾ (വെള്ളം/ഭക്ഷണം/ചായ) തിരഞ്ഞെടുത്ത staff character തന്നെ പറയും.
         </p>
       </section>

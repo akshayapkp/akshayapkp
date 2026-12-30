@@ -24,7 +24,15 @@
  */
 
 export type MascotMode = "customer" | "login" | "staff";
-export type MascotCharacterId = "chechi" | "akku" | "udai" | "police" | "doctor";
+export type MascotCharacterId =
+  | "chechi" | "chechi3d" | "akku" | "akku3d" | "udai" | "aadhaar3d"
+  | "police" | "police3d" | "doctor" | "doctor3d" | "kseb3d"
+  | "farmer3d" | "student3d";
+export type MascotState =
+  | "idle" | "walk" | "run" | "wave" | "namaste" | "jump" | "laugh"
+  | "cry" | "dizzy" | "dance" | "sit" | "sleep" | "drag" | "scold";
+export type MascotFace =
+  | "normal" | "happy" | "laugh" | "cry" | "dizzy" | "love" | "sleep" | "wow" | "scold";
 export type MascotAreaChoice = MascotCharacterId | "mixed";
 export type MascotCharacterMode = "chechi" | "mixed" | "fixed";
 export type MascotSize = "small" | "normal" | "large";
@@ -70,13 +78,34 @@ export const MASCOT_CHARACTERS: Record<
   { name: string; label: string; desc: string; accusative: string; withName: string }
 > = {
   chechi: { name: "അക്ഷയ ചേച്ചി", label: "🙏 അക്ഷയ ചേച്ചി", desc: "നീല സാരി, സ്വർണ്ണ കര — main character", accusative: "ചേച്ചിയെ", withName: "ചേച്ചിയൊപ്പം" },
+  chechi3d: { name: "3D ചേച്ചി", label: "✨ 3D ചേച്ചി", desc: "ശരിക്കും 3D — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "ചേച്ചിയെ", withName: "ചേച്ചിയൊപ്പം" },
   akku: { name: "അക്കു", label: "🧢 അക്കു കുട്ടി", desc: "കളിക്കാൻ ഇഷ്ടമുള്ള കുട്ടി", accusative: "അക്കുവിനെ", withName: "അക്കുവിനൊപ്പം" },
+  akku3d: { name: "3D അക്കു", label: "✨ 3D അക്കു", desc: "മഞ്ഞ polo, teal shorts — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "അക്കുവിനെ", withName: "അക്കുവിനൊപ്പം" },
   udai: { name: "ഉദയ്", label: "🪪 ഉദയ്", desc: "ആധാർ കൂട്ടുകാരൻ (fingerprint badge)", accusative: "ഉദയിനെ", withName: "ഉദയിനൊപ്പം" },
+  aadhaar3d: { name: "3D ആധാർ കുട്ടി", label: "✨ 3D ആധാർ കുട്ടി", desc: "സൂര്യ headband, fingerprint tee — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "ആധാർ കുട്ടിയെ", withName: "ആധാർ കുട്ടിയൊപ്പം" },
   police: { name: "പോലീസ് സാർ", label: "👮 പോലീസ് സാർ", desc: "പോലീസ് ക്ലിയറൻസ് സഹായി", accusative: "പോലീസ് സാറിനെ", withName: "പോലീസ് സാറിനൊപ്പം" },
+  police3d: { name: "3D പോലീസ് സാർ", label: "✨ 3D പോലീസ് സാർ", desc: "ഖാക്കി യൂണിഫോം, cap — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "പോലീസ് സാറിനെ", withName: "പോലീസ് സാറിനൊപ്പം" },
   doctor: { name: "ഡോക്ടർ", label: "🩺 ഡോക്ടർ", desc: "ആരോഗ്യ സഹായി", accusative: "ഡോക്ടറെ", withName: "ഡോക്ടറൊപ്പം" },
+  doctor3d: { name: "3D ഡോക്ടർ", label: "✨ 3D ഡോക്ടർ", desc: "വെള്ള coat, stethoscope — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "ഡോക്ടറെ", withName: "ഡോക്ടറൊപ്പം" },
+  kseb3d: { name: "3D KSEB സാർ", label: "✨ 3D KSEB സാർ", desc: "നീല helmet, മഞ്ഞ vest, bill — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "KSEB സാറിനെ", withName: "KSEB സാറിനൊപ്പം" },
+  farmer3d: { name: "3D കർഷകൻ", label: "✨ 3D കർഷകൻ", desc: "വൈക്കോൽ തൊപ്പി, മുണ്ട്, പഴക്കുല — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "കർഷകനെ", withName: "കർഷകനൊപ്പം" },
+  student3d: { name: "3D വിദ്യാർത്ഥിനി", label: "✨ 3D വിദ്യാർത്ഥിനി", desc: "യൂണിഫോം, ചുവന്ന bag, പുസ്തകങ്ങൾ — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "വിദ്യാർത്ഥിനിയെ", withName: "വിദ്യാർത്ഥിനിയൊപ്പം" },
 };
 
 export const MASCOT_CHARACTER_IDS = Object.keys(MASCOT_CHARACTERS) as MascotCharacterId[];
+
+/** True-3D avatars (three.js, drag to rotate 360°) vs SVG rigs. */
+export function is3DCharacter(
+  id: MascotCharacterId
+): id is
+  | "chechi3d" | "aadhaar3d" | "akku3d" | "police3d" | "doctor3d" | "kseb3d"
+  | "farmer3d" | "student3d" {
+  return (
+    id === "chechi3d" || id === "aadhaar3d" || id === "akku3d" ||
+    id === "police3d" || id === "doctor3d" || id === "kseb3d" ||
+    id === "farmer3d" || id === "student3d"
+  );
+}
 
 /* ------------------------------------------------------------------ */
 /* Customer service notes — exact voice from the approved demo:        */
@@ -84,7 +113,8 @@ export const MASCOT_CHARACTER_IDS = Object.keys(MASCOT_CHARACTERS) as MascotChar
 /* Water / food / tea reminders are STAFF ONLY, never customer.        */
 /* ------------------------------------------------------------------ */
 
-export type MascotNoteTopic = "aadhaar" | "police" | "health" | "general";
+export type MascotNoteTopic =
+  | "aadhaar" | "police" | "health" | "kseb" | "farmer" | "student" | "general";
 
 export interface MascotNote {
   text: string;
@@ -100,21 +130,25 @@ export const CUSTOMER_NOTES: MascotNote[] = [
   { topic: "general", text: "Driving licence ഇതുവരെ renew ചെയ്തില്ലേ? കാലാവധി കഴിയാറായോ? ചെയ്തില്ലെങ്കിൽ ഞങ്ങൾ സഹായിക്കാം! 🚗" },
   { topic: "general", text: "വരുമാന സർട്ടിഫിക്കറ്റ് ഇതുവരെ എടുത്തില്ലേ? മറന്നുപോയോ? എടുത്തില്ലെങ്കിൽ ഞങ്ങൾ സഹായിക്കാം! 📄" },
   { topic: "general", text: "പെൻഷന് ഇതുവരെ അപേക്ഷിച്ചില്ലേ? മറന്നുപോയോ? അപേക്ഷിച്ചില്ലെങ്കിൽ ഞങ്ങൾ സഹായിക്കാം! 👵" },
-  { topic: "general", text: "കുട്ടികളുടെ scholarship-ന് ഇതുവരെ അപേക്ഷിച്ചില്ലേ? മറന്നുപോയോ? അപേക്ഷിച്ചില്ലെങ്കിൽ ഞങ്ങൾ സഹായിക്കാം! 🎓" },
+  { topic: "student", text: "കുട്ടികളുടെ scholarship-ന് ഇതുവരെ അപേക്ഷിച്ചില്ലേ? മറന്നുപോയോ? അപേക്ഷിച്ചില്ലെങ്കിൽ ഞങ്ങൾ സഹായിക്കാം! 🎓" },
   { topic: "aadhaar", text: "ആധാർ photo മാറ്റാൻ സുവർണ്ണ അവസരം! 📸 പഴയ photo മാറ്റണ്ടേ? ഞങ്ങൾ സഹായിക്കാം!" },
   { topic: "general", text: "അക്ഷയയിൽ വന്നാൽ നികുതി അടയ്ക്കാം — പഞ്ചായത്ത് നികുതിയും വില്ലേജ് നികുതിയും ഇവിടെ അടയ്ക്കാം! 🏠" },
-  { topic: "general", text: "KSEB bill അടയ്ക്കാൻ മറന്നോ? അക്ഷയ വഴി അടയ്ക്കാം! 💡" },
+  { topic: "kseb", text: "KSEB bill അടയ്ക്കാൻ മറന്നോ? അക്ഷയ വഴി അടയ്ക്കാം! 💡" },
   { topic: "general", text: "വെള്ളത്തിന്റെ bill അടയ്ക്കാനുണ്ടോ? അതും ഇവിടെ അടയ്ക്കാം! 💧" },
   { topic: "police", text: "പോലീസ് ക്ലിയറൻസ് സർട്ടിഫിക്കറ്റ് ഇതുവരെ എടുത്തില്ലേ? മറന്നുപോയോ? എടുത്തില്ലെങ്കിൽ ഞങ്ങൾ സഹായിക്കാം! 👮" },
   { topic: "health", text: "ആരോഗ്യ ഇൻഷുറൻസ് ഇതുവരെ എടുത്തില്ലേ? മറന്നുപോയോ? ചികിത്സാ സഹായത്തിന് ഞങ്ങൾ സഹായിക്കാം! 🩺" },
+  { topic: "farmer", text: "കർഷകർക്ക് PM-KISAN സഹായം ഇതുവരെ കിട്ടിയില്ലേ? മറന്നുപോയോ? അപേക്ഷിക്കാൻ ഞങ്ങൾ സഹായിക്കാം! 🌾" },
   { topic: "general", text: "സംശയം ഉണ്ടോ? WhatsApp-ൽ ചോദിക്കൂ, ഞങ്ങൾ സഹായിക്കാം! 💬" },
 ];
 
 /** Mixed mode: the character swaps by note topic. */
 export const TOPIC_CHARACTER: Record<MascotNoteTopic, MascotCharacterId> = {
-  aadhaar: "udai",
-  police: "police",
-  health: "doctor",
+  aadhaar: "aadhaar3d",
+  police: "police3d",
+  health: "doctor3d",
+  kseb: "kseb3d",
+  farmer: "farmer3d",
+  student: "student3d",
   general: "chechi",
 };
 
@@ -310,7 +344,12 @@ export function characterForNote(
   note: MascotNote
 ): MascotCharacterId {
   const area = resolveAreaCharacter(settings, "customer");
-  if (area === "mixed") return TOPIC_CHARACTER[note.topic];
+  if (area === "mixed") {
+    if (note.topic === "general" && settings.customerCharacter !== "mixed") {
+      return settings.customerCharacter;
+    }
+    return TOPIC_CHARACTER[note.topic];
+  }
   return area;
 }
 
