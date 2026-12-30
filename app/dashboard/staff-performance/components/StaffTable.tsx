@@ -4,6 +4,7 @@ import React from "react";
 import { Users } from "lucide-react";
 
 import { PerformanceRecord } from "../types";
+import DataTable from "@/app/components/DataTable";
 
 interface StaffTableProps {
   records: PerformanceRecord[];
@@ -61,173 +62,70 @@ export default function StaffTable({
 
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
 
-      <div className="overflow-x-auto">
-
-        <table className="w-full text-sm">
-
-          <thead>
-
-            <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[11px] tracking-wider">
-
-              <th className="px-4 py-3 text-left">
-                Staff
-              </th>
-
-              <th className="px-4 py-3 text-left">
-                Services
-              </th>
-
-              <th className="px-4 py-3 text-right">
-                Dept Fee
-              </th>
-
-              <th className="px-4 py-3 text-right">
-                Service Charge
-              </th>
-
-              <th className="px-4 py-3 text-right">
-                Commission
-              </th>
-
-              <th className="px-4 py-3 text-right">
-                Cash
-              </th>
-
-              <th className="px-4 py-3 text-right">
-                GPay / UPI
-              </th>
-
-            </tr>
-
-          </thead>
-
-          <tbody className="divide-y divide-slate-100">
-            {filteredRecords.map((record) => (
-
-              <tr
-                key={record.id}
-                className="hover:bg-slate-50 transition"
-              >
-
-                <td className="px-4 py-3">
-
-                  <div className="font-semibold text-slate-800">
-                    {record.staffName}
-                  </div>
-
-                  <div className="text-xs text-slate-500">
-                    {record.customerName}
-                  </div>
-
-                </td>
-
-                <td className="px-4 py-3 font-semibold">
-                  {record.totalServices}
-                </td>
-
-                <td className="px-4 py-3 text-right font-medium">
-                  ₹{Number(record.departmentFee || 0).toFixed(2)}
-                </td>
-
-                <td className="px-4 py-3 text-right font-medium text-emerald-600">
-                  ₹{Number(record.serviceCharge || 0).toFixed(2)}
-                </td>
-
-                <td className="px-4 py-3 text-right font-bold text-indigo-600">
-                  ₹{Number(record.commission || 0).toFixed(2)}
-                </td>
-
-                <td className="px-4 py-3 text-right">
-                  ₹{Number(record.cashAmount || 0).toFixed(2)}
-                </td>
-
-                <td className="px-4 py-3 text-right">
-                  ₹{Number(record.gpayUpiAmount || 0).toFixed(2)}
-                </td>
-
-              </tr>
-
-            ))}
-
-          </tbody>
-
-          <tfoot>
-
-            <tr className="border-t-2 border-slate-200 bg-slate-100 font-bold">
-
-              <td className="px-4 py-3">
-                Total
-              </td>
-
-              <td className="px-4 py-3">
-                {filteredRecords.reduce(
-                  (sum, r) => sum + Number(r.totalServices || 0),
-                  0
-                )}
-              </td>
-
-              <td className="px-4 py-3 text-right">
-                ₹
-                {filteredRecords
-                  .reduce(
-                    (sum, r) =>
-                      sum + Number(r.departmentFee || 0),
-                    0
-                  )
-                  .toFixed(2)}
-              </td>
-
-              <td className="px-4 py-3 text-right">
-                ₹
-                {filteredRecords
-                  .reduce(
-                    (sum, r) =>
-                      sum + Number(r.serviceCharge || 0),
-                    0
-                  )
-                  .toFixed(2)}
-              </td>
-
-              <td className="px-4 py-3 text-right">
-                ₹
-                {filteredRecords
-                  .reduce(
-                    (sum, r) =>
-                      sum + Number(r.commission || 0),
-                    0
-                  )
-                  .toFixed(2)}
-              </td>
-
-              <td className="px-4 py-3 text-right">
-                ₹
-                {filteredRecords
-                  .reduce(
-                    (sum, r) =>
-                      sum + Number(r.cashAmount || 0),
-                    0
-                  )
-                  .toFixed(2)}
-              </td>
-
-              <td className="px-4 py-3 text-right">
-                ₹
-                {filteredRecords
-                  .reduce(
-                    (sum, r) =>
-                      sum + Number(r.gpayUpiAmount || 0),
-                    0
-                  )
-                  .toFixed(2)}
-              </td>
-
-            </tr>
-
-          </tfoot>
-
-        </table>
-
-      </div>
+      <DataTable
+        rows={filteredRecords}
+        rowKey={(record) => String(record.id)}
+        storageKey="staff-performance-staff-table"
+        totalLabel="Total"
+        emptyText="No staff performance found."
+        groupOptions={[
+          { key: "staff", label: "Staff", value: (record) => record.staffName || "—" },
+        ]}
+        columns={[
+          {
+            key: "staff", label: "Staff", group: "Performance", sortable: true,
+            sortValue: (record) => record.staffName || "",
+            render: (record) => (
+              <>
+                <div className="font-semibold text-slate-800">{record.staffName}</div>
+                <div className="text-xs text-slate-500">{record.customerName}</div>
+              </>
+            ),
+          },
+          {
+            key: "services", label: "Services", group: "Performance", sortable: true,
+            sortValue: (record) => Number(record.totalServices || 0),
+            total: (record) => Number(record.totalServices || 0),
+            totalFormat: (value) => String(value),
+            render: (record) => <span className="font-semibold">{record.totalServices}</span>,
+          },
+          {
+            key: "departmentFee", label: "Dept Fee", group: "Amounts ₹", align: "right", sortable: true,
+            sortValue: (record) => Number(record.departmentFee || 0),
+            total: (record) => Number(record.departmentFee || 0),
+            totalFormat: (value) => `₹${value.toFixed(2)}`,
+            render: (record) => <span className="font-medium">₹{Number(record.departmentFee || 0).toFixed(2)}</span>,
+          },
+          {
+            key: "serviceCharge", label: "Service Charge", group: "Amounts ₹", align: "right", sortable: true,
+            sortValue: (record) => Number(record.serviceCharge || 0),
+            total: (record) => Number(record.serviceCharge || 0),
+            totalFormat: (value) => `₹${value.toFixed(2)}`,
+            render: (record) => <span className="font-medium text-emerald-600">₹{Number(record.serviceCharge || 0).toFixed(2)}</span>,
+          },
+          {
+            key: "commission", label: "Commission", group: "Amounts ₹", align: "right", sortable: true,
+            sortValue: (record) => Number(record.commission || 0),
+            total: (record) => Number(record.commission || 0),
+            totalFormat: (value) => `₹${value.toFixed(2)}`,
+            render: (record) => <span className="font-bold text-indigo-600">₹{Number(record.commission || 0).toFixed(2)}</span>,
+          },
+          {
+            key: "cash", label: "Cash", group: "Amounts ₹", align: "right", sortable: true,
+            sortValue: (record) => Number(record.cashAmount || 0),
+            total: (record) => Number(record.cashAmount || 0),
+            totalFormat: (value) => `₹${value.toFixed(2)}`,
+            render: (record) => <span className="">₹{Number(record.cashAmount || 0).toFixed(2)}</span>,
+          },
+          {
+            key: "gpay", label: "GPay / UPI", group: "Amounts ₹", align: "right", sortable: true,
+            sortValue: (record) => Number(record.gpayUpiAmount || 0),
+            total: (record) => Number(record.gpayUpiAmount || 0),
+            totalFormat: (value) => `₹${value.toFixed(2)}`,
+            render: (record) => <span className="">₹{Number(record.gpayUpiAmount || 0).toFixed(2)}</span>,
+          },
+        ]}
+      />
 
     </div>
 

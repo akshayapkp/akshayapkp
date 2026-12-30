@@ -16,6 +16,7 @@ import { salaryAttendanceFor, salaryBreakdown } from "../reporting";
 import { PerformanceRecord, SalaryHistory } from "../types";
 import { getDate } from "./SummaryHelpers";
 import { dedupeByBillId } from "@/app/dashboard/lib/billingLedger";
+import DataTable from "@/app/components/DataTable";
 
 interface SalarySectionProps {
   records: PerformanceRecord[];
@@ -309,7 +310,7 @@ export default function SalarySection({
       </div>
 
       <div className="grid gap-5 p-6 md:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+        <div className="h-full rounded-2xl border border-slate-200 bg-slate-50 p-5">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
               Total Services
@@ -321,7 +322,7 @@ export default function SalarySection({
           </h3>
         </div>
 
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+        <div className="h-full rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
               Service Charge
@@ -333,7 +334,7 @@ export default function SalarySection({
           </h3>
         </div>
 
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+        <div className="h-full rounded-2xl border border-amber-200 bg-amber-50 p-5">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">
               Department Fee
@@ -345,7 +346,7 @@ export default function SalarySection({
           </h3>
         </div>
 
-        <div className="rounded-2xl border border-indigo-200 bg-indigo-50 p-5">
+        <div className="h-full rounded-2xl border border-indigo-200 bg-indigo-50 p-5">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
               Bonus (5%)
@@ -613,35 +614,63 @@ export default function SalarySection({
 
       {selectedStaff === "All" && allStaffRows.length > 0 && (
         <div className="px-6 pb-6">
-          <div className="overflow-x-auto rounded-2xl border border-slate-200">
-            <table className="w-full min-w-[820px] text-sm">
-              <thead className="bg-slate-50 text-left text-xs font-black uppercase text-slate-500">
-                <tr>{["Staff","Service Charge","Basic Salary","Bonus (5%)","Late Ded.","Leave Ded.","Final Salary"].map(h=><th key={h} className="px-4 py-3">{h}</th>)}</tr>
-              </thead>
-              <tbody>
-                {allStaffRows.map((r) => (
-                  <tr key={r.name} className="border-t border-slate-100">
-                    <td className="px-4 py-3 font-bold text-slate-800">{r.name}</td>
-                    <td className="px-4 py-3">₹{r.serviceCharge.toFixed(2)}</td>
-                    <td className="px-4 py-3">₹{r.salary.toFixed(2)}</td>
-                    <td className="px-4 py-3">₹{r.bonus.toFixed(2)}</td>
-                    <td className="px-4 py-3 text-rose-600">− ₹{r.lateDeduction.toFixed(2)}</td>
-                    <td className="px-4 py-3 text-rose-600">− ₹{r.leaveDeduction.toFixed(2)}</td>
-                    <td className="px-4 py-3 font-black text-emerald-700">₹{r.final.toFixed(2)}</td>
-                  </tr>
-                ))}
-                <tr className="border-t-2 border-slate-200 bg-slate-50 font-black">
-                  <td className="px-4 py-3">TOTAL</td>
-                  <td className="px-4 py-3">₹{allStaffRows.reduce((a,r)=>a+r.serviceCharge,0).toFixed(2)}</td>
-                  <td className="px-4 py-3">₹{allStaffRows.reduce((a,r)=>a+r.salary,0).toFixed(2)}</td>
-                  <td className="px-4 py-3">₹{allStaffRows.reduce((a,r)=>a+r.bonus,0).toFixed(2)}</td>
-                  <td className="px-4 py-3 text-rose-600">− ₹{allStaffRows.reduce((a,r)=>a+r.lateDeduction,0).toFixed(2)}</td>
-                  <td className="px-4 py-3 text-rose-600">− ₹{allStaffRows.reduce((a,r)=>a+r.leaveDeduction,0).toFixed(2)}</td>
-                  <td className="px-4 py-3 text-emerald-700">₹{allStaffRows.reduce((a,r)=>a+r.final,0).toFixed(2)}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            rows={allStaffRows}
+            rowKey={(r) => r.name}
+            storageKey="staff-performance-salary-all"
+            minTableWidth={820}
+            totalLabel="TOTAL"
+            emptyText="No staff salary rows."
+            columns={[
+              {
+                key: "staff", label: "Staff", group: "Staff", sortable: true, hideable: false,
+                sortValue: (r) => r.name,
+                render: (r) => <span className="font-bold text-slate-800">{r.name}</span>,
+              },
+              {
+                key: "serviceCharge", label: "Service Charge", group: "Earnings ₹", align: "right", sortable: true,
+                sortValue: (r) => r.serviceCharge,
+                total: (r) => r.serviceCharge,
+                totalFormat: (value) => `₹${value.toFixed(2)}`,
+                render: (r) => <>₹{r.serviceCharge.toFixed(2)}</>,
+              },
+              {
+                key: "basic", label: "Basic Salary", group: "Earnings ₹", align: "right", sortable: true,
+                sortValue: (r) => r.salary,
+                total: (r) => r.salary,
+                totalFormat: (value) => `₹${value.toFixed(2)}`,
+                render: (r) => <>₹{r.salary.toFixed(2)}</>,
+              },
+              {
+                key: "bonus", label: "Bonus (5%)", group: "Earnings ₹", align: "right", sortable: true,
+                sortValue: (r) => r.bonus,
+                total: (r) => r.bonus,
+                totalFormat: (value) => `₹${value.toFixed(2)}`,
+                render: (r) => <>₹{r.bonus.toFixed(2)}</>,
+              },
+              {
+                key: "lateDeduction", label: "Late Ded.", group: "Deductions ₹", align: "right", sortable: true,
+                sortValue: (r) => r.lateDeduction,
+                total: (r) => r.lateDeduction,
+                totalFormat: (value) => `− ₹${value.toFixed(2)}`,
+                render: (r) => <span className="text-rose-600">− ₹{r.lateDeduction.toFixed(2)}</span>,
+              },
+              {
+                key: "leaveDeduction", label: "Leave Ded.", group: "Deductions ₹", align: "right", sortable: true,
+                sortValue: (r) => r.leaveDeduction,
+                total: (r) => r.leaveDeduction,
+                totalFormat: (value) => `− ₹${value.toFixed(2)}`,
+                render: (r) => <span className="text-rose-600">− ₹{r.leaveDeduction.toFixed(2)}</span>,
+              },
+              {
+                key: "final", label: "Final Salary", group: "Payable ₹", align: "right", sortable: true,
+                sortValue: (r) => r.final,
+                total: (r) => r.final,
+                totalFormat: (value) => `₹${value.toFixed(2)}`,
+                render: (r) => <span className="font-black text-emerald-700">₹{r.final.toFixed(2)}</span>,
+              },
+            ]}
+          />
         </div>
       )}
 

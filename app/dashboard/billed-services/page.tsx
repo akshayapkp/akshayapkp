@@ -6,14 +6,15 @@ import { supabase } from '@/lib/supabase';
 import { deleteBillEverywhere } from '@/app/dashboard/lib/billingLedger';
 import { ensureBillNumbersInStorage } from '@/app/dashboard/lib/billNumber';
 import {
-  Search, Download, ChevronDown, ChevronUp, ChevronLeft, ChevronRight,
+  Search, Download,
   Pencil, Trash2, Calendar, RefreshCw, Phone, Printer, Lock, ReceiptText,
   Wallet, BadgeIndianRupee, HandCoins, CircleAlert
 } from "lucide-react";
+import DataTable from "@/app/components/DataTable";
 import { showPopup, confirmPopup } from "@/lib/components/AppPopup";
 import {
-  billTotals, summarizeBills, windowState, paginate, buildBillPrintHtml,
-  itemDeptFee, itemServiceFee, itemLineTotal, itemQty, PAGE_SIZE,
+  billTotals, summarizeBills, windowState, buildBillPrintHtml,
+  itemDeptFee, itemServiceFee, itemLineTotal, itemQty,
 } from './invoiceLogic';
 
 const CENTRAL_STORAGE_ROW_ID = 999999;
@@ -223,9 +224,7 @@ export default function BilledServicesPage() {
   const [appliedEndDate, setAppliedEndDate] = useState(() => getTodayDateKey());
   const [isCustomDateFilter, setIsCustomDateFilter] = useState(false);
   const [dateFilterError, setDateFilterError] = useState('');
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'completed' | 'credit'>('ALL');
-  const [page, setPage] = useState(1);
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
@@ -1112,7 +1111,6 @@ export default function BilledServicesPage() {
     setSearchTerm('');
     setStatusFilter('ALL');
     if (isAdmin) setSelectedStaff('ALL');
-    setPage(1);
   };
 
   const getBillDateKey = (value: unknown): string => {
@@ -1224,23 +1222,12 @@ export default function BilledServicesPage() {
   const totalReconciliationDifference = Number((totalRevenue - componentTotalFromDetails).toFixed(2));
   const hasTotalReconciliationWarning = filteredServices.some(bill => Array.isArray(bill.originalData) && bill.originalData.length > 0) && Math.abs(totalReconciliationDifference) >= 0.01;
 
-  const pageSlice = paginate(filteredServices, page, PAGE_SIZE);
-  const paginatedServices = pageSlice.pageItems;
-
   const filterRangeLabel = (() => {
     const today = getTodayDateKey();
     if (appliedStartDate === today && appliedEndDate === today) return 'Today';
     if (appliedStartDate && appliedEndDate && appliedStartDate === appliedEndDate) return appliedStartDate;
     return `${appliedStartDate || '…'} to ${appliedEndDate || '…'}`;
   })();
-
-  const toggleExpanded = (id: string) => {
-    setExpandedIds((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  };
 
   const money = (value: number) =>
     `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -1261,7 +1248,7 @@ export default function BilledServicesPage() {
         <div>
           <h1 className="text-xl font-black text-slate-800 dark:text-white">Centre Invoices</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Billed Services · {filterRangeLabel} · Showing {pageSlice.from}–{pageSlice.to} of {filteredServices.length} bills
+            Billed Services · {filterRangeLabel} · Showing {filteredServices.length} bills
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -1286,7 +1273,7 @@ export default function BilledServicesPage() {
         {summaryCards.map((card) => {
           const Icon = card.icon;
           return (
-            <div key={card.label} className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 p-4 shadow-xs">
+            <div key={card.label} className="h-full rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 p-4 shadow-xs">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">{card.label}</p>
                 <span className={`flex h-8 w-8 items-center justify-center rounded-xl border ${card.tone}`}>
@@ -1312,7 +1299,7 @@ export default function BilledServicesPage() {
             <input type="date" value={endDate} onChange={(e) => { setEndDate(e.target.value); setDateFilterError(''); }} className="outline-none bg-transparent" aria-label="To Date" />
           </div>
 
-          <button type="button" onClick={() => { handleDateSearch(); setPage(1); }} className="border border-violet-600 bg-violet-600 hover:bg-violet-700 text-white font-semibold text-xs px-4 py-2.5 rounded-xl transition flex items-center gap-1.5 shadow-xs">
+          <button type="button" onClick={() => { handleDateSearch(); }} className="border border-violet-600 bg-violet-600 hover:bg-violet-700 text-white font-semibold text-xs px-4 py-2.5 rounded-xl transition flex items-center gap-1.5 shadow-xs">
             <Search size={14} /> Search
           </button>
           <button type="button" onClick={handleClearDateFilter} className="border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-slate-50 text-slate-700 dark:text-slate-200 font-semibold text-xs px-4 py-2.5 rounded-xl transition shadow-xs">
@@ -1326,14 +1313,14 @@ export default function BilledServicesPage() {
               placeholder="Search customer, mobile, bill ID, staff, service..."
               className="bg-transparent outline-none w-full text-slate-700 dark:text-slate-200"
               value={searchTerm}
-              onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
+              onChange={(e) => { setSearchTerm(e.target.value); }}
               aria-label="Search bills"
             />
           </div>
 
           <select
             value={statusFilter}
-            onChange={(e) => { setStatusFilter(e.target.value as 'ALL' | 'completed' | 'credit'); setPage(1); }}
+            onChange={(e) => { setStatusFilter(e.target.value as 'ALL' | 'completed' | 'credit'); }}
             className="border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2.5 bg-white dark:bg-white/5 text-xs font-semibold text-slate-700 dark:text-slate-200 outline-none cursor-pointer shadow-xs"
             aria-label="Filter by status"
           >
@@ -1347,7 +1334,7 @@ export default function BilledServicesPage() {
             {isAdmin ? (
               <select
                 value={selectedStaff}
-                onChange={(e) => { setSelectedStaff(e.target.value); setPage(1); }}
+                onChange={(e) => { setSelectedStaff(e.target.value); }}
                 className="bg-transparent font-bold text-violet-800 dark:text-violet-200 outline-none cursor-pointer"
                 aria-label="Filter billed services by staff"
               >
@@ -1372,210 +1359,242 @@ export default function BilledServicesPage() {
         )}
       </div>
 
-      {/* Bill table */}
-      <div className="staff-fill-main flex flex-col bg-white dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10 shadow-xs overflow-hidden">
-        <div className="flex-1 overflow-x-auto">
-          <table className="w-full min-w-[1080px] text-xs">
-            <thead>
-              <tr className="bg-slate-50/80 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                <th className="py-3 px-2 text-left">#</th>
-                <th className="py-3 px-2 text-left">Bill Number</th>
-                <th className="py-3 px-2 text-left">Customer</th>
-                <th className="py-3 px-2 text-left">Staff</th>
-                <th className="py-3 px-2 text-right">Dept Fee</th>
-                <th className="py-3 px-2 text-right">Svc Charge</th>
-                <th className="py-3 px-2 text-right">Total</th>
-                <th className="py-3 px-2 text-right">GPay</th>
-                <th className="py-3 px-2 text-right">Cash</th>
-                <th className="py-3 px-2 text-right">Balance</th>
-                <th className="py-3 px-2 text-center">Status</th>
-                <th className="py-3 px-2 text-left">Date &amp; Time</th>
-                <th className="py-3 px-2 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-              {paginatedServices.length === 0 ? (
-                <tr>
-                  <td colSpan={13} className="p-8 text-center text-slate-400 text-sm">No billed services found.</td>
-                </tr>
-              ) : paginatedServices.map((item, rowIndex) => {
-                const isExpanded = expandedIds.has(item.id);
-                const originalEntries = Array.isArray(item.originalData) ? item.originalData : [];
-                const totals = billTotals(item);
+      {/* Bill table — shared advanced DataTable. Rows = full filtered set;
+          display pagination (30/page) does not affect the totals footer. */}
+      <div className="staff-fill-main flex flex-col">
+        <DataTable
+          rows={filteredServices}
+          rowKey={(item) => item.id}
+          storageKey="billed-services"
+          pageSize={30}
+          minTableWidth={1080}
+          totalLabel="Total"
+          emptyText="No billed services found."
+          groupOptions={[
+            { key: "staff", label: "Staff", value: (item) => item.staffName || "Not Assigned" },
+            {
+              key: "status",
+              label: "Status",
+              value: (item) =>
+                Number(item.pendingAmount) > 0 || String(item.status).toLowerCase() === "credit"
+                  ? "Credit / Due"
+                  : "Completed",
+            },
+            { key: "date", label: "Date", value: (item) => formatDisplayDateTime(item.dateTime).date || "—" },
+          ]}
+          columns={[
+            {
+              key: "index", label: "#", group: "Bill Details", hideable: false,
+              render: (_item, rowIndex) => (
+                <span className="text-slate-400 font-semibold">{rowIndex + 1}</span>
+              ),
+            },
+            {
+              key: "billNumber", label: "Bill Number", group: "Bill Details", sortable: true,
+              sortValue: (item) => String(item.displayBillNumber || item.billId || item.id),
+              render: (item) => (
+                <span className="font-bold text-slate-800 dark:text-white whitespace-nowrap" title={item.billId || item.id}>
+                  {item.displayBillNumber || item.billId || item.id}
+                </span>
+              ),
+            },
+            {
+              key: "customer", label: "Customer", group: "Bill Details", sortable: true, minWidth: 120,
+              sortValue: (item) => String(item.customerName || ""),
+              render: (item) => (
+                <>
+                  <p className="font-bold text-slate-800 dark:text-white">{item.customerName}</p>
+                  <p className="flex items-center gap-1 text-[11px] text-slate-400">
+                    <Phone size={11} className="text-violet-500 shrink-0" />
+                    {item.customerPhone || 'N/A'}
+                  </p>
+                </>
+              ),
+            },
+            {
+              key: "staff", label: "Staff", group: "Bill Details", sortable: true,
+              sortValue: (item) => String(item.staffName || ""),
+              render: (item) => (
+                <span className="inline-flex max-w-[130px] truncate rounded-full border border-indigo-100 dark:border-indigo-400/20 bg-indigo-50 dark:bg-indigo-500/10 px-2 py-1 text-[10px] font-bold text-indigo-700 dark:text-indigo-300" title={item.staffName || 'Not Assigned'}>
+                  {item.staffName || 'Not Assigned'}
+                </span>
+              ),
+            },
+            {
+              key: "deptFee", label: "Dept Fee", group: "Amounts ₹", align: "right", sortable: true,
+              sortValue: (item) => billTotals(item).deptFee,
+              total: (item) => billTotals(item).deptFee,
+              render: (item) => <span className="font-bold text-orange-500">{money(billTotals(item).deptFee)}</span>,
+            },
+            {
+              key: "serviceCharge", label: "Svc Charge", group: "Amounts ₹", align: "right", sortable: true,
+              sortValue: (item) => billTotals(item).serviceCharge,
+              total: (item) => billTotals(item).serviceCharge,
+              render: (item) => <span className="font-bold text-emerald-600">{money(billTotals(item).serviceCharge)}</span>,
+            },
+            {
+              key: "total", label: "Total", group: "Amounts ₹", align: "right", sortable: true,
+              sortValue: (item) => Number(item.totalAmount || 0),
+              total: (item) => Number(item.totalAmount || 0),
+              render: (item) => <span className="font-black text-slate-800 dark:text-white">{money(item.totalAmount)}</span>,
+            },
+            {
+              key: "gpay", label: "GPay", group: "Payment", align: "right", sortable: true,
+              sortValue: (item) => Number(item.gpayAmount || 0),
+              total: (item) => Number(item.gpayAmount || 0),
+              render: (item) => <span className="font-semibold">{moneyOrDash(item.gpayAmount)}</span>,
+            },
+            {
+              key: "cash", label: "Cash", group: "Payment", align: "right", sortable: true,
+              sortValue: (item) => Number(item.cashReceived || 0),
+              total: (item) => Number(item.cashReceived || 0),
+              render: (item) => <span className="font-semibold">{moneyOrDash(item.cashReceived)}</span>,
+            },
+            {
+              key: "balance", label: "Balance", group: "Payment", align: "right", sortable: true,
+              sortValue: (item) => Number(item.pendingAmount || 0),
+              total: (item) =>
+                Number(item.pendingAmount) > 0 || String(item.status).toLowerCase() === 'credit'
+                  ? Number(item.pendingAmount || 0)
+                  : 0,
+              render: (item) => {
                 const isDue = Number(item.pendingAmount) > 0 || String(item.status).toLowerCase() === 'credit';
-                const editWin = editWindow(item);
-                const deleteWin = deleteWindow(item);
+                return <span className={`font-bold ${isDue ? 'text-rose-600' : 'text-slate-400'}`}>{isDue ? money(item.pendingAmount) : '–'}</span>;
+              },
+            },
+            {
+              key: "status", label: "Status", group: "Payment", align: "center", sortable: true,
+              sortValue: (item) =>
+                Number(item.pendingAmount) > 0 || String(item.status).toLowerCase() === 'credit' ? "Credit / Due" : "Completed",
+              render: (item) => {
+                const isDue = Number(item.pendingAmount) > 0 || String(item.status).toLowerCase() === 'credit';
+                return isDue ? (
+                  <span className="inline-flex text-[10px] font-black uppercase text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/10 px-2 py-1 rounded-full border border-rose-200 dark:border-rose-400/30 whitespace-nowrap">Credit / Due</span>
+                ) : (
+                  <span className="inline-flex text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-1 rounded-full border border-emerald-200 dark:border-emerald-400/30 whitespace-nowrap">Completed</span>
+                );
+              },
+            },
+            {
+              key: "dateTime", label: "Date & Time", group: "Payment", sortable: true,
+              sortValue: (item) => {
+                const t = parseBillDateTime(item.dateTime);
+                return Number.isFinite(t) ? t : 0;
+              },
+              render: (item) => {
                 const display = formatDisplayDateTime(item.dateTime);
                 return (
-                  <React.Fragment key={item.id}>
-                    <tr
-                      onClick={() => toggleExpanded(item.id)}
-                      className={`cursor-pointer transition text-slate-700 dark:text-slate-200 ${isExpanded ? 'bg-violet-50/60 dark:bg-violet-500/10' : 'hover:bg-slate-50 dark:hover:bg-white/5'}`}
-                      title="Click this bill to view its services"
-                    >
-                      <td className="py-3 px-2 text-slate-400 font-semibold">
-                        <span className="flex items-center gap-1.5">
-                          {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                          {pageSlice.from + rowIndex}
-                        </span>
-                      </td>
-                      <td className="py-3 px-2 font-bold text-slate-800 dark:text-white whitespace-nowrap" title={item.billId || item.id}>{item.displayBillNumber || item.billId || item.id}</td>
-                      <td className="py-3 px-2 min-w-[120px]">
-                        <p className="font-bold text-slate-800 dark:text-white">{item.customerName}</p>
-                        <p className="flex items-center gap-1 text-[11px] text-slate-400">
-                          <Phone size={11} className="text-violet-500 shrink-0" />
-                          {item.customerPhone || 'N/A'}
-                        </p>
-                      </td>
-                      <td className="py-3 px-2">
-                        <span className="inline-flex max-w-[130px] truncate rounded-full border border-indigo-100 dark:border-indigo-400/20 bg-indigo-50 dark:bg-indigo-500/10 px-2 py-1 text-[10px] font-bold text-indigo-700 dark:text-indigo-300" title={item.staffName || 'Not Assigned'}>
-                          {item.staffName || 'Not Assigned'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-2 text-right font-bold text-orange-500">{money(totals.deptFee)}</td>
-                      <td className="py-3 px-2 text-right font-bold text-emerald-600">{money(totals.serviceCharge)}</td>
-                      <td className="py-3 px-2 text-right font-black text-slate-800 dark:text-white">{money(item.totalAmount)}</td>
-                      <td className="py-3 px-2 text-right font-semibold">{moneyOrDash(item.gpayAmount)}</td>
-                      <td className="py-3 px-2 text-right font-semibold">{moneyOrDash(item.cashReceived)}</td>
-                      <td className={`py-3 px-2 text-right font-bold ${isDue ? 'text-rose-600' : 'text-slate-400'}`}>{isDue ? money(item.pendingAmount) : '–'}</td>
-                      <td className="py-3 px-2 text-center">
-                        {isDue ? (
-                          <span className="inline-flex text-[10px] font-black uppercase text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/10 px-2 py-1 rounded-full border border-rose-200 dark:border-rose-400/30 whitespace-nowrap">Credit / Due</span>
-                        ) : (
-                          <span className="inline-flex text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-1 rounded-full border border-emerald-200 dark:border-emerald-400/30 whitespace-nowrap">Completed</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-2 whitespace-nowrap text-slate-500 dark:text-slate-400">
-                        <span className="block font-medium">{display.date}</span>
-                        <span className="block text-[10px] text-slate-400">{display.time}</span>
-                      </td>
-                      <td className="py-3 px-2">
-                        <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            type="button"
-                            onClick={() => handlePrintBill(item)}
-                            title="Print this bill"
-                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] whitespace-nowrap font-bold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-200 border border-slate-200 dark:border-white/10 transition"
-                          >
-                            <Printer size={13} /> Print
-                          </button>
-                          <button
-                            type="button"
-                            disabled={!editWin.allowed}
-                            onClick={() => handleOpenEdit(item)}
-                            title={editWin.allowed ? 'Edit this bill' : 'Edit locked — 5 minutes over, Admin only'}
-                            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] whitespace-nowrap font-bold transition border ${editWin.allowed ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-300 hover:bg-blue-100 border-blue-100 dark:border-blue-400/20' : 'bg-slate-50 dark:bg-white/5 text-slate-300 dark:text-slate-600 border-slate-100 dark:border-white/5 cursor-not-allowed'}`}
-                          >
-                            {editWin.allowed ? <Pencil size={13} /> : <Lock size={13} />}
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            disabled={!deleteWin.allowed}
-                            onClick={() => handleDelete(item.id)}
-                            title={deleteWin.allowed ? 'Delete this bill' : 'Delete locked — 5 minutes over, Admin only'}
-                            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] whitespace-nowrap font-bold transition border ${deleteWin.allowed ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-300 hover:bg-rose-100 border-rose-100 dark:border-rose-400/20' : 'bg-slate-50 dark:bg-white/5 text-slate-300 dark:text-slate-600 border-slate-100 dark:border-white/5 cursor-not-allowed'}`}
-                          >
-                            {deleteWin.allowed ? <Trash2 size={13} /> : <Lock size={13} />}
-                            Delete
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                    {isExpanded && (
-                      <tr className="bg-slate-50/70 dark:bg-white/[0.03]">
-                        <td colSpan={13} className="px-4 py-4">
-                          <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 overflow-hidden">
-                            <div className="overflow-x-auto">
-                              <table className="w-full min-w-[900px] text-[11px]">
-                                <thead>
-                                  <tr className="bg-slate-50 dark:bg-white/5 text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                                    <th className="py-2 px-2 text-left">#</th>
-                                    <th className="py-2 px-2 text-left">Service Name</th>
-                                    <th className="py-2 px-2 text-left">Wallet</th>
-                                    <th className="py-2 px-2 text-right">Dept Fee</th>
-                                    <th className="py-2 px-2 text-right">Svc Fee</th>
-                                    <th className="py-2 px-2 text-right">Qty</th>
-                                    <th className="py-2 px-2 text-right">Total</th>
-                                    <th className="py-2 px-2 text-center">Status</th>
-                                    <th className="py-2 px-2 text-left">Remark</th>
-                                    <th className="py-2 px-2 text-left">Follow-up</th>
-                                  </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                                  {originalEntries.length === 0 ? (
-                                    <tr><td colSpan={10} className="px-3 py-3 text-slate-400">No service details available.</td></tr>
-                                  ) : originalEntries.map((entry: any, serviceIndex: number) => (
-                                    <tr key={`${item.id}-service-${serviceIndex}`} className="text-slate-700 dark:text-slate-200">
-                                      <td className="py-2 px-2 text-slate-400">{serviceIndex + 1}</td>
-                                      <td className="py-2 px-2 font-semibold">{entry.serviceName || entry.service || 'Service'}</td>
-                                      <td className="py-2 px-2">{entry.wallet || entry.defaultWallet || '–'}</td>
-                                      <td className="py-2 px-2 text-right">{money(itemDeptFee(entry))}</td>
-                                      <td className="py-2 px-2 text-right">{money(itemServiceFee(entry))}</td>
-                                      <td className="py-2 px-2 text-right">{itemQty(entry)}</td>
-                                      <td className="py-2 px-2 text-right font-bold">{money(itemLineTotal(entry))}</td>
-                                      <td className="py-2 px-2 text-center">{String(entry.status || '').trim() || (isDue ? 'Credit' : 'Completed')}</td>
-                                      <td className="py-2 px-2">{entry.remark || entry.remarks || '–'}</td>
-                                      <td className="py-2 px-2">{entry.followUp || entry.follow_up || entry.followUpDate || '–'}</td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                                {originalEntries.length > 0 && (
-                                  <tfoot>
-                                    <tr className="border-t border-slate-200 dark:border-white/10 font-black text-slate-800 dark:text-white">
-                                      <td colSpan={3} className="py-2 px-2 text-right">Items total</td>
-                                      <td className="py-2 px-2 text-right">{money(totals.deptFee)}</td>
-                                      <td className="py-2 px-2 text-right">{money(totals.serviceCharge)}</td>
-                                      <td className="py-2 px-2" />
-                                      <td className="py-2 px-2 text-right">{money(totals.itemsTotal)}</td>
-                                      <td colSpan={3} className="py-2 px-2 text-left">
-                                        {Math.abs(totals.reconciliationDifference) >= 0.01 ? (
-                                          <span className="text-amber-600 dark:text-amber-300">Differs from bill total by {money(totals.reconciliationDifference)} — review, no records changed.</span>
-                                        ) : (
-                                          <span className="text-emerald-600">Matches bill total.</span>
-                                        )}
-                                      </td>
-                                    </tr>
-                                  </tfoot>
-                                )}
-                              </table>
-                            </div>
-                          </div>
-                        </td>
-                      </tr>
-                    )}
-                  </React.Fragment>
+                  <span className="whitespace-nowrap text-slate-500 dark:text-slate-400">
+                    <span className="block font-medium">{display.date}</span>
+                    <span className="block text-[10px] text-slate-400">{display.time}</span>
+                  </span>
                 );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination — no silent 30-bill cap */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 dark:border-white/10 px-4 py-3 text-xs">
-          <span className="font-semibold text-slate-500 dark:text-slate-400">
-            Showing {pageSlice.from}–{pageSlice.to} of {filteredServices.length} bills · {PAGE_SIZE} per page
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={pageSlice.page <= 1}
-              onClick={() => setPage(pageSlice.page - 1)}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 px-3 py-1.5 font-bold text-slate-700 dark:text-slate-200 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <ChevronLeft size={14} /> Prev
-            </button>
-            <span className="font-bold text-slate-600 dark:text-slate-300">Page {pageSlice.page} of {pageSlice.pageCount}</span>
-            <button
-              type="button"
-              disabled={pageSlice.page >= pageSlice.pageCount}
-              onClick={() => setPage(pageSlice.page + 1)}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 px-3 py-1.5 font-bold text-slate-700 dark:text-slate-200 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              Next <ChevronRight size={14} />
-            </button>
-          </div>
-        </div>
+              },
+            },
+            {
+              key: "actions", label: "Actions", group: "Payment", align: "right", hideable: false,
+              render: (item) => {
+                const editWin = editWindow(item);
+                const deleteWin = deleteWindow(item);
+                return (
+                  <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      onClick={() => handlePrintBill(item)}
+                      title="Print this bill"
+                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] whitespace-nowrap font-bold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-200 border border-slate-200 dark:border-white/10 transition"
+                    >
+                      <Printer size={13} /> Print
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!editWin.allowed}
+                      onClick={() => handleOpenEdit(item)}
+                      title={editWin.allowed ? 'Edit this bill' : 'Edit locked — 5 minutes over, Admin only'}
+                      className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] whitespace-nowrap font-bold transition border ${editWin.allowed ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-300 hover:bg-blue-100 border-blue-100 dark:border-blue-400/20' : 'bg-slate-50 dark:bg-white/5 text-slate-300 dark:text-slate-600 border-slate-100 dark:border-white/5 cursor-not-allowed'}`}
+                    >
+                      {editWin.allowed ? <Pencil size={13} /> : <Lock size={13} />}
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!deleteWin.allowed}
+                      onClick={() => handleDelete(item.id)}
+                      title={deleteWin.allowed ? 'Delete this bill' : 'Delete locked — 5 minutes over, Admin only'}
+                      className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] whitespace-nowrap font-bold transition border ${deleteWin.allowed ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-300 hover:bg-rose-100 border-rose-100 dark:border-rose-400/20' : 'bg-slate-50 dark:bg-white/5 text-slate-300 dark:text-slate-600 border-slate-100 dark:border-white/5 cursor-not-allowed'}`}
+                    >
+                      {deleteWin.allowed ? <Trash2 size={13} /> : <Lock size={13} />}
+                      Delete
+                    </button>
+                  </div>
+                );
+              },
+            },
+          ]}
+          expandRender={(item) => {
+            const originalEntries = Array.isArray(item.originalData) ? item.originalData : [];
+            const totals = billTotals(item);
+            const isDue = Number(item.pendingAmount) > 0 || String(item.status).toLowerCase() === 'credit';
+            return (
+              <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[900px] text-[11px]">
+                    <thead>
+                      <tr className="bg-slate-50 dark:bg-white/5 text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                        <th className="py-2 px-2 text-left">#</th>
+                        <th className="py-2 px-2 text-left">Service Name</th>
+                        <th className="py-2 px-2 text-left">Wallet</th>
+                        <th className="py-2 px-2 text-right">Dept Fee</th>
+                        <th className="py-2 px-2 text-right">Svc Fee</th>
+                        <th className="py-2 px-2 text-right">Qty</th>
+                        <th className="py-2 px-2 text-right">Total</th>
+                        <th className="py-2 px-2 text-center">Status</th>
+                        <th className="py-2 px-2 text-left">Remark</th>
+                        <th className="py-2 px-2 text-left">Follow-up</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                      {originalEntries.length === 0 ? (
+                        <tr><td colSpan={10} className="px-3 py-3 text-slate-400">No service details available.</td></tr>
+                      ) : originalEntries.map((entry: any, serviceIndex: number) => (
+                        <tr key={`${item.id}-service-${serviceIndex}`} className="text-slate-700 dark:text-slate-200">
+                          <td className="py-2 px-2 text-slate-400">{serviceIndex + 1}</td>
+                          <td className="py-2 px-2 font-semibold">{entry.serviceName || entry.service || 'Service'}</td>
+                          <td className="py-2 px-2">{entry.wallet || entry.defaultWallet || '–'}</td>
+                          <td className="py-2 px-2 text-right">{money(itemDeptFee(entry))}</td>
+                          <td className="py-2 px-2 text-right">{money(itemServiceFee(entry))}</td>
+                          <td className="py-2 px-2 text-right">{itemQty(entry)}</td>
+                          <td className="py-2 px-2 text-right font-bold">{money(itemLineTotal(entry))}</td>
+                          <td className="py-2 px-2 text-center">{String(entry.status || '').trim() || (isDue ? 'Credit' : 'Completed')}</td>
+                          <td className="py-2 px-2">{entry.remark || entry.remarks || '–'}</td>
+                          <td className="py-2 px-2">{entry.followUp || entry.follow_up || entry.followUpDate || '–'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    {originalEntries.length > 0 && (
+                      <tfoot>
+                        <tr className="border-t border-slate-200 dark:border-white/10 font-black text-slate-800 dark:text-white">
+                          <td colSpan={3} className="py-2 px-2 text-right">Items total</td>
+                          <td className="py-2 px-2 text-right">{money(totals.deptFee)}</td>
+                          <td className="py-2 px-2 text-right">{money(totals.serviceCharge)}</td>
+                          <td className="py-2 px-2" />
+                          <td className="py-2 px-2 text-right">{money(totals.itemsTotal)}</td>
+                          <td colSpan={3} className="py-2 px-2 text-left">
+                            {Math.abs(totals.reconciliationDifference) >= 0.01 ? (
+                              <span className="text-amber-600 dark:text-amber-300">Differs from bill total by {money(totals.reconciliationDifference)} — review, no records changed.</span>
+                            ) : (
+                              <span className="text-emerald-600">Matches bill total.</span>
+                            )}
+                          </td>
+                        </tr>
+                      </tfoot>
+                    )}
+                  </table>
+                </div>
+              </div>
+            );
+          }}
+        />
       </div>
     </div>
   );

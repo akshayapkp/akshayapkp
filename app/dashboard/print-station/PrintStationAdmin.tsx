@@ -9,6 +9,7 @@ import {
   type DriveCleanupSettings,
 } from "@/lib/print-station-core";
 import { confirmPopup } from "@/lib/components/AppPopup";
+import DataTable from "@/app/components/DataTable";
 import {
   ArrowLeft,
   Cloud,
@@ -479,98 +480,139 @@ export default function PrintStationAdmin({
                 <option value="done">Done</option>
               </select>
             </div>
-            <div className="space-y-3">
-              {visibleJobs.map((j) => {
-                const options = (j.document_options || {}) as Record<
-                  string,
-                  unknown
-                >;
-                const lines = describeOptions(
-                  String(options.serviceId || j.paper_size || ""),
-                  options,
-                );
-                return (
-                  <article
-                    key={j.id}
-                    className="rounded-2xl border border-violet-100 bg-white p-4"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <b className="block truncate">
-                          {j.paper_size} · {j.customer_name}
-                        </b>
-                        <p className="text-xs text-slate-500">
-                          {new Date(j.created_at).toLocaleString("en-IN")}
-                          {j.customer_mobile ? ` · ${j.customer_mobile}` : ""}
-                        </p>
-                        <p className="mt-1 truncate text-sm text-slate-600">
-                          {j.file_name}
-                        </p>
-                        {lines.length > 0 && (
-                          <div className="mt-2 flex flex-wrap gap-1.5">
-                            {lines.map((line) => (
-                              <span
-                                key={line}
-                                className="rounded-full bg-violet-50 px-2 py-1 text-[11px] font-bold text-violet-900"
-                              >
-                                {line}
-                              </span>
-                            ))}
-                            <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-600">
-                              Copies: {j.copies}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                      <div className="text-right">
-                        <span
-                          className={
-                            "mt-1 inline-block rounded-full px-2 py-1 text-[11px] font-black " +
-                            (j.status === "done"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-amber-100 text-amber-800")
-                          }
-                        >
-                          {j.status === "done" ? "Done" : "Pending"}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-2">
+            {/* Live Jobs — shared advanced DataTable; row click = file
+                details. Search/service/status filters above stay (no
+                duplicate chips). No payment fields. */}
+            <DataTable
+              rows={visibleJobs}
+              rowKey={(j) => String(j.id)}
+              storageKey="print-station-live-jobs"
+              emptyText="No customer requests yet."
+              pageSize={25}
+              minTableWidth={900}
+              groupOptions={[
+                { key: "status", label: "Status", value: (j) => (j.status === "done" ? "Done" : "Pending") },
+                { key: "service", label: "Service", value: (j) => String(j.paper_size || "—") },
+              ]}
+              columns={[
+                {
+                  key: "job", label: "Job", sortable: true,
+                  sortValue: (j) => String(j.customer_name || ""),
+                  render: (j) => (
+                    <span>
+                      <b className="block">{j.paper_size} · {j.customer_name}</b>
+                      {j.customer_mobile ? <span className="text-xs text-slate-500">{j.customer_mobile}</span> : null}
+                    </span>
+                  ),
+                },
+                {
+                  key: "file", label: "File", sortable: true,
+                  sortValue: (j) => String(j.file_name || ""),
+                  render: (j) => <span className="text-sm text-slate-600">{j.file_name}</span>,
+                },
+                {
+                  key: "options", label: "Options",
+                  render: (j) => {
+                    const options = (j.document_options || {}) as Record<string, unknown>;
+                    const lines = describeOptions(String(options.serviceId || j.paper_size || ""), options);
+                    return lines.length > 0 ? (
+                      <span className="flex flex-wrap gap-1.5">
+                        {lines.map((line) => (
+                          <span key={line} className="rounded-full bg-violet-50 px-2 py-1 text-[11px] font-bold text-violet-900">{line}</span>
+                        ))}
+                      </span>
+                    ) : "—";
+                  },
+                },
+                {
+                  key: "copies", label: "Copies", align: "center", sortable: true,
+                  sortValue: (j) => Number(j.copies) || 0,
+                  total: (j) => Number(j.copies) || 0,
+                  totalFormat: (v) => v,
+                  render: (j) => (
+                    <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-600">Copies: {j.copies}</span>
+                  ),
+                },
+                {
+                  key: "created", label: "Created", sortable: true,
+                  sortValue: (j) => Date.parse(j.created_at) || 0,
+                  render: (j) => <span className="text-xs text-slate-500">{new Date(j.created_at).toLocaleString("en-IN")}</span>,
+                },
+                {
+                  key: "status", label: "Status", sortable: true,
+                  sortValue: (j) => (j.status === "done" ? "Done" : "Pending"),
+                  render: (j) => (
+                    <span className={"inline-block rounded-full px-2 py-1 text-[11px] font-black " + (j.status === "done" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800")}>
+                      {j.status === "done" ? "Done" : "Pending"}
+                    </span>
+                  ),
+                },
+                {
+                  key: "actions", label: "Actions", hideable: false,
+                  render: (j) => (
+                    <span className="flex flex-wrap gap-2">
                       {j.drive_file_url && (
-                        <a
-                          href={j.drive_file_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 rounded-xl bg-violet-600 px-3 py-2 text-xs font-bold text-white"
-                        >
+                        <a href={j.drive_file_url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1 rounded-xl bg-violet-600 px-3 py-2 text-xs font-bold text-white">
                           <ExternalLink size={14} /> Open / Download file
                         </a>
                       )}
                       {j.status !== "done" ? (
-                        <button
-                          onClick={() => updateJob(j, { status: "done" })}
-                          className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white"
-                        >
+                        <button onClick={(e) => { e.stopPropagation(); void updateJob(j, { status: "done" }); }}
+                          className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white">
                           Mark done
                         </button>
                       ) : (
-                        <button
-                          onClick={() => updateJob(j, { status: "pending" })}
-                          className="rounded-xl border px-3 py-2 text-xs font-bold"
-                        >
+                        <button onClick={(e) => { e.stopPropagation(); void updateJob(j, { status: "pending" }); }}
+                          className="rounded-xl border px-3 py-2 text-xs font-bold">
+                          Reopen
+                        </button>
+                      )}
+                    </span>
+                  ),
+                },
+              ]}
+              expandRender={(j) => {
+                const options = (j.document_options || {}) as Record<string, unknown>;
+                const lines = describeOptions(String(options.serviceId || j.paper_size || ""), options);
+                return (
+                  <div className="rounded-2xl border border-violet-100 bg-violet-50/40 p-4 text-xs">
+                    <p className="font-bold text-slate-700">{j.paper_size} · {j.customer_name}{j.customer_mobile ? ` · ${j.customer_mobile}` : ""}</p>
+                    <p className="mt-1 text-slate-500">{new Date(j.created_at).toLocaleString("en-IN")}</p>
+                    <p className="mt-1 break-all text-sm text-slate-600">{j.file_name}</p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {lines.map((line) => (
+                        <span key={line} className="rounded-full bg-violet-50 px-2 py-1 text-[11px] font-bold text-violet-900">{line}</span>
+                      ))}
+                      <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-600">Copies: {j.copies}</span>
+                      <span className={"rounded-full px-2 py-1 text-[11px] font-black " + (j.status === "done" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800")}>
+                        {j.status === "done" ? "Done" : "Pending"}
+                      </span>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {j.drive_file_url && (
+                        <a href={j.drive_file_url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1 rounded-xl bg-violet-600 px-3 py-2 text-xs font-bold text-white">
+                          <ExternalLink size={14} /> Open / Download file
+                        </a>
+                      )}
+                      {j.status !== "done" ? (
+                        <button onClick={(e) => { e.stopPropagation(); void updateJob(j, { status: "done" }); }}
+                          className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white">
+                          Mark done
+                        </button>
+                      ) : (
+                        <button onClick={(e) => { e.stopPropagation(); void updateJob(j, { status: "pending" }); }}
+                          className="rounded-xl border px-3 py-2 text-xs font-bold">
                           Reopen
                         </button>
                       )}
                     </div>
-                  </article>
+                  </div>
                 );
-              })}
-              {!visibleJobs.length && (
-                <p className="py-8 text-center text-sm text-slate-400">
-                  No customer requests yet.
-                </p>
-              )}
-            </div>
+              }}
+            />
+
           </section>
         )}
         {tab === "services" && isAdmin && (

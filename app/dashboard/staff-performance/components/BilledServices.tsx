@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Calendar, Search, ShieldAlert } from "lucide-react";
 import { PerformanceRecord } from "../types";
 import { supabase } from "@/lib/supabase";
+import DataTable from "@/app/components/DataTable";
 
 const CENTRAL_STORAGE_ROW_ID = 999999;
 const CENTRAL_STORAGE_KEY = "__smart_akshaya_shared_storage__";
@@ -413,7 +414,7 @@ export default function BilledServices({ records, selectedStaff, searchQuery }: 
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="h-full rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1.5">
             <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">From Date</label>
@@ -466,19 +467,19 @@ export default function BilledServices({ records, selectedStaff, searchQuery }: 
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="h-full rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Items</p>
           <p className="mt-1 text-xl font-black text-slate-800">{filteredRows.length}</p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="h-full rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Dept. Fee</p>
           <p className="mt-1 text-xl font-black text-slate-800">{money(totalDepartmentFee)}</p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="h-full rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Service Charge</p>
           <p className="mt-1 text-xl font-black text-slate-800">{money(totalServiceCharge)}</p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="h-full rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Grand Total</p>
           <p className="mt-1 text-xl font-black text-indigo-600">{money(grandTotal)}</p>
         </div>
@@ -491,56 +492,92 @@ export default function BilledServices({ records, selectedStaff, searchQuery }: 
           <p className="mt-1 text-xs text-slate-400">Choose another date and press Search to view older records.</p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[980px] text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="px-4 py-3 text-center">#</th>
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3">Service</th>
-                  <th className="px-4 py-3">Wallet</th>
-                  <th className="px-4 py-3 text-right">Qty</th>
-                  <th className="px-4 py-3 text-right">Dept. Fee</th>
-                  <th className="px-4 py-3 text-right">Svc Charge</th>
-                  <th className="px-4 py-3 text-right">Total</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredRows.map((row, index) => (
-                  <tr key={row.id + "-" + index} className="text-slate-700 transition hover:bg-slate-50">
-                    <td className="px-4 py-3.5 text-center text-xs text-slate-400">{index + 1}</td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-xs font-medium text-slate-600">
-                      {(() => {
-                        const displayDate = row.businessDate || row.dateTime;
-                        const parsed = parseLocalDateTime(displayDate);
-                        return Number.isNaN(parsed)
-                          ? displayDate || "-"
-                          : new Date(parsed).toLocaleDateString("en-GB");
-                      })()}
-                    </td>
-                    <td className="px-4 py-3.5 font-semibold text-slate-800">{row.serviceName}</td>
-                    <td className="px-4 py-3.5">
-                      <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{row.wallet}</span>
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-medium">{row.quantity.toFixed(2)}</td>
-                    <td className="px-4 py-3.5 text-right font-semibold text-amber-600">{money(row.departmentFee)}</td>
-                    <td className="px-4 py-3.5 text-right font-semibold text-emerald-600">{money(row.serviceCharge)}</td>
-                    <td className="px-4 py-3.5 text-right font-black text-slate-900">{money(row.totalAmount)}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="border-t-2 border-slate-200 bg-slate-50 font-bold">
-                  <td colSpan={5} className="px-4 py-3.5 text-right text-xs uppercase text-slate-500">Total</td>
-                  <td className="px-4 py-3.5 text-right text-amber-700">{money(totalDepartmentFee)}</td>
-                  <td className="px-4 py-3.5 text-right text-emerald-700">{money(totalServiceCharge)}</td>
-                  <td className="px-4 py-3.5 text-right text-base text-slate-900">{money(grandTotal)}</td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        </div>
+        <DataTable
+          rows={filteredRows}
+          rowKey={(row, index) => row.id + "-" + index}
+          storageKey="staff-performance-billed-services"
+          pageSize={30}
+          minTableWidth={980}
+          totalLabel="Total"
+          emptyText="No billed service records found for today."
+          groupOptions={[
+            { key: "staff", label: "Staff", value: (row) => row.staffName || "Admin User" },
+            { key: "wallet", label: "Wallet", value: (row) => row.wallet },
+            {
+              key: "date", label: "Date",
+              value: (row) => {
+                const displayDate = row.businessDate || row.dateTime;
+                const parsed = parseLocalDateTime(displayDate);
+                return Number.isNaN(parsed) ? displayDate || "-" : new Date(parsed).toLocaleDateString("en-GB");
+              },
+            },
+          ]}
+          columns={[
+            {
+              key: "index", label: "#", group: "Service Details", align: "center", hideable: false,
+              render: (_row, index) => <span className="text-xs text-slate-400">{index + 1}</span>,
+            },
+            {
+              key: "date", label: "Date", group: "Service Details", sortable: true,
+              sortValue: (row) => {
+                const t = parseLocalDateTime(row.businessDate || row.dateTime);
+                return Number.isNaN(t) ? 0 : t;
+              },
+              render: (row) => {
+                const displayDate = row.businessDate || row.dateTime;
+                const parsed = parseLocalDateTime(displayDate);
+                return (
+                  <span className="whitespace-nowrap text-xs font-medium text-slate-600">
+                    {Number.isNaN(parsed) ? displayDate || "-" : new Date(parsed).toLocaleDateString("en-GB")}
+                  </span>
+                );
+              },
+            },
+            {
+              key: "service", label: "Service", group: "Service Details", sortable: true,
+              sortValue: (row) => row.serviceName,
+              render: (row) => <span className="font-semibold text-slate-800">{row.serviceName}</span>,
+            },
+            {
+              key: "wallet", label: "Wallet", group: "Service Details", sortable: true,
+              sortValue: (row) => row.wallet,
+              render: (row) => (
+                <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{row.wallet}</span>
+              ),
+            },
+            {
+              key: "quantity", label: "Qty", group: "Service Details", align: "right", sortable: true,
+              sortValue: (row) => row.quantity,
+              total: (row) => row.quantity,
+              totalFormat: (value) => value.toFixed(2),
+              render: (row) => <span className="font-medium">{row.quantity.toFixed(2)}</span>,
+            },
+            {
+              // Displayed fee is per-unit; the footer total keeps the existing
+              // rule (unit fee x quantity, unless the row already carries totals)
+              // so it still reconciles with the summary cards above.
+              key: "departmentFee", label: "Dept. Fee", group: "Amounts ₹", align: "right", sortable: true,
+              sortValue: (row) => row.departmentFee,
+              total: (row) => (row.feesAreTotals ? row.departmentFee : row.departmentFee * row.quantity),
+              totalFormat: (value) => money(value),
+              render: (row) => <span className="font-semibold text-amber-600">{money(row.departmentFee)}</span>,
+            },
+            {
+              key: "serviceCharge", label: "Svc Charge", group: "Amounts ₹", align: "right", sortable: true,
+              sortValue: (row) => row.serviceCharge,
+              total: (row) => (row.feesAreTotals ? row.serviceCharge : row.serviceCharge * row.quantity),
+              totalFormat: (value) => money(value),
+              render: (row) => <span className="font-semibold text-emerald-600">{money(row.serviceCharge)}</span>,
+            },
+            {
+              key: "total", label: "Total", group: "Amounts ₹", align: "right", sortable: true,
+              sortValue: (row) => row.totalAmount,
+              total: (row) => row.totalAmount,
+              totalFormat: (value) => money(value),
+              render: (row) => <span className="font-black text-slate-900">{money(row.totalAmount)}</span>,
+            },
+          ]}
+        />
       )}
     </div>
   );

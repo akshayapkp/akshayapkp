@@ -4,6 +4,7 @@ import { confirmPopup } from "@/lib/components/AppPopup";
 import React, { useState, useEffect } from "react";
 import { Search, Calendar, Plus, Pencil, Trash2, Receipt, X, Wallet, RefreshCw } from "lucide-react";
 import { loadExpenseWallets, pickExpenseWallets, formatINR } from "@/app/dashboard/lib/untouchedHelpers";
+import DataTable from "@/app/components/DataTable";
 
 interface ExpenseItem {
   id: string;
@@ -555,65 +556,60 @@ pickExpenseWallets(walletList) as WalletItem[]
 
       {/* Table Section */}
       <div className="staff-fill-main overflow-hidden rounded-3xl border border-slate-200/80 bg-white/95 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/80 text-[10px] font-black uppercase tracking-wider text-slate-400">
-                <th className="py-4 px-8">DATE</th>
-                <th className="py-4 px-6">CATEGORY</th>
-                <th className="py-4 px-6">DESCRIPTION</th>
-                <th className="py-4 px-6">WALLET</th>
-                <th className="py-4 px-6 text-right">AMOUNT</th>
-                <th className="py-4 px-8 text-right">ACTIONS</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-xs font-semibold text-slate-600">
-              {filteredExpenses.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400 font-medium">
-                    No expense records found
-                  </td>
-                </tr>
-              ) : (
-                filteredExpenses.map((item) => (
-                  <tr key={item.id} className="transition-all hover:bg-cyan-50/30">
-                    <td className="py-5 px-8 font-medium text-slate-700">{item.date}</td>
-                    <td className="py-5 px-6">
-                      <span className="rounded-full border border-cyan-100 bg-cyan-50 px-3 py-1 text-[10px] font-black uppercase tracking-wide text-cyan-700">
-                        {item.category}
-                      </span>
-                    </td>
-                    <td className="py-5 px-6 text-slate-500 font-medium">{item.description}</td>
-                    <td className="py-5 px-6 text-slate-500 font-bold">{item.walletName || "—"}</td>
-                    <td className="py-5 px-6 text-right font-black text-slate-800 text-sm">
-                      ₹{item.amount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                    </td>
-                    <td className="py-5 px-8 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        {/* Edit Button */}
-                        <button
-                          onClick={() => handleEdit(item)}
-                          className="rounded-xl p-2 text-cyan-600 transition-all hover:bg-cyan-50 hover:text-cyan-700"
-                          title="Edit"
-                        >
-                          <Pencil size={15} />
-                        </button>
-                        {/* Delete Button */}
-                        <button
-                          onClick={() => handleDelete(item.id)}
-                          className="rounded-xl p-2 text-rose-500 transition-all hover:bg-rose-50 hover:text-rose-700"
-                          title="Delete"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          rows={filteredExpenses}
+          rowKey={(item) => item.id}
+          storageKey="expenses"
+          emptyText="No expense records found"
+          pageSize={50}
+          minTableWidth={820}
+          groupOptions={[
+            { key: "category", label: "Category", value: (i) => i.category || "—" },
+            { key: "wallet", label: "Wallet", value: (i) => i.walletName || "—" },
+            { key: "month", label: "Month", value: (i) => (i.date || "").slice(0, 7) || "—" },
+            { key: "date", label: "Date", value: (i) => i.date || "—" },
+          ]}
+          columns={[
+            { key: "date", label: "DATE", sortable: true, sortValue: (i) => i.date,
+              render: (item) => <span className="font-medium text-slate-700">{item.date}</span> },
+            { key: "category", label: "CATEGORY", sortable: true, sortValue: (i) => i.category,
+              render: (item) => (
+                <span className="rounded-full border border-cyan-100 bg-cyan-50 px-3 py-1 text-[10px] font-black uppercase tracking-wide text-cyan-700">
+                  {item.category}
+                </span>
+              ) },
+            { key: "description", label: "DESCRIPTION", sortable: true, sortValue: (i) => i.description,
+              render: (item) => <span className="font-medium text-slate-500">{item.description}</span> },
+            { key: "wallet", label: "WALLET", sortable: true, sortValue: (i) => i.walletName || "",
+              render: (item) => <span className="font-bold text-slate-500">{item.walletName || "—"}</span> },
+            { key: "amount", label: "AMOUNT", align: "right", sortable: true, sortValue: (i) => i.amount,
+              total: (i) => i.amount,
+              render: (item) => (
+                <span className="text-sm font-black text-slate-800">
+                  ₹{item.amount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                </span>
+              ) },
+            { key: "actions", label: "ACTIONS", align: "right", hideable: false,
+              render: (item) => (
+                <span className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    onClick={() => handleEdit(item)}
+                    className="rounded-xl p-2 text-cyan-600 transition-all hover:bg-cyan-50 hover:text-cyan-700"
+                    title="Edit"
+                  >
+                    <Pencil size={15} />
+                  </button>
+                  <button
+                    onClick={() => handleDelete(item.id)}
+                    className="rounded-xl p-2 text-rose-500 transition-all hover:bg-rose-50 hover:text-rose-700"
+                    title="Delete"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </span>
+              ) },
+          ]}
+        />
       </div>
 
       {/* Floating Action Button (+ Add Expense) */}

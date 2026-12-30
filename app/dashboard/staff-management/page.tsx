@@ -6,6 +6,7 @@ import {
   Users, Search, Plus, Edit2, Trash2, Mail, Phone, RefreshCw, Eye, Shield, Key, Settings2 
 } from "lucide-react";
 import { showPopup, confirmPopup } from "@/lib/components/AppPopup";
+import DataTable from "@/app/components/DataTable";
 
 interface Staff {
   id: string;
@@ -319,85 +320,83 @@ setShowEditModal(true);
 
       {/* Staff Table Section */}
       <div className="staff-fill-main overflow-hidden rounded-3xl border border-slate-200/80 bg-white/95 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/80 text-slate-400 uppercase tracking-wider">
-                <th className="px-6 py-4 font-black">Staff ID</th>
-                <th className="px-6 py-4 font-black">Name</th>
-                <th className="px-6 py-4 font-black">Contact</th>
-                <th className="px-6 py-4 font-black">Role</th>
-                <th className="px-6 py-4 font-black">Salary</th>
-                <th className="px-6 py-4 font-black">UPI</th>
-                <th className="py-4 px-6 font-bold text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredStaff.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="text-center py-8 text-slate-400 font-medium">
-                    No staff members found.
-                  </td>
-                </tr>
-              ) : (
-                filteredStaff.map((staff) => (
-                  <tr key={staff.id} className="text-slate-700 transition-all hover:bg-cyan-50/30">
-                    <td className="px-6 py-4 font-black text-slate-500">{staff.staffId}</td>
-                    <td className="px-6 py-4 font-black text-slate-900">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-100 to-blue-100 text-xs font-black text-cyan-700">
-                          {staff.name.charAt(0).toUpperCase()}
-                        </div>
-                        <span>{staff.name}</span>
-                      </div>
-                    </td>
-                    <td className="space-y-1 px-6 py-4">
-                      <div className="flex items-center gap-1.5 text-slate-500">
-                        <Mail size={12} className="text-slate-400" />
-                        <span>{staff.email}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 text-slate-500">
-                        <Phone size={12} className="text-slate-400" />
-                        <span>{staff.phone}</span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
-                        staff.role.toLowerCase() === 'admin' 
-                          ? 'bg-blue-50 text-blue-600 border border-blue-200' 
-                          : staff.role.toLowerCase() === 'accountant'
-                          ? 'bg-purple-50 text-purple-600 border border-purple-200'
-                          : 'bg-slate-100 text-slate-600'
-                      }`}>
-                        {staff.role}
-                      </span>
-                    </td>
-                    <td className="py-4 px-6 font-bold text-slate-800">₹{staff.salary}</td>
-                    <td className="px-6 py-4 text-xs font-semibold text-slate-500">
-                      {staff.upiId || <span className="text-slate-300">Not set</span>}
-                    </td>
-                    <td className="py-4 px-6 text-right space-x-2">
-                      <button 
-                        onClick={() => handleOpenEdit(staff)}
-                        className="inline-flex items-center justify-center rounded-xl bg-cyan-50 p-2 text-cyan-700 transition-all hover:-translate-y-0.5 hover:bg-cyan-100"
-                        title="Edit"
-                      >
-                        <Edit2 size={14} />
-                      </button>
-                      <button 
-                        onClick={() => handleDeleteStaff(staff.id)}
-                        className="inline-flex items-center justify-center rounded-xl bg-rose-50 p-2 text-rose-600 transition-all hover:-translate-y-0.5 hover:bg-rose-100"
-                        title="Delete"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          rows={filteredStaff}
+          rowKey={(staff) => staff.id}
+          storageKey="staff-management"
+          emptyText="No staff members found."
+          minTableWidth={900}
+          groupOptions={[
+            { key: "role", label: "Role", value: (s) => s.role || "Staff" },
+          ]}
+          columns={[
+            { key: "staffId", label: "Staff ID", sortable: true, sortValue: (s) => s.staffId,
+              render: (staff) => <span className="font-black text-slate-500">{staff.staffId}</span> },
+            { key: "name", label: "Name", sortable: true, sortValue: (s) => s.name, minWidth: 180,
+              render: (staff) => (
+                <span className="flex items-center gap-3 font-black text-slate-900">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-100 to-blue-100 text-xs font-black text-cyan-700">
+                    {(staff.name || '?').charAt(0).toUpperCase()}
+                  </span>
+                  <span>{staff.name}</span>
+                </span>
+              ) },
+            { key: "contact", label: "Contact", sortable: true, sortValue: (s) => s.email,
+              render: (staff) => (
+                <span className="block space-y-1">
+                  <span className="flex items-center gap-1.5 text-slate-500">
+                    <Mail size={12} className="text-slate-400" />
+                    <span>{staff.email}</span>
+                  </span>
+                  <span className="flex items-center gap-1.5 text-slate-500">
+                    <Phone size={12} className="text-slate-400" />
+                    <span>{staff.phone}</span>
+                  </span>
+                </span>
+              ) },
+            { key: "role", label: "Role", sortable: true, sortValue: (s) => s.role,
+              render: (staff) => (
+                <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                  staff.role.toLowerCase() === 'admin'
+                    ? 'border border-blue-200 bg-blue-50 text-blue-600'
+                    : staff.role.toLowerCase() === 'accountant'
+                    ? 'border border-purple-200 bg-purple-50 text-purple-600'
+                    : 'bg-slate-100 text-slate-600'
+                }`}>
+                  {staff.role}
+                </span>
+              ) },
+            { key: "salary", label: "Salary", menuLabel: "Salary (Monthly)", align: "right",
+              sortable: true, sortValue: (s) => Number(s.salary || 0),
+              total: (s) => Number(s.salary || 0),
+              render: (staff) => <span className="font-bold text-slate-800">₹{staff.salary}</span> },
+            { key: "upi", label: "UPI", sortable: true, sortValue: (s) => s.upiId || "",
+              render: (staff) => (
+                <span className="text-xs font-semibold text-slate-500">
+                  {staff.upiId || <span className="text-slate-300">Not set</span>}
+                </span>
+              ) },
+            { key: "actions", label: "Actions", align: "right", hideable: false,
+              render: (staff) => (
+                <span className="space-x-2" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    onClick={() => handleOpenEdit(staff)}
+                    className="inline-flex items-center justify-center rounded-xl bg-cyan-50 p-2 text-cyan-700 transition-all hover:-translate-y-0.5 hover:bg-cyan-100"
+                    title="Edit"
+                  >
+                    <Edit2 size={14} />
+                  </button>
+                  <button
+                    onClick={() => handleDeleteStaff(staff.id)}
+                    className="inline-flex items-center justify-center rounded-xl bg-rose-50 p-2 text-rose-600 transition-all hover:-translate-y-0.5 hover:bg-rose-100"
+                    title="Delete"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </span>
+              ) },
+          ]}
+        />
       </div>
 
       {/* Floating Action Button (FAB) */}

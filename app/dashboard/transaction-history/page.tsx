@@ -5,6 +5,7 @@ import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { Search, RotateCcw, ArrowUpRight, ArrowDownLeft, Calendar, RefreshCw, Trash2 } from 'lucide-react';
 import { billNumberMapFromStorage } from '@/app/dashboard/lib/billNumber';
 import { formatINR } from '@/app/dashboard/lib/untouchedHelpers';
+import DataTable from "@/app/components/DataTable";
 
 interface TransactionItem {
   id: string;
@@ -345,15 +346,15 @@ function TransactionHistoryContent() {
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <div className="rounded-2xl border border-white/10 bg-white/10 px-5 py-3 backdrop-blur-xl">
+          <div className="h-full rounded-2xl border border-white/10 bg-white/10 px-5 py-3 backdrop-blur-xl">
             <p className="text-[10px] font-black uppercase tracking-wider text-emerald-200">Total In</p>
             <p className="mt-0.5 text-2xl font-black">{formatINR(totalIn)}</p>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/10 px-5 py-3 backdrop-blur-xl">
+          <div className="h-full rounded-2xl border border-white/10 bg-white/10 px-5 py-3 backdrop-blur-xl">
             <p className="text-[10px] font-black uppercase tracking-wider text-rose-200">Total Out</p>
             <p className="mt-0.5 text-2xl font-black">{formatINR(totalOut)}</p>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/10 px-5 py-3 backdrop-blur-xl">
+          <div className="h-full rounded-2xl border border-white/10 bg-white/10 px-5 py-3 backdrop-blur-xl">
             <p className="text-[10px] font-black uppercase tracking-wider text-cyan-200">Net ({filteredTransactions.length} entries)</p>
             <p className={`mt-0.5 text-2xl font-black ${netTotal < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>{formatINR(netTotal)}</p>
           </div>
@@ -446,84 +447,81 @@ function TransactionHistoryContent() {
 
       {/* Transactions Table */}
       <div className="staff-fill-main bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/50 text-[11px] uppercase tracking-wider font-extrabold text-slate-400">
-                <th className="py-4 px-6">Date & Time</th>
-                <th className="py-4 px-4">Wallet</th>
-                <th className="py-4 px-4">Type</th>
-                <th className="py-4 px-4">Amount</th>
-                <th className="py-4 px-6">Description</th>
-                <th className="py-4 px-6">Staff & Bill ID</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
-              {filteredTransactions.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400">
-                    No transactions found
-                  </td>
-                </tr>
-              ) : (
-                filteredTransactions.map((tx, txIndex) => {
-                  const dateParts = tx.dateTime ? tx.dateTime.split(' ') : ['-', ''];
-                  const dateStr = dateParts[0];
-                  const timeStr = dateParts.slice(1).join(' ');
-
-                  return (
-                    <tr key={`${tx.id}-${txIndex}`} className="hover:bg-slate-50/80 transition">
-                      <td className="py-4 px-6 font-medium text-slate-800">
-                        <div className="font-bold text-xs">{dateStr}</div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">{timeStr}</div>
-                      </td>
-
-                      <td className="py-4 px-4 font-bold text-slate-700">
-                        {tx.walletName}
-                      </td>
-
-                      <td className="py-4 px-4">
-                        {tx.type === 'OUT' && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-100 px-2.5 py-1 rounded-full">
-                            <ArrowUpRight size={13} /> OUT
-                          </span>
-                        )}
-                        {tx.type === 'IN' && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-100 px-2.5 py-1 rounded-full">
-                            <ArrowDownLeft size={13} /> IN
-                          </span>
-                        )}
-                        {tx.type === 'UPDATE' && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 bg-amber-50 border border-amber-100 px-2.5 py-1 rounded-full">
-                            <RefreshCw size={12} /> UPDATE
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="py-4 px-4">
-                        <div className="font-black text-slate-800">
-                          ₹{(tx.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                        </div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">
-                          Bal: ₹{(tx.balanceAfter || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                        </div>
-                      </td>
-
-                      <td className="py-4 px-6 text-slate-600 font-medium max-w-xs text-xs leading-relaxed">
-                        {tx.description || '-'}
-                      </td>
-
-                      <td className="py-4 px-6 text-xs">
-                        <div className="font-bold text-slate-700">{tx.staffName || '-'}</div>
-                        <div className="text-slate-400 mt-0.5" title={tx.billId || ''}>{billNumberById.get(tx.billId || '') || tx.billId || '-'}</div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          rows={filteredTransactions}
+          rowKey={(tx, i) => `${tx.id}-${i}`}
+          storageKey="transaction-history"
+          emptyText="No transactions found"
+          totalLabel="ആകെ Net"
+          pageSize={50}
+          minTableWidth={900}
+          groupOptions={[
+            { key: "wallet", label: "Wallet", value: (t) => t.walletName || "—" },
+            { key: "type", label: "Type", value: (t) => t.type },
+            { key: "date", label: "Date", value: (t) => transactionDateKey(t.dateTime) || "Unknown date" },
+            { key: "staff", label: "Staff", value: (t) => t.staffName || "—" },
+          ]}
+          columns={[
+            { key: "dateTime", label: "Date & Time", sortable: true,
+              sortValue: (t) => `${transactionDateKey(t.dateTime)} ${t.dateTime || ""}`,
+              render: (tx) => {
+                const dateParts = tx.dateTime ? tx.dateTime.split(' ') : ['-', ''];
+                return (
+                  <span className="font-medium text-slate-800">
+                    <span className="block text-xs font-bold">{dateParts[0]}</span>
+                    <span className="mt-0.5 block text-[11px] text-slate-400">{dateParts.slice(1).join(' ')}</span>
+                  </span>
+                );
+              } },
+            { key: "wallet", label: "Wallet", sortable: true, sortValue: (t) => t.walletName || "",
+              render: (tx) => <span className="font-bold text-slate-700">{tx.walletName}</span> },
+            { key: "type", label: "Type", sortable: true, sortValue: (t) => t.type,
+              render: (tx) => (
+                <>
+                  {tx.type === 'OUT' && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-rose-100 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-600">
+                      <ArrowUpRight size={13} /> OUT
+                    </span>
+                  )}
+                  {tx.type === 'IN' && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-600">
+                      <ArrowDownLeft size={13} /> IN
+                    </span>
+                  )}
+                  {tx.type === 'UPDATE' && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-100 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-600">
+                      <RefreshCw size={12} /> UPDATE
+                    </span>
+                  )}
+                </>
+              ) },
+            // Signed total = Net card above (IN +, OUT −); UPDATE rows are
+            // credit-owed markers, excluded from IN/OUT, so they add ₹0.
+            { key: "amount", label: "Amount", menuLabel: "Amount — Net total (IN − OUT, UPDATE excluded)",
+              align: "right", sortable: true, sortValue: (t) => t.amount || 0,
+              total: (t) => (t.type === 'IN' ? (t.amount || 0) : t.type === 'OUT' ? -(t.amount || 0) : 0),
+              totalFormat: (v) => formatINR(v),
+              render: (tx) => (
+                <span>
+                  <span className="block font-black text-slate-800">
+                    ₹{(tx.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-slate-400">
+                    Bal: ₹{(tx.balanceAfter || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </span>
+                </span>
+              ) },
+            { key: "description", label: "Description", sortable: true, sortValue: (t) => t.description || "",
+              render: (tx) => <span className="text-xs font-medium leading-relaxed text-slate-600">{tx.description || '-'}</span> },
+            { key: "staff", label: "Staff & Bill ID", sortable: true, sortValue: (t) => t.staffName || "",
+              render: (tx) => (
+                <span className="text-xs">
+                  <span className="block font-bold text-slate-700">{tx.staffName || '-'}</span>
+                  <span className="mt-0.5 block text-slate-400" title={tx.billId || ''}>{billNumberById.get(tx.billId || '') || tx.billId || '-'}</span>
+                </span>
+              ) },
+          ]}
+        />
       </div>
 
     </div>

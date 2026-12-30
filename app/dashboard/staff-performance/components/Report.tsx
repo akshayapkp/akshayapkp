@@ -6,6 +6,7 @@ import jsPDF from "jspdf";
 import { supabase } from "@/lib/supabase";
 import type { Holiday, PendingBill, PerformanceRecord, SalaryHistory } from "../types";
 import { dedupeByBillId } from "@/app/dashboard/lib/billingLedger";
+import DataTable from "@/app/components/DataTable";
 import {
   attendanceSummaries,
   creditOutstanding,
@@ -459,6 +460,11 @@ export default function StaffPerformanceReport({
           body * { visibility: hidden !important; }
           #staff-performance-report, #staff-performance-report * { visibility: visible !important; }
           #staff-performance-report { position: absolute; left: 0; top: 0; width: 100%; }
+          .report-print-table > div:first-child, .report-print-table > div:last-child { display: none !important; }
+          .report-print-table > div:nth-child(2) { overflow: visible !important; }
+          .report-print-table tfoot { display: none !important; }
+          .report-print-table thead button span { display: none !important; }
+          .report-print-table { box-shadow: none !important; }
         }
       `}</style>
 
@@ -512,7 +518,7 @@ export default function StaffPerformanceReport({
       <div id="staff-performance-report" className="space-y-5">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
           {summaryCards.map(([label, value]) => (
-            <div key={label} className="rounded-2xl border border-violet-100 bg-white p-4 shadow-sm">
+            <div key={label} className="h-full rounded-2xl border border-violet-100 bg-white p-4 shadow-sm">
               <p className="text-[11px] font-black uppercase tracking-wide text-slate-400">{label}</p>
               <p className="mt-1 text-xl font-black text-slate-900">{value}</p>
             </div>
@@ -528,37 +534,226 @@ export default function StaffPerformanceReport({
           <div className="rounded-xl border border-rose-100 bg-white px-4 py-2 font-bold"><span className="text-rose-600">{monthlyAttendance.totalEarlyMinutes}</span> Early Minutes</div>
         </div>
         <Section title="Staff-wise Performance">
-          <Table
-            head={["Staff", "Services", "Bills", "Dept Fee", "Service Charge", "Cash", "UPI"]}
-            rows={perStaff.map((x) => [x.staffName, x.services, x.bills, money(x.deptFee), money(x.serviceCharge), money(x.cash), money(x.upi)])}
+          <DataTable
+            className="report-print-table"
+            rows={perStaff}
+            rowKey={(x) => x.staffName}
+            storageKey="report-staff-wise"
+            minTableWidth={680}
+            totalLabel="Total"
+            emptyText="No records in this period."
+            columns={[
+              {
+                key: "staff", label: "Staff", sortable: true, hideable: false,
+                sortValue: (x) => x.staffName,
+                render: (x) => <span className="font-bold text-slate-800">{x.staffName}</span>,
+              },
+              {
+                key: "services", label: "Services", align: "right", sortable: true, hideable: false,
+                sortValue: (x) => x.services,
+                total: (x) => x.services,
+                totalFormat: (value) => String(value),
+                render: (x) => x.services,
+              },
+              {
+                key: "bills", label: "Bills", align: "right", sortable: true, hideable: false,
+                sortValue: (x) => x.bills,
+                total: (x) => x.bills,
+                totalFormat: (value) => String(value),
+                render: (x) => x.bills,
+              },
+              {
+                key: "deptFee", label: "Dept Fee", align: "right", sortable: true, hideable: false,
+                sortValue: (x) => x.deptFee,
+                total: (x) => x.deptFee,
+                totalFormat: (value) => money(value),
+                render: (x) => money(x.deptFee),
+              },
+              {
+                key: "serviceCharge", label: "Service Charge", align: "right", sortable: true, hideable: false,
+                sortValue: (x) => x.serviceCharge,
+                total: (x) => x.serviceCharge,
+                totalFormat: (value) => money(value),
+                render: (x) => money(x.serviceCharge),
+              },
+              {
+                key: "cash", label: "Cash", align: "right", sortable: true, hideable: false,
+                sortValue: (x) => x.cash,
+                total: (x) => x.cash,
+                totalFormat: (value) => money(value),
+                render: (x) => money(x.cash),
+              },
+              {
+                key: "upi", label: "UPI", align: "right", sortable: true, hideable: false,
+                sortValue: (x) => x.upi,
+                total: (x) => x.upi,
+                totalFormat: (value) => money(value),
+                render: (x) => money(x.upi),
+              },
+            ]}
           />
         </Section>
 
         <Section title="Attendance — Present / Absent / % / Late">
-          <Table
-            head={["Staff", "Present", "Working Days", "Absent", "Attendance %", "Late Days", "Total Late"]}
-            rows={attendance.map((x) => [x.staffName, x.presentWorkingDays, x.workingDays, x.absentDays, `${x.attendancePercent}%`, x.lateDays, `${x.totalLateMinutes} min`])}
+          <DataTable
+            className="report-print-table"
+            rows={attendance}
+            rowKey={(x) => x.staffName}
+            storageKey="report-attendance"
+            minTableWidth={680}
+            totalLabel="Total"
+            emptyText="No records in this period."
+            columns={[
+              {
+                key: "staff", label: "Staff", sortable: true, hideable: false,
+                sortValue: (x) => x.staffName,
+                render: (x) => <span className="font-bold text-slate-800">{x.staffName}</span>,
+              },
+              {
+                key: "present", label: "Present", align: "right", sortable: true, hideable: false,
+                sortValue: (x) => x.presentWorkingDays,
+                total: (x) => x.presentWorkingDays,
+                totalFormat: (value) => String(value),
+                render: (x) => x.presentWorkingDays,
+              },
+              {
+                key: "working", label: "Working Days", align: "right", sortable: true, hideable: false,
+                sortValue: (x) => x.workingDays,
+                total: (x) => x.workingDays,
+                totalFormat: (value) => String(value),
+                render: (x) => x.workingDays,
+              },
+              {
+                key: "absent", label: "Absent", align: "right", sortable: true, hideable: false,
+                sortValue: (x) => x.absentDays,
+                total: (x) => x.absentDays,
+                totalFormat: (value) => String(value),
+                render: (x) => x.absentDays,
+              },
+              {
+                key: "percent", label: "Attendance %", align: "right", sortable: true, hideable: false,
+                sortValue: (x) => x.attendancePercent,
+                render: (x) => `${x.attendancePercent}%`,
+              },
+              {
+                key: "lateDays", label: "Late Days", align: "right", sortable: true, hideable: false,
+                sortValue: (x) => x.lateDays,
+                total: (x) => x.lateDays,
+                totalFormat: (value) => String(value),
+                render: (x) => x.lateDays,
+              },
+              {
+                key: "totalLate", label: "Total Late", align: "right", sortable: true, hideable: false,
+                sortValue: (x) => x.totalLateMinutes,
+                total: (x) => x.totalLateMinutes,
+                totalFormat: (value) => `${value} min`,
+                render: (x) => `${x.totalLateMinutes} min`,
+              },
+            ]}
           />
         </Section>
 
         <Section title="Salary & Bonus">
-          <Table
-            head={["Staff", "Service Charge", "Basic Salary", "Bonus (5%)", "Final Salary", "Paid (history)"]}
-            rows={salaryRows.map((x) => [x.name, money(x.serviceCharge), money(x.basic), money(x.bonus), money(x.final), money(x.paid)])}
+          <DataTable
+            className="report-print-table"
+            rows={salaryRows}
+            rowKey={(x) => x.name}
+            storageKey="report-salary"
+            minTableWidth={680}
+            totalLabel="Total"
+            emptyText="No records in this period."
+            columns={[
+              {
+                key: "staff", label: "Staff", sortable: true, hideable: false,
+                sortValue: (x) => x.name,
+                render: (x) => <span className="font-bold text-slate-800">{x.name}</span>,
+              },
+              {
+                key: "serviceCharge", label: "Service Charge", align: "right", sortable: true, hideable: false,
+                sortValue: (x) => x.serviceCharge,
+                total: (x) => x.serviceCharge,
+                totalFormat: (value) => money(value),
+                render: (x) => money(x.serviceCharge),
+              },
+              {
+                key: "basic", label: "Basic Salary", align: "right", sortable: true, hideable: false,
+                sortValue: (x) => x.basic,
+                total: (x) => x.basic,
+                totalFormat: (value) => money(value),
+                render: (x) => money(x.basic),
+              },
+              {
+                key: "bonus", label: "Bonus (5%)", align: "right", sortable: true, hideable: false,
+                sortValue: (x) => x.bonus,
+                total: (x) => x.bonus,
+                totalFormat: (value) => money(value),
+                render: (x) => money(x.bonus),
+              },
+              {
+                key: "final", label: "Final Salary", align: "right", sortable: true, hideable: false,
+                sortValue: (x) => x.final,
+                total: (x) => x.final,
+                totalFormat: (value) => money(value),
+                render: (x) => money(x.final),
+              },
+              {
+                key: "paid", label: "Paid (history)", align: "right", sortable: true, hideable: false,
+                sortValue: (x) => x.paid,
+                total: (x) => x.paid,
+                totalFormat: (value) => money(value),
+                render: (x) => money(x.paid),
+              },
+            ]}
           />
         </Section>
 
         <div className="rounded-2xl border border-emerald-100 bg-white/80 p-5">
           <h3 className="mb-3 font-black text-slate-700">Daily Attendance Details</h3>
-          <div className="overflow-x-auto rounded-xl border border-emerald-100">
-            <table className="w-full min-w-[720px] text-sm">
-              <thead className="bg-emerald-50"><tr>{["DATE","STAFF","LOGIN","LOGOUT","LATE (MIN)","EARLY LOGOUT (MIN)"].map(h=><th key={h} className="px-3 py-2 text-left text-xs font-black text-slate-500">{h}</th>)}</tr></thead>
-              <tbody>
-                {monthlyAttendance.rows.map((r, i) => { const k = r.date; return <tr key={r.id || `${r.staffName}-${k}-${i}`} className="border-t border-emerald-50"><td className="px-3 py-2">{new Date(`${k}T00:00:00`).toLocaleDateString("en-GB")}</td><td className="px-3 py-2 font-semibold">{r.staffName}</td><td className="px-3 py-2">{r.loginTime || "--"}</td><td className="px-3 py-2">{r.logoutTime || "--"}</td><td className="px-3 py-2">{Math.max(0, Number(r.lateMinutes || 0))}</td><td className="px-3 py-2">{Math.max(0, Number(r.earlyLogoutMinutes || 0))}</td></tr>; })}
-                {monthlyAttendance.rows.length === 0 && <tr><td colSpan={6} className="px-3 py-5 text-center text-slate-400">No attendance records for this period.</td></tr>}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            className="report-print-table"
+            rows={monthlyAttendance.rows}
+            rowKey={(r, i) => r.id || `${r.staffName}-${r.date}-${i}`}
+            storageKey="report-daily-attendance"
+            minTableWidth={720}
+            totalLabel="Total"
+            emptyText="No attendance records for this period."
+            columns={[
+              {
+                key: "date", label: "DATE", sortable: true, hideable: false,
+                sortValue: (r) => r.date,
+                render: (r) => new Date(`${r.date}T00:00:00`).toLocaleDateString("en-GB"),
+              },
+              {
+                key: "staff", label: "STAFF", sortable: true, hideable: false,
+                sortValue: (r) => r.staffName,
+                render: (r) => <span className="font-semibold">{r.staffName}</span>,
+              },
+              {
+                key: "login", label: "LOGIN", sortable: true, hideable: false,
+                sortValue: (r) => r.loginTime || "",
+                render: (r) => r.loginTime || "--",
+              },
+              {
+                key: "logout", label: "LOGOUT", sortable: true, hideable: false,
+                sortValue: (r) => r.logoutTime || "",
+                render: (r) => r.logoutTime || "--",
+              },
+              {
+                key: "late", label: "LATE (MIN)", align: "right", sortable: true, hideable: false,
+                sortValue: (r) => Math.max(0, Number(r.lateMinutes || 0)),
+                total: (r) => Math.max(0, Number(r.lateMinutes || 0)),
+                totalFormat: (value) => String(value),
+                render: (r) => Math.max(0, Number(r.lateMinutes || 0)),
+              },
+              {
+                key: "early", label: "EARLY LOGOUT (MIN)", align: "right", sortable: true, hideable: false,
+                sortValue: (r) => Math.max(0, Number(r.earlyLogoutMinutes || 0)),
+                total: (r) => Math.max(0, Number(r.earlyLogoutMinutes || 0)),
+                totalFormat: (value) => String(value),
+                render: (r) => Math.max(0, Number(r.earlyLogoutMinutes || 0)),
+              },
+            ]}
+          />
         </div>
 
         <div className="rounded-2xl border border-indigo-100 bg-white/80 p-5">
@@ -590,23 +785,129 @@ export default function StaffPerformanceReport({
           </div>
         </div>
         <Section title="Pending Bills / Credit Still Owed">
-          <Table
-            head={["Customer", "Phone", "Staff", "Bill Date", "Pending"]}
-            rows={pendingList.map((x) => [x.customer, x.phone || "-", x.staff, fmtDate(x.date), money(x.amount)])}
+          <DataTable
+            className="report-print-table"
+            rows={pendingList}
+            rowKey={(x, i) => `${x.customer}-${x.date}-${x.amount}-${i}`}
+            storageKey="report-pending-bills"
+            minTableWidth={680}
+            totalLabel="Total"
+            emptyText="No records in this period."
+            columns={[
+              {
+                key: "customer", label: "Customer", sortable: true, hideable: false,
+                sortValue: (x) => x.customer,
+                render: (x) => <span className="font-bold text-slate-800">{x.customer}</span>,
+              },
+              {
+                key: "phone", label: "Phone", hideable: false,
+                render: (x) => x.phone || "-",
+              },
+              {
+                key: "staff", label: "Staff", sortable: true, hideable: false,
+                sortValue: (x) => x.staff,
+                render: (x) => x.staff,
+              },
+              {
+                key: "date", label: "Bill Date", sortable: true, hideable: false,
+                sortValue: (x) => x.date,
+                render: (x) => fmtDate(x.date),
+              },
+              {
+                key: "amount", label: "Pending", align: "right", sortable: true, hideable: false,
+                sortValue: (x) => x.amount,
+                total: (x) => x.amount,
+                totalFormat: (value) => money(value),
+                render: (x) => money(x.amount),
+              },
+            ]}
           />
         </Section>
 
         <Section title="Expenses">
-          <Table
-            head={["Date", "Category", "Amount"]}
-            rows={expense.rows.map((e: any) => [fmtDate(dateKeyOf(e.date || e.createdAt)), String(e.category || e.name || "-"), money(Number(e.amount || 0))])}
+          <DataTable
+            className="report-print-table"
+            rows={expense.rows}
+            rowKey={(_e: any, i: number) => String(i)}
+            storageKey="report-expenses"
+            minTableWidth={680}
+            totalLabel="Total"
+            emptyText="No records in this period."
+            columns={[
+              {
+                key: "date", label: "Date", sortable: true, hideable: false,
+                sortValue: (e: any) => dateKeyOf(e.date || e.createdAt),
+                render: (e: any) => (
+                  <span className="font-bold text-slate-800">{fmtDate(dateKeyOf(e.date || e.createdAt))}</span>
+                ),
+              },
+              {
+                key: "category", label: "Category", sortable: true, hideable: false,
+                sortValue: (e: any) => String(e.category || e.name || "-"),
+                render: (e: any) => String(e.category || e.name || "-"),
+              },
+              {
+                key: "amount", label: "Amount", align: "right", sortable: true, hideable: false,
+                sortValue: (e: any) => Number(e.amount || 0),
+                total: (e: any) => Number(e.amount || 0),
+                totalFormat: (value) => money(value),
+                render: (e: any) => money(Number(e.amount || 0)),
+              },
+            ]}
           />
         </Section>
 
         <Section title="Daily Breakdown">
-          <Table
-            head={["Date", "Services", "Dept Fee", "Service Charge", "UPI", "Cash"]}
-            rows={daily.map(([k, x]) => [fmtDate(k), x.services, money(x.dept), money(x.charge), money(x.upi), money(x.cash)])}
+          <DataTable
+            className="report-print-table"
+            rows={daily}
+            rowKey={([k]) => k}
+            storageKey="report-daily-breakdown"
+            minTableWidth={680}
+            totalLabel="Total"
+            emptyText="No records in this period."
+            columns={[
+              {
+                key: "date", label: "Date", sortable: true, hideable: false,
+                sortValue: ([k]) => k,
+                render: ([k]) => <span className="font-bold text-slate-800">{fmtDate(k)}</span>,
+              },
+              {
+                key: "services", label: "Services", align: "right", sortable: true, hideable: false,
+                sortValue: ([, x]) => x.services,
+                total: ([, x]) => x.services,
+                totalFormat: (value) => String(value),
+                render: ([, x]) => x.services,
+              },
+              {
+                key: "dept", label: "Dept Fee", align: "right", sortable: true, hideable: false,
+                sortValue: ([, x]) => x.dept,
+                total: ([, x]) => x.dept,
+                totalFormat: (value) => money(value),
+                render: ([, x]) => money(x.dept),
+              },
+              {
+                key: "charge", label: "Service Charge", align: "right", sortable: true, hideable: false,
+                sortValue: ([, x]) => x.charge,
+                total: ([, x]) => x.charge,
+                totalFormat: (value) => money(value),
+                render: ([, x]) => money(x.charge),
+              },
+              {
+                key: "upi", label: "UPI", align: "right", sortable: true, hideable: false,
+                sortValue: ([, x]) => x.upi,
+                total: ([, x]) => x.upi,
+                totalFormat: (value) => money(value),
+                render: ([, x]) => money(x.upi),
+              },
+              {
+                key: "cash", label: "Cash", align: "right", sortable: true, hideable: false,
+                sortValue: ([, x]) => x.cash,
+                total: ([, x]) => x.cash,
+                totalFormat: (value) => money(value),
+                render: ([, x]) => money(x.cash),
+              },
+            ]}
           />
         </Section>
       </div>
@@ -625,33 +926,3 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Table({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
-  return (
-    <div className="overflow-x-auto rounded-xl border border-violet-100">
-      <table className="w-full min-w-[680px] text-sm">
-        <thead className="bg-violet-50">
-          <tr>
-            {head.map((h) => (
-              <th key={h} className="px-3 py-2 text-left text-xs font-black uppercase text-slate-500">{h}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length ? (
-            rows.map((row, i) => (
-              <tr key={i} className="border-t border-violet-50">
-                {row.map((v, j) => (
-                  <td key={j} className={`px-3 py-2 ${j === 0 ? "font-bold text-slate-800" : ""}`}>{v}</td>
-                ))}
-              </tr>
-            ))
-          ) : (
-            <tr>
-              <td colSpan={head.length} className="px-3 py-4 text-center text-slate-400">No records in this period.</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-    </div>
-  );
-}

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import { SalaryHistory } from "../types";
+import DataTable from "@/app/components/DataTable";
 
 interface SalaryHistoryModalProps {
   isOpen: boolean;
@@ -69,7 +70,7 @@ export default function SalaryHistoryModal({
 
         </div>
 
-        <div className="max-h-[70vh] overflow-auto">
+        <div className="flex max-h-[70vh] flex-col overflow-auto">
 
           {salaryHistory.length === 0 ? (
 
@@ -92,128 +93,81 @@ export default function SalaryHistoryModal({
 
           ) : (
 
-            <table className="min-w-full">
-
-              <thead className="sticky top-0 bg-slate-50">
-
-                <tr className="border-b border-slate-200">
-                                    <th className="px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-slate-500">
-
-                    <div className="flex items-center gap-2">
-
-                      <Calendar size={14} />
-
-                      Date
-
-                    </div>
-
-                  </th>
-
-                  <th className="px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-slate-500">
-
-                    <div className="flex items-center gap-2">
-
-                      <User size={14} />
-
-                      Staff
-
-                    </div>
-
-                  </th>
-
-                  <th className="px-5 py-4 text-right text-xs font-bold uppercase tracking-wider text-slate-500">
-
-                    <div className="flex items-center justify-end gap-2">
-
-                      <Wallet size={14} />
-
-                      Amount
-
-                    </div>
-
-                  </th>
-
-                  <th className="px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-slate-500">
-
-                    <div className="flex items-center gap-2">
-
-                      <CreditCard size={14} />
-
-                      Payment Method
-
-                    </div>
-
-                  </th>
-
-                  <th className="px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-slate-500">
-
-                    Notes
-
-                  </th>
-
-                </tr>
-
-              </thead>
-
-              <tbody className="divide-y divide-slate-100">
-
-                {salaryHistory.map((salary) => (
-
-                  <tr
-                    key={salary.id}
-                    className="transition hover:bg-slate-50"
-                  >
-
-                    <td className="px-5 py-4 whitespace-nowrap font-medium text-slate-700">
-
-                      {new Date(
-                        salary.paymentDate
-                      ).toLocaleDateString("en-GB")}
-
-                    </td>
-
-                    <td className="px-5 py-4 font-semibold text-slate-800">
-
-                      {salary.staffName}
-
-                    </td>
-
-                    <td className="px-5 py-4 text-right">
-
-                      <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold text-emerald-700">
-
-                        ₹{Number(
-                          salary.amount || 0
-                        ).toFixed(2)}
-
-                      </span>
-
-                    </td>
-
-                    <td className="px-5 py-4">
-
-                      <span className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-
-                        {salary.paymentMethod}
-
-                      </span>
-
-                    </td>
-
-                    <td className="px-5 py-4 text-slate-600">
-
-                      {salary.notes || "-"}
-
-                    </td>
-
-                  </tr>
-
-                ))}
-
-              </tbody>
-
-            </table>
-
+            <DataTable
+              rows={salaryHistory}
+              rowKey={(salary) => String(salary.id)}
+              storageKey="staff-performance-salary-history"
+              totalLabel="Total"
+              emptyText="No Salary History"
+              groupOptions={[
+                { key: "staff", label: "Staff", value: (salary) => salary.staffName || "—" },
+                { key: "method", label: "Payment Method", value: (salary) => salary.paymentMethod || "—" },
+                {
+                  key: "month", label: "Month",
+                  value: (salary) => {
+                    const d = new Date(salary.paymentDate);
+                    return Number.isNaN(d.getTime())
+                      ? "—"
+                      : d.toLocaleString("en-IN", { month: "long", year: "numeric" });
+                  },
+                },
+              ]}
+              columns={[
+                {
+                  key: "date", menuLabel: "Date", sortable: true,
+                  label: (
+                    <span className="flex items-center gap-2"><Calendar size={14} /> Date</span>
+                  ),
+                  sortValue: (salary) => {
+                    const t = new Date(salary.paymentDate).getTime();
+                    return Number.isNaN(t) ? 0 : t;
+                  },
+                  render: (salary) => (
+                    <span className="whitespace-nowrap font-medium text-slate-700">
+                      {new Date(salary.paymentDate).toLocaleDateString("en-GB")}
+                    </span>
+                  ),
+                },
+                {
+                  key: "staff", menuLabel: "Staff", sortable: true,
+                  label: (
+                    <span className="flex items-center gap-2"><User size={14} /> Staff</span>
+                  ),
+                  sortValue: (salary) => salary.staffName || "",
+                  render: (salary) => <span className="font-semibold text-slate-800">{salary.staffName}</span>,
+                },
+                {
+                  key: "amount", menuLabel: "Amount", align: "right", sortable: true,
+                  label: (
+                    <span className="flex items-center justify-end gap-2"><Wallet size={14} /> Amount</span>
+                  ),
+                  sortValue: (salary) => Number(salary.amount || 0),
+                  total: (salary) => Number(salary.amount || 0),
+                  totalFormat: (value) => `₹${value.toFixed(2)}`,
+                  render: (salary) => (
+                    <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold text-emerald-700">
+                      ₹{Number(salary.amount || 0).toFixed(2)}
+                    </span>
+                  ),
+                },
+                {
+                  key: "method", menuLabel: "Payment Method", sortable: true,
+                  label: (
+                    <span className="flex items-center gap-2"><CreditCard size={14} /> Payment Method</span>
+                  ),
+                  sortValue: (salary) => salary.paymentMethod || "",
+                  render: (salary) => (
+                    <span className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                      {salary.paymentMethod}
+                    </span>
+                  ),
+                },
+                {
+                  key: "notes", label: "Notes",
+                  render: (salary) => <span className="text-slate-600">{salary.notes || "-"}</span>,
+                },
+              ]}
+            />
           )}
 
         </div>
