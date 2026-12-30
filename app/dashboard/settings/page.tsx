@@ -7,6 +7,7 @@ import { DEFAULT_MANAGED_SERVICES } from "@/app/dashboard/lib/defaultServices";
 import { CATEGORY_ORDER, categoryLabel, isServiceHidden, normalizeServiceKey, serviceCategory } from "@/lib/homepage-services";
 import { featureIcon } from "@/app/components/feature-icons";
 import { settingsCardFeatures } from "@/lib/site-features";
+import { SERVICE_CATALOG } from "@/app/dashboard/tools/serviceDocumentCatalog";
 
 /* Soft gradient + tint per Settings card tone (registry `tone`). */
 const CARD_TONES: Record<string, { icon: string; chip: string; link: string; ring: string }> = {
@@ -57,6 +58,35 @@ const FIELD_OPTIONS = [
   ["aadhaar","ആധാർ നമ്പർ"],["parentName","രക്ഷിതാവിന്റെ പേര്"]
 ] as const;
 
+/* Required Documents suggestions: common documents first, then every
+   document already used in the service catalogue (English + Malayalam),
+   then documents configured on other services. Typing filters in both
+   languages; free typing + Add still works for a brand-new name. */
+const COMMON_DOCUMENTS: { en: string; ml: string }[] = [
+  { en: "Aadhaar Card", ml: "ആധാർ കാർഡ്" },
+  { en: "Ration Card", ml: "റേഷൻ കാർഡ്" },
+  { en: "Voter ID", ml: "വോട്ടർ ഐഡി" },
+  { en: "PAN Card", ml: "പാൻ കാർഡ്" },
+  { en: "Passport", ml: "പാസ്‌പോർട്ട്" },
+  { en: "SSLC Certificate", ml: "എസ്.എസ്.എൽ.സി സർട്ടിഫിക്കറ്റ്" },
+  { en: "Birth Certificate", ml: "ജനന സർട്ടിഫിക്കറ്റ്" },
+  { en: "Income Certificate", ml: "വരുമാന സർട്ടിഫിക്കറ്റ്" },
+  { en: "Caste Certificate", ml: "ജാതി സർട്ടിഫിക്കറ്റ്" },
+  { en: "Residence Certificate", ml: "താമസ സർട്ടിഫിക്കറ്റ്" },
+  { en: "Bank Passbook", ml: "ബാങ്ക് പാസ്‌ബുക്ക്" },
+  { en: "Photo", ml: "ഫോട്ടോ" },
+  { en: "Mobile Number", ml: "മൊബൈൽ നമ്പർ" },
+  { en: "Land Tax Receipt", ml: "ഭൂനികുതി രസീത്" },
+  { en: "Driving Licence", ml: "ഡ്രൈവിംഗ് ലൈസൻസ്" },
+  { en: "Plus Two Certificate", ml: "പ്ലസ് ടു സർട്ടിഫിക്കറ്റ്" },
+];
+
+/* Forgiving match: case/space/punctuation ignored and doubled letters
+   collapsed, so typing "adhaar" still finds "Aadhaar Card". */
+function normalizeDocKey(value: string) {
+  return value.toLowerCase().replace(/[^a-z0-9\u0D00-\u0D7F]+/g, "").replace(/(.)\1+/g, "$1");
+}
+
 const DEFAULT_SETTINGS = {
   contact: { ...CENTRE_CONTACT_DEFAULTS },
   booking: { ...BOOKING_DEFAULTS },
@@ -83,6 +113,8 @@ export default function SettingsPage() {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [selectedService, setSelectedService] = useState("");
   const [newDoc, setNewDoc] = useState("");
+  const [docListOpen, setDocListOpen] = useState(false);
+  const [docHighlight, setDocHighlight] = useState(0);
   const [poster, setPoster] = useState({ title:"", subtitle:"", serviceName:"", image:"", apply:true });
   const [posterFile, setPosterFile] = useState<File | null>(null);
   const [showNewService, setShowNewService] = useState(false);
@@ -423,12 +455,41 @@ export default function SettingsPage() {
     setSettings(s => ({ ...s, serviceConfigs: { ...s.serviceConfigs, [selectedService]: { ...selectedConfig, fields } } }));
   }
 
-  function addDocument() {
-    const doc = newDoc.trim();
+  const documentSuggestions = useMemo(() => {
+    const pool = new Map<string, { en: string; ml: string }>();
+    const push = (en: string, ml: string) => {
+      const value = (ml || en).trim();
+      if (!value) return;
+      const key = normalizeDocKey(value);
+      if (!pool.has(key)) pool.set(key, { en: en.trim(), ml: value });
+    };
+    COMMON_DOCUMENTS.forEach(d => push(d.en, d.ml));
+    SERVICE_CATALOG.forEach(item => item.docs.forEach(d => push(d.en, d.ml)));
+    Object.values(settings.serviceConfigs).forEach(cfg =>
+      (cfg.documents || []).forEach(d => push(d, d)));
+    const added = new Set(selectedConfig.documents.map(normalizeDocKey));
+    const query = normalizeDocKey(newDoc);
+    const all = [...pool.values()].filter(d => !added.has(normalizeDocKey(d.ml)));
+    if (!query) return all.slice(0, 8);
+    const starts = all.filter(d =>
+      normalizeDocKey(d.en).startsWith(query) || normalizeDocKey(d.ml).startsWith(query));
+    const contains = all.filter(d => !starts.includes(d) &&
+      (normalizeDocKey(d.en).includes(query) || normalizeDocKey(d.ml).includes(query)));
+    return [...starts, ...contains].slice(0, 10);
+  }, [newDoc, settings.serviceConfigs, selectedConfig.documents]);
+
+  function addDocument(docName?: string) {
+    const doc = (docName ?? newDoc).trim();
     if (!selectedService || !doc) return;
-    if (selectedConfig.documents.includes(doc)) return;
+    if (selectedConfig.documents.some(d => normalizeDocKey(d) === normalizeDocKey(doc))) {
+      setMessage(`"${doc}" ഇതിനകം list-ൽ ഉണ്ട്.`);
+      setNewDoc("");
+      return;
+    }
     setSettings(s => ({ ...s, serviceConfigs: { ...s.serviceConfigs, [selectedService]: { ...selectedConfig, documents: [...selectedConfig.documents, doc] } } }));
     setNewDoc("");
+    setDocHighlight(0);
+    setMessage("");
   }
 
   function removeDocument(doc: string) {
@@ -683,10 +744,42 @@ export default function SettingsPage() {
                     </div>
                     <div>
                       <h3 className="font-black text-slate-800">Required Documents</h3>
-                      <div className="mt-3 flex gap-2">
-                        <input value={newDoc} onChange={e=>setNewDoc(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();addDocument();}}} placeholder="ഉദാ: Aadhaar copy, Photo..." className="flex-1 rounded-xl border p-3"/>
-                        <button onClick={addDocument} className="rounded-xl bg-cyan-600 px-5 font-black text-white">Add</button>
+                      <div className="relative mt-3 flex gap-2">
+                        <input
+                          value={newDoc}
+                          data-testid="required-doc-input"
+                          onChange={e=>{setNewDoc(e.target.value); setDocListOpen(true); setDocHighlight(0);}}
+                          onFocus={()=>setDocListOpen(true)}
+                          onBlur={()=>window.setTimeout(()=>setDocListOpen(false), 150)}
+                          onKeyDown={e=>{
+                            if(e.key==="ArrowDown"){e.preventDefault(); setDocListOpen(true); setDocHighlight(h=>Math.min(h+1, documentSuggestions.length-1));}
+                            else if(e.key==="ArrowUp"){e.preventDefault(); setDocHighlight(h=>Math.max(h-1, 0));}
+                            else if(e.key==="Enter"){e.preventDefault(); if(docListOpen && documentSuggestions[docHighlight] && newDoc.trim()) addDocument(documentSuggestions[docHighlight].ml); else addDocument();}
+                            else if(e.key==="Escape"){setDocListOpen(false);}
+                          }}
+                          placeholder="Document type ചെയ്യൂ — list-ൽ നിന്ന് select ചെയ്യാം (ഉദാ: adhaar, റേഷൻ)"
+                          className="min-w-0 flex-1 rounded-xl border p-3 text-sm font-semibold"
+                        />
+                        <button onClick={()=>addDocument()} className="shrink-0 rounded-xl bg-cyan-600 px-5 font-black text-white">Add</button>
+                        {docListOpen && documentSuggestions.length > 0 && (
+                          <div data-testid="required-doc-suggestions" className="absolute left-0 right-0 top-full z-30 mt-2 max-h-72 overflow-y-auto rounded-2xl border border-cyan-100 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-slate-800">
+                            {documentSuggestions.map((doc, i)=>(
+                              <button
+                                key={doc.ml}
+                                type="button"
+                                data-testid="required-doc-suggestion"
+                                onMouseDown={e=>{e.preventDefault(); addDocument(doc.ml);}}
+                                onMouseEnter={()=>setDocHighlight(i)}
+                                className={`flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left transition ${i===docHighlight ? "bg-cyan-600 text-white" : "text-slate-800 hover:bg-cyan-50 dark:text-slate-100 dark:hover:bg-slate-700"}`}
+                              >
+                                <span className="text-sm font-black">{doc.ml}</span>
+                                <span className={`shrink-0 text-xs font-bold ${i===docHighlight ? "text-cyan-100" : "text-slate-400"}`}>{doc.en}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </div>
+                      <p className="mt-2 text-xs font-semibold text-slate-400">List-ൽ click ചെയ്താൽ add ആകും. List-ൽ ഇല്ലാത്ത പുതിയ document ആണെങ്കിൽ type ചെയ്ത് Add അമർത്തുക. ശേഷം താഴെ Save Settings അമർത്തുക.</p>
                       <div className="mt-3 flex flex-wrap gap-2">
                         {selectedConfig.documents.map(doc=><span key={doc} className="inline-flex items-center gap-2 rounded-full bg-cyan-50 px-3 py-2 text-xs font-bold text-cyan-800">{doc}<button onClick={()=>removeDocument(doc)}><X size={13}/></button></span>)}
                       </div>
