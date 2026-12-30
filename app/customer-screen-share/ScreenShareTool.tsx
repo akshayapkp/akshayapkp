@@ -1,0 +1,522 @@
+"use client";
+
+/* Customer Screen Share — staff tool (2026-12-30 demo).
+ * Staff move the service tab into its own Firefox window, share only
+ * that window, and send the customer a one-time view-only link.
+ * Media is WebRTC peer-to-peer; nothing is recorded or stored. */
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
+import {
+  Clock3, Copy, Eye, Link2, MessageCircle, MonitorUp, MousePointerBan,
+  ScreenShare, ShieldCheck, Square, TriangleAlert,
+} from "lucide-react";
+import {
+  HostSession, channelNameForToken, createShareToken, formatCountdown,
+  isEntireScreen, normalizeIndianMobile, shareLinkFor, whatsappShareUrl,
+  type EndReason, type ShareResponse,
+} from "@/lib/screen-share-core";
+import {
+  createSignalTransport, iceServers, signalingConfigured,
+  type SignalMessage, type SignalTransport,
+} from "@/lib/screen-share-signaling";
+import styles from "./screen-share.module.css";
+
+type Phase = "idle" | "starting" | "sharing" | "ended";
+type ViewerStatus = "waiting" | "connected" | "away";
+
+const END_TEXT: Record<EndReason, string> = {
+  "staff-stopped": "Share stop ചെയ്തു. Link ഇനി പ്രവർത്തിക്കില്ല.",
+  "customer-closed": "Customer page അടച്ചു — link closed ആയി.",
+  expired: "10 മിനിറ്റ് കഴിഞ്ഞു — link expired ആയി.",
+  "capture-ended": "Window sharing നിലച്ചു — link closed ആയി.",
+};
+
+export default function ScreenShareTool() {
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [warning, setWarning] = useState("");
+  const [link, setLink] = useState("");
+  const [viewerStatus, setViewerStatus] = useState<ViewerStatus>("waiting");
+  const [response, setResponse] = useState<{ value: ShareResponse; at: number } | null>(null);
+  const [remaining, setRemaining] = useState(0);
+  const [mobile, setMobile] = useState("");
+  const [mobileError, setMobileError] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [endReason, setEndReason] = useState<EndReason>("staff-stopped");
+  const [demoMode] = useState(() => !signalingConfigured());
+
+  const streamRef = useRef<MediaStream | null>(null);
+  const pcRef = useRef<RTCPeerConnection | null>(null);
+  const transportRef = useRef<SignalTransport | null>(null);
+  const sessionRef = useRef<HostSession | null>(null);
+  const previewRef = useRef<HTMLVideoElement | null>(null);
+  const lastHeartbeatRef = useRef(0);
+  const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
+  const phaseRef = useRef<Phase>("idle");
+  useEffect(() => { phaseRef.current = phase; }, [phase]);
+
+  const cleanupMedia = useCallback(() => {
+    pcRef.current?.close();
+    pcRef.current = null;
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    if (previewRef.current) previewRef.current.srcObject = null;
+  }, []);
+
+  const endSession = useCallback(
+    (reason: EndReason, notifyViewer = true) => {
+      const session = sessionRef.current;
+      if (!session || phaseRef.current === "ended") return;
+      // Session may already be ended by tick()/bye() — the UI must
+      // still move to the ended screen and clean up.
+      session.stop(reason);
+      if (notifyViewer) {
+        transportRef.current?.send({ v: 1, type: "ended", reason });
+      }
+      const transport = transportRef.current;
+      window.setTimeout(() => transport?.close(), 400);
+      transportRef.current = null;
+      cleanupMedia();
+      setEndReason(reason);
+      setPhase("ended");
+    },
+    [cleanupMedia]
+  );
+
+  const makeOffer = useCallback(async (viewerId: string) => {
+    const stream = streamRef.current;
+    const transport = transportRef.current;
+    if (!stream || !transport) return;
+    pcRef.current?.close();
+    const pc = new RTCPeerConnection({ iceServers: iceServers() });
+    pcRef.current = pc;
+    for (const track of stream.getVideoTracks()) pc.addTrack(track, stream);
+    pc.onicecandidate = (event) => {
+      if (event.candidate) {
+        transport.send({
+          v: 1, type: "ice", from: "host", viewerId,
+          candidate: event.candidate.toJSON(),
+        });
+      }
+    };
+    pc.onconnectionstatechange = () => {
+      const session = sessionRef.current;
+      if (!session || session.phase === "ended") return;
+      if (pc.connectionState === "connected") {
+        session.hello(viewerId, Date.now());
+        setViewerStatus("connected");
+      } else if (
+        pc.connectionState === "disconnected" ||
+        pc.connectionState === "failed" ||
+        pc.connectionState === "closed"
+      ) {
+        if (session.phase === "connected") {
+          session.viewerDropped(viewerId, Date.now());
+          setViewerStatus("away");
+        }
+      }
+    };
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    transport.send({ v: 1, type: "offer", viewerId, sdp: offer.sdp || "" });
+  }, []);
+
+  const handleSignal = useCallback(
+    (msg: SignalMessage) => {
+      const session = sessionRef.current;
+      const transport = transportRef.current;
+      if (!session || !transport) return;
+      const now = Date.now();
+      switch (msg.type) {
+        case "hello": {
+          const wasAway = session.phase === "away";
+          const hadViewer = Boolean(session.viewerId);
+          const verdict = session.hello(msg.viewerId, now);
+          if (verdict === "accept") {
+            lastHeartbeatRef.current = now;
+            setViewerStatus("connected");
+            transport.send({
+              v: 1, type: "accept", viewerId: msg.viewerId,
+              expiresAt: session.expiresAt,
+            });
+            // Offer on first claim and on reconnect — not on hello retries.
+            if (!hadViewer || wasAway || !pcRef.current) {
+              void makeOffer(msg.viewerId);
+            }
+          } else {
+            transport.send({
+              v: 1, type: "reject", viewerId: msg.viewerId,
+              reason: verdict === "reject-in-use" ? "in-use" : "ended",
+            });
+          }
+          break;
+        }
+        case "answer":
+          if (msg.viewerId === session.viewerId && pcRef.current) {
+            const pc = pcRef.current;
+            void pc
+              .setRemoteDescription({ type: "answer", sdp: msg.sdp })
+              .then(async () => {
+                for (const c of pendingIceRef.current.splice(0)) {
+                  await pc.addIceCandidate(c).catch(() => {});
+                }
+              })
+              .catch(() => {});
+          }
+          break;
+        case "ice":
+          if (msg.from === "viewer" && msg.viewerId === session.viewerId) {
+            // Candidates can arrive before the answer is applied —
+            // queue them instead of losing them.
+            if (pcRef.current?.remoteDescription) {
+              void pcRef.current.addIceCandidate(msg.candidate).catch(() => {});
+            } else {
+              pendingIceRef.current.push(msg.candidate);
+            }
+          }
+          break;
+        case "heartbeat":
+          if (msg.viewerId === session.viewerId) {
+            lastHeartbeatRef.current = now;
+            if (session.phase === "away") {
+              session.hello(msg.viewerId, now);
+              setViewerStatus("connected");
+            }
+          }
+          break;
+        case "response":
+          if (session.respond(msg.viewerId, msg.value, now)) {
+            setResponse({ value: msg.value, at: now });
+          }
+          break;
+        case "bye":
+          if (session.bye(msg.viewerId)) {
+            endSession("customer-closed", false);
+          }
+          break;
+        default:
+          break;
+      }
+    },
+    [endSession, makeOffer]
+  );
+
+  const startShare = useCallback(async () => {
+    setWarning("");
+    setResponse(null);
+    setCopied(false);
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      setWarning("ഈ browser-ൽ screen share പറ്റില്ല. Centre computer-ലെ Firefox ഉപയോഗിക്കൂ.");
+      return;
+    }
+    setPhase("starting");
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: { ideal: 15, max: 30 } },
+        audio: false,
+      });
+    } catch {
+      setPhase("idle");
+      setWarning("Share cancel ചെയ്തു അല്ലെങ്കിൽ permission കിട്ടിയില്ല. വീണ്ടും ശ്രമിക്കൂ.");
+      return;
+    }
+    const track = stream.getVideoTracks()[0];
+    const surface = track?.getSettings().displaySurface;
+    if (isEntireScreen(surface)) {
+      stream.getTracks().forEach((t) => t.stop());
+      setPhase("idle");
+      setWarning(
+        "Entire Screen select ചെയ്തു — അത് പാടില്ല! മറ്റ് apps-ഉം notifications-ഉം customer കാണും. Service window മാത്രം select ചെയ്യൂ."
+      );
+      return;
+    }
+
+    const token = createShareToken();
+    const session = new HostSession(Date.now());
+    sessionRef.current = session;
+    streamRef.current = stream;
+    lastHeartbeatRef.current = Date.now();
+    setLink(shareLinkFor(window.location.origin, token));
+    setViewerStatus("waiting");
+    setRemaining(session.remainingMs(Date.now()));
+
+    const channelName = await channelNameForToken(token);
+    const transport = createSignalTransport(channelName);
+    transportRef.current = transport;
+    transport.onMessage(handleSignal);
+
+    track?.addEventListener("ended", () => {
+      if (phaseRef.current === "sharing") endSession("capture-ended");
+    });
+    setPhase("sharing");
+    requestAnimationFrame(() => {
+      if (previewRef.current) {
+        previewRef.current.srcObject = stream;
+        void previewRef.current.play().catch(() => {});
+      }
+    });
+  }, [endSession, handleSignal]);
+
+  /* Countdown + expiry + heartbeat watchdog. */
+  useEffect(() => {
+    if (phase !== "sharing") return;
+    const timer = window.setInterval(() => {
+      const session = sessionRef.current;
+      if (!session) return;
+      const now = Date.now();
+      setRemaining(session.remainingMs(now));
+      if (
+        session.phase === "connected" &&
+        now - lastHeartbeatRef.current > 10_000
+      ) {
+        session.viewerDropped(session.viewerId || "", now);
+        setViewerStatus("away");
+      }
+      if (session.tick(now)) {
+        endSession(session.endReason || "expired");
+      }
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [phase, endSession]);
+
+  /* Leaving the tool page kills the session. */
+  useEffect(() => {
+    return () => {
+      const session = sessionRef.current;
+      if (session && session.phase !== "ended") {
+        transportRef.current?.send({ v: 1, type: "ended", reason: "staff-stopped" });
+        transportRef.current?.close();
+      }
+      pcRef.current?.close();
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setWarning("Copy പറ്റിയില്ല — link select ചെയ്ത് manually copy ചെയ്യൂ.");
+    }
+  };
+
+  const sendWhatsApp = () => {
+    const check = normalizeIndianMobile(mobile);
+    if (!check.ok) {
+      setMobileError(check.error || "ശരിയായ mobile number നൽകൂ");
+      return;
+    }
+    setMobileError("");
+    const url = whatsappShareUrl(mobile, link);
+    if (url) window.open(url, "_blank", "noopener,noreferrer");
+  };
+
+  const reset = () => {
+    sessionRef.current = null;
+    setLink("");
+    setResponse(null);
+    setWarning("");
+    setPhase("idle");
+  };
+
+  return (
+    <div className={styles.root}>
+      <div className={styles.shell}>
+        <section className={styles.hero}>
+          <div className={styles.heroIcon}><ScreenShare size={30} /></div>
+          <div>
+            <h2>Customer Screen Share</h2>
+            <p>
+              Service window customer-ന്റെ mobile-ൽ <b>കാണാൻ മാത്രം</b> share ചെയ്യാം.
+              Customer-ന് click / type / control ഒന്നും പറ്റില്ല.
+            </p>
+          </div>
+          <div className={styles.heroBadges}>
+            <span><Eye size={14} /> View only</span>
+            <span><Clock3 size={14} /> 10 min link</span>
+            <span><ShieldCheck size={14} /> No recording</span>
+          </div>
+        </section>
+
+        {demoMode && (
+          <p className={styles.demoBanner}>
+            Demo mode: signaling server set ചെയ്തിട്ടില്ല — ഈ computer-ലെ മറ്റൊരു tab-ൽ മാത്രമേ
+            customer page തുറക്കൂ. Live site-ൽ customer mobile-ലേക്ക് പോകും.
+          </p>
+        )}
+        {warning && (
+          <p className={styles.warning} role="alert">
+            <TriangleAlert size={18} /> {warning}
+          </p>
+        )}
+
+        {phase === "idle" || phase === "starting" ? (
+          <div className={styles.grid}>
+            <section className={styles.card}>
+              <h3>എങ്ങനെ share ചെയ്യാം</h3>
+              <ol className={styles.steps}>
+                <li>
+                  <b>Step 1:</b> K-SMART / service tab വലിച്ച് പുറത്തെടുത്ത്{" "}
+                  <b>പ്രത്യേക Firefox window</b> ആക്കൂ. ആ window-ൽ ആ ഒരു tab മാത്രം വെക്കൂ.
+                </li>
+                <li>
+                  <b>Step 2:</b> താഴെ <b>Start Share</b> അമർത്തി, list-ൽ നിന്ന് ആ{" "}
+                  <b>service window മാത്രം</b> select ചെയ്യൂ.{" "}
+                  <b>Entire Screen select ചെയ്യരുത്.</b>
+                </li>
+                <li>
+                  <b>Step 3:</b> കിട്ടുന്ന link / QR customer-ന് അയക്കൂ. അവർ mobile-ൽ തുറന്ന്
+                  data check ചെയ്ത് <b>OK / Correction</b> അമർത്തും.
+                </li>
+              </ol>
+              <div className={styles.mock} aria-hidden>
+                <div className={styles.mockWindow}>
+                  <span className={styles.mockBar}><i /><i /><i /></span>
+                  <b>Service window മാത്രം</b>
+                  <span className={styles.mockLine} />
+                  <span className={styles.mockLineShort} />
+                  <span className={styles.mockLine} />
+                </div>
+                <span className={styles.mockArrow}>➜</span>
+                <div className={styles.mockPhone}>
+                  <Eye size={22} />
+                  <b>Customer mobile</b>
+                  <small>കാണാൻ മാത്രം</small>
+                </div>
+              </div>
+              <button
+                type="button"
+                className={styles.startBtn}
+                onClick={startShare}
+                disabled={phase === "starting"}
+              >
+                <MonitorUp size={20} />
+                {phase === "starting" ? "Window select ചെയ്യൂ…" : "Start Share"}
+              </button>
+            </section>
+
+            <section className={`${styles.card} ${styles.safety}`}>
+              <h3><ShieldCheck size={18} /> സുരക്ഷ — ശ്രദ്ധിക്കൂ</h3>
+              <ul>
+                <li>OTP / password / payment page ഒരിക്കലും share ചെയ്യരുത്.</li>
+                <li>Submit / payment-ന് മുമ്പ് <b>Stop Share</b> അമർത്തൂ.</li>
+                <li>Customer-ന് screenshot എടുക്കാൻ പറ്റും — data check-ന് മാത്രം share ചെയ്യൂ.</li>
+                <li>ഒരു customer മാത്രമേ link-ൽ കയറൂ; stop ചെയ്താൽ link ഉടനെ ചാകും.</li>
+                <li>Recording ഇല്ല, server-ൽ ഒന്നും save ആകില്ല.</li>
+              </ul>
+              <p className={styles.noControl}>
+                <MousePointerBan size={16} /> Customer-ന് നിങ്ങളുടെ computer തൊടാൻ പറ്റില്ല.
+              </p>
+            </section>
+          </div>
+        ) : phase === "sharing" ? (
+          <div className={styles.grid}>
+            <section className={styles.card}>
+              <div className={styles.statusRow}>
+                <span className={`${styles.statusDot} ${styles[viewerStatus]}`} />
+                <b>
+                  {viewerStatus === "waiting" && "Customer link തുറക്കാൻ കാത്തിരിക്കുന്നു…"}
+                  {viewerStatus === "connected" && "Customer കാണുന്നു ✅"}
+                  {viewerStatus === "away" && "Customer connection പോയി — തിരിച്ചു വരാൻ 30 sec…"}
+                </b>
+                <span className={styles.countdown}>
+                  <Clock3 size={15} /> {formatCountdown(remaining)}
+                </span>
+              </div>
+
+              {response && (
+                <p
+                  className={`${styles.response} ${
+                    response.value === "ok" ? styles.responseOk : styles.responseFix
+                  }`}
+                  role="status"
+                >
+                  {response.value === "ok"
+                    ? "Customer: എല്ലാം OK ആണ് ✅"
+                    : "Customer: Correction ഉണ്ട് ⚠️"}
+                  <small>
+                    {new Date(response.at).toLocaleTimeString("en-IN", {
+                      hour: "numeric", minute: "2-digit",
+                    })}
+                  </small>
+                </p>
+              )}
+
+              <label className={styles.label}>
+                <Link2 size={15} /> One-time customer link
+              </label>
+              <div className={styles.linkRow}>
+                <input readOnly value={link} onFocus={(e) => e.target.select()} />
+                <button type="button" onClick={copyLink} className={styles.copyBtn}>
+                  <Copy size={16} /> {copied ? "Copied ✓" : "Copy"}
+                </button>
+              </div>
+
+              <label className={styles.label}>Customer mobile number</label>
+              <div className={styles.linkRow}>
+                <input
+                  inputMode="numeric"
+                  placeholder="10 അക്ക mobile number"
+                  value={mobile}
+                  maxLength={13}
+                  onChange={(e) => setMobile(e.target.value.replace(/[^\d+ ]/g, ""))}
+                />
+                <button type="button" onClick={sendWhatsApp} className={styles.waBtn}>
+                  <MessageCircle size={16} /> WhatsApp Web
+                </button>
+              </div>
+              {mobileError && <p className={styles.fieldError}>{mobileError}</p>}
+
+              <button
+                type="button"
+                className={styles.stopBtn}
+                onClick={() => endSession("staff-stopped")}
+              >
+                <Square size={18} /> Stop Share — link close ചെയ്യൂ
+              </button>
+              <p className={styles.note}>
+                Stop അമർത്തിയാലോ 10 മിനിറ്റ് കഴിഞ്ഞാലോ customer page അടച്ചാലോ link
+                പിന്നെ തുറക്കില്ല. Recording / save ഒന്നും ഇല്ല.
+              </p>
+            </section>
+
+            <section className={styles.card}>
+              <h3>Customer കാണുന്നത്</h3>
+              <div className={styles.previewWrap}>
+                <video ref={previewRef} muted playsInline className={styles.preview} />
+                <span className={styles.liveBadge}>LIVE</span>
+              </div>
+              <div className={styles.qrRow}>
+                <div className={styles.qrBox}>
+                  {link && <QRCodeSVG value={link} size={132} level="M" includeMargin />}
+                </div>
+                <p>
+                  Customer അടുത്തുണ്ടെങ്കിൽ mobile camera കൊണ്ട് QR scan ചെയ്യാം.
+                  അല്ലെങ്കിൽ WhatsApp Web വഴി link അയക്കൂ.
+                </p>
+              </div>
+            </section>
+          </div>
+        ) : (
+          <section className={`${styles.card} ${styles.endedCard}`}>
+            <h3>Share കഴിഞ്ഞു</h3>
+            <p>{END_TEXT[endReason]}</p>
+            {response && (
+              <p className={response.value === "ok" ? styles.responseOkText : styles.responseFixText}>
+                {response.value === "ok"
+                  ? "Customer പറഞ്ഞത്: എല്ലാം OK ആണ് ✅"
+                  : "Customer പറഞ്ഞത്: Correction ഉണ്ട് ⚠️"}
+              </p>
+            )}
+            <button type="button" className={styles.startBtn} onClick={reset}>
+              <MonitorUp size={20} /> പുതിയ share തുടങ്ങൂ
+            </button>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}

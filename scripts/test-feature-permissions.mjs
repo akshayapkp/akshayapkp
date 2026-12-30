@@ -120,11 +120,11 @@ const TOOL_NAMES = ["SSLC Percentage","Photo Studio","Passport Size","Translator
   "Converter Tool","Image To Text","Resume Builder","Customer Forms",
   "Affidavit & Form Writer","Application Writer","Aadhaar Enrollment",
   "Portal Websites","Aadhaar Name Check","PDF Editor","Document Auto Crop",
-  "Status Center","DP Creator","AI Poster","PDF Signer"];
+  "Status Center","DP Creator","AI Poster","PDF Signer","Customer Screen Share"];
 
-check("round2: all 19 tools + extras in catalog, defaults preserve access", () => {
+check("round2: all 20 tools + extras in catalog, defaults preserve access", () => {
   const merged = mergePermissions(oldSaved); // round-1 saved rows only
-  assert.equal(merged.length, 56); // + Connections + Homepage Services (2026-12-30)
+  assert.equal(merged.length, 57); // + Connections + Homepage Services + Customer Screen Share (2026-12-30)
   for (const name of TOOL_NAMES) {
     const item = merged.find((i) => i.featureName === name);
     assert.ok(item, name);
@@ -167,6 +167,9 @@ check("round2: tool OFF hides card + blocks direct URL; master OFF blocks all", 
   const formsOff = base.map((i) => i.featureName === "Customer Forms" ? { ...i, staffAccess: false } : i);
   assert.equal(deniedFeatureForPath(formsOff, "/customer-forms-staff", "staff"), "Customer Forms");
   assert.equal(permissionForPath("/customer-forms/income"), null);
+  // Customer Screen Share staff page gated, public view link never gated.
+  assert.equal(permissionForPath("/customer-screen-share"), "Customer Screen Share");
+  assert.equal(permissionForPath("/share-view"), null);
   assert.equal(permissionForPath("/income-affidavit/customer"), null);
   // Public surfaces stay open.
   for (const path of ["/", "/smart-contacts", "/smart-scan", "/tv", "/tv/abc",
@@ -190,12 +193,12 @@ check("future-proof: registering a dummy new tool auto-creates its toggle", () =
   assert.ok(toggle, "toggle auto-created from registry entry");
   assert.deepEqual([toggle.accountantAccess, toggle.staffAccess, toggle.onlineStaffAccess],
     [true, true, true]);
-  assert.equal(toolFeatures([...FEATURE_REGISTRY, dummy]).length, 20);
+  assert.equal(toolFeatures([...FEATURE_REGISTRY, dummy]).length, 21);
 });
 
 check("future-proof guard: every staff route is registered or public", () => {
   const gated = new Set(gatedRoutePrefixes());
-  const publicRoutes = new Set(["/login", "/smart-contacts", "/smart-scan", "/tv",
+  const publicRoutes = new Set(["/login", "/smart-contacts", "/smart-scan", "/tv", "/share-view",
     "/dashboard", "/dashboard/smart-contacts"]);
   const pageDirs = (dir, prefix) => readdirSync(dir, { withFileTypes: true })
     .filter((e) => e.isDirectory() && existsSync(`${dir}/${e.name}/page.tsx`))
@@ -209,7 +212,7 @@ check("future-proof guard: every staff route is registered or public", () => {
     assert.ok(PERMISSION_CATALOG.some((c) => c.featureName === item.permissionName), item.permissionName);
   assert.equal(sidebarFeatures().length, 16);
   assert.equal(settingsCardFeatures().length, 17); // round 3 settings + Connections + Homepage Services + Status Custom Links cards
-  assert.equal(toolFeatures().length, 19);
+  assert.equal(toolFeatures().length, 20);
 });
 
 console.log(`\n${passed} checks passed (round 2 included)`);
@@ -236,7 +239,7 @@ check("round3: all settings have an icon card in Settings, grouped", () => {
   const groups = [...new Set(cards.map((c) => c.settingsCard.group))];
   assert.deepEqual(groups, ["Website", "Staff & Access", "Services & Print"]);
   // Catalog grew only by Connections (admin-only default OFF).
-  assert.equal(PERMISSION_CATALOG.length, 56);
+  assert.equal(PERMISSION_CATALOG.length, 57);
   const merged = mergePermissions(oldSaved);
   for (const n of ["Attendance QR", "Print Station", "Service Management"])
     assert.deepEqual(
