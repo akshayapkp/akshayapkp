@@ -204,17 +204,23 @@
 
 .modalBack {
   position: fixed; inset: 0; z-index: 80; background: rgba(18, 8, 43, 0.62);
-  display: flex; align-items: center; justify-content: center; padding: 16px;
+  display: flex; align-items: center; justify-content: center; padding: 10px;
   backdrop-filter: blur(3px);
 }
 .modal {
-  width: min(760px, 100%); max-height: 92dvh; overflow-y: auto;
+  /* Fit the screen at every size: dvh divided by the screen-fit
+     zoom (centre 1366 = 0.8), flex column, never a scrollbar —
+     the crop stage / previews shrink instead. */
+  width: min(760px, 100%);
+  max-height: calc(100dvh / var(--screen-fit, 1) - 20px);
+  display: flex; flex-direction: column; overflow: hidden;
   background: var(--staff-card, #fff); color: var(--staff-ink, #241a45);
-  border: 1px solid var(--staff-border, #e4d9fb); border-radius: 22px; padding: 20px;
+  border: 1px solid var(--staff-border, #e4d9fb); border-radius: 22px; padding: 16px 20px;
   box-shadow: 0 30px 80px rgba(10, 4, 30, 0.45);
 }
 :global(.dark) .modal { --staff-card: #1d103f; --staff-surface: #251452; --staff-ink: #f3efff; --staff-muted: #b9aede; --staff-border: #3b256e; }
-.modalHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.modalHead { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.cropStep { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
 .modalHead h3 { margin: 0; font-size: 19px; font-weight: 900; }
 .iconBtn {
   display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
@@ -242,7 +248,7 @@
   background: repeating-conic-gradient(#e5e0f5 0% 25%, #fff 0% 50%) 0 0/18px 18px;
   border: 1px solid var(--staff-border, #e4d9fb);
 }
-.previewBox img { max-width: 100%; max-height: 150px; object-fit: contain; }
+.previewBox img { max-width: 100%; max-height: min(150px, calc(20dvh / var(--screen-fit, 1))); object-fit: contain; }
 .swatchRow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .swatch {
   width: 34px; height: 34px; border-radius: 10px; cursor: pointer;
@@ -252,11 +258,20 @@
 .rowFlex { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
 /* Action buttons always visible at the modal's bottom edge. */
 .modalFooter {
-  position: sticky; bottom: -20px; z-index: 6; justify-content: flex-end;
-  margin: 16px -20px -20px; padding: 14px 20px;
+  flex: none; justify-content: flex-end;
+  margin: 12px -20px -16px; padding: 12px 20px;
   background: var(--staff-card, #fff);
   border-top: 1px solid var(--staff-border, #e4d9fb);
   border-radius: 0 0 22px 22px;
 }
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-@media (max-width: 720px) { .grid2 { grid-template-columns: 1fr; } .sliderRow { grid-template-columns: 104px 1fr 40px; } }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; flex: 1 1 auto; min-height: 0; overflow: hidden; align-content: start; }
+@media (max-width: 720px) {
+  /* Adjust step stays two columns on phones so previews + sliders
+     fit without scrolling; slider labels sit above the range. */
+  .grid2 { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .previewBox { padding: 8px; }
+  .previewBox img { max-height: min(110px, calc(16dvh / var(--screen-fit, 1))); }
+  .sliderRow { grid-template-columns: 1fr 36px; row-gap: 2px; }
+  .sliderRow input[type="range"] { grid-column: 1 / -1; grid-row: 2; }
+  .dropzone { padding: 26px 16px; }
+}

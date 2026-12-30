@@ -94,6 +94,15 @@ export default function PerspectiveDialog({
     });
   }, [open, corners]);
 
+  useEffect(() => {
+    if (!open) return;
+    const canvas = canvasRef.current;
+    if (!canvas || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setCorners((c) => [...c]));
+    ro.observe(canvas);
+    return () => ro.disconnect();
+  }, [open]);
+
   if (!open) return null;
 
   const pointFromEvent = (e: React.PointerEvent<HTMLCanvasElement>): Point | null => {
@@ -129,12 +138,13 @@ export default function PerspectiveDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-md sm:p-5">
-      <div className="flex max-h-[95vh] w-full max-w-4xl flex-col overflow-y-auto rounded-3xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between bg-gradient-to-r from-violet-700 via-fuchsia-600 to-indigo-600 px-5 py-4 text-white">
+    <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/70 p-2 backdrop-blur-md">
+      {/* Full-height fit: canvas flexes, no scrollbar, buttons always visible. */}
+      <div className="flex h-[calc(100dvh-1rem)] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between bg-gradient-to-r from-violet-700 via-fuchsia-600 to-indigo-600 px-4 py-3 text-white sm:px-5">
           <div>
             <h3 className="text-lg font-black">Perspective Straighten</h3>
-            <p className="text-xs text-indigo-50/90">
+            <p className="hidden text-xs text-indigo-50/90 min-[480px]:block">
               Drag the 4 corner points to the corners of the tilted photo, then Apply.
             </p>
           </div>
@@ -143,10 +153,10 @@ export default function PerspectiveDialog({
             <X size={19} />
           </button>
         </div>
-        <div className="p-4 sm:p-5">
+        <div className="flex min-h-0 flex-1 flex-col p-3 sm:p-4">
           <canvas
             ref={canvasRef}
-            className="h-[calc(52vh/var(--screen-fit,1))] w-full touch-none rounded-2xl bg-slate-900"
+            className="block min-h-0 w-full flex-1 touch-none rounded-2xl bg-slate-900"
             onPointerDown={(e) => {
               const p = pointFromEvent(e);
               if (!p) return;
@@ -178,7 +188,7 @@ export default function PerspectiveDialog({
             onPointerCancel={() => { dragRef.current = null; }}
           />
           {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-xs font-bold text-red-700">{error}</p>}
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="mt-3 flex shrink-0 flex-wrap gap-2">
             <button type="button" disabled={busy || corners.length !== 4} onClick={apply}
               className="flex-1 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-3 text-sm font-black text-white shadow-md transition hover:-translate-y-0.5 disabled:opacity-40">
               {busy ? "Straightening…" : "Apply Straighten"}

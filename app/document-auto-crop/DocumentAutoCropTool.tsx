@@ -1286,9 +1286,9 @@ function AdjustCorners({ doc, onClose, onChange, onRedetect }: {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-3xl rounded-2xl bg-white p-4 shadow-2xl">
-        <div className="mb-3 flex items-center gap-2">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-2 backdrop-blur-sm sm:p-4">
+      <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white p-3 shadow-2xl sm:p-4">
+        <div className="mb-2 flex shrink-0 flex-wrap items-center gap-2">
           <h2 className="mr-auto font-extrabold">Fix corners — {doc.label}</h2>
           <button onClick={onRedetect}
             className="inline-flex items-center gap-1.5 rounded-lg bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 ring-1 ring-violet-200 hover:bg-violet-100">
@@ -1299,7 +1299,7 @@ function AdjustCorners({ doc, onClose, onChange, onRedetect }: {
             Done ✓
           </button>
         </div>
-        <p className="mb-2 text-xs font-medium text-slate-500">
+        <p className="mb-2 hidden shrink-0 text-xs font-medium text-slate-500 min-[480px]:block">
           Drag the blue corners to the 4 corners of the document.
         </p>
         <div ref={boxRef} className="relative mx-auto w-fit max-w-full touch-none select-none rounded-xl bg-slate-100"
@@ -1307,7 +1307,7 @@ function AdjustCorners({ doc, onClose, onChange, onRedetect }: {
           onPointerUp={() => { dragIdx.current = null; }}
           onPointerLeave={() => { dragIdx.current = null; }}>
           <img src={doc.src} alt={doc.label} draggable={false}
-            className="max-h-[65dvh] w-auto max-w-full" />
+            className="max-h-[calc((100dvh/var(--screen-fit,1))-170px)] w-auto max-w-full object-contain" />
           <svg className="pointer-events-none absolute inset-0 h-full w-full"
             viewBox="0 0 100 100" preserveAspectRatio="none">
             <polygon

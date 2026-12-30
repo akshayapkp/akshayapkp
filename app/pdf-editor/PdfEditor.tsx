@@ -904,7 +904,7 @@ function SignaturePad({ onDone, onCancel }: { onDone: (d: string) => void; onCan
   };
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-      <div className="w-full max-w-lg rounded-3xl bg-white p-5 shadow-2xl dark:bg-slate-800">
+      <div className="max-h-[calc(100dvh-1rem)] w-full max-w-lg overflow-hidden rounded-3xl bg-white p-5 shadow-2xl dark:bg-slate-800">
         <h3 className="text-base font-black">Draw your signature</h3>
         <canvas ref={ref} width={640} height={240}
           className="mt-3 w-full touch-none rounded-2xl border-2 border-dashed border-violet-300 bg-white"
