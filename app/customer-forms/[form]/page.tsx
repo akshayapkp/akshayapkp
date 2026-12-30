@@ -5,16 +5,16 @@ import { useParams, useSearchParams } from "next/navigation";
 import { CheckCircle2, ChevronLeft, Eye, LoaderCircle, Send, Trash2, Plus } from "lucide-react";
 import {
   FORMS, RELATIONS, EARNING_CATEGORIES, INCOME_FIELDS, emptyData, displayValue,
-  validateStep, visibleSteps,
+  validateStep, visibleSteps, capDigits, digitCapFor,
   isFormType, type FormData, type StepDef,
 } from "../forms";
 import { buildCustomerFormPdf } from "../pdf";
 
 /** Malayalam transliteration input: English typing -> suggestion chips while
  *  typing, space converts to the top suggestion. Consistent for all forms. */
-function TranslitInput({ value, onChange, placeholder, enabled, inputMode, type }: {
+function TranslitInput({ value, onChange, placeholder, enabled, inputMode, type, maxDigits }: {
   value: string; onChange: (v: string) => void; placeholder?: string;
-  enabled: boolean; inputMode?: string; type?: string;
+  enabled: boolean; inputMode?: string; type?: string; maxDigits?: number;
 }) {
   const [chips, setChips] = useState<string[]>([]);
   const timer = useRef<number | undefined>(undefined);
@@ -58,8 +58,13 @@ function TranslitInput({ value, onChange, placeholder, enabled, inputMode, type 
       )}
       <input
         value={value} placeholder={placeholder} type={type || "text"}
-        inputMode={(inputMode as any) || "text"} autoComplete="off"
-        onChange={e => { onChange(e.target.value); fetchChips(lastWord(e.target.value)); }}
+        inputMode={maxDigits ? "numeric" : ((inputMode as any) || "text")} autoComplete="off"
+        maxLength={maxDigits}
+        onChange={e => {
+          // Hard digit cap: extra digits simply do not enter (typing or paste).
+          const v = maxDigits ? e.target.value.replace(/[^0-9]/g, "").slice(0, maxDigits) : e.target.value;
+          onChange(v); fetchChips(lastWord(v));
+        }}
         onKeyDown={e => {
           if (e.key === " " && enabled && chips.length && /^[A-Za-z]+$/.test(lastWord(value))) {
             e.preventDefault();
@@ -247,15 +252,20 @@ export default function CustomerFormWizard() {
           style={{ width: `${((step + 1) / total) * 100}%` }} />
       </div>
 
+      {step === 0 && (
+        <p className="mb-5 rounded-xl bg-violet-50 px-4 py-3 text-sm font-semibold text-violet-700">
+          എല്ലാ ചോദ്യങ്ങളും optional ആണ് — അറിയാത്തവ ഒഴിച്ചിട്ട് “തുടരുക” അമർത്താം.
+          (Every question is optional — leave anything blank and press Continue.)
+        </p>
+      )}
       <h2 className="mb-1 text-2xl font-extrabold leading-snug text-slate-900">{current.label}</h2>
-      <p className="mb-5 text-sm text-slate-400">{current.labelEn}
-        {current.optional && <span className="ml-2 font-semibold text-violet-500">ഇല്ലെങ്കിൽ ഒഴിച്ചിടാം (optional)</span>}
-      </p>
+      <p className="mb-5 text-sm text-slate-400">{current.labelEn}</p>
 
       {(current.type === "text" || current.type === "tel" || current.type === "number") && (
-        <TranslitInput value={data[current.key] || ""} onChange={v => set(current.key, v)}
+        <TranslitInput value={data[current.key] || ""} onChange={v => set(current.key, capDigits(current, v))}
           placeholder={current.placeholder || "ഇവിടെ നൽകുക"}
           enabled={translit && !!current.translit} inputMode={current.inputMode}
+          maxDigits={digitCapFor(current) ?? undefined}
           type={current.type === "tel" ? "tel" : "text"} />
       )}
 

@@ -5803,9 +5803,11 @@ html.reveal-armed [data-reveal]:not(.reveal-in) {
    - Firefox 126+ / Chrome / Edge / Safari support
      `zoom`; older browsers ignore it and keep the
      previous look (graceful fallback).
-   - DOM-capture exports (html2canvas / html-to-image)
-     compensate their scale via lib/screen-fit.ts so
-     generated PDF/image resolution is unchanged.
+   - DOM-capture exports use html-to-image via
+     captureElementCanvas() in lib/screen-fit.ts (browser
+     layout, zoom-immune). html2canvas is banned for
+     captures: under this zoom its Malayalam text metrics
+     break (words overlap, lines compress).
    - TV display opts out via html.screen-fit-off
      (must fill the TV exactly).
    - 100vh/100dvh/100vw shells are compensated below:

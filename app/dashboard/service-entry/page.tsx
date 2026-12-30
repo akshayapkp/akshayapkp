@@ -1,12 +1,11 @@
 "use client";
 
-import html2canvas from "html2canvas";
 import React, { useState, useEffect, Suspense, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter, useSearchParams } from 'next/navigation';
 import QuickReceiptScan from "./components/QuickReceiptScan";
 import { supabase } from '@/lib/supabase';
-import { captureScale } from '@/lib/screen-fit';
+import { captureElementCanvas } from '@/lib/screen-fit';
 import { allocateShares, applyWalletEffects, adjustCustomerTotals, billStateFromEntries, round2, walletEffectsForBill } from '@/app/dashboard/lib/billingLedger';
 import { allocateBillNumber, billCreatedMs } from '@/app/dashboard/lib/billNumber';
 import { 
@@ -1162,11 +1161,9 @@ function ServiceEntryForm() {
 
       document.body.appendChild(container);
 
-      // @ts-ignore
-      const canvas = await html2canvas(container, {
+      const canvas = await captureElementCanvas(container, {
         backgroundColor: "#ffffff",
-        scale: captureScale(2),
-        logging: false,
+        scale: 2,
       });
 
       document.body.removeChild(container);

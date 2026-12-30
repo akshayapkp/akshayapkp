@@ -31,13 +31,15 @@ export const RATION_STATEMENT_CSS = `
 .rc-table td{height:42px}
 .rc-table .rc-name{text-align:left;padding-left:14px}
 .rc-close{margin-top:44px;text-align:right;padding-right:96px}
+.rc-sig{margin-top:6px;text-align:right;padding-right:64px}
+.rc-sig img{height:58px;max-width:240px;object-fit:contain;margin-left:auto}
 `;
 
 const fill = (v: any) => `<span class="rc-fill">${esc(v) || "&nbsp;"}</span>`;
 
 export function rationStatementPages(d: Record<string, any>): string[] {
   const members = (Array.isArray(d.removeMembers) ? d.removeMembers : [])
-    .filter((m: any) => m?.name?.trim()).slice(0, 5);
+    .filter((m: any) => m?.name?.trim() || m?.age || m?.relation || m?.serialNo).slice(0, 5);
   const rows = Array.from({ length: 5 }, (_, i) => {
     const m = members[i] || {};
     return `<tr><td>${i + 1}</td><td>${esc(m.serialNo)}</td>` +
@@ -61,5 +63,5 @@ export function rationStatementPages(d: Record<string, any>): string[] {
 <thead><tr><th style="width:74px">Mem<br/>ID</th><th style="width:74px">ക്രമ<br/>നമ്പർ</th><th>പേര്</th><th style="width:82px">വയസ്സ്</th><th style="width:150px">ബന്ധം</th></tr></thead>
 <tbody>${rows}</tbody>
 </table>
-<div class="rc-close">വിശ്വസ്തതയോടെ,</div>`];
+<div class="rc-close">വിശ്വസ്തതയോടെ,</div>${typeof d.signature === "string" && d.signature.startsWith("data:image/") ? `<div class="rc-sig"><img src="${d.signature}" alt=""/></div>` : ""}`];
 }
