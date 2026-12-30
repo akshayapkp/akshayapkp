@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { Search, Calendar, Plus, Pencil, Trash2, Receipt, X } from "lucide-react";
+import { confirmPopup } from "@/lib/components/AppPopup";
 
 interface ExpenseItem {
   id: string;
@@ -297,8 +298,8 @@ export default function ExpensesPage() {
   };
 
   // Delete action
-  const handleDelete = (id: string) => {
-    if (confirm("Are you sure you want to delete this expense entry?")) {
+  const handleDelete = async (id: string) => {
+    if (await confirmPopup("Are you sure you want to delete this expense entry?", { danger: true })) {
       const item = expenses.find((expense) => expense.id === id);
 
       try {

@@ -12,6 +12,7 @@ import {
   User, Phone, Search, Plus, Trash2, 
   ReceiptText, CreditCard, Calculator, Printer, Share2, QrCode, Lock, ShieldCheck, X, Palette
 } from "lucide-react";
+import { showPopup } from "@/lib/components/AppPopup";
 
 interface ServiceItem {
   id: string;
@@ -691,7 +692,7 @@ function ServiceEntryForm() {
         if (!editData || sourceItems.length === 0) return;
 
         if (editWindowExpiredForCurrentUser(editData.createdAt, editData.dateTime)) {
-          alert('The 5-minute edit time limit has expired. Only Admin can edit this entry now.');
+          showPopup('The 5-minute edit time limit has expired. Only Admin can edit this entry now.', "warning");
           localStorage.removeItem('serviceEntryEditData');
           router.push('/dashboard/billed-services');
           return;
@@ -1177,12 +1178,12 @@ function ServiceEntryForm() {
           setShowShareToast(true);
           setTimeout(() => setShowShareToast(false), 3000);
         } catch (err) {
-          alert("Clipboard copy failed.");
+          showPopup("Clipboard copy failed.", "error");
         }
       });
     } catch (err) {
       console.error(err);
-      alert("Unable to prepare invoice.");
+      showPopup("Unable to prepare invoice.", "error");
     }
   };
 
@@ -1234,12 +1235,12 @@ function ServiceEntryForm() {
   const handleSaveBill = async () => {
     if (submittingRef.current) return;
     if (hasCompletedItems) {
-      alert("⚠️ 'Completed' സ്റ്റാറ്റസ് ഉള്ള ബില്ലുകൾ സേവ് ചെയ്യാൻ കഴിയില്ല. 'Complete Bill' ചെയ്യുക!");
+      showPopup("⚠️ 'Completed' സ്റ്റാറ്റസ് ഉള്ള ബില്ലുകൾ സേവ് ചെയ്യാൻ കഴിയില്ല. 'Complete Bill' ചെയ്യുക!", "warning");
       return;
     }
 
     if (!customerName && !mobile && items.length === 0) {
-      alert("Please enter customer details or add items before saving!");
+      showPopup("Please enter customer details or add items before saving!", "warning");
       return;
     }
 
@@ -1312,25 +1313,25 @@ function ServiceEntryForm() {
   const handleCompleteBill = async () => {
     if (submittingRef.current) return; // double-click / F9 repeat guard
     if (editId && editWindowExpiredForCurrentUser(editDataRef.current?.createdAt, editDataRef.current?.dateTime)) {
-      alert('The 5-minute edit time limit has expired. Only Admin can edit this entry now.');
+      showPopup('The 5-minute edit time limit has expired. Only Admin can edit this entry now.', "warning");
       return;
     }
-    if (items.length === 0) { alert("⚠️ Add at least one service before completing the bill."); return; }
+    if (items.length === 0) { showPopup("⚠️ Add at least one service before completing the bill.", "warning"); return; }
     const invalidItem = items.find((item) =>
       !item.name?.trim() || !(Number(item.qty) > 0) ||
       Number(item.walletChg) < 0 || Number(item.srvChg) < 0 ||
       !Number.isFinite(Number(item.walletChg)) || !Number.isFinite(Number(item.srvChg)) ||
       (Number(item.walletChg) > 0 && (!item.wallet || item.wallet === 'Select Wallet')));
-    if (invalidItem) { alert("⚠️ Check service rows: quantity/amounts must be valid and a wallet is required when dept fee is above ₹0."); return; }
-    if (Number(cash) < 0 || Number(gpay) < 0 || Number(previousBalance) < 0) { alert("⚠️ Cash/GPay/previous balance cannot be negative."); return; }
+    if (invalidItem) { showPopup("⚠️ Check service rows: quantity/amounts must be valid and a wallet is required when dept fee is above ₹0.", "warning"); return; }
+    if (Number(cash) < 0 || Number(gpay) < 0 || Number(previousBalance) < 0) { showPopup("⚠️ Cash/GPay/previous balance cannot be negative.", "warning"); return; }
     if (hasInProgressItems) {
-      alert("⚠️ 'In Progress' സ്റ്റാറ്റസ് ഉള്ളതിനാൽ കംപ്ലീറ്റ് ചെയ്യാനാകില്ല. സേവ് (Save) ചെയ്യുക!");
+      showPopup("⚠️ 'In Progress' സ്റ്റാറ്റസ് ഉള്ളതിനാൽ കംപ്ലീറ്റ് ചെയ്യാനാകില്ല. സേവ് (Save) ചെയ്യുക!", "warning");
       return;
     }
 
     const isCredit = balance > 0;
     if (isCredit && (!customerName.trim() || !mobile.trim())) {
-      alert("⚠️ പേരും മൊബൈൽ നമ്പറും നിർബന്ധമായും നൽകണം!");
+      showPopup("⚠️ പേരും മൊബൈൽ നമ്പറും നിർബന്ധമായും നൽകണം!", "warning");
       return;
     }
 
@@ -1353,7 +1354,7 @@ function ServiceEntryForm() {
     }
     const missingWallets = applyWalletEffects(walletEffectsForBill(items, Number(cash), Number(gpay), walletNames, 1), billId, currentStaff, editId ? "Bill edited" : "Service bill");
     loadWallets();
-    if (missingWallets.length) alert(`⚠️ Wallet not found, amount not moved: ${[...new Set(missingWallets)].join(", ")}. Check Wallet Management.`);
+    if (missingWallets.length) showPopup(`⚠️ Wallet not found, amount not moved: ${[...new Set(missingWallets)].join(", ")}. Check Wallet Management.`, "warning");
     if (oldState) {
       adjustCustomerTotals(customerName || oldState.customerName, mobile || oldState.mobile, {
         paid: round2(totalPaid - oldState.paid), cash: round2(Number(cash) - oldState.cash),
@@ -1604,7 +1605,7 @@ function ServiceEntryForm() {
         setShowStaffModal(false);
         setStaffPin('');
       } else {
-        alert("Incorrect PIN!");
+        showPopup("Incorrect PIN!", "error");
       }
     }
   };
@@ -1822,7 +1823,7 @@ function ServiceEntryForm() {
 
                     } catch (err) {
                       console.error("Clipboard copy failed:", err);
-                      alert("Unable to copy QR code image to clipboard.");
+                      showPopup("Unable to copy QR code image to clipboard.", "error");
                     }
                   }}
                   className="flex-1 border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold py-3 rounded-xl text-xs flex items-center justify-center gap-1 shadow-sm"
@@ -1916,7 +1917,7 @@ function ServiceEntryForm() {
 
                     } catch (err) {
                       console.error("Clipboard copy failed:", err);
-                      alert("Unable to copy QR code image to clipboard.");
+                      showPopup("Unable to copy QR code image to clipboard.", "error");
                     }
                   }}
                   className="flex-1 border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold py-3 rounded-xl text-xs flex items-center justify-center gap-1 shadow-sm"

@@ -8,6 +8,7 @@ import {
   normalizeDriveCleanup,
   type DriveCleanupSettings,
 } from "@/lib/print-station-core";
+import { confirmPopup } from "@/lib/components/AppPopup";
 import {
   ArrowLeft,
   Cloud,
@@ -210,7 +211,7 @@ export default function PrintStationAdmin({
     }
   }
   async function disconnect() {
-    if (!confirm("Disconnect Google Drive?")) return;
+    if (!await confirmPopup("Disconnect Google Drive?", { danger: true })) return;
     const r = await fetch("/api/print-station/drive/disconnect", {
       method: "POST",
     });
@@ -225,9 +226,8 @@ export default function PrintStationAdmin({
   async function cleanupAction(action: "preview" | "clean") {
     if (
       action === "clean" &&
-      !confirm(
-        "Move the previewed old date folders to Google Drive Trash? They stay recoverable in Drive Trash for a period — this is not permanent delete.",
-      )
+      !await confirmPopup(
+        "Move the previewed old date folders to Google Drive Trash? They stay recoverable in Drive Trash for a period — this is not permanent delete.", { danger: false })
     )
       return;
     setCleanupBusy(action);

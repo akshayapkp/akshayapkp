@@ -4,6 +4,7 @@ import { CalendarDays, FileText, Search, Save, UserRound, Hash, Filter, RotateCc
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { confirmPopup } from "@/lib/components/AppPopup";
 
 type CustomerApplication = {
   applicationNumber: string;
@@ -167,9 +168,9 @@ export default function AppServicesPage() {
 
   async function deleteApplication(applicationNumber: string) {
     if (!isAdmin) return;
-    const confirmed = window.confirm(
+    const confirmed = await confirmPopup(
       `Application ${applicationNumber} permanently delete ചെയ്യണോ? This cannot be undone.`
-    );
+    , { danger: true });
     if (!confirmed) return;
 
     setDeletingNumber(applicationNumber);

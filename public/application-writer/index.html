@@ -93,6 +93,7 @@ body.dark .field label,body.dark .content-language label{color:#a5b4fc}
 <div class="floating-tools" id="floatingTools"><button data-fmt="bold"><b>B</b></button><button data-fmt="italic"><i>I</i></button><button data-fmt="underline"><u>U</u></button><button data-fmt="justifyLeft">☰</button><button data-fmt="justifyCenter">≡</button><button data-fmt="justifyRight">☱</button><button data-fmt="justifyFull">☷</button></div>
 <div class="modal" id="historyModal" role="dialog" aria-label="Saved applications"><div class="modal-card"><div class="modal-head"><strong>Saved letters / സേവ് ചെയ്ത അപേക്ഷകൾ</strong><button class="btn" id="closeHistory">Close</button></div><input id="historySearch" placeholder="Search recipient, applicant or document type"><div id="historyList"></div></div></div>
 <input type="file" id="logoUpload" accept="image/*" hidden>
+<script src="/app-popup.js"></script>
 <script src="templates.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
@@ -134,7 +135,7 @@ function updateIndicators(){const text=$("content").innerText.trim();const paper
  return{pages,ph}}
 function markDirty(){dirty=true;clearTimeout(autosaveTimer);autosaveTimer=setTimeout(autosaveDraft,900)}
 function autosaveDraft(){try{const d=snapshot();if(!$("content").innerText.trim()&&!d.form.to&&!d.form.from){localStorage.removeItem(DRAFT_KEY);return}localStorage.setItem(DRAFT_KEY,JSON.stringify(d))}catch(e){/* storage full: keep working silently */}}
-function confirmOverwrite(what){if(!dirty||!$("content").innerText.trim())return true;return confirm("ഇപ്പോഴത്തെ അപേക്ഷയിൽ സേവ് ചെയ്യാത്ത മാറ്റങ്ങളുണ്ട്. "+what+" തുറന്നാൽ അവ നഷ്ടപ്പെടും. തുടരണോ?")}
+async function confirmOverwrite(what){if(!dirty||!$("content").innerText.trim())return true;return confirmPopup("ഇപ്പോഴത്തെ അപേക്ഷയിൽ സേവ് ചെയ്യാത്ത മാറ്റങ്ങളുണ്ട്. "+what+" തുറന്നാൽ അവ നഷ്ടപ്പെടും. തുടരണോ?")}
 
 /* ---------- language ---------- */
 function setLangUI(l){lang=l;$("en").classList.toggle("active",l==="en");$("ml").classList.toggle("active",l==="ml");$("en").setAttribute("aria-pressed",l==="en");$("ml").setAttribute("aria-pressed",l==="ml");$("heading").textContent=types[$("type").value][l==="ml"?1:0]}
@@ -185,7 +186,7 @@ function buildTemplateText(t){const ml=lang==="ml";
                   :"I therefore humbly request that favourable action be taken in this matter.";
  if(ml)return `സ്വീകർത്താവ്,\n${to}\n\nപ്രേഷിതൻ,\n${from}\n\nവിഷയം: ${subject}\n\nസർ / മാഡം,\n\n${body}\n\n${closing}`;
  return `To,\n${to}\n\nFrom,\n${from}\n\nSubject: ${subject}\n\nRespected Sir/Madam,\n\n${body}\n\n${closing}`}
-function loadTemplate(t){if(!confirmOverwrite("പുതിയ അപേക്ഷ"))return;
+async function loadTemplate(t){if(!await confirmOverwrite("പുതിയ അപേക്ഷ"))return;
  if(!$("to").value.trim())$("to").value=(lang==="ml"?t.toMl:t.toEn).replace(/\n/g,", ");
  $("type").value=t.type||"application";$("heading").textContent=types[$("type").value][lang==="ml"?1:0];
  footerManual=false;currentLetterId=null;setHeadingVisible(true);setLetterText(buildTemplateText(t));refreshFooter();
@@ -193,18 +194,18 @@ function loadTemplate(t){if(!confirmOverwrite("പുതിയ അപേക്�
  const ph=placeholders().length;
  status("“"+(lang==="ml"?t.titleMl:t.titleEn)+"” തുറന്നു."+(ph?(" മഞ്ഞ നിറത്തിൽ കാണുന്ന "+ph+" [ ] ഭാഗങ്ങൾ മാറ്റിയാൽ മതി."):" Print എടുക്കാൻ തയ്യാറാണ്."),ph?"warn":"success");
  if(window.innerWidth<=900)$("paper").scrollIntoView({behavior:"smooth"})}
-function loadMyTemplate(t){if(!confirmOverwrite("സേവ് ചെയ്ത ടെംപ്ലേറ്റ്"))return;
+async function loadMyTemplate(t){if(!await confirmOverwrite("സേവ് ചെയ്ത ടെംപ്ലേറ്റ്"))return;
  setLangUI(t.lang||"ml");if(t.form){for(const k of["to","from","description","type","generationStyle"])if(t.form[k]!=null)$(k).value=t.form[k];if(t.form.targetCharacters)$("characters").value=t.form.targetCharacters}
  currentLetterId=null;setHeadingVisible(true);$("heading").innerHTML=sanitizeHtml(t.heading||"");$("content").innerHTML=sanitizeHtml(t.content||"");
  footerManual=false;refreshFooter();highlightPlaceholders();dirty=false;updateIndicators();autosaveDraft();
  status("എന്റെ ടെംപ്ലേറ്റ് “"+t.name+"” തുറന്നു. പേരും വിവരങ്ങളും മാറ്റി ഉപയോഗിക്കുക.")}
-$("tplList").addEventListener("click",e=>{
- const del=e.target.closest("[data-mytpl-del]");if(del){if(confirm("ഈ ടെംപ്ലേറ്റ് ഒഴിവാക്കണോ?")){writeMyTpl(readMyTpl().filter(x=>String(x.id)!==del.dataset.mytplDel));renderTemplates()}return}
+$("tplList").addEventListener("click",async e=>{
+ const del=e.target.closest("[data-mytpl-del]");if(del){if(await confirmPopup("ഈ ടെംപ്ലേറ്റ് ഒഴിവാക്കണോ?",{danger:true})){writeMyTpl(readMyTpl().filter(x=>String(x.id)!==del.dataset.mytplDel));renderTemplates()}return}
  const my=e.target.closest("[data-mytpl]");if(my){const t=readMyTpl().find(x=>String(x.id)===my.dataset.mytpl);if(t)loadMyTemplate(t);return}
  const card=e.target.closest("[data-tpl]");if(card){const t=TEMPLATES.find(x=>x.id===card.dataset.tpl);if(t)loadTemplate(t)}});
-$("saveMyTpl").onclick=()=>{if(!$("content").innerText.trim()){status("ആദ്യം ഒരു അപേക്ഷ ഉണ്ടാക്കുക / തുറക്കുക, എന്നിട്ട് ടെംപ്ലേറ്റായി സേവ് ചെയ്യുക.","error");return}
+$("saveMyTpl").onclick=async()=>{if(!$("content").innerText.trim()){status("ആദ്യം ഒരു അപേക്ഷ ഉണ്ടാക്കുക / തുറക്കുക, എന്നിട്ട് ടെംപ്ലേറ്റായി സേവ് ചെയ്യുക.","error");return}
  const def=($("to").value.trim()||$("heading").innerText.trim()||"എന്റെ അപേക്ഷ").slice(0,60);
- const name=prompt("ടെംപ്ലേറ്റിന് പേര് നൽകുക:",def);if(!name||!name.trim())return;
+ const name=await promptPopup("ടെംപ്ലേറ്റിന് പേര് നൽകുക:",def);if(!name||!name.trim())return;
  const list=readMyTpl();list.unshift({id:Date.now(),name:name.trim(),savedAt:new Date().toISOString(),lang,form:payload(),heading:$("heading").innerHTML,content:$("content").innerHTML});
  if(writeMyTpl(list)){renderTemplates();status("“"+name.trim()+"” എന്റെ ടെംപ്ലേറ്റുകളിൽ സേവ് ചെയ്തു. അടുത്ത തവണ പേരുകൾ മാറ്റിയാൽ മതി.")}};
 
@@ -230,9 +231,9 @@ function stripDuplicateClosing(text){/* footer already prints വിശ്വസ
  t=t.replace(/\n\s*(വിശ്വസ്തതയോടെ,?|Yours faithfully,?|Yours sincerely,?)\s*(\n[^\n]*){0,4}\s*$/i,"").trim();
  t=t.replace(/\n\s*(സ്ഥലം\s*:.*|തീയതി\s*:.*|ഒപ്പ്\s*:.*|Place\s*:.*|Date\s*:.*|Signature\s*:.*)\s*$/gim,"").trim();
  return t}
-function doGenerate(){if($("description").value.trim().length<50){status("കുറഞ്ഞത് 50 അക്ഷരത്തിൽ എന്തിനെക്കുറിച്ചാണെന്ന് എഴുതുക.","error");$("description").focus();return}
+async function doGenerate(){if($("description").value.trim().length<50){status("കുറഞ്ഞത് 50 അക്ഷരത്തിൽ എന്തിനെക്കുറിച്ചാണെന്ന് എഴുതുക.","error");$("description").focus();return}
  if(!$("to").value.trim()||!$("from").value.trim()){status("To, From എന്നിവ പൂരിപ്പിക്കുക.","error");return}
- if(!confirmOverwrite("പുതിയ AI അപേക്ഷ"))return;currentLetterId=null;call("generate")}
+ if(!await confirmOverwrite("പുതിയ AI അപേക്ഷ"))return;currentLetterId=null;call("generate")}
 $("generate").onclick=doGenerate;$("regenerate").onclick=doGenerate;
 $("revise").onclick=()=>{if(!$("content").innerText.trim()){status("ആദ്യം ഒരു അപേക്ഷ ഉണ്ടാക്കുക.","error");return}
  if(!$("reviseInput").value.trim()){status("എന്ത് തിരുത്തണമെന്ന് എഴുതുക.","error");$("reviseInput").focus();return}call("revise")};
@@ -327,29 +328,29 @@ function letterSubject(d){const text=String(d.content||"").replace(/<br\s*\/?>/g
  const lines=text.split("\n").map(x=>x.trim()).filter(Boolean);return (d.form?.to||lines[0]||"Application").slice(0,90)}
 function renderHistory(){const q=$("historySearch").value.trim().toLowerCase();
  const list=readHistory().filter(d=>[d.form?.to,d.form?.from,d.form?.type,letterSubject(d),String(d.content||"").replace(/<[^>]+>/g,"")].join(" ").toLowerCase().includes(q));
- $("historyList").innerHTML=list.length?list.map(d=>`<div class="history-row"><div><b>${escapeHtml(letterSubject(d))}</b><div class="hint">${escapeHtml(types[d.form?.type]?.[lang==="ml"?1:0]||d.form?.type||"Document")} · ${d.savedAt?new Date(d.savedAt).toLocaleString("en-GB"):""}</div></div><div><button class="btn" data-open="${d.id}">Open</button><button class="btn" data-pdf="${d.id}">PDF</button><button class="btn" data-delete="${d.id}">Delete</button></div></div>`).join(""):"<p class=hint>No saved letters found.</p>"}
+$("historyList").innerHTML=list.length?list.map(d=>`<div class="history-row"><div><b>${escapeHtml(letterSubject(d))}</b><div class="hint">${escapeHtml(types[d.form?.type]?.[lang==="ml"?1:0]||d.form?.type||"Document")} · ${d.savedAt?new Date(d.savedAt).toLocaleString("en-GB"):""}</div></div><div><button class="btn" data-open="${d.id}">Open</button><button class="btn" data-pdf="${d.id}">PDF</button><button class="btn" data-delete="${d.id}">Delete</button></div></div>`).join(""):"<p class=hint>No saved letters found.</p>"}
 $("historyTop").onclick=()=>{$("historySearch").value="";renderHistory();$("historyModal").classList.add("open")};
 $("closeHistory").onclick=()=>$("historyModal").classList.remove("open");
 $("historyModal").onclick=e=>{if(e.target===$("historyModal"))$("historyModal").classList.remove("open")};
 document.addEventListener("keydown",e=>{if(e.key==="Escape")$("historyModal").classList.remove("open")});
 $("historySearch").oninput=renderHistory;
-$("historyList").onclick=e=>{const open=e.target.closest("[data-open]"),pdf=e.target.closest("[data-pdf]"),del=e.target.closest("[data-delete]");
- if(open||pdf){if(!confirmOverwrite("സേവ് ചെയ്ത അപേക്ഷ"))return;const d=readHistory().find(x=>String(x.id)===String((open||pdf).dataset.open||(open||pdf).dataset.pdf));
+$("historyList").onclick=async e=>{const open=e.target.closest("[data-open]"),pdf=e.target.closest("[data-pdf]"),del=e.target.closest("[data-delete]");
+ if(open||pdf){if(!await confirmOverwrite("സേവ് ചെയ്ത അപേക്ഷ"))return;const d=readHistory().find(x=>String(x.id)===String((open||pdf).dataset.open||(open||pdf).dataset.pdf));
   if(d){restore(d);currentLetterId=d.id;$("historyModal").classList.remove("open");status("സേവ് ചെയ്ത അപേക്ഷ തുറന്നു.");if(pdf)setTimeout(()=>$("pdf").click(),350)}}
- if(del){if(!confirm("ഈ അപേക്ഷ Saved letters-ൽ നിന്ന് ഒഴിവാക്കണോ?"))return;writeHistory(readHistory().filter(x=>String(x.id)!==del.dataset.delete));if(String(currentLetterId)===del.dataset.delete)currentLetterId=null;renderHistory()}};
-$("newTop").onclick=()=>{if(dirty&&$("content").innerText.trim()&&!confirm("സേവ് ചെയ്യാത്ത മാറ്റങ്ങളുണ്ട്. പുതിയ അപേക്ഷ തുടങ്ങിയാൽ അവ നഷ്ടപ്പെടും. തുടരണോ?"))return;
+ if(del){if(!await confirmPopup("ഈ അപേക്ഷ Saved letters-ൽ നിന്ന് ഒഴിവാക്കണോ?",{danger:true}))return;writeHistory(readHistory().filter(x=>String(x.id)!==del.dataset.delete));if(String(currentLetterId)===del.dataset.delete)currentLetterId=null;renderHistory()}};
+$("newTop").onclick=async()=>{if(dirty&&$("content").innerText.trim()&&!await confirmPopup("സേവ് ചെയ്യാത്ത മാറ്റങ്ങളുണ്ട്. പുതിയ അപേക്ഷ തുടങ്ങിയാൽ അവ നഷ്ടപ്പെടും. തുടരണോ?"))return;
  ["to","from","description","reviseInput"].forEach(k=>$(k).value="");$("type").value="application";setLangUI("ml");$("content").innerHTML="";$("content").style.fontSize="";footerManual=false;currentLetterId=null;
  $("heading").textContent=types[$("type").value][lang==="ml"?1:0];setHeadingVisible(false);$("regenerate").hidden=true;updateGenerateState();
  refreshFooter();dirty=false;updateIndicators();try{localStorage.removeItem(DRAFT_KEY)}catch{}status("പുതിയ അപേക്ഷ തയ്യാറാണ്.")};
 
 /* ---------- print / PDF ---------- */
-function guardPlaceholders(action){const ph=placeholders();
+async function guardPlaceholders(action){const ph=placeholders();
  if(!ph.length)return true;
- return confirm("⚠ "+ph.length+" സ്ഥലത്ത് [ ] വിവരങ്ങൾ പൂരിപ്പിച്ചിട്ടില്ല:\n"+ph.slice(0,6).join("\n")+(ph.length>6?"\n…":"")+"\n\nഎന്നിട്ടും "+action+" ചെയ്യണോ?")}
-$("print").onclick=()=>{if(!$("content").innerText.trim()){status("Print എടുക്കാൻ അപേക്ഷയില്ല.","error");return}
- if(!guardPlaceholders("Print"))return;if(document.activeElement)document.activeElement.blur();window.print()};
+ return confirmPopup("⚠ "+ph.length+" സ്ഥലത്ത് [ ] വിവരങ്ങൾ പൂരിപ്പിച്ചിട്ടില്ല:\n"+ph.slice(0,6).join("\n")+(ph.length>6?"\n…":"")+"\n\nഎന്നിട്ടും "+action+" ചെയ്യണോ?")}
+$("print").onclick=async()=>{if(!$("content").innerText.trim()){status("Print എടുക്കാൻ അപേക്ഷയില്ല.","error");return}
+ if(!await guardPlaceholders("Print"))return;if(document.activeElement)document.activeElement.blur();window.print()};
 $("pdf").onclick=async()=>{if(!$("content").innerText.trim()){status("PDF ആക്കാൻ അപേക്ഷയില്ല.","error");return}
- if(!guardPlaceholders("PDF Download"))return;
+ if(!await guardPlaceholders("PDF Download"))return;
  const b=$("pdf");
  if(typeof html2canvas!=="function"||!window.jspdf){status("PDF ലൈബ്രറി ലോഡ് ആയില്ല (ഇന്റർനെറ്റ് പ്രശ്നമാകാം). Print → “Save as PDF” ഉപയോഗിക്കുക.","error");return}
  b.disabled=true;if(document.activeElement)document.activeElement.blur();status("PDF തയ്യാറാക്കുന്നു…","warn");

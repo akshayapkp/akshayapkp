@@ -25,6 +25,7 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
+import { confirmPopup } from "@/lib/components/AppPopup";
 import {
   BUILTIN_HOLIDAYS,
   GREGORIAN_MONTHS_ML,
@@ -335,8 +336,8 @@ export default function MalayalamCalendar({ buttonClassName }: { buttonClassName
   }, []);
 
   const deleteReminder = useCallback(
-    (r: CalendarReminder) => {
-      if (!window.confirm(`ഈ reminder delete ചെയ്യട്ടെ?\n${reminderHeading(r, customTypes)} — ${r.name}`)) return;
+    async (r: CalendarReminder) => {
+      if (!await confirmPopup(`ഈ reminder delete ചെയ്യട്ടെ?\n${reminderHeading(r, customTypes)} — ${r.name}`, { danger: true })) return;
       void mutateReminders(
         { action: "delete", id: r.id },
         removeReminder(reminders, r.id),

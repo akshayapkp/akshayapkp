@@ -15,6 +15,7 @@ import {
   LoaderCircle, Trash2, LayoutGrid, List, Copy,
   Check, Eye, TriangleAlert, History, Sparkles,
 } from "lucide-react";
+import { showPopup, confirmPopup } from "@/lib/components/AppPopup";
 import FormPdfViewer from "./FormPdfViewer";
 import {
   ALL_DEPARTMENTS, ALL_OFFICES, DEPARTMENT_ML, FORM_DEPARTMENTS,
@@ -196,7 +197,7 @@ export default function ApplicationFormsPage() {
       resetTimer = window.setTimeout(() => { if (!didPrint) cleanup(); }, 12000);
     } catch (error) {
       cleanup();
-      window.alert(error instanceof Error ? error.message : "Could not prepare the PDF for printing.");
+      showPopup(error instanceof Error ? error.message : "Could not prepare the PDF for printing.", "error");
     }
   };
 
@@ -242,7 +243,7 @@ export default function ApplicationFormsPage() {
   };
   const handleDelete = async () => {
     if (!selected || !isAdmin || deleting) return;
-    if (!window.confirm(`Delete "${selected.name}" from Google Drive? This cannot be undone from this page.`)) return;
+    if (!await confirmPopup(`Delete "${selected.name}" from Google Drive? This cannot be undone from this page.`, { danger: true })) return;
     setDeleting(true); setNotice("");
     try {
       const response = await fetch("/api/google-drive/delete", {

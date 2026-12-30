@@ -14,6 +14,7 @@ import {
   FileText, Settings, Users, Wallet, Star, Shield, Check, Eye, EyeOff,
   Bell, Link2, CloudUpload, MonitorSmartphone, CalendarClock,
 } from "lucide-react";
+import { confirmPopup } from "@/lib/components/AppPopup";
 import {
   normalizeQuickLinkUrl, siteShortcuts, upsertAnnouncement, upsertQuickLink,
   type Announcement, type HubData, type QuickLink,
@@ -136,8 +137,8 @@ export default function QuickHub() {
     );
     setToolModal(false);
   };
-  const deleteLink = (link: QuickLink) => {
-    if (!window.confirm(`Delete quick link "${link.name}"?`)) return;
+  const deleteLink = async (link: QuickLink) => {
+    if (!await confirmPopup(`Delete quick link "${link.name}"?`, { danger: true })) return;
     void persist(
       { ...data, quickLinks: data.quickLinks.filter((l) => l.id !== link.id) },
       "Quick link deleted.",
@@ -190,8 +191,8 @@ export default function QuickHub() {
       ann.active === false ? "Announcement shown again in the bell." : "Announcement hidden from the bell.",
     );
   };
-  const deleteAnn = (ann: Announcement) => {
-    if (!window.confirm(`Delete announcement "${ann.title}"?`)) return;
+  const deleteAnn = async (ann: Announcement) => {
+    if (!await confirmPopup(`Delete announcement "${ann.title}"?`, { danger: true })) return;
     void persist(
       { ...data, announcements: data.announcements.filter((a) => a.id !== ann.id) },
       "Announcement deleted.",

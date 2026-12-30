@@ -6,6 +6,7 @@ import {
   CreditCard, Search, Calendar, RefreshCw, Download, 
   User, Phone, ChevronDown, CheckCircle2, AlertCircle, ShieldCheck
 } from 'lucide-react';
+import { showPopup, confirmPopup } from "@/lib/components/AppPopup";
 import { supabase } from '@/lib/supabase';
 import { deleteBillEverywhere } from '@/app/dashboard/lib/billingLedger';
 import { billNumberMapFromStorage } from '@/app/dashboard/lib/billNumber';
@@ -260,7 +261,7 @@ export default function CreditDetailsPage() {
     } catch (error) {
       console.error('Failed to save credit access setting:', error);
       setAccountantCanViewAll(!enabled);
-      window.alert('Credit access setting could not be saved. Please try again.');
+      showPopup('Credit access setting could not be saved. Please try again.', "error");
     } finally {
       setSavingAccess(false);
     }
@@ -293,10 +294,10 @@ export default function CreditDetailsPage() {
     router.push(`/dashboard/service-entry?resume=${bill.id}`);
   };
 
-  const handleDeleteBill = (bill: CreditBill) => {
-    const confirmed = window.confirm(
+  const handleDeleteBill = async (bill: CreditBill) => {
+    const confirmed = await confirmPopup(
       `Delete this credit bill for ${bill.customerName} (₹${bill.owedAmount.toFixed(2)} owed)?\n\nWallet, customer and staff-performance amounts for this bill will be reversed and the bill removed everywhere.`
-    );
+    , { danger: true });
     if (!confirmed) return;
 
     try {
@@ -312,7 +313,7 @@ export default function CreditDetailsPage() {
       setBills((current) => current.filter((item) => String(item.id) !== String(bill.id)));
     } catch (error) {
       console.error('Failed to delete credit bill:', error);
-      window.alert('Could not delete this credit bill. Please try again.');
+      showPopup('Could not delete this credit bill. Please try again.', "error");
     }
   };
 

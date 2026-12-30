@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Banknote,
 } from "lucide-react";
+import { showPopup, confirmPopup } from "@/lib/components/AppPopup";
 
 interface WalletItem {
   id: string;
@@ -145,7 +146,7 @@ export default function WalletManagementPage() {
     if (e) e.preventDefault();
     if (!newWalletName.trim()) return;
     if (wallets.some((w) => w.name.trim().toLowerCase() === newWalletName.trim().toLowerCase())) {
-      alert("A wallet with this name already exists — duplicate names break service-entry wallet matching.");
+      showPopup("A wallet with this name already exists — duplicate names break service-entry wallet matching.", "warning");
       return;
     }
 
@@ -203,12 +204,12 @@ export default function WalletManagementPage() {
   const handleTransferMoney = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!fromWalletId || !toWalletId || !transferAmount || fromWalletId === toWalletId) {
-      alert("Please check source/destination wallets and amount!");
+      showPopup("Please check source/destination wallets and amount!", "warning");
       return;
     }
 
     const tAmount = Number(transferAmount);
-    if (!Number.isFinite(tAmount) || tAmount <= 0) { alert("Transfer amount must be above ₹0."); return; }
+    if (!Number.isFinite(tAmount) || tAmount <= 0) { showPopup("Transfer amount must be above ₹0.", "warning"); return; }
     const timestamp = getFormattedTimestamp();
     const fromWallet = wallets.find((w) => w.id === fromWalletId);
     const toWallet = wallets.find((w) => w.id === toWalletId);
@@ -231,13 +232,13 @@ export default function WalletManagementPage() {
     closeAllModals();
   };
 
-  const handleDeleteWallet = (id: string) => {
+  const handleDeleteWallet = async (id: string) => {
     const wallet = wallets.find((w) => w.id === id);
     if (wallet && Number(wallet.currentBalance || 0) !== 0) {
-      alert(`"${wallet.name}" still holds ₹${Number(wallet.currentBalance).toFixed(2)}. Transfer/adjust it to ₹0 before deleting, so money never disappears silently.`);
+      showPopup(`"${wallet.name}" still holds ₹${Number(wallet.currentBalance).toFixed(2)}. Transfer/adjust it to ₹0 before deleting, so money never disappears silently.`, "warning");
       return;
     }
-    if (confirm("Are you sure you want to delete this wallet?")) {
+    if (await confirmPopup("Are you sure you want to delete this wallet?", { danger: true })) {
       saveWalletsToStorage(wallets.filter((w) => w.id !== id));
     }
   };
@@ -415,13 +416,13 @@ export default function WalletManagementPage() {
           onComplete={(countedTotal) => {
             const cashWallet = wallets.find((wallet) => wallet.name.trim().toLowerCase() === "cash");
             if (!cashWallet) {
-              alert('A wallet named "Cash" was not found. Please create or rename a wallet to "Cash" first.');
+              showPopup('A wallet named "Cash" was not found. Please create or rename a wallet to "Cash" first.', "warning");
               return;
             }
             setShowCashCounter(false);
             const difference = Number((countedTotal - cashWallet.currentBalance).toFixed(2));
             if (difference === 0) {
-              alert("The counted cash already matches the Cash wallet balance. No adjustment is needed.");
+              showPopup("The counted cash already matches the Cash wallet balance. No adjustment is needed.", "info");
               return;
             }
             setSelectedWallet(cashWallet);

@@ -6,6 +6,7 @@ import {
   Briefcase, Wallet, SlidersHorizontal, Save, CheckCircle2, AlertTriangle,
   LayoutGrid, Sparkles,
 } from "lucide-react";
+import { confirmPopup } from "@/lib/components/AppPopup";
 import { featureIcon } from "@/app/components/feature-icons";
 import { supabase } from "@/lib/supabase";
 import {
@@ -151,8 +152,8 @@ export default function FeaturePermissionsPage() {
     } finally { setSaving(false); }
   };
 
-  const reset = () => {
-    if (!window.confirm("Reset all roles to the default permissions? Nothing is saved until you press Save.")) return;
+  const reset = async () => {
+    if (!await confirmPopup("Reset all roles to the default permissions? Nothing is saved until you press Save.", { danger: true })) return;
     setPermissions(defaultPermissions());
     setMessage("");
   };

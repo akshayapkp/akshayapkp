@@ -5,6 +5,7 @@ import {
   Copy, Check, Download, FileText, Link2, LoaderCircle, MessageCircle,
   RefreshCw, Search, ShieldCheck, Trash2, X, Clock3,
 } from "lucide-react";
+import { confirmPopup } from "@/lib/components/AppPopup";
 import { FORMS, FORM_TYPES, type FormType } from "@/app/customer-forms/forms";
 import { buildCustomerFormPdf, pdfFileName } from "@/app/customer-forms/pdf";
 
@@ -89,7 +90,7 @@ export default function CustomerFormsStaff() {
   };
 
   const remove = async (s: Submission) => {
-    if (!window.confirm(`Delete ${s.customer_name} (${s.reference})?`)) return;
+    if (!await confirmPopup(`Delete ${s.customer_name} (${s.reference})?`, { danger: true })) return;
     await fetch(`/api/customer-forms?id=${encodeURIComponent(s.id)}`, { method: "DELETE" });
     setSubmissions(old => old.filter(x => x.id !== s.id));
   };
