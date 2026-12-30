@@ -261,8 +261,8 @@ export const buildBillPrintHtml = (bill: PrintBill, printedBy: string): string =
           <div class="header">
             <div class="left">
               <img class="logo" src="/logo.png" alt="Akshaya">
-              <div class="company">AKSHAYA CENTRE<br>POOKIPARAMB</div>
-              <div class="small">MPM250<br>Ph : 9037298582<br>Email : akshayapkp@gmail.com</div>
+              <div class="company">AKSHAYA<br>POOKIPARAMB</div>
+              <div class="small">MPM250<br>Ph : 9447906582 · WhatsApp : 9037296582<br>Email : akshayapkp@gmail.com</div>
             </div>
             <div class="center">
               <div class="title">INVOICE</div>
