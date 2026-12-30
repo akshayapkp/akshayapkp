@@ -10,6 +10,7 @@ import {
   Pencil, Trash2, Calendar, RefreshCw, Phone, Printer, Lock, ReceiptText,
   Wallet, BadgeIndianRupee, HandCoins, CircleAlert
 } from "lucide-react";
+import { showPopup, confirmPopup } from "@/lib/components/AppPopup";
 import {
   billTotals, summarizeBills, windowState, paginate, buildBillPrintHtml,
   itemDeptFee, itemServiceFee, itemLineTotal, itemQty, PAGE_SIZE,
@@ -178,6 +179,7 @@ interface BilledServiceItem {
   billId?: string;
   displayBillNumber?: string;
   serviceCount?: number;
+  previousBalance?: number;
   createdAt?: string;
   businessDate?: string;
 }
@@ -368,6 +370,17 @@ export default function BilledServicesPage() {
           total > 0 || fee > 0 || charge > 0;
         const isPerformanceRecord = performanceRecords.includes(record);
         if (id && isPerformanceRecord && hasBilledSignal && record?.staffName) completedPerformanceBillIds.add(id);
+      });
+
+      // Bill-level money truth from performanceRecords (written by Service
+      // Entry/Petty at completion): total includes any previous balance,
+      // cash/gpay are the full amounts. Entry shares / a stale saved draft
+      // must not override these, or Billed Services disagrees with Staff
+      // Performance, the printed bill and the wallet.
+      const canonicalMoneyByBill = new Map<string, any>();
+      performanceRecords.forEach((record: any) => {
+        const id = getBillKey(record);
+        if (id && !canonicalMoneyByBill.has(id)) canonicalMoneyByBill.set(id, record);
       });
 
       const performanceByBill = new Map<string, any[]>();
@@ -601,12 +614,14 @@ export default function BilledServicesPage() {
             (sum: number, entry: any) => sum + Number(entry.pendingAmount ?? entry.balance ?? 0),
             0
           );
-          const pendingAmount = Number(
-            savedBill?.balance ?? savedBill?.owedAmount ?? savedBill?.pendingAmount ?? entryPending
-          ) || 0;
+          const canonical = canonicalMoneyByBill.get(billKey);
+          const previousBalance = Number(canonical?.openingBalance ?? canonical?.previousBalance ?? savedBill?.previousBalance ?? 0) || 0;
+          const pendingAmount = canonical
+            ? Math.max(0, Number(canonical.balance ?? canonical.pendingAmount ?? canonical.owedAmount ?? entryPending) || 0)
+            : Number(savedBill?.balance ?? savedBill?.owedAmount ?? savedBill?.pendingAmount ?? entryPending) || 0;
 
           const rawStatus = String(
-            savedBill?.status ?? firstItem.status ?? ''
+            (canonicalMoneyByBill.has(billKey) ? firstItem.status : savedBill?.status) ?? firstItem.status ?? ''
           ).trim().toLowerCase();
           const displayStatus =
             rawStatus === 'credit' || rawStatus === 'pending' || pendingAmount > 0
@@ -649,10 +664,13 @@ export default function BilledServicesPage() {
             serviceName: serviceNames[0]?.name || 'Service',
             quantity: serviceNames[0]?.quantity || 1,
             serviceCount: serviceNames.length,
-            totalAmount: Number(savedBill?.totalAmount ?? totalAmount) || 0,
-            receivedAmount: Number(savedBill?.totalPaid ?? receivedAmount) || 0,
-            cashReceived: Number(savedBill?.cash ?? cashReceived) || 0,
-            gpayAmount: Number(savedBill?.gpay ?? gpayAmount) || 0,
+            previousBalance,
+            totalAmount: Number(canonical?.totalAmount ?? savedBill?.totalAmount ?? totalAmount) || 0,
+            receivedAmount: canonical && (canonical.cashAmount != null || canonical.cash != null || canonical.gpayUpiAmount != null || canonical.gpay != null)
+              ? (Number(canonical.cashAmount ?? canonical.cash ?? 0) || 0) + (Number(canonical.gpayUpiAmount ?? canonical.gpay ?? 0) || 0)
+              : Number(savedBill?.totalPaid ?? receivedAmount) || 0,
+            cashReceived: Number(canonical?.cashAmount ?? canonical?.cash ?? savedBill?.cash ?? cashReceived) || 0,
+            gpayAmount: Number(canonical?.gpayUpiAmount ?? canonical?.gpay ?? savedBill?.gpay ?? gpayAmount) || 0,
             pendingAmount,
             staffName:
               canonicalStaffByBill.get(billKey) ||
@@ -889,7 +907,7 @@ export default function BilledServicesPage() {
   const handlePrintBill = (item: BilledServiceItem) => {
     const printWindow = window.open('', '_blank', 'width=800,height=900');
     if (!printWindow) {
-      alert('Print window blocked. Please allow pop-ups for this site and try again.');
+      showPopup('Print window blocked. Please allow pop-ups for this site and try again.', "warning");
       return;
     }
     printWindow.document.write(buildBillPrintHtml(item, currentStaff));
@@ -906,11 +924,11 @@ export default function BilledServicesPage() {
     if (!item) return;
 
     if (!deleteWindow(item).allowed) {
-      alert('The 5-minute delete time limit has expired. Only Admin can delete this entry now.');
+      showPopup('The 5-minute delete time limit has expired. Only Admin can delete this entry now.', "warning");
       return;
     }
 
-    if (!confirm("Are you sure you want to delete this bill?")) return;
+    if (!await confirmPopup("Are you sure you want to delete this bill?", { danger: true })) return;
 
     try {
       const billKey = String(item.billId || item.id || '').trim();
@@ -919,7 +937,7 @@ export default function BilledServicesPage() {
       let staff = 'Admin';
       try { staff = JSON.parse(localStorage.getItem('loggedInUser') || '{}').username || staff; } catch {}
       const missing = deleteBillEverywhere(billKey, staff);
-      if (missing.length) alert(`Wallet not found for reversal: ${[...new Set(missing)].join(', ')}. Bill removed; check wallet manually.`);
+      if (missing.length) showPopup(`Wallet not found for reversal: ${[...new Set(missing)].join(', ')}. Bill removed; check wallet manually.`, "warning");
       const deletedIds = readSharedArray('deletedBillIds').map(String);
       const remoteStore = await loadCentralSharedStoreForBilledServices();
       const central: SharedStorage = remoteStore ? { ...remoteStore } : {};
@@ -936,7 +954,7 @@ export default function BilledServicesPage() {
       setServices((current) => current.filter((service) => service.id !== id));
     } catch (error) {
       console.error('Failed to delete billed bill:', error);
-      alert('Unable to delete this bill.');
+      showPopup('Unable to delete this bill.', "error");
     }
   };
 
@@ -946,7 +964,7 @@ export default function BilledServicesPage() {
   // recalculate together.
   const handleOpenEdit = (item: BilledServiceItem) => {
     if (!editWindow(item).allowed) {
-      alert('The 5-minute edit time limit has expired. Only Admin can edit this entry now.');
+      showPopup('The 5-minute edit time limit has expired. Only Admin can edit this entry now.', "warning");
       return;
     }
 
@@ -966,7 +984,7 @@ export default function BilledServicesPage() {
           totalPaid: item.receivedAmount,
           cash: item.cashReceived,
           gpay: item.gpayAmount,
-          previousBalance: 0,
+          previousBalance: Number(item.previousBalance || 0),
           pendingAmount: item.pendingAmount,
           staffName: item.staffName,
           dateTime: item.dateTime,
@@ -991,7 +1009,7 @@ export default function BilledServicesPage() {
       router.push(`/dashboard/service-entry?edit=${encodeURIComponent(item.id)}`);
     } catch (error) {
       console.error('Failed to prepare service edit', error);
-      alert('Unable to open this bill for editing.');
+      showPopup('Unable to open this bill for editing.', "error");
     }
   };
 

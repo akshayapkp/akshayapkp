@@ -226,7 +226,7 @@ check("round3: all settings have an icon card in Settings, grouped", () => {
     "Appearance", "Staff Management", "Feature Permissions",
     "Attendance QR Settings", "Service Management", "Print Station — Live Jobs & Settings",
     "TV Management", "Portal Websites — Master", "Smart Contacts Import",
-    "Quick Hub & Announcements", "Application Forms Library", "Connections",
+    "Quick Hub & Announcements", "Application Forms — Master", "Connections",
     "Status Center — Custom Links"])
     assert.ok(titles.includes(t), t);
   for (const c of cards) {
@@ -251,6 +251,16 @@ check("round3: moved settings routes gated, public pages untouched", () => {
   assert.equal(permissionForPath("/dashboard/settings/print-station"), "Print Station");
   assert.equal(permissionForPath("/print-station-admin"), "Print Station");
   assert.equal(permissionForPath("/dashboard/service-management"), "Service Management");
+  // Master-only Settings routes (2026-12-30 audit): gated by their
+  // feature, and the Settings cards point at them — not at the full
+  // dashboard tools, which keep their own routes.
+  assert.equal(permissionForPath("/dashboard/settings/portal-master"), "Portal Websites");
+  assert.equal(permissionForPath("/dashboard/settings/application-forms-master"), "Application Forms");
+  assert.equal(permissionForPath("/portal-websites"), "Portal Websites");
+  assert.equal(permissionForPath("/dashboard/application-forms"), "Application Forms");
+  const cardAction = (title) => settingsCardFeatures().find((c) => c.settingsCard.title === title)?.settingsCard.action;
+  assert.equal(cardAction("Portal Websites — Master"), "route:/dashboard/settings/portal-master");
+  assert.equal(cardAction("Application Forms — Master"), "route:/dashboard/settings/application-forms-master");
   // Public surfaces never gated by the move.
   for (const path of ["/attendance/scan", "/print-station/customer", "/tv",
     "/smart-contacts", "/dashboard/smart-contacts/import", "/"])

@@ -24,10 +24,14 @@ import {
   APPEARANCE_EVENT,
   DEFAULT_APPEARANCE,
   applyAppearance,
+  buildCache,
   normalizeAppearance,
   readAppearanceCache,
   type AppearanceSettings,
+  type SurfaceSelection,
 } from "@/lib/appearance-themes";
+import { loadUserPreferences } from "./useUserPreferences";
+import type { ThemeMode } from "@/lib/user-preferences";
 
 const ANIMATION_KEY = "akshaya-animation";
 const FESTIVAL_TOGGLE_EVENT = "akshaya-festival-theme-change";
@@ -52,7 +56,18 @@ export default function ThemeManager() {
   const pathnameRef = useRef(pathname);
   pathnameRef.current = pathname;
   const appearanceRef = useRef<AppearanceSettings>(DEFAULT_APPEARANCE);
+  /* Per-login staff theme override (Area 10): this login's own staff
+     selection replaces the common staff selection for them only. The
+     customer homepage selection is never personalized. The override
+     is applied with cache:false so it never leaks into the shared
+     browser pre-paint cache for the next login on this computer. */
+  const staffOverrideRef = useRef<SurfaceSelection | null>(null);
   const previewingRef = useRef(false);
+
+  const withOverride = (common: AppearanceSettings): AppearanceSettings =>
+    staffOverrideRef.current
+      ? { ...common, staff: staffOverrideRef.current }
+      : common;
   const [visitorAnimOff, setVisitorAnimOff] = useState(false);
 
   // Route change: re-derive the surface + animation attributes.
@@ -88,13 +103,48 @@ export default function ThemeManager() {
         const payload = await response.json();
         if (cancelled || previewingRef.current) return;
         const appearance = normalizeAppearance(payload.homepageSettings);
-        appearanceRef.current = appearance;
-        applyAppearance(appearance, pathnameRef.current);
+        appearanceRef.current = withOverride(appearance);
+        applyAppearance(appearanceRef.current, pathnameRef.current, {
+          cache: !staffOverrideRef.current,
+        });
+        if (staffOverrideRef.current) {
+          // Pre-paint cache keeps the COMMON theme for the next login.
+          try {
+            localStorage.setItem(
+              APPEARANCE_CACHE_KEY,
+              JSON.stringify(buildCache(appearance))
+            );
+          } catch { /* ignore */ }
+        }
       } catch {
         /* offline / not configured — cached or default theme stays */
       }
     }
     void fetchSaved();
+
+    // 3) This login's own preferences (staff theme + animation).
+    //    Logged-out visitors get ready-with-empty and nothing changes:
+    //    the public homepage stays common/per-visitor as before.
+    void loadUserPreferences().then((prefs) => {
+      if (cancelled || !prefs.username) return;
+      const override = prefs.own.appearanceStaff as SurfaceSelection | undefined;
+      if (override?.template) {
+        staffOverrideRef.current = normalizeAppearance({
+          appearance: { ...appearanceRef.current, staff: override },
+        }).staff;
+        if (!previewingRef.current) {
+          appearanceRef.current = withOverride(appearanceRef.current);
+          applyAppearance(appearanceRef.current, pathnameRef.current, { cache: false });
+        }
+      }
+      const themeMode = prefs.own.themeMode as ThemeMode | undefined;
+      if (themeMode) {
+        try {
+          localStorage.setItem(ANIMATION_KEY, themeMode.animation);
+        } catch { /* ignore */ }
+        setVisitorAnimOff(themeMode.animation === "off");
+      }
+    });
 
     const onAppearanceEvent = (event: Event) => {
       const detail = (event as CustomEvent).detail as

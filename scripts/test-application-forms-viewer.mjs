@@ -71,7 +71,7 @@ check("viewer source: pdf.js canvas, existing print route, iframe fallback, no k
   assert.ok(src.includes("formPreviewUrl(file)"), "Drive iframe fallback kept");
   assert.ok(src.includes("requestFullscreen"));
   assert.ok(!/AIza|api[_-]?key/i.test(src), "no Drive key client-side");
-  const page = readFileSync(new URL("../app/dashboard/application-forms/page.tsx", import.meta.url), "utf8");
+  const page = readFileSync(new URL("../app/dashboard/application-forms/ApplicationFormsLibrary.tsx", import.meta.url), "utf8");
   assert.ok(page.includes("<FormPdfViewer"));
   assert.ok(!page.includes("scale-[1.3]"), "old fake CSS zoom removed");
 });

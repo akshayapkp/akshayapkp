@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, Plus, Edit2, Trash2, RefreshCw, Briefcase, ExternalLink, Bookmark, X } from 'lucide-react';
 import { DEFAULT_MANAGED_SERVICES as initialServices } from '../lib/defaultServices';
+import { showPopup, confirmPopup } from "@/lib/components/AppPopup";
 
 interface ServiceItem {
   id: string;
@@ -20,6 +21,7 @@ interface ServiceItem {
 
 export default function ServiceManagementPage() {
   const [searchQuery, setSearchQuery] = useState('');
+  const [walletFilter, setWalletFilter] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [services, setServices] = useState<ServiceItem[]>(initialServices);
   const [walletOptions, setWalletOptions] = useState<string[]>(['CASH', 'BANK', 'Edistrict', 'CSC']);
@@ -104,13 +106,13 @@ const persistServices = async (next: ServiceItem[]) => {
     const result = await response.json();
     if (!response.ok || !result.success) {
       console.error("Could not sync managed services to shared database:", result);
-      alert("Services ഈ കമ്പ്യൂട്ടറിൽ സേവ് ചെയ്തു. പക്ഷേ Shared Database-ലേക്ക് Sync ആയില്ല. വീണ്ടും ശ്രമിക്കുക.");
+      showPopup("Services ഈ കമ്പ്യൂട്ടറിൽ സേവ് ചെയ്തു. പക്ഷേ Shared Database-ലേക്ക് Sync ആയില്ല. വീണ്ടും ശ്രമിക്കുക.", "warning");
       return false;
     }
     return true;
   } catch (error) {
     console.error("Managed services sync failed:", error);
-    alert("Services local ആയി സേവ് ചെയ്തു. Shared Database connection ലഭ്യമല്ല.");
+    showPopup("Services local ആയി സേവ് ചെയ്തു. Shared Database connection ലഭ്യമല്ല.", "warning");
     return false;
   }
 };
@@ -179,7 +181,7 @@ useEffect(() => {
   const handleSubmitService = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName) {
-      alert("Please enter a service name!");
+      showPopup("Please enter a service name!", "warning");
       return;
     }
 
@@ -266,21 +268,20 @@ useEffect(() => {
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm("Are you sure you want to delete this service?")) {
+    if (await confirmPopup("Are you sure you want to delete this service?", { danger: true })) {
       const updated = services.filter(s => s.id !== id);
       await persistServices(updated);
     }
   };
 
   const normalizedSearch = searchQuery.trim().toLowerCase();
-  const filteredServices = (normalizedSearch
-    ? services.filter((service) => {
+  const filteredServices = services.filter((service) => {
         const name = String(service.name ?? "").toLowerCase();
         const wallet = String(service.wallet ?? "").toLowerCase();
-        return name.includes(normalizedSearch) || wallet.includes(normalizedSearch);
-      })
-    : services
-  ).sort((a, b) =>
+        const matchesSearch = !normalizedSearch || name.includes(normalizedSearch) || wallet.includes(normalizedSearch);
+        const matchesWallet = !walletFilter || String(service.wallet || 'CASH') === walletFilter;
+        return matchesSearch && matchesWallet;
+      }).sort((a, b) =>
     String(a.name ?? "").localeCompare(String(b.name ?? ""), undefined, {
       sensitivity: "base",
       numeric: true,
@@ -303,11 +304,11 @@ useEffect(() => {
   });
 
   return (
-    <div className="relative mx-auto w-full max-w-[1600px] space-y-5 bg-gradient-to-br from-slate-50 via-white to-cyan-50/30 p-4 sm:p-5 lg:p-6">
+    <div className="relative mx-auto w-full max-w-[1600px] space-y-5 bg-gradient-to-br from-slate-50 via-white to-cyan-50/30 p-4 dark:from-slate-950 dark:via-slate-900 dark:to-cyan-950/30 sm:p-5 lg:p-6 [&_h3]:dark:text-white [&_input]:dark:border-slate-700 [&_input]:dark:bg-slate-800 [&_input]:dark:text-slate-100 [&_select]:dark:border-slate-700 [&_select]:dark:bg-slate-800 [&_select]:dark:text-slate-100 [&_td]:dark:text-slate-200 [&_th]:dark:text-slate-400 [&_tr]:dark:border-slate-800">
       
       {/* Header Section */}
-      <div className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white/80 px-4 py-3 shadow-sm backdrop-blur-xl sm:px-5">
-        <h3 className="text-2xl font-black tracking-tight text-slate-900">Service Management</h3>
+      <div className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white/80 px-4 py-3 shadow-sm backdrop-blur-xl dark:border-slate-700 dark:bg-slate-900/80 sm:px-5">
+        <div><h3 className="text-2xl font-black tracking-tight text-slate-900">Service Management</h3><p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Services, department fee, service charge, commission — എല്ലാം ഇവിടെ. മാറ്റം എല്ലാ centre computer-ലും sync ആകും.</p></div>
         <button 
           onClick={handleRefresh}
           className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-500 shadow-sm transition hover:border-cyan-200 hover:bg-cyan-50 hover:text-cyan-600"
@@ -320,21 +321,21 @@ useEffect(() => {
       <div className="relative flex items-center justify-between overflow-hidden rounded-[28px] border border-cyan-400/20 bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 p-5 text-white shadow-[0_20px_55px_rgba(15,23,42,0.18)] sm:p-7">
         <div>
           <p className="text-[10px] font-black uppercase tracking-[0.16em] text-cyan-200/80">Total Services</p>
-          <h2 className="mt-1 text-5xl font-black tracking-tight sm:text-6xl">{filteredServices.length}</h2>
+          <h2 className="mt-1 text-5xl font-black tracking-tight sm:text-6xl">{services.length}</h2>
         </div>
         <div className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/10 px-5 py-3.5 backdrop-blur-xl">
           <div className="rounded-xl bg-white/10 p-2.5 text-cyan-200">
             <Briefcase size={22} className="text-white" />
           </div>
           <div>
-            <p className="text-xl font-black tracking-tight text-white">{filteredServices.length}</p>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-cyan-200/70">Records Found</p>
+            <p className="text-xl font-black tracking-tight text-white">{filteredServices.length} കാണിക്കുന്നു · {services.filter((x) => x.isPinned).length} pinned</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-cyan-200/70">Showing · Pinned to Dashboard</p>
           </div>
         </div>
       </div>
 
       {/* Search & List Title */}
-      <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-slate-200/70 bg-white/70 p-3 shadow-sm backdrop-blur-xl sm:flex-row sm:items-center">
+      <div className="sticky top-3 z-20 flex flex-col items-start justify-between gap-4 rounded-2xl border border-slate-200/70 bg-white/90 p-3 shadow-sm backdrop-blur-xl dark:border-slate-700 dark:bg-slate-900/90 sm:flex-row sm:items-center">
         <div className="flex items-center gap-2 text-base font-black text-slate-800">
           <span>Service List</span>
           <button onClick={handleRefresh} className="text-slate-400 transition hover:text-cyan-600">
@@ -354,24 +355,41 @@ useEffect(() => {
         </div>
       </div>
 
+      {/* Wallet filter */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">Wallet:</span>
+        {['', ...Array.from(new Set(services.map((x) => String(x.wallet || 'CASH')))).sort()].map((w) => (
+          <button key={w || 'all'} onClick={() => setWalletFilter(w)}
+            className={`rounded-full border px-3 py-1.5 text-[11px] font-extrabold transition ${walletFilter === w ? 'border-transparent bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow' : 'border-slate-200 bg-white text-slate-600 hover:border-cyan-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>
+            {w || 'എല്ലാം'} {w ? `· ${services.filter((x) => String(x.wallet || 'CASH') === w).length}` : `· ${services.length}`}
+          </button>
+        ))}
+        {(searchQuery || walletFilter) && (
+          <button onClick={() => { setSearchQuery(''); setWalletFilter(''); }} className="rounded-full bg-rose-50 px-3 py-1.5 text-[11px] font-extrabold text-rose-600 dark:bg-rose-950 dark:text-rose-300">Clear filter ✕</button>
+        )}
+        <button onClick={handleOpenAddModal} className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2 text-xs font-black text-white shadow transition hover:brightness-110"><Plus size={14} /> Add Service</button>
+      </div>
+
       {/* Services Table */}
-      <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white/95 shadow-[0_12px_35px_rgba(15,23,42,0.06)]">
+      <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white/95 shadow-[0_12px_35px_rgba(15,23,42,0.06)] dark:border-slate-700 dark:bg-slate-900/95">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/80 text-[10px] font-black uppercase tracking-wide text-slate-400">
+            <thead className="sticky top-0 z-10">
+              <tr className="border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800 text-[10px] font-black uppercase tracking-wide text-slate-400">
                 <th className="py-4 px-6 w-1/3">Service Name</th>
                 <th className="py-4 px-4">Default Wallet</th>
                 <th className="py-4 px-4 text-center">Dept Fee</th>
                 <th className="py-4 px-4 text-center">Srv Charge</th>
                 <th className="py-4 px-4 text-center">Commission</th>
+                <th className="py-4 px-4 text-center">Follow-up</th>
                 <th className="py-4 px-6 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs font-semibold text-slate-700">
               {filteredServices.length > 0 ? (
-                serviceGroupLetters.map((letter) => (
-                    serviceGroups[letter].map((service) => (
+                serviceGroupLetters.map((letter) => [
+                    <tr key={`letter-${letter}`} className="bg-cyan-50/70 dark:bg-cyan-950/40"><td colSpan={7} className="px-6 py-1.5 text-[11px] font-black tracking-[0.2em] text-cyan-700 dark:text-cyan-300">{letter} · {serviceGroups[letter].length}</td></tr>,
+                    ...serviceGroups[letter].map((service) => (
                   <tr key={service.id} className="transition hover:bg-cyan-50/30">
                     <td className="py-4 px-6">
                       <div className="font-black text-slate-800">{service.name}</div>
@@ -394,6 +412,7 @@ useEffect(() => {
                     <td className="py-4 px-4 text-center text-slate-500">₹{service.deptFee}</td>
                     <td className="px-4 py-4 text-center font-bold text-slate-800">₹{service.srvCharge}</td>
                     <td className="px-4 py-4 text-center font-bold text-emerald-600">{Number(service.commission ?? 5)}%</td>
+                    <td className="px-4 py-4 text-center text-slate-500">{service.followupDays ? `${service.followupDays} days` : '—'}</td>
                     <td className="py-4 px-6 text-right">
                       <div className="flex items-center justify-end gap-1">
                         <button 
@@ -424,11 +443,11 @@ useEffect(() => {
                       </div>
                     </td>
                   </tr>
-                    ))
-                ))
+                    )),
+                ])
               ) : (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400 font-medium">
+                  <td colSpan={7} className="py-12 text-center text-slate-400 font-medium">
                     No services found matching your criteria.
                   </td>
                 </tr>
@@ -545,6 +564,10 @@ useEffect(() => {
                 </div>
               </div>
 
+              <div className="flex flex-wrap gap-2 rounded-2xl bg-cyan-50 px-4 py-3 text-xs font-bold text-cyan-900 dark:bg-cyan-950 dark:text-cyan-100">
+                <span>Customer ആകെ കൊടുക്കുന്നത്: <b>₹{(Number(newDeptFee) || 0) + (Number(newSrvCharge) || 0)}</b></span>
+                <span>· Commission: <b>₹{(((Number(newSrvCharge) || 0) * (Number(newCommission) || 0)) / 100).toFixed(2)}</b> ({Number(newCommission) || 0}% of service charge)</span>
+              </div>
               <div className="pt-1">
                 <button 
                   type="submit"

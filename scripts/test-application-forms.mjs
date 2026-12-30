@@ -80,7 +80,7 @@ check("print/download/preview URL shapes unchanged", () => {
 });
 
 check("page: admin-only upload/connect/delete, server listing, no client key", () => {
-  const page = readFileSync("app/dashboard/application-forms/page.tsx", "utf8");
+  const page = readFileSync("app/dashboard/application-forms/ApplicationFormsLibrary.tsx", "utf8");
   assert.match(page, /\/api\/google-drive\/forms/);
   assert.match(page, /isAdmin &&/);
   assert.match(page, /uploadOpen && isAdmin/);

@@ -11,10 +11,9 @@
 //
 // Money treatment: the whole amount is service charge (srvChg), dept fee
 // (walletChg) is 0 — petty services have no department fee to deduct.
-// That means it counts toward the staff member's service-charge total,
-// and therefore toward the existing bonus rule (5% of service charge
-// above basic salary). Flagged for Irfan to confirm; change here if
-// petty amounts should stay out of bonus.
+// That means it counts toward the staff member's service-charge total
+// and toward bonus: 5% of total service charge on every service,
+// petty included (Irfan, 2026-12-30).
 //
 // Central sync mirrors Service Entry: merge local shared storage with the
 // latest central snapshot, then save. If the central read fails, nothing

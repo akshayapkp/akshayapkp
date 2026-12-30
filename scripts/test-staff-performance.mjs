@@ -100,13 +100,13 @@ check("credit pending = still owed only, period-scoped", () => {
   assert.equal(dec.totalAmount, 240);
 });
 
-check("salary/bonus formula unchanged: 5% x max(serviceCharge - basic, 0)", () => {
-  assert.deepEqual(R.salaryFor(30000, 10000), { basic: 10000, bonus: 1000, final: 11000 });
-  assert.deepEqual(R.salaryFor(8000, 10000), { basic: 10000, bonus: 0, final: 10000 });
+check("bonus = 5% of TOTAL service charge (Irfan 2026-12-30)", () => {
+  assert.deepEqual(R.salaryFor(30000, 10000), { basic: 10000, bonus: 1500, final: 11500 });
+  assert.deepEqual(R.salaryFor(8000, 10000), { basic: 10000, bonus: 400, final: 10400 });
   const range = R.salaryForRange(records, "DEMO ASHA", 100, "2026-12-01", "2026-12-31");
   assert.equal(range.serviceCharge, 500);
-  assert.equal(range.bonus, 20); // 5% of (500-100)
-  assert.equal(range.final, 120);
+  assert.equal(range.bonus, 25); // 5% of 500
+  assert.equal(range.final, 125);
 });
 
 check("expenses in range total", () => {

@@ -87,9 +87,9 @@
 .rg-switch{display:flex;gap:10px;align-items:flex-start;margin:.2rem 0 .6rem;cursor:pointer;font-size:.82rem;font-weight:600;color:var(--text-light)}.rg-switch input{margin-top:3px;accent-color:var(--accent);width:16px;height:16px;flex:none}.rg-switch small{display:block;font-weight:400;color:var(--text-muted);font-size:.74rem}
 .rg-swatches{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:.8rem}.rg-sw{width:30px;height:30px;border-radius:50%;border:2px solid #fff;cursor:pointer;padding:0;box-shadow:0 2px 8px rgba(11,87,165,.25);transition:transform .15s}.rg-sw:hover{transform:scale(1.12)}.rg-sw.active{box-shadow:0 0 0 3px var(--accent),0 2px 8px rgba(11,87,165,.25)}
 .rg-pick-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.rg-pick{font-size:.78rem;font-weight:600;color:var(--text-muted)}.rg-pick input[type=color]{width:100%;height:32px;padding:3px;border:1.5px solid #cbd5e1;border-radius:8px;background:#fff;cursor:pointer;display:block;margin:5px 0 2px}.rg-pick output{font-size:.72rem;text-transform:uppercase}
-#resumePreview{--rb-all-scale:1;--rb-heading-colour:inherit;--rb-line-colour:currentColor}#resumePreview .header-section h1{font-size:calc(2.35rem * var(--rb-all-scale))!important;line-height:1.12;overflow-wrap:anywhere}#resumePreview .header-section h2{font-size:calc(1.25rem * var(--rb-all-scale))!important}
-#resumePreview .content-section h4,#resumePreview .sidebar-section h4,#resumePreview #prev-idcards-container>h4{font-size:calc(1rem * var(--rb-all-scale))!important;color:var(--rb-heading-colour)!important;border-color:var(--rb-line-colour)!important}
-#resumePreview p,#resumePreview .item-block,#resumePreview .item-header,#resumePreview .item-sub,#resumePreview .tag-list span,#resumePreview .lang-item-preview,#resumePreview .contact-info,#resumePreview .personal-details-info{font-size:calc(1em * var(--rb-all-scale))}
+#resumePreview{--rb-all-scale:1;--rb-heading-colour:inherit;--rb-line-colour:currentColor}#resumePreview .header-section h1{font-size:calc(2.35rem * var(--rb-all-scale) * var(--rb-fit-scale,1))!important;line-height:1.12;overflow-wrap:anywhere}#resumePreview .header-section h2{font-size:calc(1.25rem * var(--rb-all-scale) * var(--rb-fit-scale,1))!important}
+#resumePreview .content-section h4,#resumePreview .sidebar-section h4,#resumePreview #prev-idcards-container>h4{font-size:calc(1rem * var(--rb-all-scale) * var(--rb-fit-scale,1))!important;color:var(--rb-heading-colour)!important;border-color:var(--rb-line-colour)!important}
+#resumePreview p,#resumePreview .item-block,#resumePreview .item-header,#resumePreview .item-sub,#resumePreview .tag-list span,#resumePreview .lang-item-preview,#resumePreview .contact-info,#resumePreview .personal-details-info{font-size:calc(1em * var(--rb-all-scale) * var(--rb-fit-scale,1))}
 #resumePreview .content-section,#resumePreview .sidebar-section{margin-bottom:calc(1.5rem * var(--rb-all-scale))}#resumePreview [data-rb-design-selected]{outline:2px dashed #0aafdd;outline-offset:3px}#resumePreview.rb-no-split .item-block{break-inside:avoid;page-break-inside:avoid}
 @media(max-width:520px){.rg-row{grid-template-columns:90px 1fr 56px}.rg-pick-grid{grid-template-columns:1fr}}@media print{#resumePreview [data-rb-design-selected]{outline:none!important}}
 /* Preview section select + alignment (editor-only toolbar/label) */
@@ -174,42 +174,36 @@
                     <span><i class="fas fa-palette"></i> CV Model</span>
                     <select id="templateSelector" aria-label="Choose CV model">
                         <optgroup label="Recommended models">
-                            <option value="template-1" selected="selected">ATS Friendly — Dark Sidebar</option>
-                            <option value="template-2">Classic — Light Sidebar</option>
-                            <option value="template-3">Modern — Clean Top</option>
-                            <option value="template-4">Government — Pastel Blue Header</option>
+                            <option value="template-1" selected="selected" data-tags="ats sidebar dark">ATS Friendly — Dark Sidebar</option>
+                            <option value="template-2" data-tags="sidebar light classic">Classic — Light Sidebar</option>
+                            <option value="template-3" data-tags="ats top clean">Modern — Clean Top</option>
+                            <option value="template-4" data-tags="top header government">Government — Pastel Blue Header</option>
                         </optgroup>
-                        <optgroup label="Additional models">
-                    <option value="template-5">Soft Mint Modern</option>
-                    <option value="template-6">Elegant Lavender</option>
-                    <option value="template-7">Royal Purple</option>
-                    <option value="template-8">Emerald Teal</option>
-                    <option value="template-9">Sunset Orange</option>
-                    <option value="template-10">Minimal Slate</option>
-                    <option value="template-11">Minimal Emerald Line</option>
-                    <option value="template-12">Minimal Gold Charcoal</option>
+                        <optgroup label="New models">
+                            <option value="template-31" data-tags="ats top new plain single-column">ATS Plain — Single Column</option>
+                            <option value="template-32" data-tags="sidebar dark new timeline">Timeline Rail — Deep Teal</option>
+                            <option value="template-33" data-tags="top new serif editorial">Editorial Serif — Ivory &amp; Ink</option>
+                            <option value="template-34" data-tags="sidebar dark new bold">Bold Ink — Amber Accent</option>
+                            <option value="template-35" data-tags="sidebar light new card">Soft Card — Sky</option>
+                            <option value="template-36" data-tags="sidebar dark new numbered">Numbered Sections — Cobalt</option>
                         </optgroup>
-                        <optgroup label="Advanced models">
-                    <option value="template-13">Executive Burgundy Accent</option>
-                    <option value="template-14">Creative Centered Indigo</option>
-                    <option value="template-15">Modern Card Forest Green</option>
-                    <option value="template-16">Royal Navy Gold</option>
-                    <option value="template-17">Minimal Mono Black &amp; White</option>
-                    <option value="template-18">Ocean Gradient</option>
-                    <option value="template-19">Elegant Serif Classic</option>
-                    <option value="template-20">Vibrant Coral Modern</option>
+                        <optgroup label="More models">
+                            <option value="template-11" data-tags="sidebar light minimal">Minimal Emerald Line</option>
+                            <option value="template-13" data-tags="sidebar dark executive">Executive Burgundy Accent</option>
+                            <option value="template-14" data-tags="top header centred creative">Creative Centered Indigo</option>
+                            <option value="template-15" data-tags="sidebar dark card">Modern Card Forest Green</option>
+                            <option value="template-16" data-tags="sidebar dark executive">Royal Navy Gold</option>
+                            <option value="template-17" data-tags="ats top minimal mono">Minimal Mono Black &amp; White</option>
+                            <option value="template-19" data-tags="sidebar light serif classic">Elegant Serif Classic</option>
                         </optgroup>
                         <optgroup label="Drive templates">
-                    <option value="template-21">Drive — Minimalist Accountant</option>
-                    <option value="template-22">Drive — Black &amp; White Modern</option>
-                    <option value="template-23">Drive — Black &amp; White Simple</option>
-                    <option value="template-24">Drive — Blue Professional</option>
-                    <option value="template-25">Drive — Deep Purple Student</option>
-                    <option value="template-26">Drive — Grey Minimalist</option>
-                    <option value="template-27">Drive — Minimalist</option>
-                    <option value="template-28">Drive — Modern Minimalist</option>
-                    <option value="template-29">Drive — Sales Representative</option>
-                    <option value="template-30">Drive — Simple Student</option>
+                            <option value="template-21" data-tags="ats top drive minimal">Drive — Minimalist Accountant</option>
+                            <option value="template-22" data-tags="sidebar light drive right-column">Drive — Black &amp; White Modern</option>
+                            <option value="template-24" data-tags="sidebar dark drive professional">Drive — Blue Professional</option>
+                            <option value="template-25" data-tags="sidebar light drive header-band student">Drive — Deep Purple Student</option>
+                            <option value="template-27" data-tags="sidebar light drive timeline minimal">Drive — Minimalist</option>
+                            <option value="template-28" data-tags="top header drive minimal">Drive — Modern Minimalist</option>
+                            <option value="template-30" data-tags="sidebar light drive header-band student">Drive — Simple Student</option>
                         </optgroup>
                     </select>
                 </label>
@@ -974,6 +968,7 @@
     <script src="assets/resume-output.js"></script>
     <script src="assets/resume-phase7.js"></script>
     <script src="assets/resume-drive-templates.js"></script>
+    <script src="assets/resume-template-star.js"></script>
     <script>
         // Keep Declaration Name input and printed name synchronized with Full Name.
         (() => {

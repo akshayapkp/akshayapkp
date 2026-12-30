@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmPopup } from "@/lib/components/AppPopup";
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -20,15 +21,17 @@ import {
   Rocket,
   CheckCircle2,
   Sparkles,
-  LayoutGrid,
-  Printer,
   ClipboardList,
   Clock,
   CalendarDays,
   RefreshCw,
   IndianRupee,
   ShieldCheck,
+  Pencil,
   Plus,
+  GripVertical,
+  X,
+  Check,
 } from "lucide-react";
 import { fullMalayalamDateLabel } from "@/lib/malayalam-calendar";
 import {
@@ -42,7 +45,7 @@ import styles from "./dashboard-home.module.css";
 import HairlineLines from "./components/HairlineLines";
 import MalayalamCalendar from "./components/MalayalamCalendar";
 import DraggableEmblem3D from "./components/DraggableEmblem3D";
-import { AnimationToggle, FestivalConfetti, FestivalGarland, FestivalDismissButton, FestivalThemeToggle, useFestivalState } from "../FestivalCelebration";
+import { FestivalConfetti, FestivalGarland, FestivalDismissButton, FestivalThemeToggle, useFestivalState } from "../FestivalCelebration";
 import InteractiveFestivalParticles from "../InteractiveFestivalParticles";
 import {
   activeBellNotices,
@@ -54,8 +57,16 @@ import {
   BELL_NOTICE_CAP,
   type BellNotice,
 } from "@/lib/notices-bell";
-import { visibleAnnouncements } from "@/lib/quick-hub";
-import { loadHubData } from "@/lib/quick-hub-store";
+import {
+  MAX_DASHBOARD_CARDS, dashboardCardTargets, dashboardCardsForUser,
+  dashboardCardsOrDefault, isExternalCardHref, moveDashboardCard,
+  normalizeDashboardCardHref, personalCardsKey,
+  reorderVisibleDashboardCards, visibleAnnouncements,
+  visibleDashboardCards, withPersonalDashboardCards,
+  type DashboardCard, type HubData,
+} from "@/lib/quick-hub";
+import { loadHubData, readLocalHubData, saveHubData } from "@/lib/quick-hub-store";
+import { featureIcon } from "@/app/components/feature-icons";
 import {
   creditBillRef,
   creditCustomerName,
@@ -329,6 +340,282 @@ export default function DashboardPage() {
   });
 
   const [announcements, setAnnouncements] = useState<any[]>([]);
+
+  /* Dashboard quick boxes (Addition 6): admin common list + personal
+     per-login list, synced via Quick Hub row. Staff arrange/add only
+     their own panel; admin chooses Common vs My panel. Extras wrap
+     to rows below the quick row, above the stats. Drag = pointer
+     events on the grip handle (mouse + touch), live reorder with
+     FLIP animation for the other boxes, order saved on drop.
+     Dashboard sections/widgets below stay in fixed order on purpose:
+     they are unequal-span money/staff panels, dragging them would
+     break the layout — quick boxes are the draggable layer. */
+  const [hubData, setHubData] = useState<HubData | null>(null);
+  const [hubSyncOk, setHubSyncOk] = useState(false);
+  const [cardPermissions, setCardPermissions] = useState(() => mergePermissions([]));
+  const [cardRole, setCardRole] = useState("staff");
+  const [cardUsername, setCardUsername] = useState("");
+  const [cardScope, setCardScope] = useState<"common" | "personal">("personal");
+  const [arrangeMode, setArrangeMode] = useState(false);
+  const [cardNotice, setCardNotice] = useState("");
+  const [cardPickerOpen, setCardPickerOpen] = useState(false);
+  const [pickerSearch, setPickerSearch] = useState("");
+  const [pickerMode, setPickerMode] = useState<"internal" | "external">("internal");
+  const [pickerExtName, setPickerExtName] = useState("");
+  const [pickerExtUrl, setPickerExtUrl] = useState("");
+  const [pickerError, setPickerError] = useState("");
+  const scopeInitRef = useRef(false);
+  const arrangeRef = useRef(false);
+  arrangeRef.current = arrangeMode;
+
+  const applyHubData = (
+    data: HubData,
+    permissions: ReturnType<typeof mergePermissions>,
+    role: string,
+    username: string,
+  ) => {
+    setHubData(data);
+    setCardPermissions(permissions);
+    setCardRole(role);
+    setCardUsername(username);
+    if (!scopeInitRef.current) {
+      scopeInitRef.current = true;
+      const isAdminUser = role.trim().toLowerCase() === "admin";
+      const hasPersonal =
+        data.personalDashboardCards?.[personalCardsKey(username)] !== undefined;
+      setCardScope(isAdminUser && !hasPersonal ? "common" : "personal");
+    }
+  };
+
+  const refreshDashboardCards = async () => {
+    if (arrangeRef.current) return; // never clobber an in-progress arrange
+    try {
+      const user = JSON.parse(localStorage.getItem("loggedInUser") || "{}");
+      const role = String(user.role || "staff");
+      const username = String(user.username || "");
+      const localPermissions = mergePermissions(
+        JSON.parse(localStorage.getItem("role_feature_permissions") || "[]")
+      );
+      applyHubData(readLocalHubData(), localPermissions, role, username);
+      const [hub, permRow] = await Promise.all([
+        loadHubData(),
+        supabase.from("feature_permissions").select("permissions").eq("id", 1).maybeSingle(),
+      ]);
+      setHubSyncOk(hub.synced);
+      applyHubData(
+        hub.data,
+        permRow.error ? localPermissions : mergePermissions(permRow.data?.permissions),
+        role,
+        username,
+      );
+    } catch {
+      try {
+        const user = JSON.parse(localStorage.getItem("loggedInUser") || "{}");
+        applyHubData(
+          readLocalHubData(),
+          mergePermissions(JSON.parse(localStorage.getItem("role_feature_permissions") || "[]")),
+          String(user.role || "staff"),
+          String(user.username || ""),
+        );
+      } catch {
+        setHubData({ announcements: [], quickLinks: [] });
+      }
+    }
+  };
+  useEffect(() => {
+    void refreshDashboardCards();
+    const onFocus = () => { void refreshDashboardCards(); refreshAnnouncements(); };
+    const onVisibility = () => { if (document.visibilityState === "visible") onFocus(); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const isCardAdmin = cardRole.trim().toLowerCase() === "admin";
+  const effectiveCardScope = isCardAdmin ? cardScope : "personal";
+  /* Full list for the scope being viewed/edited (personal starts
+     from effective cards; first save creates the personal copy). */
+  const scopeCards: DashboardCard[] = !hubData
+    ? []
+    : effectiveCardScope === "common"
+      ? dashboardCardsOrDefault(hubData)
+      : dashboardCardsForUser(hubData, cardUsername).cards;
+  const dashboardCards: DashboardCard[] | null = !hubData
+    ? null
+    : visibleDashboardCards(scopeCards, cardPermissions, cardRole);
+  const cardsCustomized = !!hubData && (
+    effectiveCardScope === "common"
+      ? hubData.dashboardCards !== undefined
+      : hubData.personalDashboardCards?.[personalCardsKey(cardUsername)] !== undefined
+  );
+
+  const saveScopeCards = async (nextFull: DashboardCard[], message: string) => {
+    if (!hubData) return;
+    const next = effectiveCardScope === "common"
+      ? { ...hubData, dashboardCards: nextFull }
+      : withPersonalDashboardCards(hubData, cardUsername, nextFull);
+    setHubData(next);
+    const synced = await saveHubData(next, hubSyncOk);
+    setHubSyncOk(synced);
+    setCardNotice(
+      synced
+        ? `${message}${effectiveCardScope === "personal" ? " Only your panel changed." : " Shows on every centre computer."}`
+        : `${message} Saved on this computer only — sync will retry.`,
+    );
+    window.setTimeout(() => setCardNotice(""), 4200);
+  };
+
+  /* Drag state: pointer-driven, live reorder of the visible list. */
+  const [dragCardId, setDragCardId] = useState<string | null>(null);
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const [dragOrder, setDragOrder] = useState<DashboardCard[] | null>(null);
+  const dragRef = useRef<{
+    id: string; startX: number; startY: number; moved: boolean;
+  } | null>(null);
+  const cardElRefs = useRef(new Map<string, HTMLDivElement>());
+  const flipRectsRef = useRef<Map<string, DOMRect> | null>(null);
+  const displayCards = dragOrder ?? dashboardCards;
+
+  /* FLIP: after a live reorder, glide non-dragged boxes from their
+     old positions to the new ones. */
+  useLayoutEffect(() => {
+    const prev = flipRectsRef.current;
+    flipRectsRef.current = null;
+    if (!prev) return;
+    cardElRefs.current.forEach((el, id) => {
+      if (id === dragRef.current?.id) return;
+      const before = prev.get(id);
+      if (!before) return;
+      const now = el.getBoundingClientRect();
+      const dx = before.left - now.left;
+      const dy = before.top - now.top;
+      if (dx || dy) {
+        el.animate(
+          [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }],
+          { duration: 340, easing: "cubic-bezier(.22,1.45,.36,1)" } /* spring out of the way */,
+        );
+      }
+    });
+  }, [dragOrder, dashboardCards]);
+
+  const captureCardRects = () => {
+    const rects = new Map<string, DOMRect>();
+    cardElRefs.current.forEach((el, id) => rects.set(id, el.getBoundingClientRect()));
+    return rects;
+  };
+
+  const onCardDragStart = (card: DashboardCard) => (e: React.PointerEvent) => {
+    if (!arrangeMode || !dashboardCards) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    dragRef.current = { id: card.id, startX: e.clientX, startY: e.clientY, moved: false };
+    setDragCardId(card.id);
+    setDragOffset({ x: 0, y: 0 });
+    setDragOrder(dashboardCards);
+  };
+  const onCardDragMove = (e: React.PointerEvent) => {
+    const drag = dragRef.current;
+    if (!drag || !dragOrder) return;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+    setDragOffset({ x: dx, y: dy });
+    /* Live reorder: when the dragged centre enters another box,
+       swap into its slot (FLIP animates the rest). */
+    const draggedEl = cardElRefs.current.get(drag.id);
+    if (!draggedEl) return;
+    const rect = draggedEl.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const from = dragOrder.findIndex((c) => c.id === drag.id);
+    let to = -1;
+    dragOrder.forEach((c, i) => {
+      if (c.id === drag.id) return;
+      const el = cardElRefs.current.get(c.id);
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom) to = i;
+    });
+    if (to >= 0 && from >= 0 && to !== from) {
+      flipRectsRef.current = captureCardRects();
+      const next = [...dragOrder];
+      const [movedCard] = next.splice(from, 1);
+      next.splice(to, 0, movedCard);
+      setDragOrder(next);
+      /* Keep the dragged box under the pointer after its slot
+         moves: shift origin/offset by the slot delta. */
+      const before = flipRectsRef.current.get(drag.id);
+      const offsetAtSwap = { x: dx, y: dy };
+      requestAnimationFrame(() => {
+        const el = cardElRefs.current.get(drag.id);
+        if (el && before && dragRef.current) {
+          const now = el.getBoundingClientRect();
+          const slotDx = now.left - before.left;
+          const slotDy = now.top - before.top;
+          dragRef.current.startX += slotDx;
+          dragRef.current.startY += slotDy;
+          setDragOffset({ x: offsetAtSwap.x - slotDx, y: offsetAtSwap.y - slotDy });
+        }
+      });
+    }
+  };
+  const [droppingCardId, setDroppingCardId] = useState<string | null>(null);
+  const onCardDragEnd = () => {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (drag?.moved && dragOrder) {
+      const nextFull = reorderVisibleDashboardCards(
+        scopeCards,
+        dragOrder.map((c) => c.id),
+      );
+      void saveScopeCards(nextFull, "Box order saved.");
+      /* Snap to grid: spring the dropped box from the pointer
+         offset into its slot, then release the drag order. */
+      setDroppingCardId(drag.id);
+      setDragCardId(null);
+      setDragOffset({ x: 0, y: 0 });
+      window.setTimeout(() => {
+        setDroppingCardId(null);
+        setDragOrder(null);
+      }, 340);
+      return;
+    }
+    setDragCardId(null);
+    setDragOffset({ x: 0, y: 0 });
+    setDragOrder(null);
+  };
+  const moveCardByKeyboard = (card: DashboardCard, direction: -1 | 1) => {
+    if (!dashboardCards) return;
+    const nextVisible = moveDashboardCard(dashboardCards, card.id, direction);
+    if (nextVisible === dashboardCards) return;
+    flipRectsRef.current = captureCardRects();
+    void saveScopeCards(
+      reorderVisibleDashboardCards(scopeCards, nextVisible.map((c) => c.id)),
+      "Box order saved.",
+    );
+  };
+  const removeDashboardCard = async (card: DashboardCard) => {
+    if (!await confirmPopup(`Remove "${card.label}" from ${effectiveCardScope === "personal" ? "your panel" : "everyone's dashboard"}?`)) return;
+    void saveScopeCards(scopeCards.filter((c) => c.id !== card.id), "Box removed.");
+  };
+  const addDashboardCard = (card: DashboardCard) => {
+    if (scopeCards.some((c) => c.href === card.href)) {
+      setPickerError("That box is already on the dashboard.");
+      return;
+    }
+    if (scopeCards.length >= MAX_DASHBOARD_CARDS) {
+      setPickerError(`Maximum ${MAX_DASHBOARD_CARDS} boxes. Remove one first.`);
+      return;
+    }
+    setCardPickerOpen(false);
+    setPickerError("");
+    void saveScopeCards([...scopeCards, card], `"${card.label}" added.`);
+  };
+
 
   // Bell popup: homepage notices (Instinct daily list) for staff, each with
   // its official-website link (staff dashboard only; homepage never shows
@@ -1084,13 +1371,8 @@ if (loadedServices.length > 0) {
     return `${pct > 0 ? "▲" : "▼"} ${Math.abs(pct).toFixed(0)}%`;
   };
 
-  const quickActions = [
-    { label: "New Service Entry", sub: "Bill a customer", href: "/dashboard/service-entry", icon: Plus },
-    { label: "Billed Services", sub: "Today's bills", href: "/dashboard/billed-services", icon: ClipboardList },
-    { label: "Tools", sub: "All 19 tools", href: "/dashboard/tools-hub", icon: LayoutGrid },
-    { label: "Print Station", sub: "Print jobs", href: "/print-station-admin", icon: Printer },
-    { label: "Portal Websites", sub: "Govt portals", href: "/portal-websites", icon: Globe },
-  ];
+  /* Top strip cards come from Quick Hub (admin-customized, synced,
+     permission-filtered above). Defaults = the original five. */
   return (
     <div className={`${styles.root} relative min-h-full overflow-x-hidden bg-transparent p-2 sm:p-3 lg:p-4 xl:p-5`}>
       {showCreditVerificationPopup && pendingCreditBills.length > 0 && (
@@ -1352,8 +1634,11 @@ if (loadedServices.length > 0) {
           <FestivalGarland active={activeFestival} small />
           <FestivalConfetti active={activeFestival} surface="dashboard" delayMs={700} />
           <InteractiveFestivalParticles state={festivalState} surface="dashboard" />
+          {/* Festival Auto/Off stays here. The floating Animation
+              ON/OFF pill was removed from the dashboard (2026-12-30):
+              fixed at bottom-left it sat over the sidebar and covered
+              Settings/user area. Homepage keeps its own pill. */}
           <FestivalThemeToggle />
-          <AnimationToggle state={festivalState} surface="dashboard" />
           <FestivalDismissButton active={activeFestival} style={{ position: "absolute", top: 10, right: 12, zIndex: 21 }} />
           <DraggableEmblem3D />
           <div className="relative z-10 pr-2 sm:pr-52">
@@ -1385,20 +1670,254 @@ if (loadedServices.length > 0) {
           </div>
         </div>
 
-        {/* Quick actions — shortcuts only; the full tools list lives on
-            the Tools page (sidebar "Tools"). */}
-        <nav aria-label="Quick actions" className={`${styles.quickStrip} ${styles.rise}`} style={{ "--delay": "110ms" } as React.CSSProperties}>
-          {quickActions.map((action) => (
-            <a key={action.href} href={action.href} className={styles.quickAction}>
-              <span className={styles.quickIcon} aria-hidden="true"><action.icon size={19} /></span>
-              <span className="min-w-0">
-                <span className={styles.quickLabel}>{action.label}</span>
-                <span className={styles.quickSub}>{action.sub}</span>
+        {/* Quick boxes — favourite tools/pages + outside links.
+            Extras wrap to rows below, above the stats. Arrange mode:
+            drag boxes (others spring out of the way, snap to grid
+            on drop), add/remove boxes. Staff = own panel only;
+            admin chooses Common vs My panel. Also editable in
+            Quick Hub → Dashboard Cards. */}
+        {dashboardCards !== null && (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {cardNotice && (
+              <span role="status" className="mr-auto rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-black text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                {cardNotice}
               </span>
-              <ArrowUpRight size={15} className={styles.quickArrow} aria-hidden="true" />
+            )}
+            {arrangeMode && isCardAdmin && (
+              <span className="flex overflow-hidden rounded-full border border-violet-200 bg-white/80 text-[11px] font-black dark:border-white/15 dark:bg-white/10" role="tablist" aria-label="Box scope">
+                <button type="button" onClick={() => setCardScope("common")} aria-pressed={cardScope === "common"}
+                  className={`px-3 py-1.5 transition ${cardScope === "common" ? "bg-violet-600 text-white" : "text-violet-700 dark:text-violet-200"}`}>
+                  Common — everyone
+                </button>
+                <button type="button" onClick={() => setCardScope("personal")} aria-pressed={cardScope === "personal"}
+                  className={`px-3 py-1.5 transition ${cardScope === "personal" ? "bg-violet-600 text-white" : "text-violet-700 dark:text-violet-200"}`}>
+                  My panel only
+                </button>
+              </span>
+            )}
+            {arrangeMode && !isCardAdmin && (
+              <span className="rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700 dark:bg-violet-950 dark:text-violet-200">
+                My panel only — others unaffected
+              </span>
+            )}
+            <button type="button" onClick={() => setArrangeMode((v) => !v)} aria-pressed={arrangeMode}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-black shadow-sm backdrop-blur transition hover:-translate-y-0.5 ${
+                arrangeMode
+                  ? "border-emerald-500 bg-emerald-600 text-white"
+                  : "border-violet-200 bg-white/80 text-violet-700 dark:border-white/15 dark:bg-white/10 dark:text-violet-200"
+              }`}>
+              {arrangeMode ? <Check size={11} aria-hidden="true" /> : <GripVertical size={11} aria-hidden="true" />}
+              {arrangeMode ? "Done arranging" : isCardAdmin ? "Arrange boxes" : "Arrange my boxes"}
+              {!arrangeMode && !cardsCustomized ? " (original five)" : ""}
+            </button>
+            <a href="/dashboard/quick-hub?tab=cards"
+              className="inline-flex items-center gap-1.5 rounded-full border border-violet-200 bg-white/80 px-3 py-1.5 text-[11px] font-black text-violet-700 shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:bg-violet-50 dark:border-white/15 dark:bg-white/10 dark:text-violet-200">
+              <Pencil size={11} aria-hidden="true" /> Quick Hub
             </a>
-          ))}
-        </nav>
+          </div>
+        )}
+        {arrangeMode && (
+          <p className="text-right text-[11px] font-bold text-slate-500 dark:text-slate-400">
+            Drag a box by its grip — others spring out of the way. Order saves on drop
+            {effectiveCardScope === "personal" ? " to your panel only." : " for everyone."}
+          </p>
+        )}
+        {dashboardCards === null ? (
+          <div aria-hidden="true" className={`${styles.quickStrip} ${styles.rise}`} style={{ "--delay": "110ms" } as React.CSSProperties}>
+            {[0, 1, 2, 3, 4].map((i) => (
+              <span key={i} className={`${styles.quickAction} animate-pulse opacity-50`}>
+                <span className={styles.quickIcon} />
+                <span className="min-w-0">
+                  <span className={styles.quickLabel}>Loading…</span>
+                  <span className={styles.quickSub}>Quick boxes</span>
+                </span>
+              </span>
+            ))}
+          </div>
+        ) : (
+          <>
+            {(displayCards?.length ?? 0) === 0 && !arrangeMode && (
+              <p className="rounded-2xl border border-dashed border-violet-300 bg-white/70 px-4 py-3 text-center text-xs font-bold text-slate-500 backdrop-blur dark:border-white/20 dark:bg-white/5 dark:text-slate-300">
+                No quick boxes for your login. Tap “Arrange my boxes” to add favourites.
+              </p>
+            )}
+            <nav aria-label="Quick actions" className={`${styles.quickStrip} ${styles.rise}`}
+              style={{
+                "--delay": "110ms",
+                "--quick-cols": Math.min(Math.max((displayCards?.length ?? 0) + (arrangeMode ? 1 : 0), 1), 5),
+              } as React.CSSProperties}>
+              {(displayCards ?? []).map((card) => {
+                const Icon = featureIcon(card.icon);
+                const external = isExternalCardHref(card.href);
+                const dragging = dragCardId === card.id;
+                const dropping = droppingCardId === card.id;
+                return (
+                  <div key={card.id}
+                    ref={(el) => {
+                      if (el) cardElRefs.current.set(card.id, el);
+                      else cardElRefs.current.delete(card.id);
+                    }}
+                    className="relative"
+                    style={{
+                      transform: dragging
+                        ? `translate(${dragOffset.x}px, ${dragOffset.y}px) scale(1.05) rotate(-1deg)`
+                        : undefined,
+                      transition: dropping
+                        ? "transform 340ms cubic-bezier(.22,1.45,.36,1)"
+                        : undefined,
+                      zIndex: dragging || dropping ? 30 : undefined,
+                      filter: dragging ? "drop-shadow(0 24px 34px rgba(60,20,120,.35))" : undefined,
+                    }}>
+                    <a href={arrangeMode ? undefined : card.href} className={`${styles.quickAction} h-full ${arrangeMode ? "ring-2 ring-violet-300/70 dark:ring-violet-500/50" : ""}`}
+                      onClick={(e) => { if (arrangeMode) e.preventDefault(); }}
+                      {...(!arrangeMode && external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                      title={external ? `${card.label} — opens in a new tab` : card.label}>
+                      <span className={styles.quickIcon} aria-hidden="true"><Icon size={19} /></span>
+                      <span className="min-w-0">
+                        <span className={styles.quickLabel}>{card.label}</span>
+                        <span className={styles.quickSub}>{card.sub || (external ? "Opens new tab" : "Open")}</span>
+                      </span>
+                      {!arrangeMode && (external
+                        ? <ExternalLink size={14} className={styles.quickArrow} aria-hidden="true" />
+                        : <ArrowUpRight size={15} className={styles.quickArrow} aria-hidden="true" />)}
+                    </a>
+                    {arrangeMode && (
+                      <>
+                        <button type="button"
+                          aria-label={`Drag ${card.label} to rearrange. Arrow keys move it too.`}
+                          title="Drag to rearrange"
+                          onPointerDown={onCardDragStart(card)}
+                          onPointerMove={onCardDragMove}
+                          onPointerUp={onCardDragEnd}
+                          onPointerCancel={onCardDragEnd}
+                          onKeyDown={(e) => {
+                            if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+                              e.preventDefault(); moveCardByKeyboard(card, -1);
+                            } else if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+                              e.preventDefault(); moveCardByKeyboard(card, 1);
+                            }
+                          }}
+                          className="absolute -left-1.5 -top-1.5 z-20 flex h-7 w-7 cursor-grab touch-none items-center justify-center rounded-full border border-violet-200 bg-white text-violet-600 shadow-md transition hover:scale-110 active:cursor-grabbing dark:border-white/20 dark:bg-slate-800 dark:text-violet-300">
+                          <GripVertical size={14} />
+                        </button>
+                        <button type="button"
+                          aria-label={`Remove ${card.label}`}
+                          title="Remove box"
+                          onClick={() => removeDashboardCard(card)}
+                          className="absolute -right-1.5 -top-1.5 z-20 flex h-7 w-7 items-center justify-center rounded-full border border-rose-200 bg-white text-rose-500 shadow-md transition hover:scale-110 hover:bg-rose-50 dark:border-white/20 dark:bg-slate-800">
+                          <X size={14} />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+              {arrangeMode && (
+                <button type="button" onClick={() => { setCardPickerOpen(true); setPickerError(""); }}
+                  className="flex min-h-[68px] items-center justify-center gap-2 rounded-[20px] border-2 border-dashed border-violet-300 bg-violet-50/60 px-4 py-3 text-sm font-black text-violet-700 transition hover:-translate-y-0.5 hover:bg-violet-100/70 dark:border-violet-500/50 dark:bg-violet-950/40 dark:text-violet-200">
+                  <Plus size={18} aria-hidden="true" /> Add box
+                </button>
+              )}
+            </nav>
+          </>
+        )}
+
+        {/* Add-box picker: favourite tools/pages or outside link */}
+        {cardPickerOpen && (
+          <div className="fixed inset-0 z-[9998] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-md"
+            role="dialog" aria-modal="true" aria-label="Add dashboard box">
+            <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-white/80 bg-white/95 p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-900/95">
+              <button type="button" onClick={() => setCardPickerOpen(false)} aria-label="Close"
+                className="absolute right-4 top-4 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                <X size={20} />
+              </button>
+              <h3 className="mb-1 text-lg font-black tracking-tight text-slate-800 dark:text-slate-100">Add a quick box</h3>
+              <p className="mb-4 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                {effectiveCardScope === "personal"
+                  ? "Adds to your panel only — nobody else's dashboard changes."
+                  : "Adds to the common dashboard for everyone."}
+              </p>
+              <div className="mb-4 grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => setPickerMode("internal")}
+                  className={`rounded-xl border px-3 py-2.5 text-xs font-black transition ${pickerMode === "internal" ? "border-violet-600 bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-200" : "border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400"}`}>
+                  Favourite tool / page
+                </button>
+                <button type="button" onClick={() => setPickerMode("external")}
+                  className={`rounded-xl border px-3 py-2.5 text-xs font-black transition ${pickerMode === "external" ? "border-sky-600 bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-200" : "border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400"}`}>
+                  Outside link (https)
+                </button>
+              </div>
+              {pickerMode === "internal" ? (
+                <>
+                  <div className="relative mb-2">
+                    <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input value={pickerSearch} onChange={(e) => setPickerSearch(e.target.value)}
+                      placeholder="Search tools and pages…" aria-label="Search tools and pages"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-sm font-semibold text-slate-800 outline-none focus:border-violet-400 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100" />
+                  </div>
+                  <div className="max-h-72 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-1.5 dark:border-slate-700 dark:bg-slate-800/60">
+                    {dashboardCardTargets()
+                      .filter((t) => {
+                        const q = pickerSearch.trim().toLowerCase();
+                        return !q || `${t.label} ${t.href} ${t.group}`.toLowerCase().includes(q);
+                      })
+                      .map((target) => {
+                        const Icon = featureIcon(target.icon);
+                        const already = scopeCards.some((c) => c.href === target.href);
+                        return (
+                          <button key={target.href} type="button" disabled={already}
+                            onClick={() => addDashboardCard({
+                              id: `card-${Date.now()}`,
+                              label: target.label, sub: target.sub, href: target.href,
+                              icon: target.icon,
+                              ...(target.permissionName ? { permissionName: target.permissionName } : {}),
+                            })}
+                            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-45 dark:hover:bg-slate-800">
+                            <Icon size={16} className="shrink-0 text-violet-600 dark:text-violet-300" />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[13px] font-bold text-slate-700 dark:text-slate-200">{target.label}</span>
+                              <span className="block truncate text-[11px] text-slate-400">{target.group} · {target.href}</span>
+                            </span>
+                            <span className="shrink-0 text-[11px] font-black text-violet-600 dark:text-violet-300">
+                              {already ? "Added ✓" : "+ Add"}
+                            </span>
+                          </button>
+                        );
+                      })}
+                  </div>
+                </>
+              ) : (
+                <form className="space-y-3" onSubmit={(e) => {
+                  e.preventDefault();
+                  const href = normalizeDashboardCardHref(pickerExtUrl);
+                  if (!pickerExtName.trim()) { setPickerError("Give the box a name."); return; }
+                  if (!href || !isExternalCardHref(href)) {
+                    setPickerError("Paste a full https website address, e.g. https://example.gov.in");
+                    return;
+                  }
+                  addDashboardCard({
+                    id: `card-${Date.now()}`, label: pickerExtName.trim(),
+                    sub: "Opens new tab", href, icon: "globe",
+                  });
+                }}>
+                  <input value={pickerExtName} onChange={(e) => setPickerExtName(e.target.value)}
+                    placeholder="Box name, e.g. Scholarship Apply" aria-label="Box name"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-sky-400 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100" />
+                  <input value={pickerExtUrl} onChange={(e) => setPickerExtUrl(e.target.value)}
+                    placeholder="https://example.gov.in" aria-label="Website address"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-sky-400 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100" />
+                  <button type="submit"
+                    className="w-full rounded-xl bg-gradient-to-r from-sky-600 to-blue-600 px-4 py-2.5 text-xs font-black text-white shadow-lg transition hover:-translate-y-0.5">
+                    Add outside link box
+                  </button>
+                </form>
+              )}
+              {pickerError && (
+                <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 dark:bg-rose-950 dark:text-rose-300">{pickerError}</p>
+              )}
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className={`${styles.statCard} ${styles.rise} group flex min-h-[104px] items-center justify-between gap-2 p-3`} style={{ "--delay": "140ms" } as React.CSSProperties}>

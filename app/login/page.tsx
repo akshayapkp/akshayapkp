@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { hashPassword, supabase } from "@/lib/supabase";
 import { clearLoginSession, getLocalDateKey } from "@/lib/session-date";
 import "./login-glass.css";
+import { showPopup } from "@/lib/components/AppPopup";
 
 function Icon({ name }: { name: string }) {
   const paths: Record<string, React.ReactNode> = {
@@ -71,7 +72,7 @@ export default function LoginPage() {
       });
       const result = await response.json();
       if (!response.ok || !result.success) {
-        window.alert(result.message || "Invalid Username or Password. Please check your credentials.");
+        showPopup(result.message || "Invalid Username or Password. Please check your credentials.", "error");
         setIsSigningIn(false);
         return;
       }
@@ -83,7 +84,7 @@ export default function LoginPage() {
       router.push("/dashboard");
     } catch (error) {
       console.error("Login request failed:", error);
-      window.alert("Unable to connect to the secure login service. Please try again.");
+      showPopup("Unable to connect to the secure login service. Please try again.", "error");
       setIsSigningIn(false);
     }
   };

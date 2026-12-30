@@ -1,11 +1,13 @@
 "use client";
 
+import { confirmPopup } from "@/lib/components/AppPopup";
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { 
-  Search, RefreshCw, ChevronDown, 
-  User, Clock, Smartphone, Calendar 
+import {
+  Search, RefreshCw, ChevronDown, ChevronUp, Trash2,
+  Clock, Smartphone, Calendar, ReceiptText
 } from 'lucide-react';
+import { formatINR, whatsappWebUrl } from '@/app/dashboard/lib/untouchedHelpers';
 import { billNumberMapFromStorage } from '@/app/dashboard/lib/billNumber';
 
 interface SavedBill {
@@ -17,6 +19,9 @@ interface SavedBill {
   staffName: string;
   pendingCount: string;
   amount: number;
+  paidAmount: number;
+  balance: number;
+  items: { name: string; qty?: number; srvChg?: number; walletChg?: number }[];
 }
 
 const getToday = () => {
@@ -35,7 +40,8 @@ export default function SavedBillsPage() {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [selectedDate, setSelectedDate] = useState(getToday);
+  const [selectedDate, setSelectedDate] = useState(''); // '' = all dates: older pending drafts must not hide
+  const [expandedId, setExpandedId] = useState('');
   const [savedBills, setSavedBills] = useState<SavedBill[]>([]);
 
   // LocalStorage-ൽ നിന്ന് ഡാറ്റ എടുക്കുന്ന ഫങ്ക്ഷൻ (Role-based filtering ഉൾപ്പെടുത്തി)
@@ -43,7 +49,8 @@ export default function SavedBillsPage() {
     if (typeof window !== 'undefined') {
       // നിലവിൽ ലോഗിൻ ചെയ്ത യൂസറെ കണ്ടെത്തുക
       const storedUser = localStorage.getItem('loggedInUser');
-      const currentUser = storedUser ? JSON.parse(storedUser) : { username: 'Admin User', role: 'admin' };
+      let currentUser: any = { username: 'Admin User', role: 'admin' };
+      try { if (storedUser) currentUser = JSON.parse(storedUser); } catch { /* keep default */ }
 
       // Service Entry saves drafts in savedBillsList.
       // Keep savedBills as a legacy fallback so older data is still visible.
@@ -80,15 +87,21 @@ export default function SavedBillsPage() {
                 staffName: item.staffName || item.staff || 'Admin User',
                 pendingCount: item.pendingCount || (balance > 0 ? 'Pending' : 'Ready to Complete'),
                 amount: totalAmount,
+                paidAmount: Number(item.totalPaid ?? item.paidAmount ?? 0) || 0,
+                balance,
+                items: Array.isArray(item.items) ? item.items : [],
               };
             });
 
             // അഡ്മിൻ അല്ലെങ്കില്‍, സ്റ്റാഫിന്റെ പേര് വെച്ച് മാത്രം ഫിൽട്ടർ ചെയ്യുക
-            if (currentUser.role.toLowerCase() !== 'admin') {
+            if (String(currentUser.role || '').toLowerCase() !== 'admin') {
+              const me = String(currentUser.username || currentUser.name || '').trim().toLowerCase();
               billsList = billsList.filter(
-                (bill: SavedBill) => bill.staffName.toLowerCase() === currentUser.username.toLowerCase()
+                (bill: SavedBill) => bill.staffName.trim().toLowerCase() === me
               );
             }
+            billsList.sort((a: SavedBill, b: SavedBill) =>
+              dateKey(b.date).localeCompare(dateKey(a.date)));
 
             setSavedBills(billsList);
           } else {
@@ -128,23 +141,61 @@ export default function SavedBillsPage() {
     return matchesSearch && (!selectedDate || dateKey(bill.date) === selectedDate);
   });
 
+  const totalPendingAmount = filteredBills.reduce((sum, b) => sum + b.amount, 0);
+  const totalBalance = filteredBills.reduce((sum, b) => sum + Math.max(b.balance, 0), 0);
+
+  const handleDeleteDraft = async (bill: SavedBill) => {
+    if (!await confirmPopup(`Delete saved draft bill for ${bill.customerName} (${formatINR(bill.amount)})?\n\nThis only removes the draft. No wallet/customer amount was counted for a draft.`)) return;
+    try {
+      for (const key of ['savedBillsList', 'savedBills']) {
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        const list = JSON.parse(raw);
+        if (Array.isArray(list)) {
+          localStorage.setItem(key, JSON.stringify(
+            list.filter((b: any) => String(b?.id || b?.billId || '') !== String(bill.id))));
+        }
+      }
+      // Stop the central shared-store merge resurrecting this draft.
+      const deleted = JSON.parse(localStorage.getItem('deletedBillIds') || '[]');
+      const next = Array.from(new Set([...(Array.isArray(deleted) ? deleted.map(String) : []), String(bill.id)]));
+      localStorage.setItem('deletedBillIds', JSON.stringify(next));
+    } catch (e) { console.error('Delete draft failed', e); }
+    setSavedBills((cur) => cur.filter((b) => b.id !== bill.id));
+  };
+
   return (
-    <div className="luxury-portal p-8 space-y-6 max-w-7xl w-full mx-auto min-h-screen">
+    <div className="luxury-portal tool-page-rise mx-auto min-h-screen w-full max-w-[1500px] space-y-5 p-4 sm:p-5 lg:p-6">
       
-      <div className="bg-gradient-to-r from-violet-600 via-indigo-600 to-purple-600 text-white rounded-2xl p-8 shadow-md flex justify-between items-center">
-        <div>
-          <h3 className="text-3xl font-extrabold tracking-tight">Saved Bills</h3>
-          <p className="text-xs text-purple-100 font-medium tracking-wide mt-1.5 opacity-90">
-            Bills waiting for final processing
-          </p>
+      <div className="relative flex flex-col items-start justify-between gap-5 overflow-hidden rounded-[30px] border border-violet-400/20 bg-gradient-to-br from-slate-950 via-violet-950 to-indigo-950 p-6 text-white shadow-[0_22px_55px_rgba(15,23,42,0.2)] sm:p-7 md:flex-row md:items-center">
+        <div className="flex items-center gap-4">
+          <span className="luxury-float rounded-2xl border border-white/10 bg-white/10 p-3 backdrop-blur-xl">
+            <ReceiptText size={28} />
+          </span>
+          <div>
+            <h3 className="text-2xl font-black tracking-tight text-white sm:text-3xl">Saved Bills</h3>
+            <p className="mt-1 text-xs font-medium text-violet-200/80">
+              Draft bills waiting for final processing — tap Complete Bill to resume in Service Entry
+            </p>
+          </div>
         </div>
-        <button 
-          onClick={handleRefresh}
-          className="flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl font-semibold text-xs transition active:scale-95 cursor-pointer"
-        >
-          <RefreshCw size={14} className={isRefreshing ? "animate-spin" : ""} />
-          <span>Refresh</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="rounded-2xl border border-white/10 bg-white/10 px-5 py-3 backdrop-blur-xl">
+            <p className="text-[10px] font-black uppercase tracking-wider text-violet-200">Pending Total</p>
+            <p className="text-xl font-black">{formatINR(totalPendingAmount)}</p>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-white/10 px-5 py-3 backdrop-blur-xl">
+            <p className="text-[10px] font-black uppercase tracking-wider text-violet-200">Balance to Collect</p>
+            <p className="text-xl font-black">{formatINR(totalBalance)}</p>
+          </div>
+          <button
+            onClick={handleRefresh}
+            className="flex items-center gap-2 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-xs font-black transition hover:bg-white/20 active:scale-95"
+          >
+            <RefreshCw size={14} className={isRefreshing ? "animate-spin" : ""} />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center pt-2">
@@ -156,6 +207,14 @@ export default function SavedBillsPage() {
         </div>
 
         <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+          <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+            {[['', 'All Dates'], [getToday(), 'Today']].map(([value, label]) => (
+              <button key={label} type="button" onClick={() => setSelectedDate(value)}
+                className={`rounded-lg px-3 py-1.5 text-[11px] font-black transition ${selectedDate === value ? 'bg-violet-600 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
           <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-500">
             <Calendar size={14} />
             <span className="sr-only">Saved bills date</span>
@@ -179,7 +238,7 @@ export default function SavedBillsPage() {
           filteredBills.map((bill) => (
             <div 
               key={bill.id}
-              className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-violet-200 transition duration-200"
+              className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col md:flex-row md:flex-wrap md:items-center justify-between gap-4 hover:border-violet-200 hover:shadow-md transition duration-200"
             >
               <div className="flex items-center gap-4">
                 <div className="w-10 h-10 rounded-full bg-indigo-600 flex items-center justify-center text-white font-black text-sm uppercase shadow-inner shrink-0">
@@ -220,13 +279,52 @@ export default function SavedBillsPage() {
                   </button>
 
                   <div className="flex items-center gap-1 bg-slate-50 border border-slate-100 py-1.5 pl-3 pr-1.5 rounded-xl text-slate-700">
-                    <span className="text-xs font-black">₹{bill.amount.toLocaleString('en-IN')}.00</span>
-                    <button className="p-0.5 text-slate-400 hover:text-slate-600 transition">
-                      <ChevronDown size={14} />
+                    <span className="text-xs font-black">{formatINR(bill.amount)}</span>
+                    <button
+                      onClick={() => setExpandedId(expandedId === bill.id ? '' : bill.id)}
+                      className="p-0.5 text-slate-400 hover:text-slate-600 transition"
+                      title="Show bill details"
+                      aria-label="Show bill details"
+                    >
+                      {expandedId === bill.id ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                     </button>
                   </div>
+                  <button
+                    onClick={() => handleDeleteDraft(bill)}
+                    className="rounded-xl border border-rose-200 bg-rose-50 p-2 text-rose-500 transition hover:bg-rose-100 hover:text-rose-700"
+                    title="Delete draft"
+                    aria-label="Delete draft"
+                  >
+                    <Trash2 size={15} />
+                  </button>
                 </div>
               </div>
+              {expandedId === bill.id && (
+                <div className="w-full rounded-2xl border border-violet-100 bg-violet-50/50 p-4 text-xs">
+                  {bill.items.length > 0 ? (
+                    <ul className="space-y-1.5">
+                      {bill.items.map((item, idx) => (
+                        <li key={idx} className="flex items-center justify-between font-semibold text-slate-600">
+                          <span>{item.name}{item.qty ? ` × ${item.qty}` : ''}</span>
+                          <span className="font-black text-slate-800">{formatINR((Number(item.srvChg || 0) + Number(item.walletChg || 0)) * Number(item.qty || 1))}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="font-semibold text-slate-400">No service items saved in this draft.</p>
+                  )}
+                  <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 border-t border-violet-100 pt-3 font-bold text-slate-600">
+                    <span>Total: <b className="text-slate-900">{formatINR(bill.amount)}</b></span>
+                    <span>Paid: <b className="text-emerald-600">{formatINR(bill.paidAmount)}</b></span>
+                    <span>Balance: <b className="text-rose-600">{formatINR(Math.max(bill.balance, 0))}</b></span>
+                    {bill.mobile && bill.mobile !== 'N/A' && (
+                      <a href={whatsappWebUrl(bill.mobile)} target="_blank" rel="noopener noreferrer" className="font-black text-emerald-700 hover:underline">
+                        WhatsApp customer
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           ))
         ) : (

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import {
   requireStaff,
@@ -6,14 +7,15 @@ import {
   slowMessage,
   failMessage,
   htmlToText,
-  parseHtmlRows,
   mergeCookies,
 } from "@/app/lib/status-center-server";
 import {
   getEcSession,
   updateEcSession,
   deleteEcSession,
+  markEcSessionForDownload,
 } from "@/app/lib/ec-status-session";
+import { parsePearlEcResult } from "@/lib/ec-status";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,13 +25,21 @@ export const dynamic = "force-dynamic";
    (getDocumentDetails), with the captcha staff typed:
    - Token starting "T": xml/xmlall_status_check.php opt=2.
    - Otherwise: opt=3 returns application type (EC/LC/CC/CD…), then
-     xmlecapln.php option=57, then the type-specific status call
-     carrying the typed captcha.
-   Verified 2026-12-28 up to the form + captcha image; the status
-   endpoint answered "Retry After Some Time" from our test server
-   (datacenter throttling), so a valid-number result is UNVERIFIED.
-   That response is detected and shown as a friendly Malayalam
-   message — never faked as a result. */
+     xmlecapln.php option=57, then the type-specific status call.
+   Captcha handling differs per branch on the official page and was
+   the garbled-status bug: the EC/LC/CC/CD branch posts
+   captcha = md5(typed captcha) (setmd5() fills hidden txthCaptcha),
+   while the 018/022 digital branch posts the plain typed captcha.
+   The old code sent "" for EC, so PEARL answered wrongly.
+
+   Result parsing lives in lib/ec-status.ts (dummy-fixture tested):
+   full Mesg status text, stage (Generated / Issued / In Process…),
+   and the download control are captured instead of discarded. When
+   the signed PDF is ready the PEARL session is kept server-side
+   (15 min, transaction number stored only as a hash) so
+   /api/ec-status/download can relay the original PDF in-site.
+   "Retry After Some Time" (datacenter throttling) is shown as a
+   friendly Malayalam message — never faked as a result. */
 
 const ORIGIN = "https://pearl.registration.kerala.gov.in";
 const SITE = "PEARL Registration";
@@ -65,17 +75,59 @@ function retryResponse() {
   });
 }
 
-function resultFromHtml(html: string) {
-  const text = htmlToText(html);
-  if (/retry after some time/i.test(text)) return retryResponse();
-  const rows = parseHtmlRows(html);
-  // Official EC branch returns "Mesg:<status text>" plain text.
-  const mesg = text.match(/Mesg:\s*([\s\S]+)/i)?.[1]?.trim();
+function resultFromHtml(
+  html: string,
+  ctx: { sessionId: string; transactionId: string; appType?: string },
+  markDownload: () => void
+) {
+  const parsed = parsePearlEcResult(html);
+  if (parsed.kind === "retry") return retryResponse();
+  if (parsed.kind === "captcha-wrong") {
+    return NextResponse.json({
+      success: false,
+      error: "Captcha തെറ്റാണ്. Captcha refresh ചെയ്ത് ശരിയായി type ചെയ്യൂ.",
+    });
+  }
+  if (parsed.kind === "invalid") {
+    return NextResponse.json({
+      success: true,
+      found: false,
+      message:
+        "Transaction ID / Token No തെറ്റാണ്. SMS-ൽ വന്ന full number (ആദ്യത്തെ അക്ഷരം ഉൾപ്പെടെ) check ചെയ്യൂ.",
+      rows: [],
+    });
+  }
+  if (parsed.kind === "not-found") {
+    return NextResponse.json({
+      success: true,
+      found: false,
+      message: "ഈ Transaction ID-യിൽ application കണ്ടെത്തിയില്ല.",
+      rows: [],
+    });
+  }
+
+  // Original signed PDF relay is an EC feature; other application
+  // types keep showing their full in-site status text only.
+  const downloadAvailable =
+    parsed.downloadAvailable && (!ctx.appType || ctx.appType === "EC");
+  if (downloadAvailable) {
+    markEcSessionForDownload(
+      ctx.sessionId,
+      ctx.transactionId,
+      parsed.downloadPath
+    );
+    markDownload();
+  }
+
   return NextResponse.json({
     success: true,
     found: true,
-    rows,
-    message: mesg ?? (rows.length === 0 ? text.slice(0, 2000) : ""),
+    rows: parsed.rows,
+    message: parsed.message,
+    stage: parsed.stage,
+    isEc: !ctx.appType || ctx.appType === "EC",
+    downloadAvailable,
+    downloadSessionId: downloadAvailable ? ctx.sessionId : null,
   });
 }
 
@@ -111,7 +163,7 @@ export async function POST(request: Request) {
   }
 
   const stored = getEcSession(sessionId);
-  if (!stored) {
+  if (!stored || stored.used) {
     return NextResponse.json(
       {
         success: false,
@@ -121,6 +173,10 @@ export async function POST(request: Request) {
     );
   }
   const session: Session = { cookies: stored.cookies, tok: stored.tok };
+  let downloadMarked = false;
+  const markDownload = () => {
+    downloadMarked = true;
+  };
 
   try {
     const firstChar = transactionId.charAt(0);
@@ -131,16 +187,7 @@ export async function POST(request: Request) {
         tokNo: transactionId,
         flag: "1",
       });
-      if (/invalid/i.test(htmlToText(html))) {
-        return NextResponse.json({
-          success: true,
-          found: false,
-          message:
-            "Transaction ID / Token No തെറ്റാണ്. SMS-ൽ വന്ന full number (ആദ്യത്തെ അക്ഷരം ഉൾപ്പെടെ) check ചെയ്യൂ.",
-          rows: [],
-        });
-      }
-      return resultFromHtml(html);
+      return resultFromHtml(html, { sessionId, transactionId }, markDownload);
     }
 
     const rest = transactionId.slice(1);
@@ -190,6 +237,7 @@ export async function POST(request: Request) {
             "ഈ application-ന് additional fee അടയ്ക്കാനുണ്ട് എന്നാണ് PEARL സൈറ്റ് പറയുന്നത്.",
         });
       }
+      // Digital branch: official page posts the plain typed captcha.
       const html = await postXml(
         session,
         code === "018" ? "xml/xmlecapln.php" : "xml/xmlccapln_dig.php",
@@ -200,7 +248,11 @@ export async function POST(request: Request) {
           app_type: appType,
         }
       );
-      return resultFromHtml(html);
+      return resultFromHtml(
+        html,
+        { sessionId, transactionId, appType },
+        markDownload
+      );
     }
 
     const typeCalls: Record<string, [string, string]> = {
@@ -218,20 +270,18 @@ export async function POST(request: Request) {
         message: `Application type: ${appType || "—"}. Status വിവരം PEARL സൈറ്റിൽ നിന്ന് കിട്ടിയില്ല, വീണ്ടും try ചെയ്യൂ.`,
       });
     }
-    // Official page sends its (empty) hidden captcha field here; the
-    // typed captcha is validated against the session server-side.
+    // Official page posts captcha = md5(typed captcha) here
+    // (hidden txthCaptcha filled by setmd5 on change).
     const html = await postXml(session, call[0], {
       option: call[1],
       trans_id: rest,
-      captcha: "",
+      captcha: createHash("md5").update(captcha).digest("hex"),
     });
-    if (/captcha/i.test(htmlToText(html)) && /wrong|invalid|mismatch/i.test(htmlToText(html))) {
-      return NextResponse.json({
-        success: false,
-        error: "Captcha തെറ്റാണ്. Captcha refresh ചെയ്ത് ശരിയായി type ചെയ്യൂ.",
-      });
-    }
-    return resultFromHtml(html);
+    return resultFromHtml(
+      html,
+      { sessionId, transactionId, appType },
+      markDownload
+    );
   } catch (error) {
     return NextResponse.json(
       {
@@ -242,8 +292,8 @@ export async function POST(request: Request) {
     );
   } finally {
     updateEcSession(sessionId, session.cookies);
-    // Captcha is single-use on the official site; force a fresh one
-    // for the next search instead of reusing a spent session.
-    deleteEcSession(sessionId);
+    // Captcha is single-use; a spent session is dropped unless it is
+    // being kept briefly to relay the original signed EC PDF.
+    if (!downloadMarked) deleteEcSession(sessionId);
   }
 }

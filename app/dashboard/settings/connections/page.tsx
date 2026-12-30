@@ -14,6 +14,7 @@ import {
   ArrowLeft, Bot, CheckCircle2, Database, ExternalLink, HardDrive, KeyRound,
   PlugZap, RefreshCw, ShieldCheck, Sparkles, Trash2, TriangleAlert,
 } from "lucide-react";
+import { confirmPopup } from "@/lib/components/AppPopup";
 
 type AiStatus = {
   connected: boolean;
@@ -294,7 +295,7 @@ export default function ConnectionsPage() {
   }
 
   async function disconnectDriveMain() {
-    if (!window.confirm("Disconnect this Google Drive account? Print Station uploads and Resume Templates will stop until another account is connected. Files stay in the old account."))
+    if (!await confirmPopup("Disconnect this Google Drive account? Print Station uploads and Resume Templates will stop until another account is connected. Files stay in the old account.", { danger: true }))
       return;
     setBusy("drive-disconnect");
     setNotice("");
@@ -422,8 +423,8 @@ export default function ConnectionsPage() {
           <button
             className={btn + " bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950 dark:text-rose-300"}
             disabled={busy !== ""}
-            onClick={() => {
-              if (window.confirm("Remove the saved key? The server key (if any) will be used again."))
+            onClick={async () => {
+              if (await confirmPopup("Remove the saved key? The server key (if any) will be used again.", { danger: true }))
                 act("remove-key", { provider }, provider + "-remove");
             }}
           >
@@ -632,8 +633,8 @@ export default function ConnectionsPage() {
               <button
                 className={btn + " bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950 dark:text-rose-300"}
                 disabled={busy !== ""}
-                onClick={() => {
-                  if (window.confirm("Remove the saved Custom AI key? Tools using it will fall back to Gemini."))
+                onClick={async () => {
+                  if (await confirmPopup("Remove the saved Custom AI key? Tools using it will fall back to Gemini.", { danger: true }))
                     act("remove-key", { provider: "custom" }, "custom-remove");
                 }}
               >

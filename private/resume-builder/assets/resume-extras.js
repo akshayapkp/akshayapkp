@@ -193,10 +193,11 @@
     if (templateSelect && !$('rbTemplatesBtn')) {
       const colours = {
         'template-1':'#1e293b','template-2':'#e5e7eb','template-3':'#ffffff','template-4':'#93c5fd',
-        'template-5':'#a7f3d0','template-6':'#ddd6fe','template-7':'#7c3aed','template-8':'#0f766e',
-        'template-9':'#ea580c','template-10':'#475569','template-11':'#0d9488','template-12':'#292524',
-        'template-13':'#5b1220','template-14':'#4f46e5','template-15':'#166534','template-16':'#122a5e',
-        'template-17':'#111827','template-18':'#0369a1','template-19':'#e7dcc0','template-20':'#f43f5e','template-21':'#ffffff','template-22':'#111827','template-23':'#e5e7eb','template-24':'#123a52','template-25':'#e9e2ee','template-26':'#cbd5e1','template-27':'#e5e7eb','template-28':'#dbe4ee','template-29':'#c3d2e0','template-30':'#b79aa4'
+        'template-11':'#0d9488','template-13':'#5b1220','template-14':'#4f46e5','template-15':'#166534',
+        'template-16':'#122a5e','template-17':'#111827','template-19':'#e7dcc0','template-21':'#ffffff',
+        'template-22':'#111827','template-24':'#123a52','template-25':'#e9e2ee','template-27':'#e5e7eb',
+        'template-28':'#dbe4ee','template-30':'#b79aa4','template-31':'#ffffff','template-32':'#0f5f5a',
+        'template-33':'#f7f2e7','template-34':'#111827','template-35':'#bfdbfe','template-36':'#1d4ed8'
       };
       const btn = document.createElement('button');
       btn.type = 'button'; btn.id = 'rbTemplatesBtn'; btn.className = 'secondary-btn';
@@ -208,21 +209,43 @@
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">' +
         '<h3 style="margin:0">Choose a template</h3>' +
         '<button type="button" id="rbTemplateClose" style="background:none;border:none;font-size:1.2rem;cursor:pointer">×</button></div>' +
+        '<input type="search" id="rbTemplateSearch" placeholder="Search templates (e.g. ATS, serif, card)..." aria-label="Search templates" style="width:100%;box-sizing:border-box;margin-bottom:.6rem">' +
+        '<div id="rbTemplateFilters" style="display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:.8rem">' +
+        ['all','new','ats','sidebar','top','light','dark'].map(f =>
+          '<button type="button" class="secondary-btn" data-tfilter="' + f + '" style="padding:4px 12px;font-size:.78rem;text-transform:capitalize">' + (f === 'ats' ? 'ATS' : f) + '</button>').join('') +
+        '<span id="rbTemplateCount" style="align-self:center;font-size:.78rem;color:#64748b"></span></div>' +
         '<div class="rb-thumb-grid" id="rbThumbGrid"></div></div>';
       document.body.appendChild(modal);
       const lines = (dark) => '<div class="rb-line dark short"></div><div class="rb-line"></div><div class="rb-line"></div><div class="rb-line short"></div><div class="rb-line"></div><div class="rb-line"></div>';
+      let thumbFilter = 'all';
       const renderThumbs = () => {
-        $('rbThumbGrid').innerHTML = Array.from(templateSelect.options).map(opt => {
+        const query = ($('rbTemplateSearch')?.value || '').trim().toLowerCase();
+        const shown = Array.from(templateSelect.options).filter(opt => {
+          const tags = (opt.dataset.tags || '') + ' ' + opt.textContent.toLowerCase();
+          return (thumbFilter === 'all' || tags.split(' ').includes(thumbFilter)) &&
+            (!query || tags.includes(query));
+        });
+        const count = $('rbTemplateCount');
+        if (count) count.textContent = shown.length + ' of ' + templateSelect.options.length + ' templates';
+        $('rbThumbGrid').innerHTML = (shown.length ? shown : []).map(opt => {
           const colour = colours[opt.value] || '#334155';
-          const topLayout = ['template-3','template-4','template-14','template-17','template-21','template-28'].includes(opt.value);
+          const topLayout = ['template-3','template-4','template-14','template-17','template-21','template-28','template-31','template-33'].includes(opt.value);
           const page = topLayout
             ? '<div style="display:flex;flex-direction:column;width:100%"><div class="rb-thumb-top" style="background:' + colour + '"></div><div class="rb-thumb-main">' + lines() + '</div></div>'
             : '<div class="rb-thumb-side" style="background:' + colour + '">' + lines() + '</div><div class="rb-thumb-main">' + lines() + '</div>';
           return '<button type="button" class="rb-thumb' + (opt.value === templateSelect.value ? ' active' : '') +
             '" data-template="' + esc(opt.value) + '"><div class="rb-thumb-page">' + page + '</div>' +
-            '<div class="rb-thumb-name">' + esc(opt.textContent.trim()) + '</div></button>';
-        }).join('');
+            '<div class="rb-thumb-name">' + esc(opt.textContent.trim()) +
+            ((opt.dataset.tags || '').includes('new') ? ' <span style="color:#059669">● NEW</span>' : '') +
+            ((opt.dataset.tags || '').includes('ats') ? ' <span style="color:#2563eb">● ATS</span>' : '') +
+            '</div></button>';
+        }).join('') || '<p style="grid-column:1/-1;color:#64748b">No template matches. Clear the search or pick All.</p>';
       };
+      modal.addEventListener('input', (e) => { if (e.target.id === 'rbTemplateSearch') renderThumbs(); });
+      modal.addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-tfilter]');
+        if (chip) { thumbFilter = chip.dataset.tfilter; renderThumbs(); }
+      });
       btn.addEventListener('click', () => { renderThumbs(); modal.style.display = 'flex'; });
       $('rbTemplateClose').addEventListener('click', () => { modal.style.display = 'none'; });
       modal.addEventListener('click', (e) => {

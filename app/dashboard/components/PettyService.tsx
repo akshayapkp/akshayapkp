@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * Floating round "Petty" button + quick-entry popup, shown on every
+ * Floating round "Quick" button (Petty Service) + quick-entry popup,
+ * shown on every
  * staff (dashboard) page. Photostat / Print / Lamination / PVC, amount,
  * Cash / Google Pay, Finish Entry — no customer name or mobile. The entry goes straight
  * into the logged-in staff member's bill/totals via pettyService.ts.
@@ -11,7 +12,7 @@ import React, { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import {
   Banknote,
   CheckCircle2,
-  Coins,
+  Zap,
   Copy,
   CreditCard,
   Layers,
@@ -161,19 +162,19 @@ export default function PettyService({ positionClass = "left-6" }: { positionCla
 
   return (
     <>
-      {/* Floating round Petty button — bottom-left on staff pages (AI Assistant took the bottom-right corner) */}
+      {/* Floating round Quick button — bottom-left on staff pages (AI Assistant took the bottom-right corner). Label renamed Petty -> Quick 2026-12-30; popup + permission name stay "Petty Service". */}
       <button
         type="button"
         onClick={() => (open ? closePopup() : setOpen(true))}
-        aria-label="Petty Service — quick entry for Photostat, Print, Lamination or PVC"
+        aria-label="Quick entry — Petty Service: Photostat, Print, Lamination or PVC"
         aria-expanded={open}
-        title="Petty Service — quick Photostat / Print / Lamination / PVC entry"
+        title="Quick — Petty Service entry (Photostat / Print / Lamination / PVC)"
         data-testid="petty-button"
-        className={`fixed bottom-6 ${positionClass} z-[90] flex h-14 w-14 cursor-pointer flex-col items-center justify-center gap-0 rounded-full border border-amber-300/70 bg-gradient-to-br from-violet-600 via-fuchsia-600 to-violet-800 text-white shadow-xl shadow-violet-950/40 transition-all hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-fuchsia-900/40 active:scale-95`}
+        className={`fixed bottom-6 ${positionClass} z-[90] flex h-14 w-14 cursor-pointer flex-col items-center justify-center gap-0 rounded-full border border-amber-300/70 bg-gradient-to-br from-violet-600 via-fuchsia-600 to-violet-800 text-white shadow-xl shadow-violet-950/40 transition-[left,transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-fuchsia-900/40 active:scale-95`}
       >
-        <Coins size={20} strokeWidth={2.4} />
+        <Zap size={20} strokeWidth={2.4} />
         <span className="text-[9px] font-black uppercase tracking-[0.14em] leading-none">
-          Petty
+          Quick
         </span>
       </button>
 

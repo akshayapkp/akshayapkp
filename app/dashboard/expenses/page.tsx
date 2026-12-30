@@ -1,7 +1,9 @@
 "use client";
 
+import { confirmPopup } from "@/lib/components/AppPopup";
 import React, { useState, useEffect } from "react";
-import { Search, Calendar, Plus, Pencil, Trash2, Receipt, X } from "lucide-react";
+import { Search, Calendar, Plus, Pencil, Trash2, Receipt, X, Wallet, RefreshCw } from "lucide-react";
+import { loadExpenseWallets, pickExpenseWallets, formatINR } from "@/app/dashboard/lib/untouchedHelpers";
 
 interface ExpenseItem {
   id: string;
@@ -42,30 +44,6 @@ const getToday = () => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 };
 
-const DEFAULT_EXPENSES: ExpenseItem[] = [
-  {
-    id: "1",
-    date: "2026-07-07",
-    category: "a4",
-    description: "-",
-    amount: 750.0,
-  },
-  {
-    id: "2",
-    date: "2026-07-07",
-    category: "IRFAN Q",
-    description: "-",
-    amount: 1500.0,
-  },
-  {
-    id: "3",
-    date: "2026-07-06",
-    category: "electricity",
-    description: "needed to reduce electricty",
-    amount: 458.0,
-  },
-];
-
 export default function ExpensesPage() {
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
   const [isMounted, setIsMounted] = useState(false);
@@ -88,21 +66,15 @@ export default function ExpensesPage() {
   const [wallets, setWallets] = useState<WalletItem[]>([]);
   const [formWalletId, setFormWalletId] = useState("");
 
-  const loadExpenseWallets = () => {
+  const [walletsLoading, setWalletsLoading] = useState(false);
+  // Wallet list fix: renamed Cash/Bank wallets still show, and a computer
+  // with no cached wallets falls back to the central shared store.
+  const refreshWallets = async () => {
+    setWalletsLoading(true);
     try {
-      const savedWallets = localStorage.getItem("managedWallets");
-      const parsed = savedWallets ? JSON.parse(savedWallets) : [];
-      const allowed = Array.isArray(parsed)
-        ? parsed.filter(
-            (wallet: WalletItem) =>
-              wallet &&
-              typeof wallet.name === "string" &&
-              ["cash", "bank"].includes(wallet.name.trim().toLowerCase())
-          )
-        : [];
-      setWallets(allowed);
-    } catch {
-      setWallets([]);
+      setWallets((await loadExpenseWallets()) as WalletItem[]);
+    } finally {
+      setWalletsLoading(false);
     }
   };
 
@@ -111,21 +83,22 @@ export default function ExpensesPage() {
     const currentDate = new Date();
     setSelectedYear(String(currentDate.getFullYear()));
     setSelectedMonth(String(currentDate.getMonth() + 1).padStart(2, "0"));
-    loadExpenseWallets();
+    void refreshWallets();
 
-    const handleStorage = () => loadExpenseWallets();
+    const handleStorage = () => void refreshWallets();
     window.addEventListener("storage", handleStorage);
 
     const saved = localStorage.getItem("expensesData");
     if (saved) {
       try {
-        setExpenses(JSON.parse(saved));
+        const parsed = JSON.parse(saved);
+        setExpenses(Array.isArray(parsed) ? parsed : []);
       } catch {
-        setExpenses(DEFAULT_EXPENSES);
+        setExpenses([]);
       }
     } else {
-      setExpenses(DEFAULT_EXPENSES);
-      localStorage.setItem("expensesData", JSON.stringify(DEFAULT_EXPENSES));
+      // No fake seed expenses: a fresh computer starts empty.
+      setExpenses([]);
     }
 
     return () => window.removeEventListener("storage", handleStorage);
@@ -209,6 +182,7 @@ export default function ExpensesPage() {
           amount: parsedAmount,
           balanceAfter: selectedWallet.currentBalance,
           description: `Expense: ${formCategory.trim()}`,
+          staffName: (() => { try { return JSON.parse(localStorage.getItem("loggedInUser") || "{}").username || "Admin"; } catch { return "Admin"; } })(),
           date: formDate,
           dateTime: new Date().toLocaleString("en-GB", {
             day: "2-digit",
@@ -249,6 +223,7 @@ export default function ExpensesPage() {
           amount: parsedAmount,
           balanceAfter: selectedWallet.currentBalance,
           description: `Expense: ${formCategory.trim()}`,
+          staffName: (() => { try { return JSON.parse(localStorage.getItem("loggedInUser") || "{}").username || "Admin"; } catch { return "Admin"; } })(),
           date: formDate,
           dateTime: new Date().toLocaleString("en-GB", {
             day: "2-digit",
@@ -267,9 +242,7 @@ export default function ExpensesPage() {
       }
 
       setWallets(
-        walletList.filter((wallet) =>
-          ["cash", "bank"].includes(wallet.name.trim().toLowerCase())
-        )
+pickExpenseWallets(walletList) as WalletItem[]
       );
     } catch (error) {
       console.error("Error saving expense and updating wallet:", error);
@@ -281,6 +254,7 @@ export default function ExpensesPage() {
 
   // Edit action
   const handleEdit = (item: ExpenseItem) => {
+    void refreshWallets();
     setEditingExpense(item);
     setFormDate(item.date);
     setFormCategory(item.category);
@@ -297,8 +271,8 @@ export default function ExpensesPage() {
   };
 
   // Delete action
-  const handleDelete = (id: string) => {
-    if (confirm("Are you sure you want to delete this expense entry?")) {
+  const handleDelete = async (id: string) => {
+    if (await confirmPopup("Are you sure you want to delete this expense entry?")) {
       const item = expenses.find((expense) => expense.id === id);
 
       try {
@@ -328,9 +302,7 @@ export default function ExpensesPage() {
           localStorage.setItem("managedWallets", JSON.stringify(walletList));
           localStorage.setItem("walletTransactions", JSON.stringify(remainingTransactions));
           setWallets(
-            walletList.filter((entry) =>
-              ["cash", "bank"].includes(entry.name.trim().toLowerCase())
-            )
+pickExpenseWallets(walletList) as WalletItem[]
           );
         }
       } catch (error) {
@@ -347,6 +319,7 @@ export default function ExpensesPage() {
     const matchesSearch =
       item.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (item.walletName || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.date.includes(searchTerm);
 
     let matchesDate = true;
@@ -376,7 +349,7 @@ export default function ExpensesPage() {
   if (!isMounted) return null;
 
   return (
-    <div className="luxury-portal mx-auto min-h-screen w-full max-w-[1500px] select-none space-y-5 p-4 font-sans sm:p-5 lg:p-6">
+    <div className="luxury-portal tool-page-rise mx-auto min-h-screen w-full max-w-[1500px] select-none space-y-5 p-4 font-sans sm:p-5 lg:p-6">
       
       {/* Top Header Label */}
       <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">Expenses</h1>
@@ -484,42 +457,27 @@ export default function ExpensesPage() {
                   value={selectedYear}
                   onChange={(e) => setSelectedYear(e.target.value)}
                 >
-                  {Array.from(
-                    {
-                      length:
-                        new Date().getFullYear() -
-                        Math.min(
-                          2000,
-                          expenses.length
-                            ? Math.min(
-                                ...expenses.map((item) =>
-                                  Number(item.date.slice(0, 4))
-                                )
-                              )
-                            : new Date().getFullYear()
-                        ) +
-                        2,
-                    },
-                    (_, index) => {
-                      const startYear = Math.min(
-                        2000,
-                        expenses.length
-                          ? Math.min(
-                              ...expenses.map((item) =>
-                                Number(item.date.slice(0, 4))
-                              )
-                            )
-                          : new Date().getFullYear()
-                      );
-                      const year = startYear + index;
-
-                      return (
-                        <option key={year} value={String(year)}>
-                          {year}
-                        </option>
-                      );
-                    }
-                  )}
+                  {(() => {
+                    const years = expenses
+                      .map((item) => Number(item.date.slice(0, 4)))
+                      .filter((y) => Number.isInteger(y) && y > 2000);
+                    const startYear = Math.min(
+                      new Date().getFullYear(),
+                      ...(years.length ? years : [new Date().getFullYear()])
+                    );
+                    const endYear = Math.max(new Date().getFullYear(), startYear);
+                    return Array.from(
+                      { length: endYear - startYear + 1 },
+                      (_, index) => {
+                        const year = startYear + index;
+                        return (
+                          <option key={year} value={String(year)}>
+                            {year}
+                          </option>
+                        );
+                      }
+                    );
+                  })()}
                 </select>
               </div>
 
@@ -604,6 +562,7 @@ export default function ExpensesPage() {
                 <th className="py-4 px-8">DATE</th>
                 <th className="py-4 px-6">CATEGORY</th>
                 <th className="py-4 px-6">DESCRIPTION</th>
+                <th className="py-4 px-6">WALLET</th>
                 <th className="py-4 px-6 text-right">AMOUNT</th>
                 <th className="py-4 px-8 text-right">ACTIONS</th>
               </tr>
@@ -611,7 +570,7 @@ export default function ExpensesPage() {
             <tbody className="divide-y divide-slate-100 text-xs font-semibold text-slate-600">
               {filteredExpenses.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center text-slate-400 font-medium">
+                  <td colSpan={6} className="py-12 text-center text-slate-400 font-medium">
                     No expense records found
                   </td>
                 </tr>
@@ -625,6 +584,7 @@ export default function ExpensesPage() {
                       </span>
                     </td>
                     <td className="py-5 px-6 text-slate-500 font-medium">{item.description}</td>
+                    <td className="py-5 px-6 text-slate-500 font-bold">{item.walletName || "—"}</td>
                     <td className="py-5 px-6 text-right font-black text-slate-800 text-sm">
                       ₹{item.amount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                     </td>
@@ -660,8 +620,11 @@ export default function ExpensesPage() {
       <button
         onClick={() => {
           resetForm();
+          void refreshWallets();
           setShowAddModal(true);
         }}
+        title="Add Expense"
+        aria-label="Add Expense"
         className="fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 p-4 text-white shadow-[0_15px_35px_rgba(6,182,212,0.28)] transition-all hover:-translate-y-1 hover:shadow-[0_20px_45px_rgba(37,99,235,0.3)] active:scale-95"
       >
         <Plus size={26} />
@@ -672,110 +635,173 @@ export default function ExpensesPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-md">
           <form
             onSubmit={handleSubmit}
-            className="w-full max-w-md space-y-4 rounded-3xl border border-white/80 bg-white/95 p-6 shadow-[0_30px_80px_rgba(15,23,42,0.2)] backdrop-blur-2xl"
+            className="tool-page-rise max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-[28px] border border-white/80 bg-white/95 shadow-[0_30px_80px_rgba(15,23,42,0.25)] backdrop-blur-2xl"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-base font-black tracking-tight text-slate-800">
-                {editingExpense ? "Edit Expense" : "Add New Expense"}
-              </h3>
-              <button
-                type="button"
-                onClick={resetForm}
-                className="rounded-xl p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-              >
-                <X size={18} />
-              </button>
+            <div className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-blue-950 to-cyan-900 px-6 py-5 text-white">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <span className="rounded-2xl border border-white/10 bg-white/10 p-2.5">
+                    <Receipt size={20} />
+                  </span>
+                  <div>
+                    <h3 className="text-base font-black tracking-tight">
+                      {editingExpense ? "Edit Expense" : "Add New Expense"}
+                    </h3>
+                    <p className="text-[11px] font-medium text-cyan-200/80">
+                      Amount is deducted from the selected wallet
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  aria-label="Close"
+                  className="rounded-xl bg-white/10 p-1.5 text-white/80 transition hover:bg-white/20 hover:text-white"
+                >
+                  <X size={18} />
+                </button>
+              </div>
             </div>
 
-            <div className="space-y-3">
-              <div>
-                <label className="text-xs font-bold text-slate-600">Date *</label>
-                <input
-                  type="date"
-                  required
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs font-semibold outline-none transition-all focus:border-cyan-400 focus:bg-white focus:ring-4 focus:ring-cyan-500/10"
-                  value={formDate}
-                  onChange={(e) => setFormDate(e.target.value)}
-                />
+            <div className="space-y-5 p-6">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-black uppercase tracking-wider text-slate-500">Date *</label>
+                  <input
+                    type="date"
+                    required
+                    className="mt-1.5 w-full rounded-2xl border border-slate-200 bg-slate-50/70 p-3 text-xs font-bold outline-none transition-all focus:border-cyan-400 focus:bg-white focus:ring-4 focus:ring-cyan-500/10"
+                    value={formDate}
+                    onChange={(e) => setFormDate(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-black uppercase tracking-wider text-slate-500">Amount (₹) *</label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0.01"
+                    required
+                    placeholder="0.00"
+                    className="mt-1.5 w-full rounded-2xl border border-slate-200 bg-slate-50/70 p-3 text-base font-black outline-none transition-all focus:border-cyan-400 focus:bg-white focus:ring-4 focus:ring-cyan-500/10"
+                    value={formAmount}
+                    onChange={(e) => setFormAmount(e.target.value)}
+                  />
+                </div>
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-600">Category *</label>
+                <label className="text-[11px] font-black uppercase tracking-wider text-slate-500">Category *</label>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {Array.from(new Set([
+                    ...EXPENSE_CATEGORY_SUGGESTIONS,
+                    ...expenses.map((e) => e.category.trim()).filter(Boolean),
+                  ])).slice(0, 18).map((category) => {
+                    const active = formCategory.trim().toLowerCase() === category.toLowerCase();
+                    return (
+                      <button
+                        key={category}
+                        type="button"
+                        onClick={() => setFormCategory(category)}
+                        className={`rounded-full px-3 py-1.5 text-[11px] font-black transition-all ${
+                          active
+                            ? "bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md shadow-cyan-500/25"
+                            : "border border-slate-200 bg-slate-50 text-slate-600 hover:border-cyan-300 hover:bg-cyan-50 hover:text-cyan-700"
+                        }`}
+                      >
+                        {category}
+                      </button>
+                    );
+                  })}
+                </div>
                 <input
                   type="text"
-                  list="expense-category-suggestions"
                   required
-                  placeholder="Select a category or type a new one"
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs font-semibold outline-none transition-all focus:border-cyan-400 focus:bg-white focus:ring-4 focus:ring-cyan-500/10"
+                  placeholder="Or type a new category — it will appear above next time"
+                  className="mt-2.5 w-full rounded-2xl border border-slate-200 bg-slate-50/70 p-3 text-xs font-bold outline-none transition-all focus:border-cyan-400 focus:bg-white focus:ring-4 focus:ring-cyan-500/10"
                   value={formCategory}
                   onChange={(e) => setFormCategory(e.target.value)}
                 />
-                <datalist id="expense-category-suggestions">
-                  {EXPENSE_CATEGORY_SUGGESTIONS.map((category) => (
-                    <option key={category} value={category} />
-                  ))}
-                </datalist>
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-600">Amount (₹) *</label>
-                <input
-                  type="number"
-                  step="any"
-                  required
-                  placeholder="0.00"
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs font-semibold outline-none transition-all focus:border-cyan-400 focus:bg-white focus:ring-4 focus:ring-cyan-500/10"
-                  value={formAmount}
-                  onChange={(e) => setFormAmount(e.target.value)}
-                />
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-black uppercase tracking-wider text-slate-500">Wallet *</label>
+                  <button
+                    type="button"
+                    onClick={() => void refreshWallets()}
+                    className="inline-flex items-center gap-1 text-[11px] font-black text-cyan-700 transition hover:text-cyan-900"
+                  >
+                    <RefreshCw size={12} className={walletsLoading ? "animate-spin" : ""} />
+                    Refresh wallets
+                  </button>
+                </div>
+                {wallets.length === 0 ? (
+                  <div className="mt-2 rounded-2xl border border-dashed border-amber-300 bg-amber-50 p-4 text-center">
+                    <Wallet className="mx-auto text-amber-500" size={22} />
+                    <p className="mt-1.5 text-xs font-bold text-amber-800">
+                      {walletsLoading ? "Loading wallets..." : "No wallet found on this computer."}
+                    </p>
+                    <p className="mt-0.5 text-[11px] font-medium text-amber-700">
+                      Open Wallet Management once (or Service Entry) so wallets load, then tap Refresh wallets.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    {wallets.map((wallet) => {
+                      const active = String(formWalletId) === String(wallet.id);
+                      return (
+                        <button
+                          key={wallet.id}
+                          type="button"
+                          onClick={() => setFormWalletId(String(wallet.id))}
+                          className={`rounded-2xl border p-3 text-left transition-all ${
+                            active
+                              ? "border-cyan-500 bg-gradient-to-br from-cyan-50 to-blue-50 shadow-md shadow-cyan-500/15 ring-2 ring-cyan-500/30"
+                              : "border-slate-200 bg-slate-50/70 hover:border-cyan-300 hover:bg-cyan-50/50"
+                          }`}
+                        >
+                          <span className="flex items-center gap-1.5 text-xs font-black text-slate-800">
+                            <Wallet size={14} className={active ? "text-cyan-600" : "text-slate-400"} />
+                            {wallet.name}
+                          </span>
+                          <span className="mt-1 block text-[11px] font-bold text-slate-500">
+                            Balance {formatINR(wallet.currentBalance)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-600">Wallet *</label>
-                <select
-                  required
-                  value={formWalletId}
-                  onChange={(e) => setFormWalletId(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs font-semibold outline-none transition-all focus:border-cyan-400 focus:bg-white focus:ring-4 focus:ring-cyan-500/10"
-                >
-                  <option value="">— Select Wallet —</option>
-                  {wallets.map((wallet) => (
-                    <option key={wallet.id} value={wallet.id}>
-                      {wallet.name} (₹{Number(wallet.currentBalance || 0).toLocaleString("en-IN", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-600">Description</label>
+                <label className="text-[11px] font-black uppercase tracking-wider text-slate-500">Description</label>
                 <textarea
                   rows={2}
                   placeholder="Optional note or reason"
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs font-semibold outline-none transition-all focus:border-cyan-400 focus:bg-white focus:ring-4 focus:ring-cyan-500/10"
+                  className="mt-1.5 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50/70 p-3 text-xs font-bold outline-none transition-all focus:border-cyan-400 focus:bg-white focus:ring-4 focus:ring-cyan-500/10"
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
                 />
               </div>
-            </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={resetForm}
-                className="rounded-xl px-4 py-2 text-xs font-black text-slate-500 transition hover:bg-slate-100"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-5 py-2.5 text-xs font-black text-white shadow-lg shadow-cyan-500/20 transition-all hover:-translate-y-0.5 hover:shadow-xl"
-              >
-                {editingExpense ? "Update Expense" : "Save Expense"}
-              </button>
+              <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="rounded-xl px-4 py-2.5 text-xs font-black text-slate-500 transition hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!formWalletId}
+                  className="rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-6 py-2.5 text-xs font-black text-white shadow-lg shadow-cyan-500/20 transition-all hover:-translate-y-0.5 hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {editingExpense ? "Update Expense" : "Save Expense"}
+                </button>
+              </div>
             </div>
           </form>
         </div>

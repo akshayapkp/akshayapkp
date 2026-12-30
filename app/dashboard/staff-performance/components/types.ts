@@ -46,6 +46,8 @@ export interface MonthlyCardProps {
   setSelectedYear: React.Dispatch<React.SetStateAction<number>>;
   basicSalary: number;
   monthlyBonus: number;
+  lateDeduction?: number;
+  leaveDeduction?: number;
   finalMonthlySalary: number;
 }
 

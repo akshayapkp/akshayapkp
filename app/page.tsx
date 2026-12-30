@@ -501,7 +501,7 @@ export default function HomePage() {
     let cancelled = false;
     const loadTVPosters = async () => {
       try {
-        const response = await fetch("/api/tv-public-playlist", { cache: "no-store" });
+        const response = await fetch("/api/tv-public-playlist?for=homepage", { cache: "no-store" });
         if (!response.ok) return;
         const data = await response.json();
         if (cancelled) return;

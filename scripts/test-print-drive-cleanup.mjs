@@ -197,9 +197,17 @@ await check("upload route: all services share one date-folder upload path", () =
   );
   assert.ok(route.includes("getDriveDateFolder(accessToken, connection.drive_folder_id)"));
   assert.ok(route.includes("parents: [dateFolderId]"));
-  // services priced in this single route (a4/idcopy/pvc/passport/mini + scan-composed files submit here)
+  // route validates the submitted service against the configured
+  // service list (no-payment round removed per-service pricing here);
+  // the default service ids live in the settings route.
+  assert.ok(route.includes("pricing.services"));
+  assert.ok(route.includes("x.id === service"));
+  const settings = readFileSync(
+    new URL("../app/api/print-station/settings/route.ts", import.meta.url),
+    "utf8",
+  );
   for (const svc of ["idcopy", "pvc", "passport", "mini", "a4"])
-    assert.ok(route.includes(`"${svc}"`), svc);
+    assert.ok(settings.includes(`id: "${svc}"`) || route.includes(`"${svc}"`), svc);
   const cron = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
   assert.ok(cron.crons.some((c) => c.path === "/api/cron/print-drive-cleanup"));
   const cleanupRoute = readFileSync(

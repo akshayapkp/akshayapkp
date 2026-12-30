@@ -441,3 +441,125 @@
 #resumePreview.template-30 .sidebar-section h4{max-width:100%;box-sizing:border-box;overflow-wrap:break-word}
 #resumePreview[class*="template-2"]>.resume-sidebar,#resumePreview[class*="template-2"]>.resume-main,
 #resumePreview.template-30>.resume-sidebar,#resumePreview.template-30>.resume-main{box-sizing:border-box;min-width:0}
+
+/* ---------- New templates 31-36 (2026-12-30 audit) ----------
+   Own designs, genuinely different structure/typography, not colour
+   swaps. Main content stays white; sidebar/header box colour stays
+   staff-choosable (custom-colour rules above win). 31/33 are
+   top-header (single column) layouts: added to every TOP_TEMPLATES
+   list so sections flow in the main column and drag still works. */
+
+/* Sidebar heading contrast for the new sidebar designs */
+#resumePreview.template-32 .sidebar-section h4,#resumePreview.template-34 .sidebar-section h4,
+#resumePreview.template-36 .sidebar-section h4{color:#fff!important;border-color:rgba(255,255,255,.55)!important;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+#resumePreview.template-35 .sidebar-section h4{color:#1e3a5f!important;border-color:rgba(30,58,95,.35)!important}
+
+/* 31 ATS Plain — single column, no colour band, plain ruled headings,
+   skills as plain text (safest for ATS / government portals) */
+.template-31{flex-direction:column}
+.template-31 .resume-sidebar{width:100%;background:#fff;color:#111827;display:flex;align-items:center;gap:1.5rem;border-bottom:2px solid #111827;padding:calc(1.4rem*var(--rb-fit-space)) calc(1.5rem + .9rem*var(--rb-fit-scale))}
+.template-31 .resume-main{width:100%;padding:calc(1.5rem*var(--rb-fit-space)) calc(1.5rem + .9rem*var(--rb-fit-scale))}
+.template-31 .contact-info{flex-grow:1}
+.template-31 .header-section h1{color:#111827;letter-spacing:0}
+.template-31 .header-section h2{color:#374151;font-weight:600}
+#resumePreview.template-31 .content-section h4{color:#111827!important;border-color:#9ca3af!important;letter-spacing:.08em}
+.template-31 .tag-list{gap:.3rem .55rem}
+.template-31 .tag-list span{background:transparent;color:#111827;border:none;border-radius:0;padding:0;font-weight:600}
+.template-31 .tag-list span:not(:last-child)::after{content:" ·";color:#6b7280}
+.template-31 .item-sub{font-style:italic}
+.template-31 .profile-pic-container{width:auto;flex:0 0 auto;margin:0}
+.template-31 .profile-pic-container img{border:2px solid #111827}
+
+/* 32 Timeline Rail — deep teal sidebar, dotted rail through main entries */
+.template-32 .resume-sidebar{background:linear-gradient(180deg,#0b3b39,#0f5f5a);color:#ecfdf5}
+.template-32 .tag-list span{background:rgba(255,255,255,.16);color:#ecfdf5}
+.template-32 .header-section h1{color:#0b3b39}
+.template-32 .header-section h2{color:#0f766e;text-transform:uppercase;letter-spacing:.14em}
+#resumePreview.template-32 .content-section h4{color:#0b5563!important;border-color:#99d5cf!important}
+#resumePreview.template-32 .content-section h4::before{content:"";display:inline-block;width:.55em;height:.55em;background:#0f766e;margin-right:.55em;border-radius:2px}
+.template-32 .resume-main .item-block{position:relative;border-left:2px solid #bfe3de;padding-left:1.05rem}
+.template-32 .resume-main .item-block::before{content:"";position:absolute;left:-6px;top:.42em;width:10px;height:10px;border-radius:50%;background:#0f766e;border:2px solid #fff;box-sizing:border-box}
+.template-32 .profile-pic-container img{border:3px solid #5eead4}
+
+/* 33 Editorial Serif — ivory contact band, centred serif name,
+   double-ruled centred headings (teachers / senior / classic) */
+.template-33{flex-direction:column}
+.template-33 .resume-sidebar{width:100%;background:#f7f2e7;color:#3f3520;display:flex;align-items:center;gap:1.5rem;border-bottom:1px solid #d8c9a3;padding:calc(1.3rem*var(--rb-fit-space)) calc(1.5rem + .9rem*var(--rb-fit-scale))}
+.template-33 .resume-main{width:100%}
+.template-33 .contact-info{flex-grow:1}
+.template-33 .header-section{text-align:center}
+.template-33 .header-section h1{font-family:Georgia,'Times New Roman',serif;color:#292524;letter-spacing:.01em}
+.template-33 .header-section h2{font-family:Georgia,serif;font-style:italic;color:#8a6d2f}
+#resumePreview.template-33 .content-section h4{font-family:Georgia,serif;color:#57451a!important;border-bottom:4px double #c9a227!important;text-align:center;letter-spacing:.22em}
+.template-33 .tag-list{justify-content:center}
+.template-33 .tag-list span{background:#f3ead2;color:#57451a;border:1px solid #e2d3ac}
+.template-33 .profile-pic-container{width:auto;flex:0 0 auto;margin:0}
+.template-33 .profile-pic-container img{border:3px solid #c9a227}
+
+/* 34 Bold Ink — near-black sidebar, amber accent, loud uppercase name */
+.template-34 .resume-sidebar{background:linear-gradient(180deg,#111827,#1f2937);color:#f9fafb}
+.template-34 .tag-list span{background:rgba(245,158,11,.18);color:#fcd34d}
+.template-34 .header-section h1{color:#111827;text-transform:uppercase;letter-spacing:.03em}
+.template-34 .header-section h2{color:#b45309;text-transform:uppercase;letter-spacing:.28em;font-weight:800}
+#resumePreview.template-34 .content-section h4{color:#111827!important;border-color:#f59e0b!important;border-bottom-width:3px}
+.template-34 .profile-pic-container img{border:3px solid #f59e0b}
+
+/* 35 Soft Card Sky — pale sky sidebar, white bordered cards in main */
+.template-35 .resume-sidebar{background:linear-gradient(180deg,#dbeafe,#bfdbfe);color:#1e3a5f}
+.template-35 .tag-list span{background:rgba(255,255,255,.65);color:#1e40af}
+.template-35 .header-section h1{color:#1e3a8a}
+.template-35 .header-section h2{color:#2563eb}
+.template-35 .resume-main .content-section{background:#fff;border:1px solid #dbeafe;border-radius:16px;padding:calc(.95rem*var(--rb-fit-scale)) calc(1.1rem*var(--rb-fit-scale));box-shadow:0 4px 14px rgba(37,99,235,.08)}
+#resumePreview.template-35 .content-section h4{color:#1d4ed8!important;border-color:#93c5fd!important}
+.template-35 .profile-pic-container img{border:3px solid #fff}
+
+/* 36 Numbered Sections — cobalt sidebar, 01/02/03 main headings */
+.template-36 .resume-sidebar{background:linear-gradient(180deg,#1e3a8a,#1d4ed8);color:#eff6ff}
+.template-36 .tag-list span{background:rgba(255,255,255,.16);color:#eff6ff}
+.template-36 .header-section h1{color:#172554}
+.template-36 .header-section h2{color:#2563eb}
+.template-36 .resume-main{counter-reset:rb-section}
+#resumePreview.template-36 .resume-main .content-section h4{color:#1e40af!important;border-color:#bfdbfe!important}
+#resumePreview.template-36 .resume-main .content-section h4::before{counter-increment:rb-section;content:counter(rb-section,decimal-leading-zero)"  ";font-family:'Courier New',monospace;color:#60a5fa;font-weight:800}
+.template-36 .profile-pic-container img{border:3px solid #93c5fd}
+
+/* Top-layout photo sizing for 31/33 (same as 3/4/14/17) */
+#resumePreview.template-31 .profile-pic-container,#resumePreview.template-33 .profile-pic-container{width:auto;flex:0 0 auto;margin:0;align-items:center}
+#resumePreview.template-31 .profile-pic-container img,#resumePreview.template-33 .profile-pic-container img{width:calc(96px*var(--rb-fit-scale));aspect-ratio:3/4}
+#resumePreview.template-31[data-photo-shape="circle"] .profile-pic-container img,
+#resumePreview.template-33[data-photo-shape="circle"] .profile-pic-container img{width:calc(108px*var(--rb-fit-scale));aspect-ratio:1/1}
+
+/* Dragged-into-main chips stay readable on the new top layouts too */
+#resumePreview.template-31 .resume-main .tag-list span{background:transparent!important;color:#111827!important;border:none}
+#resumePreview.template-33 .resume-main .tag-list span{background:#f3ead2!important;color:#57451a!important;border:1px solid #e2d3ac}
+
+@media print{
+  /* 31/33 stay single-column in print, no sidebar band */
+  #resumePreview.template-31,#resumePreview.template-33{display:flex!important;flex-direction:column!important}
+  #resumePreview.template-31>.resume-sidebar,#resumePreview.template-33>.resume-sidebar,
+  #resumePreview.template-31>.resume-main,#resumePreview.template-33>.resume-main{width:100%!important;flex:0 0 auto!important}
+  #resumePreview.template-31::before,#resumePreview.template-33::before{display:none!important;content:none!important}
+  #resumePreview.template-31 .resume-sidebar{background:#ffffff!important;color:#111827!important}
+  #resumePreview.template-33 .resume-sidebar{background:#f7f2e7!important;color:#3f3520!important}
+  /* Full-height sidebar bands for the new sidebar designs */
+  #resumePreview.template-32::before{background-color:#0d4a46!important}
+  #resumePreview.template-34::before{background-color:#161f2e!important}
+  #resumePreview.template-35::before{background-color:#cfe2fd!important}
+  #resumePreview.template-36::before{background-color:#1c3f96!important}
+  /* Staff-chosen sidebar colour still wins in print */
+  #resumePreview[data-rb-sidebar-custom="1"]::before{background-color:var(--rb-sidebar-colour)!important}
+  #resumePreview[data-rb-sidebar-custom="1"] .resume-sidebar{background:var(--rb-sidebar-colour)!important;color:var(--rb-sidebar-text)!important}
+}
+
+/* 31/33 single-column compactness: every section shares one column,
+   so headings/items use tighter rhythm to stay on one A4 page. */
+#resumePreview.template-31 .content-section h4,#resumePreview.template-33 .content-section h4{
+  padding-bottom:calc(.22rem*var(--rb-fit-space))!important;margin-bottom:calc(.45rem*var(--rb-fit-space))!important}
+.template-31 .resume-main .item-block,.template-33 .resume-main .item-block{margin-bottom:calc(.55rem*var(--rb-fit-space))}
+.template-31 .header-section,.template-33 .header-section{margin-bottom:calc(.9rem*var(--rb-fit-space))}
+.template-31 .personal-details-info,.template-33 .personal-details-info{
+  margin-top:calc(.55rem*var(--rb-fit-space));padding-top:calc(.55rem*var(--rb-fit-space))}
+/* Beat the dragged-section chip rule's :not() chain for ATS Plain */
+#resumePreview.template-31.template-31.template-31.template-31.template-31 .resume-main .tag-list span{
+  background:transparent!important;color:#111827!important;border:none!important;border-radius:0}
+.template-33 .lang-star-list-main{justify-content:center}

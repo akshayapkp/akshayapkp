@@ -93,8 +93,10 @@
     if (!list.length && !opts.keepEmpty) return '';
     const spacing = `<w:spacing w:before="${opts.before || 0}" w:after="${opts.after ?? 60}" w:line="${opts.line || 252}" w:lineRule="auto"/>`;
     const jc = JC[opts.align] ? `<w:jc w:val="${JC[opts.align]}"/>` : '';
-    const border = opts.borderColor
-      ? `<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="4" w:color="${opts.borderColor}"/></w:pBdr>` : '';
+    const borderParts = [];
+    if (opts.borderTopColor) borderParts.push(`<w:top w:val="single" w:sz="6" w:space="6" w:color="${opts.borderTopColor}"/>`);
+    if (opts.borderColor) borderParts.push(`<w:bottom w:val="single" w:sz="6" w:space="4" w:color="${opts.borderColor}"/>`);
+    const border = borderParts.length ? `<w:pBdr>${borderParts.join('')}</w:pBdr>` : '';
     const runXml = list.map(r => {
       const size = r.size || opts.size || 20;
       const color = r.color || opts.color;
@@ -105,6 +107,7 @@
         (r.bold || opts.bold ? '<w:b/>' : '') + (r.italic ? '<w:i/>' : '') +
         (opts.caps ? '<w:caps/>' : '') +
         (color ? `<w:color w:val="${color}"/>` : '') +
+        (r.shading ? `<w:shd w:val="clear" w:color="auto" w:fill="${r.shading}"/>` : '') +
         `<w:sz w:val="${size}"/><w:szCs w:val="${size}"/></w:rPr>` +
         `<w:t xml:space="preserve">${xmlEsc(r.text)}</w:t></w:r>`;
     }).join('');
@@ -174,6 +177,23 @@
     const h4 = document.querySelector('#resumePreview .resume-main h4');
     return (h4 && colourHex(getComputedStyle(h4).color)) || '1E293B';
   };
+  // Chip fill for Word: preview chips are often translucent
+  // (rgba white on a dark sidebar), so blend over the column colour
+  // to get the solid fill Word shading needs. Returns '' when the
+  // preview chip has no fill (plain-text tag designs).
+  const chipFill = (tag, container) => {
+    const bg = getComputedStyle(tag).backgroundColor || '';
+    const m = bg.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?/);
+    if (!m) return '';
+    const alpha = m[4] === undefined ? 1 : parseFloat(m[4]);
+    if (!(alpha > 0.03)) return '';
+    const inSidebar = !!container.closest('.resume-sidebar');
+    const baseHex = inSidebar ? sidebarColours().bg : 'FFFFFF';
+    const base = [0, 2, 4].map(i => parseInt(baseHex.slice(i, i + 2), 16));
+    return [Number(m[1]), Number(m[2]), Number(m[3])]
+      .map((v, i) => Math.round(v * alpha + base[i] * (1 - alpha)).toString(16).padStart(2, '0'))
+      .join('').toUpperCase();
+  };
   const sectionHeading = (container, fallback) =>
     (container.querySelector('h4')?.textContent || fallback || '').replace(/\s+/g, ' ').trim();
   // Editable lines for one preview section: tag chips and language
@@ -183,7 +203,27 @@
     opts = { ...opts, borderColor: undefined, headingColor: undefined };
     const tags = container.querySelectorAll('.tag-list > span');
     if (tags.length) {
-      return [...tags].map(tag => para('•  ' + tag.textContent.replace(/\s+/g, ' ').trim(),
+      const labels = [...tags].map(tag => tag.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
+      const fill = chipFill(tags[0], container);
+      const listEl = container.querySelector('.tag-list');
+      const columnList = listEl && getComputedStyle(listEl).flexDirection === 'column';
+      if (fill && !columnList) {
+        // Shaded chip runs in one wrapping paragraph: looks like the
+        // preview chips, stays fully editable Word text. NBSP padding
+        // gives each chip its inner space; plain spaces between chips.
+        const chipText = colourHex(getComputedStyle(tags[0]).color) || opts.color;
+        const runs = [];
+        labels.forEach((label, i) => {
+          if (i) runs.push({ text: '  ' });
+          runs.push({ text: '\u00A0' + label.replace(/ /g, '\u00A0') + '\u00A0', bold: true, color: chipText, shading: fill });
+        });
+        return para(runs, { ...opts, align, after: 60, line: 340 });
+      }
+      if (!fill && !columnList) {
+        // Plain-text tag design (e.g. ATS Plain): one inline line.
+        return para(labels.join('  ·  '), { ...opts, align, after: 40 });
+      }
+      return labels.map(label => para('•  ' + label,
         { ...opts, align, after: 40 })).join('');
     }
     const langs = container.querySelectorAll('.lang-item-preview');
@@ -315,9 +355,10 @@
     textLines($('prev-contact-list')).forEach(line => contactLines.push(line));
     if (isVisible($('wrap-address'))) contactLines.push($('prev-address').textContent.trim());
     if (contactLines.filter(Boolean).length) {
-      sidebar += para('CONTACT', { size: 23, bold: true, caps: true, before: photo ? 60 : 0, after: 110, color: side.text, borderColor: side.text, align: contactAlign });
-      sidebar += contactLines.filter(Boolean).map(line =>
-        para(line, { size: 19, color: side.text, align: contactAlign, after: 50 })).join('');
+      // No CONTACT heading: the preview shows contact lines directly
+      // under the photo, so Word matches instead of inventing one.
+      sidebar += contactLines.filter(Boolean).map((line, i) =>
+        para(line, { size: 19, color: side.text, align: contactAlign, after: 50, before: i === 0 && photo ? 60 : 0 })).join('');
     }
     // Personal details exactly as shown in the preview (DOB already
     // numeric dd/mm/yyyy with no age), plus guardian / ID details.
@@ -328,20 +369,33 @@
         label: ($('wrap-' + key).querySelector('strong')?.textContent || '').replace(/\s+/g, ' ').trim(),
         value: $('prev-' + key).textContent.replace(/\s+/g, ' ').trim(),
       }));
-    const guardianLines = textLines($('prev-guardian-list'));
+    // Guardian rows parsed per item so "Father:" and the name stay in
+    // one paragraph like the preview (textLines split the flex row
+    // into a label line and a value line).
+    const guardianRows = [...document.querySelectorAll('#prev-guardian-list .guardian-preview-item')]
+      .map(item => ({
+        label: (item.querySelector('strong')?.textContent || '').replace(/\s+/g, ' ').trim(),
+        value: (item.querySelector('span')?.textContent || '').replace(/\s+/g, ' ').trim(),
+      })).filter(row => row.label || row.value);
     const idVisible = isVisible($('prev-idcards-container'));
     const idLines = idVisible ? textLines($('prev-idcards-list')) : [];
-    if (detailRows.length || guardianLines.length) {
-      sidebar += para('PERSONAL DETAILS', { size: 23, bold: true, caps: true, before: 240, after: 110, color: side.text, borderColor: side.text, align: contactAlign });
-      sidebar += detailRows.map(row => para([
-        { text: row.label + ' ', bold: true }, { text: row.value },
-      ], { size: 19, color: side.text, align: contactAlign, after: 50 })).join('');
-      sidebar += guardianLines.map(line =>
-        para(line, { size: 19, color: side.text, align: contactAlign, after: 50 })).join('');
+    if (detailRows.length || guardianRows.length) {
+      // No PERSONAL DETAILS heading in the preview either: it is a
+      // ruled-off block under the contact lines, matched here with a
+      // top border on the first row. NBSP after each label keeps
+      // label and value together when the line wraps.
+      const rows = [...detailRows, ...guardianRows];
+      sidebar += rows.map((row, i) => para([
+        { text: row.label + '\u00A0', bold: true }, { text: row.value },
+      ], { size: 19, color: side.text, align: contactAlign, after: 50,
+           before: i === 0 ? 200 : 0, borderTopColor: i === 0 ? side.text : undefined })).join('');
     }
     if (idLines.length) {
-      const idHeading = sectionHeading($('prev-idcards-container'), 'ID DETAILS');
-      sidebar += para(idHeading, { size: 23, bold: true, caps: true, before: 240, after: 110, color: side.text, borderColor: side.text, align: alignFor('id', $('prev-idcards-container')) });
+      const idH4 = $('prev-idcards-container')?.querySelector('h4');
+      if (idH4 && isVisible(idH4)) {
+        sidebar += para(sectionHeading($('prev-idcards-container'), 'ID DETAILS'),
+          { size: 23, bold: true, caps: true, before: 240, after: 110, color: side.text, borderColor: side.text, align: alignFor('id', $('prev-idcards-container')) });
+      }
       sidebar += idLines.map(line =>
         para(line, { size: 19, color: side.text, align: alignFor('id', $('prev-idcards-container')), after: 50 })).join('');
     }

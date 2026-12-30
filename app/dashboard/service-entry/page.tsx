@@ -1,5 +1,6 @@
 "use client";
 
+import { showPopup } from "@/lib/components/AppPopup";
 import React, { useState, useEffect, Suspense, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -8,9 +9,12 @@ import { supabase } from '@/lib/supabase';
 import { captureElementCanvas } from '@/lib/screen-fit';
 import { allocateShares, applyWalletEffects, adjustCustomerTotals, billStateFromEntries, round2, walletEffectsForBill } from '@/app/dashboard/lib/billingLedger';
 import { allocateBillNumber, billCreatedMs } from '@/app/dashboard/lib/billNumber';
+import { ensureManagedWallets, loadWalletOptions } from '@/app/dashboard/lib/wallets';
+import { QRCodeSVG } from 'qrcode.react';
 import { 
   User, Phone, Search, Plus, Trash2, 
-  ReceiptText, CreditCard, Calculator, Printer, Share2, QrCode, Lock, ShieldCheck, X, Palette
+  ReceiptText, CreditCard, Calculator, Printer, Share2, QrCode, Lock, ShieldCheck, X, Palette,
+  ChevronDown, Check, Copy, Minus, Banknote, Wallet, MessageCircle, Sparkles
 } from "lucide-react";
 
 interface ServiceItem {
@@ -66,6 +70,10 @@ const createUniqueBillId = (prefix: string): string => {
       : Math.random().toString(36).slice(2, 14);
   return `${prefix}-${Date.now()}-${randomPart}`;
 };
+
+const escapeHtml = (value: unknown): string =>
+  String(value ?? '').replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 
 const SHARED_STORAGE_KEYS = [
   "managedServices",
@@ -171,9 +179,11 @@ const writeLocalSharedStore = (store: SharedStorage) => {
   for (const key of SHARED_STORAGE_KEYS) {
     const value = store[key];
     if (Array.isArray(value)) {
-      // Do not replace a still-available service-management list with an
-      // empty snapshot while the central store is being initialized.
-      if (key === "managedServices" && value.length === 0) continue;
+      // Never replace a still-available local list with an empty snapshot
+      // while the central store is being initialized. (This empty write
+      // is what made the wallet select come up empty: "[]" was stored,
+      // then treated as authoritative with no fallback.)
+      if (value.length === 0 && safeParseArray(key).length > 0) continue;
       localStorage.setItem(key, JSON.stringify(value));
     }
   }
@@ -425,6 +435,14 @@ function ServiceEntryForm() {
   const [lastBillNumber, setLastBillNumber] = useState('');
   const [showShareToast, setShowShareToast] = useState(false);
   const [showCopyQrToast, setShowCopyQrToast] = useState(false);
+  const [copiedKind, setCopiedKind] = useState<string>('');
+  const [openWalletMenu, setOpenWalletMenu] = useState<string | null>(null);
+  const upiQrSvgRef = useRef<HTMLDivElement>(null);
+
+  const flashCopied = (kind: string) => {
+    setCopiedKind(kind);
+    setTimeout(() => setCopiedKind((k) => (k === kind ? '' : k)), 2600);
+  };
 
   const serviceInputRef = useRef<HTMLInputElement>(null);
   const qrBoxRef = useRef<HTMLDivElement>(null);
@@ -460,23 +478,14 @@ function ServiceEntryForm() {
     };
   }, [showDropdown]);
 
-  const loadWallets = () => {
-    const savedWallets = localStorage.getItem('managedWallets');
-    if (savedWallets) {
-      try {
-        const parsed = JSON.parse(savedWallets);
-        const filtered = parsed.filter((w: any) => w.name.toLowerCase() !== 'cash');
-        setAvailableWallets(filtered);
-      } catch (e) {
-        console.error("Error loading wallets", e);
-      }
-    } else {
-      setAvailableWallets([
-        { id: '1', name: 'BANK', currentBalance: -1900 },
-        { id: '2', name: 'Edistrict', currentBalance: 0 },
-        { id: '3', name: 'CSC', currentBalance: 0 }
-      ]);
-    }
+  // Wallet list always appears: shared loader falls back to the centre
+  // defaults when storage is empty/corrupt (see lib/wallets.ts).
+  // `seed` is used only after central sync, so defaults are written to
+  // storage (for wallet effects on save) without ever overwriting real
+  // balances arriving from another computer.
+  const loadWallets = (seed = false) => {
+    if (seed) ensureManagedWallets();
+    setAvailableWallets(loadWalletOptions({ excludeCash: true }));
   };
 
   const loadSavedCustomers = () => {
@@ -507,7 +516,7 @@ function ServiceEntryForm() {
       if (cancelled) return;
 
       writeLocalSharedStore(merged);
-      loadWallets();
+      loadWallets(true);
       loadSavedCustomers();
       loadManagedServices();
       setCentralStorageReady(true);
@@ -520,7 +529,7 @@ function ServiceEntryForm() {
         .catch(() => readLocalSharedStore())
         .then(() => {
           if (!cancelled) {
-            loadWallets();
+            loadWallets(true);
             loadSavedCustomers();
             loadManagedServices();
           }
@@ -531,6 +540,9 @@ function ServiceEntryForm() {
     window.addEventListener('online', handleFocus);
 
     const handleClickOutside = (event: MouseEvent) => {
+      if (!(event.target as HTMLElement).closest('[data-wallet-select]')) {
+        setOpenWalletMenu(null);
+      }
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setShowDropdown(false);
       }
@@ -573,21 +585,21 @@ function ServiceEntryForm() {
   }, []);
 
   const loadManagedServices = () => {
-    const savedServices = localStorage.getItem('managedServices');
-    if (savedServices) {
-      try {
-        const parsed = JSON.parse(savedServices);
-        const mapped = parsed.map((item: any) => ({
-          id: item.id,
+    // Same empty-list trap as wallets: central sync can store "[]" and the
+    // service dropdown then showed "No match" for every search. Empty or
+    // corrupt storage falls back to the default services.
+    try {
+      const parsed = JSON.parse(localStorage.getItem('managedServices') || '[]');
+      const mapped = (Array.isArray(parsed) ? parsed : [])
+        .filter((item: any) => item && typeof item.name === 'string' && item.name.trim())
+        .map((item: any) => ({
+          id: String(item.id ?? item.name),
           name: item.name,
           srvChg: Number(item.srvCharge ?? item.srvChg ?? 0),
           deptChg: Number(item.deptFee ?? item.deptChg ?? 0)
         }));
-        setServices(mapped);
-      } catch (e) {
-        setServices(DEFAULT_SERVICES);
-      }
-    } else {
+      setServices(mapped.length > 0 ? mapped : DEFAULT_SERVICES);
+    } catch (e) {
       setServices(DEFAULT_SERVICES);
     }
   };
@@ -691,7 +703,7 @@ function ServiceEntryForm() {
         if (!editData || sourceItems.length === 0) return;
 
         if (editWindowExpiredForCurrentUser(editData.createdAt, editData.dateTime)) {
-          alert('The 5-minute edit time limit has expired. Only Admin can edit this entry now.');
+          void showPopup('The 5-minute edit time limit has expired. Only Admin can edit this entry now.');
           localStorage.removeItem('serviceEntryEditData');
           router.push('/dashboard/billed-services');
           return;
@@ -761,8 +773,9 @@ function ServiceEntryForm() {
 
       setCustomerName(String(bill.customerName || bill.name || ''));
       setMobile(String(bill.mobile || bill.mobileNumber || bill.customerPhone || ''));
-      setGpay(Number(bill.gpay ?? bill.gpayAmount ?? 0));
-      setCash(Number(bill.cash ?? bill.cashReceived ?? 0));
+      const entryState = billStateFromEntries(String(bill.id || bill.billId || resumeId));
+      setGpay(Number(bill.gpay ?? bill.gpayAmount ?? entryState?.gpay ?? 0));
+      setCash(Number(bill.cash ?? bill.cashReceived ?? entryState?.cash ?? 0));
       setPreviousBalance(Number(bill.previousBalance ?? 0));
       setItems(restoreItems(Array.isArray(bill.items) ? bill.items : []));
       setSearchService('');
@@ -960,11 +973,11 @@ function ServiceEntryForm() {
         (item: any, index: number) => `
         <tr>
           <td>${index + 1}</td>
-          <td>${item.name}</td>
+          <td>${escapeHtml(item.name)}</td>
           <td>₹${Number(item.walletChg || 0).toFixed(2)}</td>
           <td>₹${Number(item.srvChg || 0).toFixed(2)}</td>
           <td>${item.qty || 1}</td>
-          <td>${item.status ?? "Completed"}</td>
+          <td>${escapeHtml(item.status ?? "Completed")}</td>
           <td style="text-align:right">
             ₹${((Number(item.walletChg || 0) + Number(item.srvChg || 0)) * Number(item.qty || 1)).toFixed(2)}
           </td>
@@ -977,96 +990,67 @@ function ServiceEntryForm() {
       <html>
       <head>
         <meta charset="UTF-8">
-        <title>Invoice</title>
+        <title>Bill — AKSHAYA POOKIPARAMB</title>
         <style>
           *{margin:0;padding:0;box-sizing:border-box;font-family:Arial,Helvetica,sans-serif;}
-          body{padding:25px;font-size:12px;color:#000;}
-          .invoice{width:100%;border:2px solid #222;padding:12px;}
-          .header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;}
-          .left{width:35%;}
-          .center{width:30%;text-align:center;}
-          .right{width:35%;}
-          .title{display:inline-block;background:#fff48a;border:1px solid #888;padding:4px 18px;font-size:22px;font-weight:bold;margin-bottom:10px;}
-          .company{font-size:22px;font-weight:bold;line-height:30px;}
-          .small{font-size:12px;line-height:18px;}
-          .blue{background:#8eaaf8;color:white;padding:4px 8px;font-weight:bold;margin-bottom:6px;}
-          table{width:100%;border-collapse:collapse;margin-top:10px;}
-          th{background:#8eaaf8;color:white;padding:6px;border:1px solid #777;font-size:12px;}
-          td{border:1px solid #777;padding:6px;font-size:12px;}
-          .footer{margin-top:18px;text-align:center;font-size:11px;color:#555;}
+          body{padding:24px;font-size:12px;color:#1e293b;background:#f1f5f9;}
+          .invoice{max-width:760px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 10px 30px rgba(15,23,42,.12);}
+          .head{background:linear-gradient(120deg,#4f46e5,#0284c7 60%,#059669);color:#fff;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;}
+          .centre{font-size:23px;font-weight:900;letter-spacing:.4px;}
+          .sub{font-size:11px;opacity:.92;margin-top:3px;line-height:16px;}
+          .badge{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:6px 16px;font-weight:900;letter-spacing:2px;font-size:13px;}
+          .meta{display:flex;gap:12px;padding:14px 22px 4px;}
+          .meta .box{flex:1;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px 12px;line-height:18px;}
+          .meta b{color:#475569;font-size:10px;text-transform:uppercase;letter-spacing:.6px;}
+          .section{padding:12px 22px 0;}
+          .section h4{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#4f46e5;margin-bottom:6px;}
+          table{width:100%;border-collapse:collapse;}
+          th{background:#eef2ff;color:#3730a3;padding:7px 8px;border:1px solid #e0e7ff;font-size:11px;text-align:left;}
+          td{border:1px solid #e2e8f0;padding:7px 8px;font-size:12px;}
+          tr:nth-child(even) td{background:#f8fafc;}
+          .num{text-align:right;font-variant-numeric:tabular-nums;}
+          .totals{margin:14px 22px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 16px;}
+          .row{display:flex;justify-content:space-between;padding:3px 0;font-size:12.5px;}
+          .grand{border-top:2px dashed #cbd5e1;margin-top:7px;padding-top:9px;font-size:17px;font-weight:900;color:#1d4ed8;}
+          .bal{font-weight:900;}
+          .footer{padding:4px 22px 20px;text-align:center;color:#64748b;font-size:11px;line-height:17px;}
+          .footer .thanks{font-size:15px;font-weight:900;color:#059669;}
+          @media print{body{background:#fff;padding:0}.invoice{box-shadow:none;border-radius:0;max-width:none}}
         </style>
       </head>
       <body>
         <div class="invoice">
-          <div class="header">
-            <div class="left">
-              <div class="company">AKSHAYA CENTRE<br>POOKIPARAMBA</div>
-              <div class="small">MPM250<br>Ph : 9037298582<br>Email : akshayapkp@gmail.com</div>
+          <div class="head">
+            <div>
+              <div class="centre">AKSHAYA POOKIPARAMB</div>
+              <div class="sub">Akshaya e Centre · MPM250<br>Ph: 9447906582 · WhatsApp: 9037296582 · akshayapkp@gmail.com</div>
             </div>
-            <div class="center">
-              <div class="title">INVOICE</div>
-              <div style="text-align:left">
-                <b>Bill No :</b> ${targetBill.displayBillNumber || targetBill.billId || "Not saved"}<br>
-                <b>Date :</b> ${targetBill.date}<br>
-                <b>Created By :</b> ${currentStaff}
-              </div>
-            </div>
-            <div class="right">
-              <div class="blue">Customer</div>
-              <div class="small">
-                <b>Name :</b> ${targetBill.customerName || "Walk-in"}<br>
-                <b>Phone :</b> ${targetBill.mobile || "-"}
-              </div>
-            </div>
+            <div class="badge">BILL</div>
           </div>
-          <div class="blue">Service Details</div>
-          <table>
-            <thead>
-              <tr>
-                <th>Sl</th>
-                <th>Service</th>
-                <th>Dept Fee</th>
-                <th>Svc Charge</th>
-                <th>Qty</th>
-                <th>Status</th>
-                <th>Total</th>
-              </tr>
-            </thead>
-            <tbody>${itemRows}</tbody>
-          </table>
-          <br>
-          <div class="blue">Payment Summary</div>
-          <table>
-            <tr>
-              <td><b>Total Dept Fee</b></td>
-              <td style="text-align:right">₹${printedDepartmentFee.toFixed(2)}</td>
-              <td><b>GPay</b></td>
-              <td style="text-align:right">₹${Number(targetBill.gpay ?? gpay).toFixed(2)}</td>
-            </tr>
-            <tr>
-              <td><b>Total Service Charge</b></td>
-              <td style="text-align:right">₹${printedServiceCharge.toFixed(2)}</td>
-              <td><b>Cash</b></td>
-              <td style="text-align:right">₹${Number(targetBill.cash ?? cash).toFixed(2)}</td>
-            </tr>
-            <tr>
-              <td><b>Gross Total</b></td>
-              <td style="text-align:right">₹${Number(targetBill.totalAmount ?? totalAmount).toFixed(2)}</td>
-              <td><b>Total Paid</b></td>
-              <td style="text-align:right">₹${Number(targetBill.totalPaid ?? totalPaid).toFixed(2)}</td>
-            </tr>
-            <tr>
-              <td colspan="2"></td>
-              <td><b>Balance</b></td>
-              <td style="text-align:right">₹${Number(targetBill.balance ?? balance).toFixed(2)}</td>
-            </tr>
-          </table>
+          <div class="meta">
+            <div class="box"><b>Customer</b><br>${escapeHtml(targetBill.customerName || "Walk-in")}<br>${escapeHtml(targetBill.mobile || "-")}</div>
+            <div class="box"><b>Bill No</b><br>${escapeHtml(targetBill.displayBillNumber || targetBill.billId || "Not saved")}</div>
+            <div class="box"><b>Date</b><br>${escapeHtml(targetBill.date)}<br><b>Staff</b> ${escapeHtml(currentStaff)}</div>
+          </div>
+          <div class="section">
+            <h4>Services</h4>
+            <table>
+              <thead><tr><th>Sl</th><th>Service</th><th class="num">Dept Fee</th><th class="num">Svc Charge</th><th>Qty</th><th>Status</th><th class="num">Total</th></tr></thead>
+              <tbody>${itemRows}</tbody>
+            </table>
+          </div>
+          <div class="totals">
+            <div class="row"><span>Department Fee</span><span>₹${printedDepartmentFee.toFixed(2)}</span></div>
+            <div class="row"><span>Service Charge</span><span>₹${printedServiceCharge.toFixed(2)}</span></div>
+            <div class="row"><span>Paid — GPay / UPI</span><span>₹${Number(targetBill.gpay ?? gpay).toFixed(2)}</span></div>
+            <div class="row"><span>Paid — Cash</span><span>₹${Number(targetBill.cash ?? cash).toFixed(2)}</span></div>
+            <div class="row"><span>Total Paid</span><span>₹${Number(targetBill.totalPaid ?? totalPaid).toFixed(2)}</span></div>
+            <div class="row bal"><span>Balance</span><span style="color:${Number(targetBill.balance ?? balance) > 0 ? "#e11d48" : "#059669"}">₹${Number(targetBill.balance ?? balance).toFixed(2)}</span></div>
+            <div class="row grand"><span>Total Amount</span><span>₹${Number(targetBill.totalAmount ?? totalAmount).toFixed(2)}</span></div>
+          </div>
           <div class="footer">
-            <hr style="margin:20px 0;">
-            <h3 style="margin-bottom:8px;">Thank You!</h3>
-            <p>We appreciate your visit to <b>Akshaya e Centre Pookiparamba</b>.</p>
-            <p style="margin-top:8px;">This is a computer generated invoice.</p>
-            <p style="margin-top:6px;">Generated on : ${new Date().toLocaleString()}</p>
+            <div class="thanks">Thank You! · നന്ദി!</div>
+            AKSHAYA POOKIPARAMB — computer generated bill · ${new Date().toLocaleString('en-GB')}
           </div>
         </div>
       </body>
@@ -1096,9 +1080,9 @@ function ServiceEntryForm() {
 
     try {
       const container = document.createElement("div");
-      container.style.width = "600px";
+      container.style.width = "640px";
       container.style.background = "#ffffff";
-      container.style.padding = "20px";
+      container.style.padding = "0";
       container.style.fontFamily = "Arial";
       container.style.color = "#000";
 
@@ -1106,56 +1090,47 @@ function ServiceEntryForm() {
         .map(
           (item: any) => `
           <tr>
-            <td style="border:1px solid #999;padding:6px;">${item.name}</td>
-            <td style="border:1px solid #999;padding:6px;text-align:center;">${item.qty || 1}</td>
-            <td style="border:1px solid #999;padding:6px;text-align:right;">₹${(Number(item.walletChg || 0) + Number(item.srvChg || 0)).toFixed(2)}</td>
-            <td style="border:1px solid #999;padding:6px;text-align:right;">₹${(((Number(item.walletChg || 0) + Number(item.srvChg || 0)) * Number(item.qty || 1))).toFixed(2)}</td>
+            <td style="border:1px solid #e2e8f0;padding:7px 9px;">${escapeHtml(item.name)}</td>
+            <td style="border:1px solid #e2e8f0;padding:7px 9px;text-align:center;">${item.qty || 1}</td>
+            <td style="border:1px solid #e2e8f0;padding:7px 9px;text-align:right;">₹${(Number(item.walletChg || 0) + Number(item.srvChg || 0)).toFixed(2)}</td>
+            <td style="border:1px solid #e2e8f0;padding:7px 9px;text-align:right;">₹${(((Number(item.walletChg || 0) + Number(item.srvChg || 0)) * Number(item.qty || 1))).toFixed(2)}</td>
           </tr>`
         )
         .join("");
 
       container.innerHTML = `
-        <div style="text-align:center;">
-          <h2 style="margin:0;">Akshaya e Centre</h2>
-          <h3 style="margin:4px 0;">MPM250</h3>
-          <div>POOKIPARAMBA</div>
-          <div>Ph : 9037298582</div>
-          <hr>
-          <h2>INVOICE</h2>
-        </div>
-        <p><b>Customer :</b> ${targetBill.customerName || "Walk-in"}</p>
-        <p><b>Phone :</b> ${targetBill.mobile || "-"}</p>
-        ${targetBill.displayBillNumber ? `<p><b>Bill No :</b> ${targetBill.displayBillNumber}</p>` : ""}
-        <p><b>Date :</b> ${targetBill.date}</p>
-        <table style="width:100%;border-collapse:collapse;margin-top:15px;">
-          <tr style="background:#7e9cff;color:white;">
-            <th style="border:1px solid #999;padding:6px;">Item</th>
-            <th style="border:1px solid #999;padding:6px;">Qty</th>
-            <th style="border:1px solid #999;padding:6px;">Rate</th>
-            <th style="border:1px solid #999;padding:6px;">Total</th>
-          </tr>
-          ${rows}
-        </table>
-        <table style="width:100%;margin-top:15px;border-collapse:collapse;">
-          <tr>
-            <td style="border:1px solid #999;padding:6px;"><b>Gross Total</b></td>
-            <td style="border:1px solid #999;padding:6px;text-align:right;"><b>₹${Number(targetBill.totalAmount).toFixed(2)}</b></td>
-          </tr>
-          <tr>
-            <td style="border:1px solid #999;padding:6px;">GPay / UPI</td>
-            <td style="border:1px solid #999;padding:6px;text-align:right;">₹${Number(targetBill.gpay).toFixed(2)}</td>
-          </tr>
-          <tr>
-            <td style="border:1px solid #999;padding:6px;">Cash</td>
-            <td style="border:1px solid #999;padding:6px;text-align:right;">₹${Number(targetBill.cash).toFixed(2)}</td>
-          </tr>
-          <tr>
-            <td style="border:1px solid #999;padding:6px;"><b>Balance</b></td>
-            <td style="border:1px solid #999;padding:6px;text-align:right;"><b>₹${Number(targetBill.balance).toFixed(2)}</b></td>
-          </tr>
-        </table>
-        <div style="margin-top:20px;text-align:center;font-size:13px;color:#555;">
-          Thank you for choosing<br><b>Akshaya e Centre POOKIPARAMBA</b>
+        <div style="border-radius:18px;overflow:hidden;border:1px solid #e2e8f0;">
+          <div style="background:linear-gradient(120deg,#4f46e5,#0284c7 60%,#059669);color:#fff;padding:20px 24px;text-align:center;">
+            <div style="font-size:26px;font-weight:900;letter-spacing:.4px;">AKSHAYA POOKIPARAMB</div>
+            <div style="font-size:12px;opacity:.92;margin-top:4px;">Akshaya e Centre · MPM250</div>
+            <div style="font-size:12px;opacity:.92;">Ph: 9447906582 · WhatsApp: 9037296582</div>
+            <div style="display:inline-block;margin-top:10px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:4px 18px;font-weight:900;letter-spacing:2px;font-size:12px;">BILL</div>
+          </div>
+          <div style="padding:16px 24px 4px;font-size:14px;line-height:22px;">
+            <div><b>Customer:</b> ${escapeHtml(targetBill.customerName || "Walk-in")} &nbsp;·&nbsp; <b>Phone:</b> ${escapeHtml(targetBill.mobile || "-")}</div>
+            <div>${targetBill.displayBillNumber ? `<b>Bill No:</b> ${escapeHtml(targetBill.displayBillNumber)} &nbsp;·&nbsp; ` : ""}<b>Date:</b> ${escapeHtml(targetBill.date)}</div>
+          </div>
+          <div style="padding:10px 24px 0;">
+            <table style="width:100%;border-collapse:collapse;font-size:14px;">
+              <tr style="background:#eef2ff;color:#3730a3;">
+                <th style="border:1px solid #e0e7ff;padding:8px 9px;text-align:left;">Service</th>
+                <th style="border:1px solid #e0e7ff;padding:8px 9px;">Qty</th>
+                <th style="border:1px solid #e0e7ff;padding:8px 9px;text-align:right;">Rate</th>
+                <th style="border:1px solid #e0e7ff;padding:8px 9px;text-align:right;">Total</th>
+              </tr>
+              ${rows}
+            </table>
+          </div>
+          <div style="margin:16px 24px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 16px;font-size:14px;">
+            <div style="display:flex;justify-content:space-between;padding:3px 0;"><span>Paid — GPay / UPI</span><span>₹${Number(targetBill.gpay).toFixed(2)}</span></div>
+            <div style="display:flex;justify-content:space-between;padding:3px 0;"><span>Paid — Cash</span><span>₹${Number(targetBill.cash).toFixed(2)}</span></div>
+            <div style="display:flex;justify-content:space-between;padding:3px 0;font-weight:900;"><span>Balance</span><span style="color:${Number(targetBill.balance) > 0 ? "#e11d48" : "#059669"}">₹${Number(targetBill.balance).toFixed(2)}</span></div>
+            <div style="display:flex;justify-content:space-between;border-top:2px dashed #cbd5e1;margin-top:7px;padding-top:9px;font-size:19px;font-weight:900;color:#1d4ed8;"><span>Total Amount</span><span>₹${Number(targetBill.totalAmount).toFixed(2)}</span></div>
+          </div>
+          <div style="padding:0 24px 20px;text-align:center;color:#64748b;font-size:13px;">
+            <div style="font-size:16px;font-weight:900;color:#059669;">Thank You! · നന്ദി!</div>
+            AKSHAYA POOKIPARAMB
+          </div>
         </div>
       `;
 
@@ -1174,15 +1149,16 @@ function ServiceEntryForm() {
           await navigator.clipboard.write([
             new ClipboardItem({ "image/png": blob }),
           ]);
+          flashCopied('bill');
           setShowShareToast(true);
           setTimeout(() => setShowShareToast(false), 3000);
         } catch (err) {
-          alert("Clipboard copy failed.");
+          void showPopup("Clipboard copy failed.");
         }
       });
     } catch (err) {
       console.error(err);
-      alert("Unable to prepare invoice.");
+      void showPopup("Unable to prepare invoice.");
     }
   };
 
@@ -1234,12 +1210,12 @@ function ServiceEntryForm() {
   const handleSaveBill = async () => {
     if (submittingRef.current) return;
     if (hasCompletedItems) {
-      alert("⚠️ 'Completed' സ്റ്റാറ്റസ് ഉള്ള ബില്ലുകൾ സേവ് ചെയ്യാൻ കഴിയില്ല. 'Complete Bill' ചെയ്യുക!");
+      void showPopup("⚠️ 'Completed' സ്റ്റാറ്റസ് ഉള്ള ബില്ലുകൾ സേവ് ചെയ്യാൻ കഴിയില്ല. 'Complete Bill' ചെയ്യുക!");
       return;
     }
 
     if (!customerName && !mobile && items.length === 0) {
-      alert("Please enter customer details or add items before saving!");
+      void showPopup("Please enter customer details or add items before saving!");
       return;
     }
 
@@ -1312,25 +1288,25 @@ function ServiceEntryForm() {
   const handleCompleteBill = async () => {
     if (submittingRef.current) return; // double-click / F9 repeat guard
     if (editId && editWindowExpiredForCurrentUser(editDataRef.current?.createdAt, editDataRef.current?.dateTime)) {
-      alert('The 5-minute edit time limit has expired. Only Admin can edit this entry now.');
+      void showPopup('The 5-minute edit time limit has expired. Only Admin can edit this entry now.');
       return;
     }
-    if (items.length === 0) { alert("⚠️ Add at least one service before completing the bill."); return; }
+    if (items.length === 0) { void showPopup("⚠️ Add at least one service before completing the bill."); return; }
     const invalidItem = items.find((item) =>
       !item.name?.trim() || !(Number(item.qty) > 0) ||
       Number(item.walletChg) < 0 || Number(item.srvChg) < 0 ||
       !Number.isFinite(Number(item.walletChg)) || !Number.isFinite(Number(item.srvChg)) ||
       (Number(item.walletChg) > 0 && (!item.wallet || item.wallet === 'Select Wallet')));
-    if (invalidItem) { alert("⚠️ Check service rows: quantity/amounts must be valid and a wallet is required when dept fee is above ₹0."); return; }
-    if (Number(cash) < 0 || Number(gpay) < 0 || Number(previousBalance) < 0) { alert("⚠️ Cash/GPay/previous balance cannot be negative."); return; }
+    if (invalidItem) { void showPopup("⚠️ Check service rows: quantity/amounts must be valid and a wallet is required when dept fee is above ₹0."); return; }
+    if (Number(cash) < 0 || Number(gpay) < 0 || Number(previousBalance) < 0) { void showPopup("⚠️ Cash/GPay/previous balance cannot be negative."); return; }
     if (hasInProgressItems) {
-      alert("⚠️ 'In Progress' സ്റ്റാറ്റസ് ഉള്ളതിനാൽ കംപ്ലീറ്റ് ചെയ്യാനാകില്ല. സേവ് (Save) ചെയ്യുക!");
+      void showPopup("⚠️ 'In Progress' സ്റ്റാറ്റസ് ഉള്ളതിനാൽ കംപ്ലീറ്റ് ചെയ്യാനാകില്ല. സേവ് (Save) ചെയ്യുക!");
       return;
     }
 
     const isCredit = balance > 0;
     if (isCredit && (!customerName.trim() || !mobile.trim())) {
-      alert("⚠️ പേരും മൊബൈൽ നമ്പറും നിർബന്ധമായും നൽകണം!");
+      void showPopup("⚠️ പേരും മൊബൈൽ നമ്പറും നിർബന്ധമായും നൽകണം!");
       return;
     }
 
@@ -1347,13 +1323,18 @@ function ServiceEntryForm() {
         .some((b: any) => String(b.id || b.billId || "") === String(resumeId)); } catch { return false; }
     })();
     const oldState = (editId || isCreditResume) ? billStateFromEntries(billId) : null;
-    const walletNames = (() => { try { return JSON.parse(localStorage.getItem('managedWallets') || '[]').map((w: any) => String(w.name || '')); } catch { return []; } })();
+    const walletNames = ensureManagedWallets().map((w) => w.name);
+    const hasWallet = (needles: string[]) => walletNames.some((n: string) => needles.some((k) => n.toLowerCase().includes(k)));
+    if (Number(cash) > 0 && !hasWallet(['cash'])) { void showPopup("⚠️ No Cash wallet found. Check Wallet Management before completing this bill."); return; }
+    if (Number(gpay) > 0 && !hasWallet(['bank', 'upi', 'gpay'])) { void showPopup("⚠️ No BANK/UPI wallet found for Google Pay. Check Wallet Management before completing this bill."); return; }
+    const missingItemWallet = items.find((item) => Number(item.walletChg) > 0 && !walletNames.some((n: string) => n.trim().toLowerCase() === String(item.wallet).trim().toLowerCase()));
+    if (missingItemWallet) { void showPopup(`⚠️ Wallet not found: ${missingItemWallet.wallet}. Check Wallet Management before completing this bill.`); return; }
     if (oldState) {
       applyWalletEffects(walletEffectsForBill(oldState.items, oldState.cash, oldState.gpay, walletNames, -1), billId, currentStaff, editId ? "Bill edited — reversal" : "Credit settle — reversal");
     }
     const missingWallets = applyWalletEffects(walletEffectsForBill(items, Number(cash), Number(gpay), walletNames, 1), billId, currentStaff, editId ? "Bill edited" : "Service bill");
     loadWallets();
-    if (missingWallets.length) alert(`⚠️ Wallet not found, amount not moved: ${[...new Set(missingWallets)].join(", ")}. Check Wallet Management.`);
+    if (missingWallets.length) void showPopup(`⚠️ Wallet not found, amount not moved: ${[...new Set(missingWallets)].join(", ")}. Check Wallet Management.`);
     if (oldState) {
       adjustCustomerTotals(customerName || oldState.customerName, mobile || oldState.mobile, {
         paid: round2(totalPaid - oldState.paid), cash: round2(Number(cash) - oldState.cash),
@@ -1386,10 +1367,9 @@ function ServiceEntryForm() {
       (Number(item.walletChg || 0) + Number(item.srvChg || 0)) * (Number(item.qty) || 1));
     // Exact-paise allocation: shares sum precisely to the bill-level
     // cash/gpay/pending applied to these items (previous balance excluded).
-    const applied = (amt: number) => totalAmount > 0 ? round2((amt * billTotal) / totalAmount) : 0;
-    const cashShares = allocateShares(applied(Number(cash)), itemTotals);
-    const gpayShares = allocateShares(applied(Number(gpay)), itemTotals);
-    const pendingShares = allocateShares(applied(Math.max(balance, 0)), itemTotals);
+    const cashShares = allocateShares(Number(cash), itemTotals);
+    const gpayShares = allocateShares(Number(gpay), itemTotals);
+    const pendingShares = allocateShares(Math.max(balance, 0), itemTotals);
     items.forEach((item, itemIndex) => {
       const itemQty = Number(item.qty) || 1;
       const itemTotal = itemTotals[itemIndex];
@@ -1444,6 +1424,9 @@ function ServiceEntryForm() {
         status: "Credit",
         totalAmount,
         paidAmount: totalPaid,
+        cash: Number(cash),
+        gpay: Number(gpay),
+        previousBalance: Number(previousBalance),
         owedAmount: balance,
         items: [...items],
       });
@@ -1479,7 +1462,7 @@ function ServiceEntryForm() {
       staffName: editId && existingEditData?.staffName ? existingEditData.staffName : currentStaff,
       customerName: customerName || "Walk-in",
       phone: mobile,
-      totalServices: items.length,
+      totalServices: items.reduce((sum, item) => sum + (Number(item.qty) || 1), 0),
       departmentFee,
       serviceCharge,
       totalAmount,
@@ -1528,6 +1511,7 @@ function ServiceEntryForm() {
       balance,
       gpay,
       cash,
+      previousBalance: Number(previousBalance),
       date: billTimestamp,
     });
 
@@ -1584,6 +1568,12 @@ function ServiceEntryForm() {
       } else if (e.altKey && e.key.toLowerCase() === 'w') {
         e.preventDefault();
         handleShare();
+      } else if (e.altKey && e.key.toLowerCase() === 'g') {
+        e.preventDefault();
+        document.getElementById('se-gpay-input')?.focus();
+      } else if (e.altKey && e.key.toLowerCase() === 'c') {
+        e.preventDefault();
+        document.getElementById('se-cash-input')?.focus();
       } else if (e.altKey && e.key.toLowerCase() === 'b') {
         e.preventDefault();
         setCustomerPaidInput('');
@@ -1604,7 +1594,7 @@ function ServiceEntryForm() {
         setShowStaffModal(false);
         setStaffPin('');
       } else {
-        alert("Incorrect PIN!");
+        void showPopup("Incorrect PIN!");
       }
     }
   };
@@ -1618,12 +1608,47 @@ function ServiceEntryForm() {
   const currentGpayAmount = Number(gpay) > 0 ? Number(gpay).toFixed(2) : "0.00";
   const dynamicUpiUri = `upi://pay?pa=${upiPayeeVPA}&pn=${encodeURIComponent(upiPayeeName)}&am=${currentGpayAmount}&cu=INR&tn=${encodeURIComponent('Bill Payment - Akshaya')}`;
 
-  const whatsappQrPublicPath = "/whatsapp-qr.jpeg"; 
-  const activeModalQrImageUrl = isModalGPayQr 
-    ? `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(dynamicUpiUri)}`
-    : whatsappQrPublicPath;
+  const whatsappQrPublicPath = "/whatsapp-qr.jpeg";
+  // UPI QR is generated locally (qrcode.react) — no external QR service,
+  // works offline and updates instantly with the amount.
 
-  const paymentQrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(dynamicUpiUri)}`;
+  const copyQrImage = async () => {
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 640; canvas.height = 640;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas context failed');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 640, 640);
+      if (isModalGPayQr || showPaymentQRModal) {
+        const svg = upiQrSvgRef.current?.querySelector('svg');
+        if (!svg) throw new Error('QR not ready');
+        const svgText = new XMLSerializer().serializeToString(svg);
+        const url = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }));
+        const img = new Image();
+        await new Promise<void>((resolve, reject) => {
+          img.onload = () => resolve();
+          img.onerror = () => reject(new Error('QR render failed'));
+          img.src = url;
+        });
+        ctx.drawImage(img, 40, 40, 560, 560);
+        URL.revokeObjectURL(url);
+      } else {
+        const response = await fetch(whatsappQrPublicPath);
+        const bitmap = await createImageBitmap(await response.blob());
+        ctx.drawImage(bitmap, 40, 40, 560, 560);
+      }
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) throw new Error('PNG conversion failed');
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      flashCopied('qr');
+      setShowCopyQrToast(true);
+      setTimeout(() => setShowCopyQrToast(false), 3000);
+    } catch (err) {
+      console.error('Clipboard copy failed:', err);
+      void showPopup('Unable to copy QR code image to clipboard.');
+    }
+  };
 
   const filteredByMobile = mobile.trim().length >= 4 
     ? savedCustomersList.filter(c => c.mobile && c.mobile.includes(mobile.trim()))
@@ -1658,28 +1683,112 @@ function ServiceEntryForm() {
 
   const activeTheme = themeClasses[currentTheme] || themeClasses.royal;
 
+  // Clear wallet picker: button + list with balance, never an empty list
+  // (shared loader guarantees options). Used in Add Service and bill rows.
+  const WalletSelect = ({
+    menuKey, value, onChange, compact = false,
+  }: {
+    menuKey: string;
+    value: string;
+    onChange: (name: string) => void;
+    compact?: boolean;
+  }) => {
+    const open = openWalletMenu === menuKey;
+    const selected = availableWallets.find((w) => w.name === value);
+    return (
+      <div className="relative" data-wallet-select>
+        <button
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          onClick={() => setOpenWalletMenu(open ? null : menuKey)}
+          className={`flex w-full items-center justify-between gap-1 rounded-lg border bg-white text-left shadow-sm outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/15 ${
+            compact ? 'h-8 px-2 text-[11px]' : 'h-10 px-2.5 text-[13px]'
+          } ${value === 'Select Wallet' ? 'border-amber-300 text-amber-700' : 'border-slate-300 font-bold text-slate-800'}`}
+        >
+          <span className="flex min-w-0 items-center gap-1.5">
+            <Wallet size={compact ? 12 : 14} className="shrink-0 text-indigo-500" />
+            <span className="truncate">{value}</span>
+            {selected && !compact && (
+              <span className="shrink-0 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-black text-indigo-700">
+                ₹{Number(selected.currentBalance || 0).toLocaleString('en-IN')}
+              </span>
+            )}
+          </span>
+          <ChevronDown size={14} className={`shrink-0 text-slate-400 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+        </button>
+        {open && (
+          <div
+            role="listbox"
+            className="se-pop absolute left-0 top-full z-40 mt-1 max-h-60 w-full min-w-[190px] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-[0_18px_45px_rgba(15,23,42,0.22)]"
+          >
+            {availableWallets.map((w) => (
+              <button
+                key={w.id}
+                type="button"
+                role="option"
+                aria-selected={value === w.name}
+                onClick={() => { onChange(w.name); setOpenWalletMenu(null); }}
+                className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition ${
+                  value === w.name ? 'bg-indigo-600 font-black text-white' : 'font-semibold text-slate-700 hover:bg-indigo-50'
+                }`}
+              >
+                <span className="flex items-center gap-1.5">
+                  {value === w.name ? <Check size={13} /> : <Wallet size={13} className="text-indigo-400" />}
+                  {w.name}
+                </span>
+                <span className={value === w.name ? 'text-indigo-100' : 'text-slate-400'}>
+                  ₹{Number(w.currentBalance || 0).toLocaleString('en-IN')}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <>
+      <style>{`
+        @keyframes se-pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+        @keyframes se-toast-in { from { opacity: 0; transform: translateX(24px) scale(.96); } to { opacity: 1; transform: none; } }
+        @keyframes se-modal-in { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+        @keyframes se-qr-flip { from { opacity: 0; transform: rotateY(72deg) scale(.94); } to { opacity: 1; transform: none; } }
+        @keyframes se-scan { 0% { top: 6%; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { top: 92%; opacity: 0; } }
+        @keyframes se-ring { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,.35); } 100% { box-shadow: 0 0 0 16px rgba(16,185,129,0); } }
+        @keyframes se-row-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+        .se-pop { animation: se-pop .16s ease-out; transform-origin: top; }
+        .se-toast { animation: se-toast-in .28s cubic-bezier(.2,.9,.3,1.2); }
+        .se-modal { animation: se-modal-in .26s cubic-bezier(.2,.9,.3,1.15); }
+        .se-qr-flip { animation: se-qr-flip .45s cubic-bezier(.2,.8,.3,1.1); }
+        .se-scanline { animation: se-scan 2.4s ease-in-out infinite; }
+        .se-qr-ring { animation: se-ring 1.8s ease-out infinite; }
+        .se-row { animation: se-row-in .2s ease-out; }
+      `}</style>
       {showSuccessToast && (
-        <div className="fixed right-5 top-5 z-[9999] rounded-2xl border border-emerald-400/20 bg-emerald-500 px-6 py-3 font-black text-white shadow-[0_15px_40px_rgba(16,185,129,0.25)]">
-          ✅ Bill Saved Successfully{lastBillNumber ? ` · Bill ${lastBillNumber}` : ''}
+        <div className="se-toast fixed right-5 top-5 z-[9999] flex items-center gap-2 rounded-2xl bg-emerald-500 px-5 py-3 font-black text-white shadow-[0_15px_40px_rgba(16,185,129,0.35)]">
+          <span className="flex size-6 items-center justify-center rounded-full bg-white/25"><Check size={15} strokeWidth={3.5} /></span>
+          Bill Saved Successfully{lastBillNumber ? ` · Bill ${lastBillNumber}` : ''}
         </div>
       )}
       {showShareToast && (
-        <div className="fixed right-5 top-20 z-[9999] rounded-2xl border border-cyan-400/20 bg-cyan-600 px-6 py-3 font-black text-white shadow-[0_15px_40px_rgba(6,182,212,0.25)]">
-          📋 Invoice copied to clipboard
+        <div className="se-toast fixed right-5 top-20 z-[9999] flex items-center gap-2 rounded-2xl bg-cyan-600 px-5 py-3 font-black text-white shadow-[0_15px_40px_rgba(6,182,212,0.35)]">
+          <span className="flex size-6 items-center justify-center rounded-full bg-white/25"><Copy size={13} strokeWidth={3} /></span>
+          Bill copied — paste it in WhatsApp chat
         </div>
       )}
       {showCopyQrToast && (
-        <div className="fixed right-5 top-5 z-[9999] rounded-2xl border border-emerald-400/20 bg-emerald-500 px-6 py-3 font-black text-white shadow-[0_15px_40px_rgba(16,185,129,0.25)]">
-          ✅ Copied to clipboard successfully
+        <div className="se-toast fixed right-5 top-5 z-[9999] flex items-center gap-2 rounded-2xl bg-emerald-500 px-5 py-3 font-black text-white shadow-[0_15px_40px_rgba(16,185,129,0.35)]">
+          <span className="flex size-6 items-center justify-center rounded-full bg-white/25"><Check size={15} strokeWidth={3.5} /></span>
+          QR copied — paste it anywhere
         </div>
       )}
 
-      <div data-theme={currentTheme} className={`service-entry-shell luxury-portal premium-enter w-full max-w-none mx-auto space-y-1.5 relative min-h-screen transition-colors duration-300 px-2 py-1.5 lg:px-3 lg:py-1.5 ${activeTheme.bg} ${activeTheme.text}`} ref={customerDropdownRef}>
+      <div data-theme={currentTheme} className={`service-entry-shell luxury-portal premium-enter relative mx-auto w-full max-w-none space-y-2 px-2 py-2 transition-colors duration-300 lg:px-3 ${activeTheme.bg} ${activeTheme.text}`} ref={customerDropdownRef}>
         {showStaffModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-md">
-            <div className="w-full rounded-3xl border border-slate-200/80 bg-white/95 px-5 py-4 shadow-[0_25px_70px_rgba(15,23,42,0.18)] backdrop-blur-xl">
+            <div className="se-modal w-full max-w-sm rounded-3xl border border-slate-200/80 bg-white/95 px-5 py-4 shadow-[0_25px_70px_rgba(15,23,42,0.18)] backdrop-blur-xl">
               <div className="flex justify-between items-center border-b border-slate-100 pb-3">
                 <h3 className="font-extrabold text-slate-800 text-base flex items-center gap-2">
                   <Lock size={18} className="text-indigo-600" /> Switch Staff / Login
@@ -1707,297 +1816,207 @@ function ServiceEntryForm() {
         )}
 
         {showCalculator && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-md">
-            <div className="w-full max-w-sm rounded-3xl border border-slate-200/80 bg-white/95 p-6 shadow-[0_30px_80px_rgba(15,23,42,0.2)] backdrop-blur-xl">
-              <div className="flex justify-between items-center border-b border-slate-100 pb-3">
-                <h3 className="font-extrabold text-slate-800 text-base flex items-center gap-2">
-                  <Calculator size={18} className="text-indigo-600" /> Balance Calculator
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-md" onClick={() => setShowCalculator(false)}>
+            <div className="se-modal w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-[0_30px_80px_rgba(15,23,42,0.3)]" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center justify-between bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 px-5 py-3.5 text-white">
+                <h3 className="flex items-center gap-2 text-base font-black">
+                  <Calculator size={19} /> Balance Calculator
                 </h3>
-                <button onClick={() => setShowCalculator(false)} className="text-slate-400 hover:text-slate-600">
-                  <X size={18} />
+                <button onClick={() => setShowCalculator(false)} className="rounded-full bg-white/20 p-1 transition hover:bg-white/35" aria-label="Close calculator">
+                  <X size={16} />
                 </button>
               </div>
-              <div className="space-y-4">
-                <div>
-                  <label className="text-xs font-bold text-slate-600 block mb-1">Total charges</label>
-                  <div className="w-full border border-slate-200 rounded-2xl p-3 bg-slate-50/50 text-lg font-black text-slate-800">
-                    ₹{totalAmount.toFixed(2)}
-                  </div>
+              <div className="space-y-3 p-5">
+                <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">Total to pay</span>
+                  <span className="text-xl font-black text-slate-900">₹{totalAmount.toFixed(2)}</span>
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-slate-600 block mb-1">Customer paid</label>
-                  <div className="w-full border border-slate-200 rounded-2xl px-3 py-2 bg-white flex items-center shadow-sm">
-                    <input
-                      type="number"
-                      autoFocus
-                      placeholder="500"
-                      className="w-full bg-transparent outline-none text-base font-bold text-slate-800"
-                      value={customerPaidInput}
-                      onChange={(e) => setCustomerPaidInput(e.target.value)}
-                    />
+                  <label className="mb-1 block text-[11px] font-black uppercase tracking-wider text-slate-500">Customer gave (₹)</label>
+                  <input
+                    type="number"
+                    autoFocus
+                    placeholder="500"
+                    className="h-12 w-full rounded-2xl border-2 border-indigo-200 bg-white px-4 text-center text-2xl font-black text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15"
+                    value={customerPaidInput}
+                    onChange={(e) => setCustomerPaidInput(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') setShowCalculator(false); }}
+                  />
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {[50, 100, 200, 500, 1000, 2000].map((note) => (
+                      <button
+                        key={note}
+                        type="button"
+                        onClick={() => setCustomerPaidInput(String((Number(customerPaidInput) || 0) + note))}
+                        className="flex-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-xs font-black text-emerald-700 transition hover:bg-emerald-100 active:scale-95"
+                      >
+                        +₹{note}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setCustomerPaidInput('')}
+                      className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-black text-rose-600 transition hover:bg-rose-100 active:scale-95"
+                    >
+                      Clear
+                    </button>
                   </div>
                 </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-600 block mb-1">Balance amount</label>
-                  <div className="w-full border border-slate-200 rounded-2xl p-3 bg-slate-50/50 text-lg font-black text-emerald-600">
+                <div className={`rounded-2xl px-4 py-3 text-center transition-colors ${
+                  customerPaidNum === 0 ? 'bg-slate-50' : balanceReturnAmount > 0 ? 'bg-emerald-50' : customerPaidNum >= totalAmount ? 'bg-emerald-500 text-white' : 'bg-rose-50'
+                }`}>
+                  <p className={`text-[11px] font-black uppercase tracking-wider ${customerPaidNum >= totalAmount && customerPaidNum > 0 && balanceReturnAmount === 0 ? 'text-emerald-50' : 'text-slate-500'}`}>
+                    {customerPaidNum === 0 ? 'Balance to return' : balanceReturnAmount > 0 ? 'Give back to customer' : customerPaidNum >= totalAmount ? 'Exact amount ✓' : `Still short by ₹${(totalAmount - customerPaidNum).toFixed(2)}`}
+                  </p>
+                  <p className={`text-3xl font-black ${balanceReturnAmount > 0 ? 'text-emerald-600' : customerPaidNum > 0 && customerPaidNum < totalAmount ? 'text-rose-500' : ''}`}>
                     ₹{balanceReturnAmount.toFixed(2)}
-                  </div>
+                  </p>
                 </div>
-              </div>
-              <button 
-                onClick={() => setShowCalculator(false)}
-                className="w-full border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold py-3.5 rounded-2xl transition text-sm shadow-sm"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        )}
-
-        {showPaymentQRModal && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-md"
-            onClick={() => setShowPaymentQRModal(false)}
-          >
-            <div
-              className="w-full max-w-sm rounded-3xl border border-slate-200/80 bg-white/95 p-4 shadow-[0_30px_80px_rgba(15,23,42,0.2)] backdrop-blur-xl sm:p-5"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h2 className="text-lg font-bold flex items-center gap-2">
-                  <QrCode className="text-indigo-600" size={22} /> Google Pay / UPI QR Code
-                </h2>
                 <button
-                  onClick={() => setShowPaymentQRModal(false)}
-                  className="text-slate-400 hover:text-slate-600 text-xl font-bold"
+                  onClick={() => setShowCalculator(false)}
+                  className="w-full rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 py-3 text-sm font-black text-white shadow-lg shadow-indigo-500/25 transition hover:-translate-y-0.5"
                 >
-                  ✕
-                </button>
-              </div>
-
-              <div className="flex flex-col items-center justify-center py-2">
-                <div ref={paymentQrBoxRef} className="bg-indigo-50 border border-indigo-100 p-4 rounded-2xl shadow-inner flex flex-col items-center w-full">
-                  <img
-                    src={paymentQrImageUrl}
-                    alt="GPay QR Code"
-                    className="size-48 rounded-xl border bg-white p-2 shadow object-contain sm:size-52"
-                    crossOrigin="anonymous"
-                  />
-                  <div className="mt-3 text-center">
-                    <p className="text-xs font-bold text-indigo-700 uppercase tracking-wider">Requested Amount</p>
-                    <p className="text-2xl font-black text-slate-900">₹{currentGpayAmount}</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="text-center text-xs text-slate-500 space-y-1">
-                <p>UPI ID: <strong className="text-slate-700">{upiPayeeVPA}</strong></p>
-                <p>Scan using GPay, PhonePe, Paytm, or any UPI App.</p>
-              </div>
-
-              <div className="flex gap-2 pt-2">
-                <button
-                  onClick={async () => {
-                    try {
-                      const response = await fetch(paymentQrImageUrl, { mode: 'cors' });
-                      const blob = await response.blob();
-                      
-                      const imgBitmap = await createImageBitmap(blob);
-                      const canvas = document.createElement('canvas');
-                      canvas.width = imgBitmap.width;
-                      canvas.height = imgBitmap.height;
-                      const ctx = canvas.getContext('2d');
-                      
-                      if (!ctx) throw new Error("Canvas context failed");
-                      ctx.drawImage(imgBitmap, 0, 0);
-
-                      canvas.toBlob(async (pngBlob) => {
-                        if (!pngBlob) throw new Error("PNG conversion failed");
-                        await navigator.clipboard.write([
-                          new ClipboardItem({ "image/png": pngBlob })
-                        ]);
-                        setShowCopyQrToast(true);
-                        setTimeout(() => setShowCopyQrToast(false), 3000);
-                      }, "image/png");
-
-                    } catch (err) {
-                      console.error("Clipboard copy failed:", err);
-                      alert("Unable to copy QR code image to clipboard.");
-                    }
-                  }}
-                  className="flex-1 border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold py-3 rounded-xl text-xs flex items-center justify-center gap-1 shadow-sm"
-                >
-                  <Share2 size={14} /> Copy
-                </button>
-                <button
-                  onClick={() => setShowPaymentQRModal(false)}
-                  className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-xl font-bold text-xs shadow-md"
-                >
-                  Close
+                  Done
                 </button>
               </div>
             </div>
           </div>
         )}
 
-        {showQRModal && (
+        {(showQRModal || showPaymentQRModal) && (
           <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-md"
-            onClick={() => setShowQRModal(false)}
+            onClick={() => { setShowQRModal(false); setShowPaymentQRModal(false); }}
           >
             <div
-              className="w-full max-w-sm rounded-3xl border border-slate-200/80 bg-white/95 p-4 shadow-[0_30px_80px_rgba(15,23,42,0.2)] backdrop-blur-xl sm:p-5"
+              className="se-modal w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-[0_30px_80px_rgba(15,23,42,0.3)]"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h2 className="text-lg font-bold flex items-center gap-2">
-                  <QrCode className="text-indigo-600" size={22} /> {isModalGPayQr ? "Scan & Pay (Dynamic UPI)" : "WhatsApp QR Code"}
-                </h2>
-                <button
-                  onClick={() => setShowQRModal(false)}
-                  className="text-slate-400 hover:text-slate-600 text-xl font-bold"
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div className="flex flex-col items-center justify-center py-2">
-                <div ref={qrBoxRef} className="bg-indigo-50 border border-indigo-100 p-4 rounded-2xl shadow-inner flex flex-col items-center w-full">
-                  <img
-                    src={activeModalQrImageUrl}
-                    alt="QR Code"
-                    className="size-48 rounded-xl border bg-white p-2 shadow object-contain sm:size-52"
-                    crossOrigin="anonymous"
-                  />
-                  {isModalGPayQr && (
-                    <div className="mt-3 text-center">
-                      <p className="text-xs font-bold text-indigo-700 uppercase tracking-wider">Requested Amount</p>
-                      <p className="text-2xl font-black text-slate-900">₹{currentGpayAmount}</p>
-                    </div>
-                  )}
+              <div className={`px-5 py-3.5 text-white transition-colors duration-300 ${isModalGPayQr ? 'bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500' : 'bg-gradient-to-r from-emerald-600 to-teal-500'}`}>
+                <div className="flex items-center justify-between">
+                  <h2 className="flex items-center gap-2 text-base font-black">
+                    <QrCode size={20} /> {isModalGPayQr ? 'Scan & Pay — GPay / UPI' : 'WhatsApp QR'}
+                  </h2>
+                  <button
+                    onClick={() => { setShowQRModal(false); setShowPaymentQRModal(false); }}
+                    className="rounded-full bg-white/20 p-1 transition hover:bg-white/35"
+                    aria-label="Close QR"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-1 rounded-full bg-black/20 p-1 text-xs font-black">
+                  <button
+                    type="button"
+                    onClick={() => setIsModalGPayQr(true)}
+                    className={`rounded-full py-1.5 transition ${isModalGPayQr ? 'bg-white text-indigo-700 shadow' : 'text-white/85 hover:text-white'}`}
+                  >
+                    GPay / UPI
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsModalGPayQr(false)}
+                    className={`flex items-center justify-center gap-1 rounded-full py-1.5 transition ${!isModalGPayQr ? 'bg-white text-emerald-700 shadow' : 'text-white/85 hover:text-white'}`}
+                  >
+                    <MessageCircle size={13} /> WhatsApp
+                  </button>
                 </div>
               </div>
 
-              <div className="text-center text-xs text-slate-500 space-y-1">
+              <div className="flex flex-col items-center px-5 pb-5 pt-4">
+                <div key={isModalGPayQr ? 'gpay' : 'whatsapp'} className="se-qr-flip relative">
+                  <div className={`se-qr-ring relative overflow-hidden rounded-3xl border-2 bg-white p-3 ${isModalGPayQr ? 'border-indigo-200' : 'border-emerald-200'}`}>
+                    {isModalGPayQr ? (
+                      <div ref={upiQrSvgRef} className="flex size-52 items-center justify-center">
+                        <QRCodeSVG value={dynamicUpiUri} size={208} level="M" includeMargin={false} />
+                      </div>
+                    ) : (
+                      <img src={whatsappQrPublicPath} alt="WhatsApp QR Code" className="size-52 rounded-xl object-contain" />
+                    )}
+                    <span className={`se-scanline pointer-events-none absolute left-3 right-3 h-0.5 rounded-full ${isModalGPayQr ? 'bg-cyan-400/80 shadow-[0_0_12px_rgba(34,211,238,0.9)]' : 'bg-emerald-400/80 shadow-[0_0_12px_rgba(52,211,153,0.9)]'}`} />
+                  </div>
+                </div>
+
                 {isModalGPayQr ? (
-                  <>
-                    <p>UPI ID: <strong className="text-slate-700">{upiPayeeVPA}</strong></p>
-                    <p>Scan using GPay, PhonePe, Paytm, or any UPI App.</p>
-                  </>
+                  <div className="mt-3 text-center">
+                    <p className="text-[10px] font-black uppercase tracking-widest text-indigo-500">Amount to pay</p>
+                    <p className="text-3xl font-black leading-tight text-slate-900">₹{currentGpayAmount}</p>
+                    <p className="mt-1 text-xs text-slate-500">UPI ID: <strong className="text-slate-700">{upiPayeeVPA}</strong></p>
+                    <p className="text-xs text-slate-500">Scan with GPay, PhonePe, Paytm or any UPI app</p>
+                    {Number(gpay) <= 0 && (
+                      <p className="mt-1 rounded-lg bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-700">Enter the GPay amount first — QR updates automatically</p>
+                    )}
+                  </div>
                 ) : (
-                  <p>Scan to connect directly via WhatsApp.</p>
+                  <p className="mt-3 text-center text-sm font-semibold text-slate-600">
+                    Scan to chat with <strong>AKSHAYA POOKIPARAMB</strong> on WhatsApp
+                  </p>
                 )}
-              </div>
 
-              <div className="flex gap-2 pt-2">
-                <button
-                  onClick={async () => {
-                    try {
-                      const response = await fetch(activeModalQrImageUrl, { mode: 'cors' });
-                      const blob = await response.blob();
-                      
-                      const imgBitmap = await createImageBitmap(blob);
-                      const canvas = document.createElement('canvas');
-                      canvas.width = imgBitmap.width;
-                      canvas.height = imgBitmap.height;
-                      const ctx = canvas.getContext('2d');
-                      
-                      if (!ctx) throw new Error("Canvas context failed");
-                      ctx.drawImage(imgBitmap, 0, 0);
-
-                      canvas.toBlob(async (pngBlob) => {
-                        if (!pngBlob) throw new Error("PNG conversion failed");
-                        await navigator.clipboard.write([
-                          new ClipboardItem({ "image/png": pngBlob })
-                        ]);
-                        setShowCopyQrToast(true);
-                        setTimeout(() => setShowCopyQrToast(false), 3000);
-                      }, "image/png");
-
-                    } catch (err) {
-                      console.error("Clipboard copy failed:", err);
-                      alert("Unable to copy QR code image to clipboard.");
-                    }
-                  }}
-                  className="flex-1 border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold py-3 rounded-xl text-xs flex items-center justify-center gap-1 shadow-sm"
-                >
-                  <Share2 size={14} /> Copy
-                </button>
-                <button
-                  onClick={() => setIsModalGPayQr(!isModalGPayQr)}
-                  className="flex-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold py-3 rounded-xl text-xs flex items-center justify-center gap-1 border border-indigo-200 shadow-sm"
-                >
-                  🔄 Twist ({isModalGPayQr ? "WhatsApp" : "GPay"})
-                </button>
-                <button
-                  onClick={() => setShowQRModal(false)}
-                  className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-xl font-bold text-xs shadow-md"
-                >
-                  Close
-                </button>
+                <div className="mt-4 flex w-full gap-2">
+                  <button
+                    type="button"
+                    onClick={copyQrImage}
+                    className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-black shadow-sm transition active:scale-95 ${
+                      copiedKind === 'qr' ? 'bg-emerald-500 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    {copiedKind === 'qr' ? <><Check size={14} strokeWidth={3.5} /> Copied!</> : <><Copy size={14} /> Copy QR</>}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setShowQRModal(false); setShowPaymentQRModal(false); }}
+                    className={`flex-1 rounded-xl py-2.5 text-xs font-black text-white shadow-md transition active:scale-95 ${isModalGPayQr ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
             </div>
           </div>
         )}
 
-        {/* Compact Service Entry / Billing UI */}
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/90 px-3 py-2 shadow-sm">
-          <div className="flex min-w-0 items-center gap-2">
-            <ReceiptText size={18} className="shrink-0 text-blue-600" />
-            <h1 className="truncate text-base font-black text-slate-800">
-              Billing <span className="text-slate-500">MPM250</span>
-            </h1>
-            <span className="hidden h-4 w-px bg-slate-300 sm:block" />
-            <span className="hidden text-xs font-bold text-slate-600 sm:inline">
-              Staff: {currentStaff}
+        {/* Service Entry header */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-indigo-700 via-blue-700 to-cyan-600 px-3.5 py-2.5 text-white shadow-lg shadow-indigo-500/20">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/20">
+              <ReceiptText size={19} />
             </span>
-            {editId && (
-              <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-black text-amber-700">
-                EDIT
-              </span>
-            )}
-            {resumeId && !editId && (
-              <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-black text-blue-700">
-                RESUME
-              </span>
-            )}
+            <div className="min-w-0 leading-tight">
+              <h1 className="truncate text-[15px] font-black tracking-wide">
+                Service Entry <span className="font-bold text-cyan-200">· AKSHAYA POOKIPARAMB</span>
+              </h1>
+              <p className="text-[11px] font-semibold text-indigo-100">
+                Staff: {currentStaff} · {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+                {editId && <span className="ml-2 rounded bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-amber-950">EDIT BILL</span>}
+                {resumeId && !editId && <span className="ml-2 rounded bg-cyan-300 px-1.5 py-0.5 text-[9px] font-black text-cyan-950">RESUME / CREDIT</span>}
+              </p>
+            </div>
           </div>
 
-          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-            <div className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1 shadow-sm sm:flex">
-              <div>
-                <p className="text-[8px] font-bold uppercase tracking-wide text-slate-500">Date</p>
-                <p className="text-[10px] font-black leading-tight text-slate-800">
-                  {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
-                </p>
-              </div>
-              <div className="h-6 w-px bg-slate-200" />
-              <div className="text-right">
-                <p className="text-[8px] font-bold uppercase tracking-wide text-slate-500">Bill Total</p>
-                <p className="text-sm font-black leading-tight text-blue-700">₹{totalAmount.toFixed(2)}</p>
-              </div>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="rounded-xl bg-white/15 px-3 py-1 text-right leading-tight">
+              <p className="text-[9px] font-black uppercase tracking-widest text-cyan-100">Bill Total</p>
+              <p className="text-lg font-black">₹{totalAmount.toFixed(2)}</p>
             </div>
-
             <div className="shrink-0">
               <QuickReceiptScan theme={(currentTheme === "royal" ? "purple" : currentTheme) as "slate" | "green" | "blue" | "purple" | "amber" | "rose"} />
             </div>
-
             <button
               type="button"
               onClick={() => setShowStaffModal(true)}
-              className="hidden rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[10px] font-black text-slate-700 shadow-sm transition hover:bg-slate-50 sm:inline-flex"
+              className="hidden items-center gap-1 rounded-xl bg-white/15 px-2.5 py-2 text-[11px] font-black transition hover:bg-white/25 sm:inline-flex"
               title="Switch staff login"
             >
-              <User size={13} className="mr-1 inline text-blue-600" />
-              Switch Staff
+              <User size={13} /> Switch Staff
             </button>
-            <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1 shadow-sm">
-              <Palette size={12} className="text-indigo-600" />
+            <div className="flex items-center gap-1.5 rounded-xl bg-white/15 px-2 py-1.5">
+              <Palette size={13} />
               <select
                 aria-label="Theme"
                 value={currentTheme}
                 onChange={(e) => setCurrentTheme(e.target.value)}
-                className="max-w-[110px] bg-transparent text-[10px] font-bold text-slate-700 outline-none"
+                className="max-w-[110px] bg-transparent text-[11px] font-bold text-white outline-none [&>option]:text-slate-800"
               >
                 <option value="royal">Royal Luxury</option>
                 <option value="slate">Light Slate</option>
@@ -2011,284 +2030,311 @@ function ServiceEntryForm() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-2">
-          <div className="rounded-xl border border-slate-200 bg-white/90 px-3 py-2 shadow-sm">
-            <div className="mb-1.5 flex items-center gap-1.5 border-b border-slate-200 pb-1.5">
-              <User size={14} className="text-blue-600" />
-              <h3 className="text-xs font-black text-slate-800">Customer</h3>
+        <div className="relative z-30 grid grid-cols-1 gap-2 xl:grid-cols-12">
+          {/* Customer */}
+          <div className="rounded-2xl border border-slate-200 bg-white/95 px-3.5 py-2.5 shadow-sm xl:col-span-4">
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="flex items-center gap-1.5 text-[13px] font-black text-slate-800">
+                <span className="flex size-6 items-center justify-center rounded-lg bg-blue-100 text-blue-700"><User size={13} /></span>
+                1 · Customer
+              </h3>
+              {matchedMobileCustomer && mobilePreviousBalance > 0 && (
+                <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-black text-rose-600">
+                  Previous balance ₹{mobilePreviousBalance.toFixed(2)}
+                </span>
+              )}
             </div>
-
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
               <div className="relative">
-                <label className="mb-0.5 block text-[10px] font-bold text-slate-600">Mobile</label>
-                <div className="flex h-8 items-center rounded-lg border border-slate-200 bg-white px-2 shadow-sm focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/10">
-                  <Phone size={13} className="mr-1.5 shrink-0 text-slate-400" />
+                <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-slate-500">Mobile Number</label>
+                <div className="flex h-10 items-center rounded-xl border border-slate-300 bg-white px-2.5 shadow-sm transition focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/15">
+                  <Phone size={14} className="mr-1.5 shrink-0 text-slate-400" />
                   <input
-                    type="text"
-                    placeholder="Search mobile..."
-                    className="min-w-0 w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400"
+                    type="tel"
+                    inputMode="numeric"
+                    placeholder="Search mobile…"
+                    className="min-w-0 w-full bg-transparent text-[13px] font-semibold text-slate-800 outline-none placeholder:font-normal placeholder:text-slate-400"
                     value={mobile}
-                    onChange={(e) => {
-                      setMobile(e.target.value);
-                      setShowMobileDropdown(true);
-                    }}
+                    onChange={(e) => { setMobile(e.target.value); setShowMobileDropdown(true); }}
                     onFocus={() => setShowMobileDropdown(true)}
                   />
                 </div>
-                {matchedMobileCustomer && (
-                  <div className="pointer-events-none absolute left-0 top-full z-20 mt-0.5 text-[10px] font-bold leading-4 text-slate-500">
-                    Previous Balance: <span className="font-black text-rose-500">₹{mobilePreviousBalance.toFixed(2)}</span>
-                  </div>
-                )}
                 {showMobileDropdown && filteredByMobile.length > 0 && (
-                  <div className="absolute left-0 top-full z-30 mt-1 max-h-44 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xl">
+                  <div className="se-pop absolute left-0 top-full z-30 mt-1 max-h-44 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
                     {filteredByMobile.map((cust, idx) => (
-                      <div
-                        key={idx}
-                        onClick={() => handleSelectCustomer(cust)}
-                        className="cursor-pointer border-b border-slate-100 p-2 text-xs hover:bg-cyan-50 last:border-0"
-                      >
-                        <p className="font-semibold text-slate-700">{cust.name}</p>
-                        <p className="text-[10px] font-bold text-indigo-600">{cust.mobile}</p>
-                      </div>
+                      <button key={idx} type="button" onClick={() => handleSelectCustomer(cust)} className="w-full rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-cyan-50">
+                        <span className="block font-bold text-slate-700">{cust.name}</span>
+                        <span className="block text-[10px] font-bold text-indigo-600">{cust.mobile}</span>
+                      </button>
                     ))}
                   </div>
                 )}
               </div>
-
               <div className="relative">
-                <label className="mb-0.5 block text-[10px] font-bold text-slate-600">Name</label>
-                <div className="flex h-8 items-center rounded-lg border border-slate-200 bg-white px-2 shadow-sm focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/10">
-                  <Search size={13} className="mr-1.5 shrink-0 text-slate-400" />
+                <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-slate-500">Customer Name</label>
+                <div className="flex h-10 items-center rounded-xl border border-slate-300 bg-white px-2.5 shadow-sm transition focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/15">
+                  <Search size={14} className="mr-1.5 shrink-0 text-slate-400" />
                   <input
                     type="text"
                     placeholder="Customer name"
-                    className="min-w-0 w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400"
+                    className="min-w-0 w-full bg-transparent text-[13px] font-semibold text-slate-800 outline-none placeholder:font-normal placeholder:text-slate-400"
                     value={customerName}
-                    onChange={(e) => {
-                      setCustomerName(e.target.value);
-                      setShowNameDropdown(true);
-                    }}
+                    onChange={(e) => { setCustomerName(e.target.value); setShowNameDropdown(true); }}
                     onFocus={() => setShowNameDropdown(true)}
                   />
                 </div>
                 {showNameDropdown && filteredByName.length > 0 && (
-                  <div className="absolute left-0 top-full z-30 mt-1 max-h-44 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xl">
+                  <div className="se-pop absolute left-0 top-full z-30 mt-1 max-h-44 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
                     {filteredByName.map((cust, idx) => (
-                      <div
-                        key={idx}
-                        onClick={() => handleSelectCustomer(cust)}
-                        className="cursor-pointer border-b border-slate-100 p-2 text-xs hover:bg-cyan-50 last:border-0"
-                      >
-                        <p className="font-semibold text-slate-700">{cust.name}</p>
-                        <p className="text-[10px] font-bold text-indigo-600">{cust.mobile}</p>
-                      </div>
+                      <button key={idx} type="button" onClick={() => handleSelectCustomer(cust)} className="w-full rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-cyan-50">
+                        <span className="block font-bold text-slate-700">{cust.name}</span>
+                        <span className="block text-[10px] font-bold text-indigo-600">{cust.mobile}</span>
+                      </button>
                     ))}
                   </div>
                 )}
               </div>
-
-
             </div>
           </div>
-        </div>
 
-        <div className={`${activeTheme.cardBg} rounded-xl border ${activeTheme.border} px-3 py-2 shadow-sm`} ref={dropdownRef}>
-          <div className="mb-1.5 flex items-center gap-1.5 border-b border-slate-200 pb-1.5">
-            <Plus size={14} className="text-blue-600" />
-            <h3 className="text-xs font-black text-slate-800">Add Service</h3>
-          </div>
+          {/* Add service */}
+          <div className={`${activeTheme.cardBg} rounded-2xl border ${activeTheme.border} px-3.5 py-2.5 shadow-sm xl:col-span-8`} ref={dropdownRef}>
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="flex items-center gap-1.5 text-[13px] font-black text-slate-800">
+                <span className="flex size-6 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700"><Plus size={13} /></span>
+                2 · Add Service
+              </h3>
+              <span className="hidden text-[10px] font-bold text-slate-400 sm:block">Type → pick service → Enter to add</span>
+            </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-6 lg:grid-cols-12 items-end">
-            <div className="relative md:col-span-2 lg:col-span-5">
-              <label className="mb-0.5 block text-[10px] font-bold text-slate-600">Service *</label>
-              <div className="flex h-8 items-center rounded-lg border border-slate-200 bg-white px-2 shadow-sm focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/10">
+            <div className="grid grid-cols-2 items-end gap-2 md:grid-cols-12">
+              <div className="relative col-span-2 md:col-span-4">
+                <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-slate-500">Service *</label>
+                <div className="flex h-10 items-center rounded-xl border border-slate-300 bg-white px-2.5 shadow-sm transition focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/15">
+                  <Search size={14} className="mr-1.5 shrink-0 text-slate-400" />
+                  <input
+                    ref={serviceInputRef}
+                    type="text"
+                    placeholder="Select / search service"
+                    className="w-full bg-transparent text-[13px] font-semibold text-slate-800 outline-none placeholder:font-normal placeholder:text-slate-400"
+                    value={searchService}
+                    onChange={(e) => { setSearchService(e.target.value); setShowDropdown(true); }}
+                    onClick={() => setShowDropdown(true)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const first = services.find((srv) => srv.name.toLowerCase().includes(searchService.trim().toLowerCase()));
+                        if (showDropdown && first && !selectedService) handleSelectService(first);
+                        else handleAddItem();
+                      }
+                    }}
+                  />
+                </div>
+                {showDropdown && typeof document !== 'undefined' && createPortal(
+                  <div
+                    className="se-pop fixed z-40 max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-[0_18px_45px_rgba(15,23,42,0.22)]"
+                    style={{ top: serviceDropdownPosition.top, left: serviceDropdownPosition.left, width: Math.max(serviceDropdownPosition.width, 300) }}
+                    onMouseDown={(event) => event.stopPropagation()}
+                  >
+                    {services
+                      .filter((srv) => srv.name.toLowerCase().includes(searchService.toLowerCase()))
+                      .map((srv) => (
+                        <button
+                          key={srv.id}
+                          type="button"
+                          onClick={() => handleSelectService(srv)}
+                          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition ${activeTheme.hoverColor}`}
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate font-bold text-slate-900">{srv.name}</span>
+                            <span className="block text-[10px] font-medium text-slate-500">Dept fee ₹{srv.deptChg} · Service charge ₹{srv.srvChg}</span>
+                          </span>
+                          <span className="shrink-0 rounded-lg bg-indigo-50 px-2 py-1 text-[11px] font-black text-indigo-700">₹{Number(srv.deptChg) + Number(srv.srvChg)}</span>
+                        </button>
+                      ))}
+                    {services.filter((srv) => srv.name.toLowerCase().includes(searchService.toLowerCase())).length === 0 && (
+                      <p className="px-2.5 py-2 text-xs font-semibold text-slate-500">No match — type the full name and press Add to create it.</p>
+                    )}
+                  </div>,
+                  document.body
+                )}
+              </div>
+
+              <div className="col-span-1 md:col-span-2">
+                <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-slate-500">Wallet (Dept Fee)</label>
+                <WalletSelect menuKey="main" value={wallet} onChange={setWallet} />
+              </div>
+
+              <div className="col-span-1 md:col-span-2">
+                <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-slate-500">Dept Fee ₹</label>
                 <input
-                  ref={serviceInputRef}
-                  type="text"
-                  placeholder="Select / search service"
-                  className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400"
-                  value={searchService}
-                  onChange={(e) => {
-                    setSearchService(e.target.value);
-                    setShowDropdown(true);
-                  }}
-                  onClick={() => setShowDropdown(true)}
+                  type="number"
+                  placeholder="0"
+                  className="h-10 w-full rounded-xl border border-slate-300 bg-white px-2.5 text-[13px] font-bold text-slate-800 shadow-sm outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/15"
+                  value={walletChg === 0 ? '' : walletChg}
+                  onChange={(e) => setWalletChg(e.target.value === '' ? 0 : Number(e.target.value))}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddItem(); } }}
                 />
               </div>
-  {showDropdown && typeof document !== 'undefined' && createPortal(
-  <div
-    className="fixed z-[2147483647] max-h-56 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-[0_18px_45px_rgba(15,23,42,0.22)]"
-    style={{ top: serviceDropdownPosition.top, left: serviceDropdownPosition.left, width: serviceDropdownPosition.width }}
-    onMouseDown={(event) => event.stopPropagation()}
-  >
-  {services
-                    .filter(s => s.name.toLowerCase().includes(searchService.toLowerCase()))
-                    .map(srv => (
-                      <div
-                        key={srv.id}
-                        onClick={() => handleSelectService(srv)}
-                        className={`cursor-pointer border-b border-slate-100 p-2 text-xs last:border-0 ${activeTheme.hoverColor}`}
-                      >
-                        <p className="font-semibold text-slate-900">{srv.name}</p>
-                        <p className="text-[10px] font-medium text-slate-600">
-                          Srv: ₹{srv.srvChg} | Dept: ₹{srv.deptChg}
-                        </p>
-                      </div>
-                    ))}
-  </div>,
-  document.body
-  )}
-  </div>
-  
-  <div className="md:col-span-1 lg:col-span-2">
-              <label className="mb-0.5 block text-[10px] font-bold text-slate-600">Wallet</label>
-              <select
-                className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 outline-none focus:border-cyan-400"
-                value={wallet}
-                onChange={(e) => setWallet(e.target.value)}
-              >
-                <option value="Select Wallet">Select Wallet</option>
-                {availableWallets.map(w => (
-                  <option key={w.id} value={w.name}>{w.name} (₹{w.currentBalance})</option>
-                ))}
-              </select>
+
+              <div className="col-span-1 md:col-span-2">
+                <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-slate-500">Service Charge ₹</label>
+                <input
+                  type="number"
+                  placeholder="0"
+                  className="h-10 w-full rounded-xl border border-slate-300 bg-white px-2.5 text-[13px] font-bold text-slate-800 shadow-sm outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/15"
+                  value={srvChg === 0 ? '' : srvChg}
+                  onChange={(e) => setSrvChg(e.target.value === '' ? 0 : Number(e.target.value))}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddItem(); } }}
+                />
+              </div>
+
+              <div className="col-span-1 md:col-span-2">
+                <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-slate-500">Qty</label>
+                <div className="flex h-10 items-center overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
+                  <button type="button" aria-label="Decrease quantity" onClick={() => setQty(Math.max(1, Number(qty || 1) - 1))} className="flex h-full w-8 shrink-0 items-center justify-center text-slate-500 transition hover:bg-slate-100 active:scale-90">
+                    <Minus size={14} />
+                  </button>
+                  <input
+                    type="number"
+                    min="1"
+                    className="min-w-0 w-full bg-transparent text-center text-[13px] font-black text-slate-800 outline-none"
+                    value={qty}
+                    onChange={(e) => setQty(Number(e.target.value))}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddItem(); } }}
+                  />
+                  <button type="button" aria-label="Increase quantity" onClick={() => setQty(Number(qty || 1) + 1)} className="flex h-full w-8 shrink-0 items-center justify-center text-slate-500 transition hover:bg-slate-100 active:scale-90">
+                    <Plus size={14} />
+                  </button>
+                </div>
+              </div>
             </div>
 
-            <div className="md:col-span-1 lg:col-span-1">
-              <label className="mb-0.5 block text-[10px] font-bold text-slate-600">Dept Fee</label>
-              <input
-                type="number"
-                className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 outline-none focus:border-cyan-400"
-                value={walletChg === 0 ? '' : walletChg}
-                onChange={(e) => setWalletChg(e.target.value === '' ? 0 : Number(e.target.value))}
-              />
-            </div>
-
-            <div className="md:col-span-1 lg:col-span-1">
-              <label className="mb-0.5 block text-[10px] font-bold text-slate-600">Svc Charge</label>
-              <input
-                type="number"
-                className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 outline-none focus:border-cyan-400"
-                value={srvChg === 0 ? '' : srvChg}
-                onChange={(e) => setSrvChg(e.target.value === '' ? 0 : Number(e.target.value))}
-              />
-            </div>
-
-            <div className="md:col-span-1 lg:col-span-1">
-              <label className="mb-0.5 block text-[10px] font-bold text-slate-600">Qty</label>
-              <input
-                type="number"
-                min="1"
-                className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 outline-none focus:border-cyan-400"
-                value={qty}
-                onChange={(e) => setQty(Number(e.target.value))}
-              />
-            </div>
-
-            <div className="md:col-span-1 lg:col-span-2">
-              <label className="mb-0.5 block text-[10px] font-bold text-slate-600">Add</label>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold text-slate-500">
+                This service total:{' '}
+                <strong className="text-[13px] font-black text-indigo-700">
+                  ₹{((Number(walletChg) + Number(srvChg)) * Math.max(Number(qty) || 0, 0)).toFixed(2)}
+                </strong>
+                {Number(walletChg) > 0 && wallet === 'Select Wallet' && (
+                  <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-800">Pick a wallet for the dept fee</span>
+                )}
+              </p>
               <button
+                type="button"
                 onClick={handleAddItem}
-                className="flex h-8 w-full items-center justify-center gap-1 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 text-xs font-black text-white shadow-md shadow-cyan-500/20 transition hover:-translate-y-0.5"
+                className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-5 text-[13px] font-black text-white shadow-md shadow-cyan-500/25 transition hover:-translate-y-0.5 active:scale-95"
               >
-                <Plus size={14} /> Add Service
+                <Plus size={15} strokeWidth={3} /> Add to Bill
               </button>
             </div>
           </div>
         </div>
 
-        <div className={`${activeTheme.cardBg} rounded-xl border ${activeTheme.border} px-3 py-2 shadow-sm`}>
-          <div className="mb-1.5 flex items-center justify-between border-b border-slate-200 pb-1.5">
-            <h4 className="flex items-center gap-1.5 text-xs font-black text-slate-700">
-              <ReceiptText size={14} className="text-blue-600" /> Bill Items
+        {/* Bill items */}
+        <div className={`${activeTheme.cardBg} rounded-2xl border ${activeTheme.border} px-3.5 py-2.5 shadow-sm`}>
+          <div className="mb-1.5 flex items-center justify-between">
+            <h4 className="flex items-center gap-1.5 text-[13px] font-black text-slate-800">
+              <span className="flex size-6 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700"><ReceiptText size={13} /></span>
+              3 · Bill Items
             </h4>
-            <span className="text-[10px] font-bold text-slate-500">{items.length} items</span>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-black text-slate-600">
+              {items.length} {items.length === 1 ? 'item' : 'items'} · ₹{billTotal.toFixed(2)}
+            </span>
           </div>
 
           {items.length === 0 ? (
-            <div className="flex min-h-[54px] items-center justify-center gap-2 text-center text-slate-500">
-              <ReceiptText className="opacity-40" size={20} />
-              <p className="text-xs font-medium">
-                {previousBalance > 0 ? "Settling previous credit balance" : "No services added"}
+            <div className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white/60 text-center text-slate-500">
+              <ReceiptText className="opacity-40" size={18} />
+              <p className="text-xs font-semibold">
+                {previousBalance > 0 ? 'Settling previous credit balance' : 'No services added yet — add a service above'}
               </p>
             </div>
           ) : (
             <div className="w-full overflow-x-auto">
-              <table className="w-full table-fixed text-left text-[11px]">
+              <table className="w-full table-fixed text-left text-[12px]">
                 <thead>
-                  <tr className="border-b border-slate-200 text-[9px] uppercase tracking-wide text-slate-500">
+                  <tr className="border-b-2 border-slate-200 text-[10px] uppercase tracking-wider text-slate-500">
                     <th className="w-[3%] px-1.5 py-1.5">#</th>
-                    <th className="w-[23%] px-1.5 py-1.5">Service</th>
-                    <th className="w-[10%] px-1.5 py-1.5">Dept Fee</th>
-                    <th className="w-[13%] px-1.5 py-1.5">Wallet</th>
-                    <th className="w-[10%] px-1.5 py-1.5">Svc Charge</th>
-                    <th className="w-[6%] px-1.5 py-1.5 text-center">Qty</th>
-                    <th className="w-[16%] px-1.5 py-1.5">Status</th>
-                    <th className="w-[12%] px-1.5 py-1.5 text-right">Total</th>
-                    <th className="w-[7%] px-1.5 py-1.5 text-center">Action</th>
+                    <th className="w-[24%] px-1.5 py-1.5">Service</th>
+                    <th className="w-[11%] px-1.5 py-1.5">Dept Fee ₹</th>
+                    <th className="w-[15%] px-1.5 py-1.5">Wallet</th>
+                    <th className="w-[12%] px-1.5 py-1.5">Svc Charge ₹</th>
+                    <th className="w-[9%] px-1.5 py-1.5 text-center">Qty</th>
+                    <th className="w-[13%] px-1.5 py-1.5">Status</th>
+                    <th className="w-[9%] px-1.5 py-1.5 text-right">Total</th>
+                    <th className="w-[4%] px-1.5 py-1.5 text-center"><span className="sr-only">Remove</span></th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200/80">
+                <tbody className="divide-y divide-slate-100">
                   {items.map((item, index) => (
-                    <tr key={item.id} className="font-medium text-slate-800">
-                      <td className="px-1.5 py-1.5 text-[10px] text-slate-500">{index + 1}</td>
-                      <td className="truncate px-1.5 py-1.5" title={item.name}>{item.name}</td>
-                      <td className="px-1.5 py-1.5">
+                    <tr key={item.id} className="se-row font-medium text-slate-800 transition hover:bg-white/70">
+                      <td className="px-1.5 py-1 text-[11px] font-bold text-slate-400">{index + 1}</td>
+                      <td className="truncate px-1.5 py-1 font-bold" title={item.name}>{item.name}</td>
+                      <td className="px-1.5 py-1">
                         <input
                           type="number"
-                          className="h-7 w-full min-w-0 rounded-md border border-slate-200 bg-white px-1.5 text-[10px] outline-none focus:border-cyan-400"
+                          aria-label="Department fee"
+                          className="h-8 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 text-[12px] font-semibold outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/15"
                           value={item.walletChg}
                           onChange={(e) => handleItemChange(item.id, 'walletChg', Number(e.target.value))}
                         />
                       </td>
-                      <td className="px-1.5 py-1.5">
-                        <select
-                          value={item.wallet}
-                          onChange={(e) => handleItemChange(item.id, 'wallet', e.target.value)}
-                          className="h-7 w-full min-w-0 rounded-md border border-slate-200 bg-white px-1.5 text-[10px] outline-none focus:border-cyan-400"
-                        >
-                          <option value="Select Wallet">Select Wallet</option>
-                          {availableWallets.map(w => (
-                            <option key={w.id} value={w.name}>{w.name} (₹{w.currentBalance})</option>
-                          ))}
-                        </select>
+                      <td className="px-1.5 py-1">
+                        <WalletSelect compact menuKey={`item-${item.id}`} value={item.wallet} onChange={(name) => handleItemChange(item.id, 'wallet', name)} />
                       </td>
-                      <td className="px-1.5 py-1.5">
+                      <td className="px-1.5 py-1">
                         <input
                           type="number"
-                          className="h-7 w-full min-w-0 rounded-md border border-slate-200 bg-white px-1.5 text-[10px] outline-none focus:border-cyan-400"
+                          aria-label="Service charge"
+                          className="h-8 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 text-[12px] font-semibold outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/15"
                           value={item.srvChg}
                           onChange={(e) => handleItemChange(item.id, 'srvChg', Number(e.target.value))}
                         />
                       </td>
-                      <td className="px-1.5 py-1.5 text-center">
-                        <input
-                          type="number"
-                          min="1"
-                          className="h-7 w-12 rounded-md border border-slate-200 bg-white px-1 text-center text-[10px] outline-none focus:border-cyan-400"
-                          value={item.qty}
-                          onChange={(e) => handleItemChange(item.id, 'qty', Number(e.target.value))}
-                        />
+                      <td className="px-1.5 py-1">
+                        <div className="mx-auto flex h-8 w-[76px] items-center overflow-hidden rounded-lg border border-slate-300 bg-white">
+                          <button type="button" aria-label="Decrease quantity" onClick={() => handleItemChange(item.id, 'qty', Math.max(1, Number(item.qty || 1) - 1))} className="flex h-full w-6 shrink-0 items-center justify-center text-slate-500 transition hover:bg-slate-100 active:scale-90">
+                            <Minus size={12} />
+                          </button>
+                          <input
+                            type="number"
+                            min="1"
+                            aria-label="Quantity"
+                            className="min-w-0 w-full bg-transparent text-center text-[12px] font-black outline-none"
+                            value={item.qty}
+                            onChange={(e) => handleItemChange(item.id, 'qty', Number(e.target.value))}
+                          />
+                          <button type="button" aria-label="Increase quantity" onClick={() => handleItemChange(item.id, 'qty', Number(item.qty || 1) + 1)} className="flex h-full w-6 shrink-0 items-center justify-center text-slate-500 transition hover:bg-slate-100 active:scale-90">
+                            <Plus size={12} />
+                          </button>
+                        </div>
                       </td>
-                      <td className="px-1.5 py-1.5">
+                      <td className="px-1.5 py-1">
                         <select
+                          aria-label="Status"
                           value={item.status}
                           onChange={(e) => handleItemChange(item.id, 'status', e.target.value)}
-                          className="h-7 w-full rounded-md border border-slate-200 bg-white px-1.5 text-[10px] font-semibold outline-none focus:border-cyan-400"
+                          className={`h-8 w-full rounded-lg border px-2 text-[11px] font-black outline-none transition focus:ring-2 focus:ring-cyan-500/15 ${
+                            item.status === 'Completed'
+                              ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                              : 'border-amber-300 bg-amber-50 text-amber-700'
+                          }`}
                         >
-                          <option value="Completed">Completed</option>
-                          <option value="In Progress">In Progress</option>
+                          <option value="Completed">✓ Completed</option>
+                          <option value="In Progress">◐ In Progress</option>
                         </select>
                       </td>
-                      <td className="px-1.5 py-1.5 text-right font-black">
+                      <td className="px-1.5 py-1 text-right text-[13px] font-black text-slate-900">
                         ₹{((Number(item.walletChg) + Number(item.srvChg)) * Number(item.qty)).toFixed(2)}
                       </td>
-                      <td className="px-1.5 py-1.5 text-center">
+                      <td className="px-1.5 py-1 text-center">
                         <button
+                          type="button"
                           onClick={() => handleRemoveItem(item.id)}
-                          className="rounded-md p-1 text-rose-500 transition hover:bg-rose-50 hover:text-rose-700"
+                          className="rounded-lg p-1.5 text-rose-500 transition hover:bg-rose-50 hover:text-rose-700 active:scale-90"
                           title="Remove item"
+                          aria-label="Remove item"
                         >
                           <Trash2 size={14} />
                         </button>
@@ -2302,160 +2348,163 @@ function ServiceEntryForm() {
         </div>
 
         <div className="grid grid-cols-1 gap-2 lg:grid-cols-12">
-          <div className={`lg:col-span-6 ${activeTheme.cardBg} rounded-xl border ${activeTheme.border} px-3 py-2 shadow-sm`}>
-            <h3 className="mb-2 flex items-center gap-1.5 border-b border-slate-200 pb-1.5 text-xs font-black text-slate-700">
-              <CreditCard size={14} className="text-blue-600" /> Payment & Summary
+          {/* Payment */}
+          <div className={`lg:col-span-7 ${activeTheme.cardBg} rounded-2xl border ${activeTheme.border} px-3.5 py-2.5 shadow-sm`}>
+            <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-black text-slate-800">
+              <span className="flex size-6 items-center justify-center rounded-lg bg-cyan-100 text-cyan-700"><CreditCard size={13} /></span>
+              4 · Payment
             </h3>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <div className="rounded-lg border border-slate-200 bg-white/80 p-2">
+            <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-2">
                 <div className="mb-1 flex items-center justify-between">
-                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500">GPay / UPI</label>
-                  <span className="rounded bg-slate-100 px-1 text-[8px] font-mono font-bold text-slate-600">Alt+G</span>
+                  <label htmlFor="se-gpay-input" className="text-[10px] font-black uppercase tracking-wider text-indigo-700">GPay / UPI ₹</label>
+                  <span className="rounded bg-white px-1 text-[8px] font-mono font-bold text-slate-500">Alt+G</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <input
+                    id="se-gpay-input"
                     type="number"
                     placeholder="0.00"
-                    className="h-7 w-full bg-transparent text-xs font-medium text-slate-800 outline-none"
+                    className="h-9 min-w-0 w-full rounded-lg border border-indigo-200 bg-white px-2 text-[14px] font-black text-slate-900 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/15"
                     value={gpay === 0 ? '' : gpay}
                     onChange={(e) => setGpay(e.target.value === '' ? 0 : Number(e.target.value))}
                   />
                   <button
                     type="button"
-                    onClick={() => setShowPaymentQRModal(true)}
-                    className="rounded-md border border-indigo-300 bg-indigo-100 p-1.5 text-indigo-700 transition hover:bg-indigo-200 dark:border-indigo-400/60 dark:bg-indigo-400/20 dark:text-indigo-100 dark:hover:bg-indigo-400/30"
-                    title="Generate QR for entered amount"
+                    onClick={() => { setIsModalGPayQr(true); setShowPaymentQRModal(true); }}
+                    className="shrink-0 rounded-lg bg-indigo-600 p-2 text-white shadow-sm transition hover:bg-indigo-700 active:scale-90"
+                    title="Show GPay QR for this amount"
+                    aria-label="Show GPay QR for this amount"
                   >
-                    <QrCode size={14} />
+                    <QrCode size={16} />
                   </button>
                 </div>
               </div>
 
-              <div className="rounded-lg border border-slate-200 bg-white/80 p-2">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-2">
                 <div className="mb-1 flex items-center justify-between">
-                  <label className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Cash</label>
-                  <span className="rounded bg-slate-100 px-1 text-[8px] font-mono font-bold text-slate-600">Alt+C</span>
+                  <label htmlFor="se-cash-input" className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-emerald-700"><Banknote size={11} /> Cash ₹</label>
+                  <span className="rounded bg-white px-1 text-[8px] font-mono font-bold text-slate-500">Alt+C</span>
                 </div>
                 <input
+                  id="se-cash-input"
                   type="number"
                   placeholder="0.00"
-                  className="h-7 w-full bg-transparent text-xs font-medium text-slate-800 outline-none"
+                  className="h-9 w-full rounded-lg border border-emerald-200 bg-white px-2 text-[14px] font-black text-slate-900 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/15"
                   value={cash === 0 ? '' : cash}
                   onChange={(e) => setCash(e.target.value === '' ? 0 : Number(e.target.value))}
                 />
               </div>
 
-              <div className="rounded-lg border border-slate-200 bg-white/80 p-2">
-                <p className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Total Paid</p>
-                <p className="text-sm font-black text-slate-800">₹{totalPaid.toFixed(2)}</p>
+              <div className="rounded-xl border border-slate-200 bg-white/85 p-2">
+                <p className="mb-1 text-[10px] font-black uppercase tracking-wider text-slate-500">Total Paid</p>
+                <p className="flex h-9 items-center text-[16px] font-black text-slate-900">₹{totalPaid.toFixed(2)}</p>
               </div>
 
-              <div className="rounded-lg border border-slate-200 bg-white/80 p-2">
-                <p className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Balance</p>
-                <p className={`text-sm font-black ${balance <= 0 ? 'text-emerald-600' : 'text-rose-500'}`}>₹{balance.toFixed(2)}</p>
+              <div className={`rounded-xl border p-2 ${balance > 0 ? 'border-rose-200 bg-rose-50/80' : 'border-emerald-200 bg-emerald-50/80'}`}>
+                <p className="mb-1 text-[10px] font-black uppercase tracking-wider text-slate-500">{balance > 0 ? 'Balance (Credit)' : 'Balance'}</p>
+                <p className={`flex h-9 items-center text-[16px] font-black ${balance > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                  ₹{balance.toFixed(2)}{balance <= 0 && totalAmount > 0 ? ' ✓' : ''}
+                </p>
               </div>
             </div>
 
             <div className="mt-2 grid grid-cols-3 gap-2">
               <button
+                type="button"
                 onClick={handleSettleCash}
-                className="rounded-lg bg-emerald-600 px-2 py-2 text-[10px] font-black text-white shadow-sm transition hover:bg-emerald-700"
+                className="rounded-xl bg-emerald-600 px-2 py-2.5 text-[11px] font-black text-white shadow-sm transition hover:bg-emerald-700 active:scale-95"
               >
                 Settle Cash <span className="rounded bg-emerald-700 px-1 text-[8px] font-mono">F7</span>
               </button>
               <button
+                type="button"
                 onClick={() => { setCustomerPaidInput(''); setShowCalculator(true); }}
-                className="rounded-lg bg-blue-600 px-2 py-2 text-[10px] font-black text-white shadow-sm transition hover:bg-blue-700"
+                className="rounded-xl bg-blue-600 px-2 py-2.5 text-[11px] font-black text-white shadow-sm transition hover:bg-blue-700 active:scale-95"
               >
-                <Calculator size={12} className="mr-1 inline" /> Calc
+                <Calculator size={12} className="mr-1 inline" /> Balance Calc
               </button>
               <button
+                type="button"
                 onClick={handleSaveBill}
                 disabled={hasCompletedItems || isSubmitting}
-                className={`rounded-lg px-2 py-2 text-[10px] font-black shadow-sm transition ${hasCompletedItems ? 'cursor-not-allowed bg-slate-300 text-slate-500 shadow-none' : 'bg-amber-500 text-white hover:bg-amber-600'}`}
-                title={hasCompletedItems ? "Cannot save when status is Completed. Use Complete Bill." : "Save bill"}
+                className={`rounded-xl px-2 py-2.5 text-[11px] font-black shadow-sm transition active:scale-95 ${hasCompletedItems ? 'cursor-not-allowed bg-slate-200 text-slate-400 shadow-none' : 'bg-amber-500 text-white hover:bg-amber-600'}`}
+                title={hasCompletedItems ? 'Cannot save when status is Completed. Use Complete Bill.' : 'Save bill / payment later'}
               >
-                Save <span className="rounded bg-amber-600 px-1 text-[8px] font-mono">F8</span>
+                Save · Pay Later <span className="rounded bg-amber-600 px-1 text-[8px] font-mono">F8</span>
               </button>
             </div>
           </div>
 
-          <div className={`lg:col-span-6 ${activeTheme.cardBg} rounded-xl border ${activeTheme.border} px-3 py-2 shadow-sm`}>
-            <h3 className="mb-2 flex items-center gap-1.5 border-b border-slate-200 pb-1.5 text-xs font-black text-slate-700">
-              <ReceiptText size={14} className="text-blue-600" /> Summary
+          {/* Summary */}
+          <div className={`lg:col-span-5 ${activeTheme.cardBg} rounded-2xl border ${activeTheme.border} px-3.5 py-2.5 shadow-sm`}>
+            <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-black text-slate-800">
+              <span className="flex size-6 items-center justify-center rounded-lg bg-violet-100 text-violet-700"><Sparkles size={13} /></span>
+              Bill Summary
             </h3>
-
-            <div className="grid grid-cols-2 gap-x-5 gap-y-1 text-xs">
-              <div className="flex justify-between gap-2 font-medium text-slate-700">
-                <span>Department Fee</span>
-                <span>₹{totalWalletCharge.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between gap-2 font-medium text-slate-700">
-                <span>Service Charge</span>
-                <span>₹{totalServiceCharge.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between gap-2 font-bold text-slate-800">
-                <span>Bill Total</span>
-                <span>₹{billTotal.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between gap-2 font-medium text-slate-500">
-                <span>Previous Balance</span>
-                <span>₹{Number(previousBalance).toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between gap-2 font-bold text-slate-700">
-                <span>Total Paid</span>
-                <span>₹{totalPaid.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between gap-2 font-bold text-slate-700">
-                <span>Balance</span>
-                <span className={balance > 0 ? "text-rose-500" : "text-emerald-600"}>₹{balance.toFixed(2)}</span>
-              </div>
+            <div className="space-y-1 text-[12.5px]">
+              <div className="flex justify-between font-medium text-slate-600"><span>Department Fee (wallet)</span><span className="font-bold text-slate-800">₹{totalWalletCharge.toFixed(2)}</span></div>
+              <div className="flex justify-between font-medium text-slate-600"><span>Service Charge</span><span className="font-bold text-slate-800">₹{totalServiceCharge.toFixed(2)}</span></div>
+              <div className="flex justify-between font-bold text-slate-800"><span>Bill Total</span><span>₹{billTotal.toFixed(2)}</span></div>
+              {Number(previousBalance) > 0 && (
+                <div className="flex justify-between font-medium text-slate-500"><span>Previous Balance</span><span>₹{Number(previousBalance).toFixed(2)}</span></div>
+              )}
+              <div className="flex justify-between font-medium text-slate-600"><span>Total Paid</span><span className="font-bold text-emerald-600">₹{totalPaid.toFixed(2)}</span></div>
+              <div className="flex justify-between font-bold"><span className="text-slate-700">Balance</span><span className={balance > 0 ? 'text-rose-500' : 'text-emerald-600'}>₹{balance.toFixed(2)}</span></div>
             </div>
-
-            <div className="mt-2 flex items-center justify-between border-t border-slate-200 pt-2">
-              <span className="text-sm font-black text-slate-900">Total Amount</span>
-              <span className="text-xl font-black text-blue-700">₹{totalAmount.toFixed(2)}</span>
+            <div className="mt-2 flex items-center justify-between rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 px-3.5 py-2 text-white shadow-md shadow-indigo-500/25">
+              <span className="text-[11px] font-black uppercase tracking-widest text-indigo-100">Total Amount</span>
+              <span className="text-[22px] font-black leading-none">₹{totalAmount.toFixed(2)}</span>
             </div>
           </div>
         </div>
 
-        <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white/80 p-2 shadow-sm sm:flex-row sm:items-center sm:justify-end">
+        {/* Actions */}
+        <div className="sticky bottom-2 z-20 flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-[0_12px_35px_rgba(15,23,42,0.14)] backdrop-blur sm:flex-row sm:items-center">
           <button
+            type="button"
             onClick={handleCompleteBill}
             disabled={hasInProgressItems || isSubmitting}
-            className={`order-first rounded-lg px-4 py-2 text-[11px] font-black text-white shadow-sm transition sm:order-none ${hasInProgressItems ? 'cursor-not-allowed bg-slate-300 text-slate-500 shadow-none' : 'bg-emerald-600 hover:bg-emerald-700'}`}
-            title={hasInProgressItems ? "Cannot complete bill while items are In Progress. Use Save instead." : "Complete bill"}
+            className={`flex items-center justify-center gap-1.5 rounded-xl px-6 py-3 text-[13px] font-black text-white shadow-md transition active:scale-95 sm:mr-auto ${hasInProgressItems ? 'cursor-not-allowed bg-slate-300 shadow-none' : 'bg-gradient-to-r from-emerald-600 to-teal-600 shadow-emerald-500/30 hover:-translate-y-0.5'}`}
+            title={hasInProgressItems ? 'Cannot complete bill while items are In Progress. Use Save instead.' : 'Complete bill'}
           >
-            ✓ Complete <span className="rounded bg-emerald-700 px-1 text-[8px] font-mono">F9</span>
+            <Check size={16} strokeWidth={3.5} /> Complete Bill <span className="rounded bg-black/20 px-1.5 py-0.5 text-[9px] font-mono">F9</span>
           </button>
 
           <button
+            type="button"
             onClick={handlePrint}
-            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-[11px] font-black text-slate-700 shadow-sm transition hover:bg-slate-50"
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-3 text-[12px] font-black text-slate-700 shadow-sm transition hover:bg-slate-50 active:scale-95"
           >
-            <Printer size={13} className="mr-1 inline" /> Print
+            <Printer size={14} /> Print Bill
           </button>
 
           <button
+            type="button"
             onClick={() => { setIsModalGPayQr(true); setShowQRModal(true); }}
-            className="rounded-lg border border-cyan-300 bg-cyan-100 px-4 py-2 text-[11px] font-black text-cyan-800 shadow-sm transition hover:bg-cyan-200 dark:border-cyan-400/60 dark:bg-cyan-400/20 dark:text-cyan-100 dark:hover:bg-cyan-400/30"
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-cyan-300 bg-cyan-50 px-4 py-3 text-[12px] font-black text-cyan-800 shadow-sm transition hover:bg-cyan-100 active:scale-95"
           >
-            <QrCode size={13} className="mr-1 inline" /> QR
+            <QrCode size={14} /> GPay / WhatsApp QR
           </button>
 
           <button
+            type="button"
             onClick={handleShare}
-            className="rounded-lg border border-emerald-300 bg-emerald-100 px-4 py-2 text-[11px] font-black text-emerald-800 shadow-sm transition hover:bg-emerald-200 dark:border-emerald-400/60 dark:bg-emerald-400/20 dark:text-emerald-100 dark:hover:bg-emerald-400/30"
+            className={`flex items-center justify-center gap-1.5 rounded-xl px-4 py-3 text-[12px] font-black shadow-sm transition active:scale-95 ${
+              copiedKind === 'bill' ? 'bg-emerald-500 text-white' : 'border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+            }`}
+            title="Copy bill image — paste it in the customer's WhatsApp chat"
           >
-            <Share2 size={13} className="mr-1 inline" /> Share
+            {copiedKind === 'bill' ? <><Check size={14} strokeWidth={3.5} /> Copied! Paste in WhatsApp</> : <><Share2 size={14} /> Copy Bill for WhatsApp</>}
           </button>
 
           <button
+            type="button"
             onClick={handleClearForm}
-            className="rounded-lg border border-rose-300 bg-rose-100 px-4 py-2 text-[11px] font-black text-rose-800 shadow-sm transition hover:bg-rose-200 dark:border-rose-400/60 dark:bg-rose-400/20 dark:text-rose-100 dark:hover:bg-rose-400/30"
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-[12px] font-black text-rose-700 shadow-sm transition hover:bg-rose-100 active:scale-95"
           >
-            <Trash2 size={13} className="mr-1 inline" /> Clear <span className="rounded bg-rose-100 px-1 text-[8px]">F10</span>
+            <Trash2 size={14} /> Clear <span className="rounded bg-rose-100 px-1 text-[8px] font-mono">F10</span>
           </button>
         </div>
       </div>

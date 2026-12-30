@@ -581,7 +581,7 @@ export default function StaffPerformancePage() {
       label: "Salary Summary",
       icon: Wallet,
       count: null,
-      desc: "Basic salary, bonus and final salary for the selected month.",
+      desc: "Basic salary, bonus (5%), late/leave deductions, salary slip and final pay.",
     },
     {
       id: "report" as const,
@@ -671,7 +671,8 @@ export default function StaffPerformancePage() {
       ) : (
         <SummaryCards
           records={staffRecords}
-          attendanceLogs={attendanceRecords}
+          attendanceLogs={attendanceLogs}
+          holidays={holidays}
           selectedStaff={selectedStaff}
           dailyDate={summaryDate}
           setDailyDate={setSummaryDate}
@@ -753,6 +754,8 @@ export default function StaffPerformancePage() {
         {activeTab === "salary" && (
           <SalarySection
             records={staffRecords}
+            attendanceLogs={attendanceLogs}
+            holidays={holidays}
             salaryHistory={selectedSalaryHistory}
             selectedStaff={selectedStaff}
             selectedMonth={summaryMonth}

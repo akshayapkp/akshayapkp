@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { showPopup } from "@/lib/components/AppPopup";
 
 export interface GradesState {
   Aplus: string;
@@ -67,7 +68,7 @@ export function useSSLCCalculator() {
   );
     const calculateSslcResults = () => {
     if (totalSubjectsSelected !== 10) {
-      alert("ദയവായി കൃത്യം 10 വിഷയങ്ങളുടെ ഗ്രേഡുകൾ നൽകുക.");
+      showPopup("ദയവായി കൃത്യം 10 വിഷയങ്ങളുടെ ഗ്രേഡുകൾ നൽകുക.", "warning");
       return;
     }
 

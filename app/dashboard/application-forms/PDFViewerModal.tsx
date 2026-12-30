@@ -9,6 +9,7 @@ import {
   Maximize2,
   Minimize2,
 } from "lucide-react";
+import { showPopup } from "@/lib/components/AppPopup";
 import { FaWhatsapp } from "react-icons/fa";
 
 interface PDFViewerModalProps {
@@ -110,7 +111,7 @@ const printPDF = async () => {
 
   } catch (error) {
     console.error(error);
-    alert("Unable to print this PDF.");
+    showPopup("Unable to print this PDF.", "error");
   }
 };
 

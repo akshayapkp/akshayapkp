@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Copy, ExternalLink, ImagePlus, MonitorPlay, Plus, RefreshCw, ShieldCheck, Trash2, Tv2, UploadCloud, Pause, Play, Palette, Save } from "lucide-react";
+import { confirmPopup } from "@/lib/components/AppPopup";
 
 type Display = { id: string; display_name: string; is_active: boolean; last_seen_at?: string | null };
 type Ad = { id: string; display_id: string; title: string; public_url: string; duration_seconds: number; status: string; validity_type: string; expires_at?: string | null; expiry_action: string; created_at: string };
@@ -16,7 +17,7 @@ export default function TVManagementSettingsPage() {
   const router = useRouter();
   const [overview, setOverview] = useState<Overview>({ displays: [], advertisements: [], displaySettings: [] });
   const [displaySettings, setDisplaySettings] = useState<any>({ transition: "fade", default_duration_seconds: 10, refresh_seconds: 45, grace_period_days: 3, notices_enabled: true, ticker_text: "", show_date_slide: true, show_services_slide: true, show_centre_slide: true, transition_variety: true, notice_duration_seconds: 12, new_badge_hours: 48 });
-  const [subtitle, setSubtitle] = useState(""); const [showOn, setShowOn] = useState("tv"); const [startsAt, setStartsAt] = useState(""); const [pinned, setPinned] = useState(false);
+  const [subtitle, setSubtitle] = useState(""); const [showOn, setShowOn] = useState("both"); const [startsAt, setStartsAt] = useState(""); const [pinned, setPinned] = useState(false);
   const [tvNotices, setTvNotices] = useState<any[]>([]);
   const [displayId, setDisplayId] = useState("");
   const [displayName, setDisplayName] = useState("Akshaya Pookiparamb Office TV");
@@ -147,7 +148,7 @@ setDisplaySettings((prev:any)=>({ ...prev, ...stored }));
     finally { setBusy(false); }
   }
   async function removePoster(id: string) {
-    if (!window.confirm("ഈ poster Storage-ൽ നിന്നും സ്ഥിരമായി delete ചെയ്യണോ?")) return;
+    if (!await confirmPopup("ഈ poster Storage-ൽ നിന്നും സ്ഥിരമായി delete ചെയ്യണോ?", { danger: true })) return;
     setBusy(true);
     try {
       const response = await fetch("/api/tv-admin", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
@@ -250,7 +251,7 @@ setDisplaySettings((prev:any)=>({ ...prev, ...stored }));
               {validity==="date" && <label className="block"><span className="mb-2 block text-xs font-bold text-slate-500">Expiry date (India time)</span><input type="date" min={new Date().toISOString().slice(0,10)} className={inputClass} value={expiryDate} onChange={e=>setExpiryDate(e.target.value)}/></label>}
               {validity!=="unlimited" && <label className="block"><span className="mb-2 block text-xs font-bold text-slate-500">After expiry</span><select className={inputClass} value={expiryAction} onChange={e=>setExpiryAction(e.target.value)}><option value="delete">Remove from TV and auto-delete after 3-day recovery period</option><option value="hide">Remove from TV only (keep file)</option><option value="archive">Archive poster (keep file)</option></select></label>}
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block"><span className="mb-2 block text-xs font-bold text-slate-500">Show on</span><select className={inputClass} value={showOn} onChange={e=>setShowOn(e.target.value)}><option value="tv">TV മാത്രം</option><option value="homepage">Homepage മാത്രം</option><option value="both">TV + Homepage</option></select></label>
+                <label className="block"><span className="mb-2 block text-xs font-bold text-slate-500">Show on</span><select className={inputClass} value={showOn} onChange={e=>setShowOn(e.target.value)}><option value="both">TV + Homepage (രണ്ടിടത്തും)</option><option value="homepage">Homepage മാത്രം (TV-യിൽ കാണിക്കില്ല)</option></select></label>
                 <label className="block"><span className="mb-2 block text-xs font-bold text-slate-500">Start date (optional)</span><input type="date" className={inputClass} value={startsAt} onChange={e=>setStartsAt(e.target.value)}/></label>
               </div>
               <label className="flex items-center gap-2 text-xs font-bold text-slate-600"><input type="checkbox" className="h-4 w-4 accent-cyan-600" checked={pinned} onChange={e=>setPinned(e.target.checked)}/> Pin — ആദ്യം കാണിക്കുക</label>

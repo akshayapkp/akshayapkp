@@ -11,6 +11,7 @@ import {
   ArrowUp,
   ArrowUpRight,
   Car,
+  ChevronDown,
   ClipboardCheck,
   FileText,
   Globe,
@@ -23,6 +24,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { confirmPopup } from "@/lib/components/AppPopup";
 import {
   SEED_STATUS_LINKS,
   STATUS_LINK_COLOURS,
@@ -150,6 +152,7 @@ export function CustomStatusLinkManager() {
   const [icon, setIcon] = useState<string>("link");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [open, setOpen] = useState(false);
 
   function resetForm() {
     setEditingId(null);
@@ -221,11 +224,33 @@ export function CustomStatusLinkManager() {
   }
 
   return (
-    <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-5">
-      <h3 className="text-sm font-black text-slate-800 dark:text-slate-100">
-        Custom Status Links
-      </h3>
-      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+    <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-3 px-4 py-4 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60 sm:px-5"
+      >
+        <span className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+            <Link2 size={16} />
+          </span>
+          <span className="text-sm font-black text-slate-800 dark:text-slate-100">
+            Custom Status Links
+          </span>
+        </span>
+        <ChevronDown
+          size={18}
+          className={`shrink-0 text-slate-400 transition-transform duration-300 ${open ? "rotate-180" : ""}`}
+        />
+      </button>
+      <div
+        className="grid transition-[grid-template-rows] duration-300 ease-in-out"
+        style={{ gridTemplateRows: open ? "1fr" : "0fr" }}
+      >
+        <div className="overflow-hidden">
+          <div className="px-4 pb-4 sm:px-5 sm:pb-5">
+      <p className="text-xs text-slate-500 dark:text-slate-400">
         പുതിയ status link add ചെയ്യാം. Card click ചെയ്താൽ official site തുറക്കും.
       </p>
       {loadError ? (
@@ -324,8 +349,8 @@ export function CustomStatusLinkManager() {
               <button
                 type="button"
                 disabled={saving}
-                onClick={() => {
-                  if (!window.confirm(`"${link.name}" delete ചെയ്യണോ?`)) return;
+                onClick={async () => {
+                  if (!await confirmPopup(`"${link.name}" delete ചെയ്യണോ?`, { danger: true })) return;
                   void act(async () => {
                     await callApi("DELETE", { id: link.id });
                     if (editingId === link.id) resetForm();
@@ -431,6 +456,9 @@ export function CustomStatusLinkManager() {
           ) : null}
         </div>
       </form>
+          </div>
+        </div>
+      </div>
     </section>
   );
 }

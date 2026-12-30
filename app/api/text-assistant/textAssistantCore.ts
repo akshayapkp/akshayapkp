@@ -2,7 +2,7 @@
    Kept dependency-free so they can be unit-tested with dummy data
    (no real Gemini / MyMemory calls). */
 
-export type AiAction = "grammar" | "improve" | "formal" | "simple" | "explain" | "summarize";
+export type AiAction = "grammar" | "improve" | "formal" | "letter" | "polite" | "simple" | "explain" | "summarize";
 
 export const AI_UNAVAILABLE_MESSAGE =
   "AI text tools are unavailable right now. Please try again later — translation still works. " +
@@ -56,6 +56,10 @@ const INSTRUCTIONS: Record<AiAction, string> = {
     "Rewrite the text so it reads clearly and well, in the same language. Keep every fact, name, number and date exactly; do not add new information. Return only the improved text.",
   formal:
     "Rewrite the text in a formal, respectful official style suitable for a Kerala government-office letter, in the same language. Keep every fact, name, number and date exactly; do not invent details. Return only the rewritten text.",
+  letter:
+    "Turn the text into a proper, respectful application/letter in the same language, suitable to submit at a Kerala government office. Use a clear subject line and polite opening and closing. Keep every fact, name, number and date exactly; do not invent a name, address, date or any detail that is not in the text — leave a blank line where the sender must fill it by hand. Return only the letter.",
+  polite:
+    "Rewrite the text as a short, polite, friendly message suitable to send a customer on WhatsApp, in the same language. Keep every fact, name, number and date exactly; do not add new information or promises. Return only the message.",
   simple:
     "Rewrite the text in very simple, easy-to-understand words, in the same language, keeping every fact, name, number and date exactly. Return only the rewritten text.",
   explain:
