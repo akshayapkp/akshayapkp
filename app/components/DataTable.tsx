@@ -377,7 +377,7 @@ export default function DataTable<T>(props: DataTableProps<T>) {
                           }}
                         >
                           {expandable && (
-                            <td className={styles.center} style={{ color: "#94a3b8", fontWeight: 900 }}>
+                            <td className={styles.center} style={{ color: "var(--staff-muted, #94a3b8)", fontWeight: 900 }}>
                               {isOpen ? "▾" : "▸"}
                             </td>
                           )}
