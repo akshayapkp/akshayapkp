@@ -541,7 +541,7 @@
     const file = input.files && input.files[0];
     if (!file) return;
     e.stopImmediatePropagation();
-    if (!file.type.startsWith('image/')) { alert('Please select an image file.'); input.value = ''; return; }
+    if (!file.type.startsWith('image/')) { window.__rbToast && window.__rbToast('Please select an image file.', 'error'); input.value = ''; return; }
     const reader = new FileReader();
     reader.onload = () => {
       const img = new Image();
@@ -559,7 +559,7 @@
         const wanted = overlay.querySelector(`[data-ratios] button[data-ratio-value="${ratio}"]`);
         wanted?.click();
       };
-      img.onerror = () => alert('Could not open this image.');
+      img.onerror = () => window.__rbToast && window.__rbToast('Could not open this image.', 'error');
       img.src = reader.result;
     };
     reader.readAsDataURL(file);

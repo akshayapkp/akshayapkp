@@ -872,7 +872,7 @@
         const toast = (message, type = 'success') => {
           const box = document.getElementById('toast');
           const msgEl = document.getElementById('toastMsg');
-          if (!box || !msgEl) { alert(message); return; }
+          if (!box || !msgEl) { return; }
           const icon = box.querySelector('i');
           if (icon) icon.className = type === 'success' ? 'fas fa-circle-check' : 'fas fa-circle-exclamation';
           msgEl.textContent = message;
@@ -966,6 +966,7 @@
         }));
       })();
     </script>
+    <script src="assets/resume-dialog.js"></script>
     <script src="assets/resume-placement.js"></script>
     <script src="assets/resume_script_0gtt.js"></script>
     <script src="assets/resume-enhancements.js"></script>
@@ -1087,7 +1088,7 @@
       '<span class="rb-tb-sep"></span>'+
       btn('move-up',glyph('↑'),'Move section up')+
       btn('move-down',glyph('↓'),'Move section down')+
-      '<button type="button" class="rb-tb-wide" data-action="toggle-column" title="Move this section to the other column" aria-label="Move to Sidebar">Move to Sidebar</button>'+
+
       btn('rename',glyph('✎'),'Rename heading')+
       btn('toggle','<span class="rb-tb-eye slashed" aria-hidden="true">👁</span>','Hide section')+
       '<span class="rb-tb-sep"></span>'+
@@ -1105,7 +1106,6 @@
       if(action.startsWith('align-'))setAlign(action.slice(6));
       else if(action==='move-up')moveSection(-1);
       else if(action==='move-down')moveSection(1);
-      else if(action==='toggle-column')toggleColumn();
       else if(action==='rename')renameSection();
       else if(action==='toggle')toggleSection();
       else if(action==='close')choose('');
@@ -1134,18 +1134,6 @@
     const downSibling=sectionSibling(node,1);
     toolbar.querySelector('[data-action="move-up"]').disabled=!movable||isDeclaration||!sectionSibling(node,-1);
     toolbar.querySelector('[data-action="move-down"]').disabled=!movable||isDeclaration||!downSibling||downSibling.id==='prev-declaration-container';
-    // Drag alternative: move the section to the other column. Hidden
-    // for fixed sections and top-header templates (no sidebar).
-    const columnBtn=toolbar.querySelector('[data-action="toggle-column"]');
-    const placement=window.__rbPlacement;
-    const canToggleColumn=!!(placement&&placement.movable.includes(node.id)&&!placement.isTopTemplate());
-    columnBtn.style.display=canToggleColumn?'':'none';
-    if(canToggleColumn){
-      const toMain=placement.columnOf(node.id)==='sidebar';
-      columnBtn.textContent=toMain?'Move to Main':'Move to Sidebar';
-      columnBtn.title=toMain?'Move this section into the main column':'Move this section into the sidebar';
-      columnBtn.setAttribute('aria-label',columnBtn.textContent);
-    }
     toolbar.querySelector('[data-action="rename"]').disabled=!node.querySelector('h4');
     const toggleBtn=toolbar.querySelector('[data-action="toggle"]');
     toggleBtn.disabled=!toggle;
@@ -1221,14 +1209,6 @@
     }
     return sib;
   }
-  function toggleColumn(){
-    const node=selected?nodeFor(selected):null;
-    if(!node||!window.__rbPlacement)return;
-    if(window.__rbPlacement.toggleColumn(node.id)){
-      apply();
-      announce((labels[selected]||selected)+' moved to '+(window.__rbPlacement.columnOf(node.id)==='main'?'main column':'sidebar'));
-    }
-  }
   function moveSection(dir){
     const node=selected?nodeFor(selected):null;
     if(!node||node.id==='prev-declaration-container')return;
@@ -1251,11 +1231,11 @@
     apply();markUnsaved();
     announce((labels[selected]||selected)+' moved '+(dir<0?'up':'down'));
   }
-  function renameSection(){
+  async function renameSection(){
     const node=selected?nodeFor(selected):null;
     const h4=node&&node.querySelector('h4');
     if(!h4)return;
-    const name=prompt('Heading text in the resume:',h4.textContent.trim());
+    const name=await window.__rbPrompt({title:'Rename heading',label:'Heading text in the resume:',value:h4.textContent.trim(),icon:'✎'});
     if(name&&name.trim()){
       h4.textContent=name.trim().toUpperCase();
       markUnsaved();
@@ -1314,7 +1294,7 @@
       if(e.key==='Escape'&&selected&&!e.target.closest('input,textarea,select'))choose('');
     });
     // Section moved between columns: re-apply design spacing/alignment
-    // and refresh the toolbar (Move to Main/Sidebar label).
+    // and refresh the toolbar.
     document.addEventListener('rb-placement-changed',()=>apply());
     window.addEventListener('scroll',()=>positionToolbar(),true);
     window.addEventListener('resize',()=>positionToolbar());

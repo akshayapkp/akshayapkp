@@ -1449,17 +1449,10 @@ window.applyResumeCategory = function() {
         hasLanguages || sectionHasData('educationList') ||
         sectionHasData('experienceList') || sectionHasData('projectsList')
     );
-    // Safe default: never silently overwrite typed data.
-    // OK = replace everything with the category template.
-    // Cancel = fill only the empty fields/sections, keep typed data.
-    let fillEmptyOnly = false;
-    if (hasExistingData) {
-        fillEmptyOnly = !confirm(
-            'Auto Fill: some fields already have details.\n\n' +
-            'OK = REPLACE all of them with the category template.\n' +
-            'Cancel = keep your details and fill only the empty fields.'
-        );
-    }
+    // No confirmation popup (Irfan, 2026-12-30): Auto Fill applies
+    // immediately. Typed details are kept — only empty fields/sections
+    // are filled — so nothing already entered is silently replaced.
+    const fillEmptyOnly = hasExistingData;
     const setValue = (selector, value) => {
         const field = document.querySelector(selector);
         if (!field) return;
@@ -1481,6 +1474,16 @@ window.applyResumeCategory = function() {
     });
     if (typeof window.__rbUpdateProjectsHint === 'function') window.__rbUpdateProjectsHint();
     if (typeof window.__rbMarkUnsaved === 'function') window.__rbMarkUnsaved();
+    // Smooth confirmation: filled preview sections gently highlight,
+    // then a small green toast — nothing blocking.
+    ['prev-summary-container','prev-skills-container','prev-languages-container','prev-hobbies-container','prev-strengths-container'].forEach((id, i) => {
+        const el = document.getElementById(id);
+        if (!el || el.style.display === 'none') return;
+        el.style.transition = 'box-shadow .35s ease, background-color .35s ease';
+        setTimeout(() => { el.style.boxShadow = 'inset 0 0 0 2px rgba(22,163,74,.55)'; }, i * 90);
+        setTimeout(() => { el.style.boxShadow = ''; }, 1400 + i * 90);
+    });
+    if (window.__rbToast) window.__rbToast('Autofill ready ✓', 'success');
 };
 
 const EDUCATION_SUGGESTIONS_KEY = 'resume-builder-education-suggestions';
@@ -1818,10 +1821,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function showToast(msg, type = 'success') {
         const toast = document.getElementById('toast');
-        if (!toast) {
-            alert(msg);
-            return;
-        }
+        if (!toast) return;
         const icon = toast.querySelector('i');
         toast.className = 'toast ' + type;
         if (icon) {
@@ -2493,7 +2493,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- GLOBAL ACTIONS: LOAD & DELETE ---
     window.loadResumeById = async function(id) {
         if (window.__rbHasUnsaved && window.__rbHasUnsaved() &&
-            !confirm('You have unsaved edits. Open the saved resume and discard the current edits?')) return;
+            !(await window.__rbConfirm({ title: 'Open saved resume?', message: 'You have unsaved edits. Open the saved resume and discard the current edits?', confirmText: 'Open', icon: '📂' }))) return;
         try {
             const res = await fetch(`/api/resume-builder?action=get&id=${encodeURIComponent(id)}`, { credentials: 'same-origin' });
             const json = await res.json();
@@ -2513,7 +2513,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     window.deleteResumeById = async function(id) {
-        if (!confirm('Are you sure you want to delete this resume?')) return;
+        if (!(await window.__rbConfirm({ title: 'Delete this resume?', message: 'This saved resume will be deleted from the centre database.', confirmText: 'Delete', danger: true, icon: '🗑' }))) return;
 
         try {
             const res = await fetch('/api/resume-builder', {
@@ -2542,9 +2542,9 @@ document.addEventListener('DOMContentLoaded', () => {
         saveResume(false);
     });
 
-    document.getElementById('newResumeBtn')?.addEventListener('click', (e) => {
+    document.getElementById('newResumeBtn')?.addEventListener('click', async (e) => {
         e.preventDefault();
-        if (confirm('Start a new resume? Any unsaved edits will be cleared.')) {
+        if (await window.__rbConfirm({ title: 'Start a new resume?', message: 'Any unsaved edits will be cleared and a fresh form will open.', confirmText: 'New resume', icon: '✦' })) {
             currentResumeId = null;
             if (typeof window.__rbClearDraft === 'function') window.__rbClearDraft();
             document.getElementById('bioDataForm')?.reset();
@@ -2734,7 +2734,7 @@ document.addEventListener('DOMContentLoaded', () => {
             downloadBtn.disabled = true;
             try {
                 const saved = await saveResume(true);
-                if (!saved && !confirm('The resume could not be saved to the centre database. Continue to PDF anyway?')) {
+                if (!saved && !(await window.__rbConfirm({ title: 'Could not save', message: 'The resume could not be saved to the centre database. Continue to PDF anyway?', confirmText: 'Continue to PDF', icon: '⚠' }))) {
                     return;
                 }
                 const payload = collectResumeData();

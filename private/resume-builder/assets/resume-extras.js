@@ -11,7 +11,21 @@
   style.textContent = `
     :root{--accent:#2563eb;--accent2:#1d4ed8}
     .header{background:linear-gradient(120deg,#1e3a8a,#2563eb 55%,#0ea5e9)!important;color:#fff}
-    .header h1,.header .center-badge{color:#fff!important}
+    /* Title must stay fully readable on the blue bar: cancel the
+       gradient-clipped transparent text from the base stylesheet. */
+    .header .logo-section h1{color:#fff!important;background:none!important;
+      -webkit-background-clip:initial!important;background-clip:initial!important;
+      -webkit-text-fill-color:#fff!important;white-space:nowrap}
+    /* Badge: translucent pill with visible white text (was light
+       background + white text = blank white oval). */
+    .header .center-badge{color:#fff!important;background:rgba(255,255,255,.16)!important;
+      border:1px solid rgba(255,255,255,.35)!important;white-space:nowrap}
+    .header .center-badge:hover{background:rgba(255,255,255,.26)!important}
+    .header .header-actions{color:rgba(255,255,255,.92);font-size:.8rem;min-width:0}
+    .header .header-content{flex-wrap:nowrap}
+    .header .logo-section{flex-wrap:nowrap;min-width:0}
+    @media(max-width:1100px){.header .header-actions{display:none}}
+    @media(max-width:640px){.header .center-badge{display:none}}
     .form-section{transition:box-shadow .25s ease,transform .25s ease;animation:rbFadeUp .45s ease both}
     .form-section:hover{box-shadow:0 10px 28px rgba(37,99,235,.14);transform:translateY(-1px)}
     @keyframes rbFadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -250,11 +264,12 @@
         if (e.target.dataset.rename) {
           const h4 = previewSection?.querySelector('h4');
           if (!h4) return;
-          const name = prompt('Heading text in the resume:', h4.textContent.trim());
+          window.__rbPrompt({ title: 'Rename heading', label: 'Heading text in the resume:', value: h4.textContent.trim(), icon: '✎' }).then((name) => {
           if (name && name.trim()) {
             h4.textContent = name.trim().toUpperCase();
             if (window.__rbMarkUnsaved) window.__rbMarkUnsaved();
           }
+          });
           return;
         }
         const dir = parseInt(e.target.dataset.move || '0', 10);
@@ -324,7 +339,7 @@
               if (!saved.success) throw new Error(saved.message || 'Duplicate failed');
               dup.textContent = 'Duplicated ✓';
               $('historyBtn')?.click();
-            } catch (err) { alert('Could not duplicate: ' + err.message); dup.disabled = false; }
+            } catch (err) { window.__rbToast && window.__rbToast('Could not duplicate: ' + err.message, 'error'); dup.disabled = false; }
           });
           const printBtn = document.createElement('button');
           printBtn.type = 'button'; printBtn.className = 'secondary-btn';
@@ -359,7 +374,7 @@
                 body: JSON.stringify({ id: null, data: backup })
               });
               $('historyBtn')?.click();
-            } catch (e) { alert('Could not restore the resume.'); }
+            } catch (e) { window.__rbToast && window.__rbToast('Could not restore the resume.', 'error'); }
           });
         }
       };

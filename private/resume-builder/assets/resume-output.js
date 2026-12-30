@@ -19,7 +19,7 @@
     const el = $('toastMsg'), box = $('toast');
     if (el && box) { el.textContent = msg; box.className = 'toast success show';
       setTimeout(() => box.classList.remove('show'), 5000); }
-    else alert(msg);
+
   };
 
   /* ---------- English only CV ----------
