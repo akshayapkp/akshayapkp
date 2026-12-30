@@ -72,6 +72,7 @@ import {
   mergePermissions,
 } from "@/lib/feature-permissions";
 import { useFeatureAccess } from "@/app/components/FeatureGate";
+import { DEFAULT_MANAGED_SERVICES } from "./lib/defaultServices";
 
 interface WalletItem {
   id: string;
@@ -416,38 +417,50 @@ const loadDashboardData = () => {
         } catch (e) {}
       }
 
-// REPLACE ONLY THIS BLOCK
+// Quick Access directory: this browser's managed services first. A fresh
+// browser/preview has no local list yet, so fall back to the shared
+// (central) service list, and only if that is empty too, to the built-in
+// defaults. A non-empty local list is always respected as-is (staff
+// edits/deletions/order never overwritten or resurrected).
+const toDirectory = (list: any[]) =>
+  list
+    .filter((service: any) => service?.portalUrl && String(service.portalUrl).trim() !== "")
+    .map((service: any) => ({
+      id: service.id,
+      title: service.name,
+      url: service.portalUrl,
+      note: String(service.portalUrl).replace(/^https?:\/\//, ""),
+    }));
 
 let loadedServices: any[] = [];
-
-const savedManagedServices = localStorage.getItem("managedServices");
-
-if (savedManagedServices) {
-  try {
-    const parsedServices = JSON.parse(savedManagedServices);
-
-    if (Array.isArray(parsedServices)) {
-      loadedServices = parsedServices;
-    }
-  } catch (err) {
-    console.error("Error loading managedServices:", err);
-  }
+try {
+  const parsedServices = JSON.parse(localStorage.getItem("managedServices") || "[]");
+  if (Array.isArray(parsedServices)) loadedServices = parsedServices;
+} catch (err) {
+  console.error("Error loading managedServices:", err);
 }
 
-const filteredWithUrls = loadedServices
-  .filter(
-    (service: any) =>
-      service.portalUrl &&
-      service.portalUrl.trim() !== ""
-  )
-  .map((service: any) => ({
-    id: service.id,
-    title: service.name,
-    url: service.portalUrl,
-    note: service.portalUrl.replace(/^https?:\/\//, ""),
-  }));
-
-setServiceDirectory(filteredWithUrls);
+if (loadedServices.length > 0) {
+  setServiceDirectory(toDirectory(loadedServices));
+} else {
+  void (async () => {
+    try {
+      const response = await fetch("/api/admin-settings", { cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      const central = payload?.data?.managedServices;
+      if (response.ok && Array.isArray(central) && central.length > 0) {
+        // Cache the shared list so Service Entry etc. work on this
+        // browser too; local was empty, so nothing is overwritten.
+        try { localStorage.setItem("managedServices", JSON.stringify(central)); } catch {}
+        setServiceDirectory(toDirectory(central));
+        return;
+      }
+    } catch {
+      // Shared list unreachable: fall through to built-in defaults.
+    }
+    setServiceDirectory(toDirectory(DEFAULT_MANAGED_SERVICES as any[]));
+  })();
+}
     };
 
     loadDashboardData();

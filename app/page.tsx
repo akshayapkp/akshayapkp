@@ -768,7 +768,7 @@ export default function HomePage() {
     <header className={styles.header}>
       <div className={styles.container + " " + styles.headerInner}>
         <Link href="/" className={styles.brand}><img src="/akshaya-pookiparamb-logo-violet.svg" alt="അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ് ലോഗോ" className={styles.logo}/><div><strong>അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ്</strong><span>ഡിജിറ്റൽ സേവന കേന്ദ്രം</span></div></Link>
-        <nav className={styles.nav}><a href="#services">സേവനങ്ങൾ</a><a href="/smart-scan">Smart Scan</a><a href="#status">അപേക്ഷാ സ്റ്റാറ്റസ്</a><a href="#contact">ബന്ധപ്പെടുക</a><label className={styles.receiptCamera} title="Receipt photo to text" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:44,height:44,borderRadius:12,border:"1px solid var(--home-border)",color:"var(--home-primary)",cursor:receiptBusy?"wait":"pointer",opacity:receiptBusy?0.55:1}}><Camera size={17}/><input type="file" accept="image/*" capture="environment" disabled={receiptBusy} onChange={e=>{const file=e.target.files?.[0];void handleReceiptCamera(file);e.currentTarget.value="";}} style={{display:"none"}} aria-label="Receipt camera"/></label><Link href="/login" className={styles.loginButton}>Official Login</Link></nav>
+        <nav className={styles.nav}><a href="#services">സേവനങ്ങൾ</a><a href="/print-station/customer" className={styles.printNavLink}><Printer size={15}/> <span className={styles.printNavFull}>മൊബൈലിൽ നിന്ന് പ്രിന്റ്</span><span className={styles.printNavShort}>പ്രിന്റ്</span></a><a href="#status">അപേക്ഷാ സ്റ്റാറ്റസ്</a><a href="#contact">ബന്ധപ്പെടുക</a><label className={styles.receiptCamera} title="Receipt photo to text" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:44,height:44,borderRadius:12,border:"1px solid var(--home-border)",color:"var(--home-primary)",cursor:receiptBusy?"wait":"pointer",opacity:receiptBusy?0.55:1}}><Camera size={17}/><input type="file" accept="image/*" capture="environment" disabled={receiptBusy} onChange={e=>{const file=e.target.files?.[0];void handleReceiptCamera(file);e.currentTarget.value="";}} style={{display:"none"}} aria-label="Receipt camera"/></label><Link href="/login" className={styles.loginButton}>Official Login</Link></nav>
       </div>
     </header>
 
@@ -1159,7 +1159,7 @@ export default function HomePage() {
     <footer className={styles.footer}>
       <div className={styles.container + " " + styles.footerInner}>
         <p>© {new Date().getFullYear()} അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ് · <a href={callLink}>{contact.mobile}</a> · WhatsApp <a href={whatsappLink} target="_blank" rel="noopener noreferrer">{contact.whatsapp}</a></p>
-        <div className={styles.footerLinks}><a href="#services">സേവനങ്ങൾ</a><a href="/smart-scan">Smart Scan</a><a href="/smart-contacts">Smart Contacts</a><a href="#status">അപേക്ഷാ സ്റ്റാറ്റസ്</a><a href={maps.directions} target="_blank" rel="noopener noreferrer">Location</a></div>
+        <div className={styles.footerLinks}><a href="#services">സേവനങ്ങൾ</a><a href="/print-station/customer">മൊബൈലിൽ നിന്ന് പ്രിന്റ്</a><a href="/smart-contacts">Smart Contacts</a><a href="#status">അപേക്ഷാ സ്റ്റാറ്റസ്</a><a href={maps.directions} target="_blank" rel="noopener noreferrer">Location</a></div>
       </div>
     </footer>
 
