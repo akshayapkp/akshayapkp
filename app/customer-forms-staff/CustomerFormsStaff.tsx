@@ -6,6 +6,7 @@ import {
   RefreshCw, Search, ShieldCheck, Trash2, X, Clock3,
 } from "lucide-react";
 import { confirmPopup } from "@/lib/components/AppPopup";
+import DataTable from "@/app/components/DataTable";
 import { FORMS, FORM_TYPES, type FormType } from "@/app/customer-forms/forms";
 import { buildCustomerFormPdf, pdfFileName } from "@/app/customer-forms/pdf";
 
@@ -177,59 +178,84 @@ export default function CustomerFormsStaff() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-sm">
-            <thead>
-              <tr className="border-b border-violet-100 text-xs uppercase tracking-wide text-slate-400">
-                <th className="py-2 pr-3">Customer</th><th className="py-2 pr-3">Form</th>
-                <th className="py-2 pr-3">Mobile</th><th className="py-2 pr-3">Reference</th>
-                <th className="py-2 pr-3">Created</th><th className="py-2 pr-3">Status</th>
-                <th className="py-2">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map(s => (
-                <tr key={s.id} className="border-b border-violet-50 dark:border-white/5">
-                  <td className="py-3 pr-3 font-bold text-slate-800 dark:text-white">{s.customer_name || "—"}</td>
-                  <td className="py-3 pr-3 text-slate-600 dark:text-slate-300">{FORMS[s.form_type]?.nameMl}</td>
-                  <td className="py-3 pr-3 text-slate-600 dark:text-slate-300">{s.mobile || "—"}</td>
-                  <td className="py-3 pr-3 font-mono text-xs text-violet-600 dark:text-violet-300">{s.reference}</td>
-                  <td className="py-3 pr-3 text-slate-500 dark:text-slate-400">
+        {/* Generated Forms inbox — shared advanced DataTable. Search/date
+            filters above stay; generate-link/copy/WhatsApp flow untouched. */}
+        {loading ? (
+          <div className="py-10 text-center text-slate-400">
+            <LoaderCircle className="mx-auto animate-spin" /> Loading…
+          </div>
+        ) : (
+          <DataTable
+            rows={visible}
+            rowKey={(s) => s.id}
+            storageKey="customer-forms-generated"
+            emptyText="ഇതുവരെ submissions ഇല്ല. മുകളിൽ നിന്ന് link generate ചെയ്ത് customer-ന് അയക്കൂ."
+            pageSize={25}
+            minTableWidth={760}
+            groupOptions={[
+              { key: "form", label: "Form", value: (s) => FORMS[s.form_type]?.nameMl || s.form_type },
+              { key: "status", label: "Status", value: (s) => STATUS_LABEL[s.status] || s.status },
+              { key: "date", label: "Date", value: (s) => new Date(s.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) },
+            ]}
+            columns={[
+              {
+                key: "customer", label: "Customer", sortable: true,
+                sortValue: (s) => s.customer_name,
+                render: (s) => <span className="font-bold text-slate-800 dark:text-white">{s.customer_name || "—"}</span>,
+              },
+              {
+                key: "form", label: "Form", sortable: true,
+                sortValue: (s) => FORMS[s.form_type]?.nameMl || s.form_type,
+                render: (s) => <span className="text-slate-600 dark:text-slate-300">{FORMS[s.form_type]?.nameMl}</span>,
+              },
+              {
+                key: "mobile", label: "Mobile", sortable: true,
+                sortValue: (s) => s.mobile,
+                render: (s) => <span className="text-slate-600 dark:text-slate-300">{s.mobile || "—"}</span>,
+              },
+              {
+                key: "reference", label: "Reference", sortable: true,
+                sortValue: (s) => s.reference,
+                render: (s) => <span className="font-mono text-xs text-violet-600 dark:text-violet-300">{s.reference}</span>,
+              },
+              {
+                key: "created", label: "Created", sortable: true,
+                sortValue: (s) => Date.parse(s.created_at) || 0,
+                render: (s) => (
+                  <span className="text-slate-500 dark:text-slate-400">
                     {new Date(s.created_at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "numeric", minute: "2-digit" })}
-                  </td>
-                  <td className="py-3 pr-3">
-                    <select value={s.status} onChange={e => void setStatus(s, e.target.value)}
-                      className="rounded-full border border-violet-200 bg-white px-2 py-1 text-xs font-bold dark:bg-white/10 dark:text-white">
-                      {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                    </select>
-                  </td>
-                  <td className="py-3">
-                    <div className="flex gap-2">
-                      <button onClick={() => void download(s)} disabled={downloading === s.id}
-                        className="flex items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-extrabold text-white disabled:opacity-50">
-                        {downloading === s.id ? <LoaderCircle size={14} className="animate-spin" /> : <Download size={14} />} PDF
-                      </button>
-                      <button onClick={() => void remove(s)} aria-label="Delete"
-                        className="rounded-full border border-rose-200 px-2.5 py-1.5 text-rose-500">
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {!loading && !visible.length && (
-                <tr><td colSpan={7} className="py-10 text-center text-slate-400">
-                  ഇതുവരെ submissions ഇല്ല. മുകളിൽ നിന്ന് link generate ചെയ്ത് customer-ന് അയക്കൂ.
-                </td></tr>
-              )}
-              {loading && (
-                <tr><td colSpan={7} className="py-10 text-center text-slate-400">
-                  <LoaderCircle className="mx-auto animate-spin" /> Loading…
-                </td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                  </span>
+                ),
+              },
+              {
+                key: "status", label: "Status", sortable: true,
+                sortValue: (s) => STATUS_LABEL[s.status] || s.status,
+                render: (s) => (
+                  <select value={s.status} onClick={(e) => e.stopPropagation()} onChange={e => void setStatus(s, e.target.value)}
+                    className="rounded-full border border-violet-200 bg-white px-2 py-1 text-xs font-bold dark:bg-white/10 dark:text-white">
+                    {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select>
+                ),
+              },
+              {
+                key: "action", label: "Action", hideable: false,
+                render: (s) => (
+                  <span className="flex gap-2">
+                    <button onClick={(e) => { e.stopPropagation(); void download(s); }} disabled={downloading === s.id}
+                      className="flex items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-extrabold text-white disabled:opacity-50">
+                      {downloading === s.id ? <LoaderCircle size={14} className="animate-spin" /> : <Download size={14} />} PDF
+                    </button>
+                    <button onClick={(e) => { e.stopPropagation(); void remove(s); }} aria-label="Delete"
+                      className="rounded-full border border-rose-200 px-2.5 py-1.5 text-rose-500">
+                      <Trash2 size={14} />
+                    </button>
+                  </span>
+                ),
+              },
+            ]}
+          />
+        )}
+
       </section>
 
       {link && (

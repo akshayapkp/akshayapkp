@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { Search, Plus, Edit2, Trash2, RefreshCw, Briefcase, ExternalLink, Bookmark, X } from 'lucide-react';
 import { DEFAULT_MANAGED_SERVICES as initialServices } from '../lib/defaultServices';
 import { showPopup, confirmPopup } from "@/lib/components/AppPopup";
+import DataTable from "@/app/components/DataTable";
 
 interface ServiceItem {
   id: string;
@@ -288,20 +289,6 @@ useEffect(() => {
     })
   );
 
-  const serviceGroups = filteredServices.reduce<Record<string, ServiceItem[]>>(
-    (groups, service) => {
-      const firstLetter = String(service.name ?? "").trim().charAt(0).toUpperCase() || "#";
-      const letter = /[A-Z]/.test(firstLetter) ? firstLetter : "#";
-      (groups[letter] ||= []).push(service);
-      return groups;
-    },
-    {}
-  );
-  const serviceGroupLetters = Object.keys(serviceGroups).sort((a, b) => {
-    if (a === "#") return 1;
-    if (b === "#") return -1;
-    return a.localeCompare(b);
-  });
 
   return (
     <div className="staff-fill relative mx-auto w-full max-w-[1600px] space-y-5 bg-gradient-to-br from-slate-50 via-white to-cyan-50/30 p-4 dark:from-slate-950 dark:via-slate-900 dark:to-cyan-950/30 sm:p-5 lg:p-6 [&_h3]:dark:text-white [&_input]:dark:border-slate-700 [&_input]:dark:bg-slate-800 [&_input]:dark:text-slate-100 [&_select]:dark:border-slate-700 [&_select]:dark:bg-slate-800 [&_select]:dark:text-slate-100 [&_td]:dark:text-slate-200 [&_th]:dark:text-slate-400 [&_tr]:dark:border-slate-800">
@@ -372,89 +359,87 @@ useEffect(() => {
 
       {/* Services Table */}
       <div className="staff-fill-main overflow-hidden rounded-3xl border border-slate-200/80 bg-white/95 shadow-[0_12px_35px_rgba(15,23,42,0.06)] dark:border-slate-700 dark:bg-slate-900/95">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead className="sticky top-0 z-10">
-              <tr className="border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800 text-[10px] font-black uppercase tracking-wide text-slate-400">
-                <th className="py-4 px-6 w-1/3">Service Name</th>
-                <th className="py-4 px-4">Default Wallet</th>
-                <th className="py-4 px-4 text-center">Dept Fee</th>
-                <th className="py-4 px-4 text-center">Srv Charge</th>
-                <th className="py-4 px-4 text-center">Commission</th>
-                <th className="py-4 px-4 text-center">Follow-up</th>
-                <th className="py-4 px-6 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-xs font-semibold text-slate-700">
-              {filteredServices.length > 0 ? (
-                serviceGroupLetters.map((letter) => [
-                    <tr key={`letter-${letter}`} className="bg-cyan-50/70 dark:bg-cyan-950/40"><td colSpan={7} className="px-6 py-1.5 text-[11px] font-black tracking-[0.2em] text-cyan-700 dark:text-cyan-300">{letter} · {serviceGroups[letter].length}</td></tr>,
-                    ...serviceGroups[letter].map((service) => (
-                  <tr key={service.id} className="transition hover:bg-cyan-50/30">
-                    <td className="py-4 px-6">
-                      <div className="font-black text-slate-800">{service.name}</div>
-                      {service.portalUrl && (
-                        <a 
-                          href={service.portalUrl} 
-                          target="_blank" 
-                          rel="noreferrer" 
-                          className="mt-0.5 inline-flex items-center gap-0.5 text-[10px] font-bold text-cyan-600 hover:underline"
-                        >
-                          Visit Portal <ExternalLink size={10} />
-                        </a>
-                      )}
-                    </td>
-                    <td className="py-4 px-4">
-                      <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[9px] font-black tracking-wide text-slate-600">
-                        {service.wallet || 'CASH'}
-                      </span>
-                    </td>
-                    <td className="py-4 px-4 text-center text-slate-500">₹{service.deptFee}</td>
-                    <td className="px-4 py-4 text-center font-bold text-slate-800">₹{service.srvCharge}</td>
-                    <td className="px-4 py-4 text-center font-bold text-emerald-600">{Number(service.commission ?? 5)}%</td>
-                    <td className="px-4 py-4 text-center text-slate-500">{service.followupDays ? `${service.followupDays} days` : '—'}</td>
-                    <td className="py-4 px-6 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <button 
-                          onClick={() => handleTogglePin(service.id)}
-                          title={service.isPinned ? "Unpin from Dashboard" : "Pin to Dashboard"}
-                          className={`p-1.5 rounded transition ${
-                            service.isPinned 
-                              ? 'bg-cyan-50 text-cyan-600 ring-1 ring-cyan-200' 
-                              : 'text-slate-400 hover:bg-cyan-50 hover:text-cyan-600'
-                          }`}
-                        >
-                          <Bookmark size={14} fill={service.isPinned ? "currentColor" : "none"} />
-                        </button>
-                        <button 
-                          onClick={() => handleOpenEditModal(service)}
-                          title="Edit Service"
-                          className="rounded-lg p-1.5 text-slate-400 transition hover:bg-blue-50 hover:text-blue-600"
-                        >
-                          <Edit2 size={14} />
-                        </button>
-                        <button 
-                          onClick={() => handleDelete(service.id)}
-                          title="Delete Service"
-                          className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                    )),
-                ])
-              ) : (
-                <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400 font-medium">
-                    No services found matching your criteria.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          rows={filteredServices}
+          rowKey={(service) => service.id}
+          storageKey="service-management"
+          emptyText="No services found matching your criteria."
+          initialGroup="letter"
+          minTableWidth={860}
+          groupOptions={[
+            { key: "letter", label: "First Letter", value: (s) => {
+                const first = String(s.name ?? "").trim().charAt(0).toUpperCase() || "#";
+                return /[A-Z]/.test(first) ? first : "#";
+              } },
+            { key: "wallet", label: "Wallet", value: (s) => String(s.wallet || 'CASH') },
+            { key: "pinned", label: "Pinned", value: (s) => (s.isPinned ? "Pinned" : "Not pinned") },
+          ]}
+          columns={[
+            { key: "name", label: "Service Name", sortable: true, sortValue: (s) => String(s.name ?? ""), minWidth: 220,
+              render: (service) => (
+                <span>
+                  <span className="block font-black text-slate-800">{service.name}</span>
+                  {service.portalUrl && (
+                    <a
+                      href={service.portalUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="mt-0.5 inline-flex items-center gap-0.5 text-[10px] font-bold text-cyan-600 hover:underline"
+                    >
+                      Visit Portal <ExternalLink size={10} />
+                    </a>
+                  )}
+                </span>
+              ) },
+            { key: "wallet", label: "Default Wallet", sortable: true, sortValue: (s) => String(s.wallet || 'CASH'),
+              render: (service) => (
+                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[9px] font-black tracking-wide text-slate-600">
+                  {service.wallet || 'CASH'}
+                </span>
+              ) },
+            // No totals footer: Dept Fee / Srv Charge are per-service defaults,
+            // summing defaults across services would be meaningless.
+            { key: "deptFee", label: "Dept Fee", align: "center", sortable: true, sortValue: (s) => Number(s.deptFee || 0),
+              render: (service) => <span className="text-slate-500">₹{service.deptFee}</span> },
+            { key: "srvCharge", label: "Srv Charge", align: "center", sortable: true, sortValue: (s) => Number(s.srvCharge || 0),
+              render: (service) => <span className="font-bold text-slate-800">₹{service.srvCharge}</span> },
+            { key: "commission", label: "Commission", align: "center", sortable: true, sortValue: (s) => Number(s.commission ?? 5),
+              render: (service) => <span className="font-bold text-emerald-600">{Number(service.commission ?? 5)}%</span> },
+            { key: "followup", label: "Follow-up", align: "center", sortable: true, sortValue: (s) => Number(s.followupDays || 0),
+              render: (service) => <span className="text-slate-500">{service.followupDays ? `${service.followupDays} days` : '—'}</span> },
+            { key: "actions", label: "Actions", align: "right", hideable: false,
+              render: (service) => (
+                <span className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    onClick={() => handleTogglePin(service.id)}
+                    title={service.isPinned ? "Unpin from Dashboard" : "Pin to Dashboard"}
+                    className={`rounded p-1.5 transition ${
+                      service.isPinned
+                        ? 'bg-cyan-50 text-cyan-600 ring-1 ring-cyan-200'
+                        : 'text-slate-400 hover:bg-cyan-50 hover:text-cyan-600'
+                    }`}
+                  >
+                    <Bookmark size={14} fill={service.isPinned ? "currentColor" : "none"} />
+                  </button>
+                  <button
+                    onClick={() => handleOpenEditModal(service)}
+                    title="Edit Service"
+                    className="rounded-lg p-1.5 text-slate-400 transition hover:bg-blue-50 hover:text-blue-600"
+                  >
+                    <Edit2 size={14} />
+                  </button>
+                  <button
+                    onClick={() => handleDelete(service.id)}
+                    title="Delete Service"
+                    className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </span>
+              ) },
+          ]}
+        />
       </div>
 
       {/* Floating Plus Button */}

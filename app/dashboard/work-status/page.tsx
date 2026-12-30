@@ -10,6 +10,7 @@ import {
   FolderOpen,
 } from "lucide-react";
 import { showPopup, confirmPopup } from "@/lib/components/AppPopup";
+import DataTable from "@/app/components/DataTable";
 import { useEffect, useMemo, useState } from "react";
 import { WorkItem } from "./types";
 import { supabase } from "@/lib/supabase";
@@ -434,26 +435,74 @@ const [previewReceipt, setPreviewReceipt] = useState<{
         <div className="mt-4 space-y-3">
           {applicationsLoading ? <div className="rounded-2xl bg-slate-50 p-8 text-center text-xs text-slate-400">Applications loading...</div> :
           filteredCustomerApplications.length === 0 ? <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-400">No customer applications found.</div> :
-          filteredCustomerApplications.map(application => (
-            <div key={application.applicationNumber} className="rounded-2xl border border-slate-200 bg-gradient-to-r from-white to-cyan-50/30 p-4">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-lg bg-cyan-600 px-3 py-1.5 text-sm font-black tracking-widest text-white">{application.applicationNumber}</span>
-                    <span className="rounded-full bg-cyan-50 px-3 py-1 text-[10px] font-black text-cyan-700">{application.service}</span>
-                  </div>
-                  <p className="mt-2 text-sm font-black text-slate-800">{application.customer?.name || "Customer"}</p>
-                  <p className="text-xs text-slate-500">{application.customer?.mobile || ""} · {application.audience}</p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Customer Status</span>
-                  <select value={application.status} onChange={e => handleCustomerApplicationStatus(application.applicationNumber, e.target.value)} className="min-w-44 rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2.5 text-xs font-black text-cyan-700 outline-none">
+          <DataTable
+            rows={filteredCustomerApplications}
+            rowKey={(application) => application.applicationNumber}
+            storageKey="work-status-applications"
+            emptyText="No customer applications found."
+            pageSize={25}
+            minTableWidth={820}
+            groupOptions={[
+              { key: "status", label: "Status", value: (application) => application.status || "Submitted" },
+              { key: "service", label: "Service", value: (application) => application.service },
+            ]}
+            columns={[
+              {
+                key: "application", label: "Application", sortable: true,
+                sortValue: (application) => application.applicationNumber,
+                render: (application) => (
+                  <span className="rounded-lg bg-cyan-600 px-3 py-1.5 text-sm font-black tracking-widest text-white">{application.applicationNumber}</span>
+                ),
+              },
+              {
+                key: "service", label: "Service", sortable: true,
+                sortValue: (application) => application.service,
+                render: (application) => (
+                  <span className="rounded-full bg-cyan-50 px-3 py-1 text-[10px] font-black text-cyan-700">{application.service}</span>
+                ),
+              },
+              {
+                key: "customer", label: "Customer", sortable: true,
+                sortValue: (application) => application.customer?.name || "",
+                render: (application) => (
+                  <span>
+                    <span className="block text-sm font-black text-slate-800">{application.customer?.name || "Customer"}</span>
+                    <span className="block text-xs text-slate-500">{application.customer?.mobile || ""} · {application.audience}</span>
+                  </span>
+                ),
+              },
+              {
+                key: "submitted", label: "Submitted", sortable: true, defaultHidden: true,
+                sortValue: (application) => Date.parse(application.submittedAt) || 0,
+                render: (application) => (
+                  <span className="text-xs text-slate-500">{application.submittedAt ? new Date(application.submittedAt).toLocaleString("en-IN") : "—"}</span>
+                ),
+              },
+              {
+                key: "documents", label: "Documents", align: "center", sortable: true, defaultHidden: true,
+                sortValue: (application) => application.documentNames?.length || 0,
+                render: (application) => application.documentNames?.length || 0,
+              },
+              {
+                key: "status", label: "Customer Status", sortable: true, hideable: false,
+                sortValue: (application) => application.status || "Submitted",
+                render: (application) => (
+                  <select value={application.status} onClick={(e) => e.stopPropagation()} onChange={e => void handleCustomerApplicationStatus(application.applicationNumber, e.target.value)} className="min-w-44 rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2.5 text-xs font-black text-cyan-700 outline-none">
                     {APPLICATION_STATUSES.map(status => <option key={status} value={status}>{status}</option>)}
                   </select>
-                </div>
+                ),
+              },
+            ]}
+            expandRender={(application) => (
+              <div className="rounded-2xl border border-cyan-100 bg-cyan-50/40 p-4 text-xs font-semibold text-slate-600">
+                <p>{application.applicationNumber} · {application.service}</p>
+                <p className="mt-1">{application.customer?.name || "Customer"}{application.customer?.mobile ? ` · ${application.customer.mobile}` : ""} · {application.audience}</p>
+                <p className="mt-1">Documents: {application.documentNames?.length || 0}</p>
+                {application.submittedAt && <p className="mt-1">Submitted: {new Date(application.submittedAt).toLocaleString("en-IN")}</p>}
               </div>
-            </div>
-          ))}
+            )}
+          />
+          }
         </div>
       </div>
 
@@ -472,139 +521,131 @@ const [previewReceipt, setPreviewReceipt] = useState<{
           </div>
         </div>
 
-        <div className="space-y-5">
-          {filteredWorks.length === 0 && (
-            <div className="rounded-2xl border border-dashed border-slate-300 py-12 text-center">
-              <h3 className="text-lg font-black">
-                No Works Found
-              </h3>
-
-              <p className="mt-1 text-xs font-medium text-slate-500 sm:text-sm">
-                No records available for this category.
-              </p>
+        <DataTable
+          rows={filteredWorks}
+          rowKey={(work) => work.id || work.reference}
+          storageKey="work-status-works"
+          emptyText="No Works Found — No records available for this category."
+          pageSize={25}
+          minTableWidth={1080}
+          groupOptions={[
+            { key: "status", label: "Status", value: (work) => work.status },
+            { key: "service", label: "Service", value: (work) => work.service || "Others" },
+            { key: "addedBy", label: "Added By", value: (work) => (work as any).addedBy || work.staff || "Unknown" },
+          ]}
+          columns={[
+            {
+              key: "service", label: "Service", sortable: true,
+              sortValue: (work) => work.service,
+              render: (work) => (
+                <span className="rounded-full border border-cyan-100 bg-cyan-50 px-3 py-1 text-xs font-black text-cyan-700">{work.service}</span>
+              ),
+            },
+            {
+              key: "name", label: "Name", sortable: true,
+              sortValue: (work) => work.name || "",
+              render: (work) => <span className="font-black text-slate-900">👤 {work.name || "Unknown Name"}</span>,
+            },
+            {
+              key: "phone", label: "Phone", sortable: true,
+              sortValue: (work) => work.phone || "",
+              render: (work) => work.phone ? <span className="text-sm font-medium text-slate-600">📞 {work.phone}</span> : "—",
+            },
+            {
+              key: "reference", label: "Application No", sortable: true,
+              sortValue: (work) => work.reference || "",
+              render: (work) => (
+                <span className="text-sm font-medium text-slate-600">
+                  📄 {work.reference || "N/A"}
+                  {(work as any).registrationNo && (
+                    <span className="block">🔢 Registration No: {(work as any).registrationNo}</span>
+                  )}
+                </span>
+              ),
+            },
+            {
+              key: "date", label: "Date", sortable: true,
+              sortValue: (work) => work.date || "",
+              render: (work) => <span className="text-sm font-medium text-slate-600">📅 {work.date || "N/A"}</span>,
+            },
+            {
+              key: "addedBy", label: "Added By", sortable: true,
+              sortValue: (work) => (work as any).addedBy || work.staff || "Unknown",
+              render: (work) => (
+                <span className="text-sm font-medium text-slate-600">
+                  👨‍💼 <span className="font-semibold text-emerald-700">{(work as any).addedBy || work.staff || "Unknown"}</span>
+                </span>
+              ),
+            },
+            {
+              key: "status", label: "Status", sortable: true, hideable: false,
+              sortValue: (work) => work.status,
+              render: (work) => (
+                <span className="flex flex-col items-start gap-1.5">
+                  <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-black text-slate-600 shadow-sm">{work.status}</span>
+                  <select
+                    value={work.status}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => handleStatusChange(work.id || work.reference, e.target.value as WorkStatus)}
+                    className="rounded-2xl border border-cyan-200 bg-cyan-50 px-4 py-2.5 text-sm font-black text-cyan-700 outline-none transition-all focus:border-cyan-400 focus:ring-4 focus:ring-cyan-500/10"
+                  >
+                    <option value="Pending">Pending</option>
+                    <option value="Processing">Processing</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Delivered">Delivered</option>
+                  </select>
+                </span>
+              ),
+            },
+            {
+              key: "actions", label: "Actions", hideable: false,
+              render: (work) => (
+                <span className="flex flex-wrap gap-2">
+                  {(work as any).receiptUrl && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPreviewReceipt({
+                          url: (work as any).receiptUrl,
+                          type: ((work as any).receiptType || "image") as "image" | "pdf",
+                        });
+                      }}
+                      className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-4 py-2.5 text-sm font-black text-white shadow-lg shadow-cyan-500/20 transition-all hover:-translate-y-0.5"
+                    >
+                      👁 Preview
+                    </button>
+                  )}
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setEditingWork(work); }}
+                    className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-sm font-black text-white shadow-lg shadow-amber-500/15 transition-all hover:-translate-y-0.5"
+                  >
+                    <SquarePen size={16} />
+                    Edit
+                  </button>
+                  <button
+                    onClick={(e) => { e.stopPropagation(); void handleDelete(work.id || work.reference); }}
+                    className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-rose-500 to-red-600 px-4 py-2.5 text-sm font-black text-white shadow-lg shadow-rose-500/15 transition-all hover:-translate-y-0.5"
+                  >
+                    <Trash2 size={16} />
+                    Delete
+                  </button>
+                </span>
+              ),
+            },
+          ]}
+          expandRender={(work) => (
+            <div className="rounded-2xl border border-slate-200/80 bg-gradient-to-br from-white to-slate-50 p-4 text-sm font-medium text-slate-600">
+              <p className="font-black text-slate-900">👤 {work.name || "Unknown Name"}</p>
+              {work.phone && <p className="mt-1">📞 {work.phone}</p>}
+              <p className="mt-1">📄 Application No: {work.reference || "N/A"}</p>
+              {(work as any).registrationNo && <p className="mt-1">🔢 Registration No: {(work as any).registrationNo}</p>}
+              <p className="mt-1">📅 {work.date || "N/A"}</p>
+              <p className="mt-1">👨‍💼 Added By : <span className="font-semibold text-emerald-700">{(work as any).addedBy || work.staff || "Unknown"}</span></p>
+              <p className="mt-1">{work.service} · {work.status}</p>
             </div>
           )}
+        />
 
-          {filteredWorks.map((work) => {
-            const workId = work.id || work.reference;
-
-            return (
-              <div
-                key={workId}
-                className="rounded-3xl border border-slate-200/80 bg-gradient-to-br from-white to-slate-50 p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-cyan-200 hover:shadow-lg"
-              >
-                                <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full border border-cyan-100 bg-cyan-50 px-3 py-1 text-xs font-black text-cyan-700">
-                        {work.service}
-                      </span>
-
-                      <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-black text-slate-600 shadow-sm">
-                        {work.status}
-                      </span>
-                    </div>
-
-<h3 className="text-lg font-black text-slate-900">
-  👤 {work.name || "Unknown Name"}
-</h3>
-
-{work.phone && (
-  <p className="text-sm font-medium text-slate-600">
-    📞 {work.phone}
-  </p>
-)}
-
-<p className="text-sm font-medium text-slate-600">
-  📄 Application No: {work.reference || "N/A"}
-</p>
-
-{(work as any).registrationNo && (
-  <p className="text-sm font-medium text-slate-600">
-    🔢 Registration No: {(work as any).registrationNo}
-  </p>
-)}
-
-<p className="text-sm font-medium text-slate-600">
-  📅 {work.date || "N/A"}
-</p>
-
-                    <p className="text-sm font-medium text-slate-600">
-                      👨‍💼 Added By :{" "}
-                      <span className="font-semibold text-emerald-700">
-                        {(work as any).addedBy ||
-                          work.staff ||
-                          "Unknown"}
-                      </span>
-                    </p>
-                  </div>
-
-                  <div className="flex flex-col gap-3 lg:items-end">
-                    <select
-                      value={work.status}
-                      onChange={(e) =>
-                        handleStatusChange(
-                          workId,
-                          e.target.value as WorkStatus
-                        )
-                      }
-                      className="rounded-2xl border border-cyan-200 bg-cyan-50 px-4 py-2.5 text-sm font-black text-cyan-700 outline-none transition-all focus:border-cyan-400 focus:ring-4 focus:ring-cyan-500/10"
-                    >
-                      <option value="Pending">Pending</option>
-                      <option value="Processing">
-                        Processing
-                      </option>
-                      <option value="Completed">
-                        Completed
-                      </option>
-                      <option value="Delivered">
-                        Delivered
-                      </option>
-                    </select>
-
-                    <div className="flex flex-wrap gap-2">
-{(work as any).receiptUrl && (
-  <button
-    onClick={() =>
-      setPreviewReceipt({
-        url: (work as any).receiptUrl,
-        type: ((work as any).receiptType || "image") as
-          | "image"
-          | "pdf",
-      })
-    }
-    className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-4 py-2.5 text-sm font-black text-white shadow-lg shadow-cyan-500/20 transition-all hover:-translate-y-0.5"
-  >
-    👁 Preview
-  </button>
-)}
-
-<button
-  onClick={() =>
-    setEditingWork(work)
-  }
-  className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-sm font-black text-white shadow-lg shadow-amber-500/15 transition-all hover:-translate-y-0.5"
->
-                        <SquarePen size={16} />
-                        Edit
-                      </button>
-
-                      <button
-                        onClick={() =>
-                          handleDelete(workId)
-                        }
-                        className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-rose-500 to-red-600 px-4 py-2.5 text-sm font-black text-white shadow-lg shadow-rose-500/15 transition-all hover:-translate-y-0.5"
-                      >
-                        <Trash2 size={16} />
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
       </div>
 {previewReceipt && (
   <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md">

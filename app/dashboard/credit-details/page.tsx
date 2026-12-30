@@ -4,9 +4,10 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { 
   CreditCard, Search, RefreshCw, Download,
-  User, Phone, ChevronDown, ChevronUp, AlertCircle, ShieldCheck, MessageCircle
+  User, Phone, ChevronDown, AlertCircle, ShieldCheck, MessageCircle
 } from 'lucide-react';
 import { showPopup, confirmPopup } from "@/lib/components/AppPopup";
+import DataTable from "@/app/components/DataTable";
 import { supabase } from '@/lib/supabase';
 import { deleteBillEverywhere } from '@/app/dashboard/lib/billingLedger';
 import { billNumberMapFromStorage } from '@/app/dashboard/lib/billNumber';
@@ -58,7 +59,6 @@ export default function CreditDetailsPage() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [preset, setPreset] = useState('all');
-  const [expandedId, setExpandedId] = useState('');
   const [isAdmin, setIsAdmin] = useState(false);
   const [accountantCanViewAll, setAccountantCanViewAll] = useState(false);
   const [canViewAll, setCanViewAll] = useState(false);
@@ -554,106 +554,142 @@ export default function CreditDetailsPage() {
           </div>
         </div>
 
-        {/* Bill List */}
-        <div className="space-y-3">
-          {filteredBills.length === 0 ? (
-            <div className="text-center py-12 text-slate-400 text-sm font-medium">
-              No credit bills found.
-            </div>
-          ) : (
-            filteredBills.map((bill) => (
-              <div 
-                key={bill.id}
-                className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_25px_rgba(15,23,42,0.04)] transition-all hover:-translate-y-0.5 hover:border-rose-200 hover:shadow-lg sm:flex-row sm:flex-wrap sm:items-center"
-              >
-                <div className="flex items-center gap-4">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-500 to-pink-600 text-sm font-black uppercase text-white shadow-lg shadow-rose-500/20">
+        {/* Bill List — shared advanced DataTable; row click = Verify (items).
+            Search/date/staff filters above stay; totals sum the filtered
+            bills exactly as the header/metric cards do. */}
+        <DataTable
+          rows={filteredBills}
+          rowKey={(bill) => bill.id}
+          storageKey="credit-details"
+          emptyText="No credit bills found."
+          pageSize={25}
+          minTableWidth={1020}
+          groupOptions={[
+            { key: "staff", label: "Staff", value: (bill) => bill.staffName },
+            { key: "customer", label: "Customer", value: (bill) => bill.customerName },
+          ]}
+          columns={[
+            {
+              key: "customer", label: "Customer", sortable: true,
+              sortValue: (bill) => bill.customerName,
+              render: (bill) => (
+                <span className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-500 to-pink-600 text-sm font-black uppercase text-white shadow-lg shadow-rose-500/20">
                     {bill.customerName.charAt(0)}
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-slate-800 text-sm">{bill.customerName}</h4>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 mt-0.5">
-                      <span className="flex items-center gap-1"><Phone size={12} /> {bill.mobileNumber}</span>
-                      <span>•</span>
-                      <span>{bill.date}</span>
-                      <span className="bg-slate-200 text-slate-700 px-2 py-0.5 rounded text-[10px] font-bold uppercase">{bill.staffName}</span>
-                      <span className="bg-red-100 text-red-600 px-2 py-0.5 rounded text-[10px] font-bold">{bill.status}</span>
-                      {bill.displayBillNumber && <span className="bg-violet-100 text-violet-700 px-2 py-0.5 rounded text-[10px] font-bold" title={bill.id}>Bill {bill.displayBillNumber}</span>}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between sm:justify-end gap-6 w-full sm:w-auto border-t sm:border-0 pt-3 sm:pt-0">
-                  <div className="text-left sm:text-right">
-                    <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">OWED</span>
-                    <span className="text-base font-black text-red-500">{formatINR(bill.owedAmount)}</span>
-                    <span className="block text-[10px] font-bold text-slate-400">
-                      Total {formatINR(bill.totalAmount)} · Paid {formatINR(bill.paidAmount)}
-                    </span>
-                  </div>
-
-                  <button
-                    onClick={() => setExpandedId(expandedId === bill.id ? '' : bill.id)}
-                    className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-black text-slate-600 transition hover:bg-slate-100"
-                    title="Verify bill items"
-                  >
-                    Verify {expandedId === bill.id ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                  </button>
+                  </span>
+                  <span>
+                    <span className="block font-bold text-slate-800">{bill.customerName}</span>
+                    <span className="flex items-center gap-1 text-xs text-slate-400"><Phone size={12} /> {bill.mobileNumber}</span>
+                  </span>
+                </span>
+              ),
+            },
+            {
+              key: "bill", label: "Bill", sortable: true,
+              sortValue: (bill) => bill.displayBillNumber || bill.id,
+              render: (bill) => bill.displayBillNumber
+                ? <span className="rounded bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700" title={bill.id}>Bill {bill.displayBillNumber}</span>
+                : "—",
+            },
+            {
+              key: "date", label: "Date", sortable: true,
+              sortValue: (bill) => normalizeLocalDateKey(bill.date),
+              render: (bill) => bill.date,
+            },
+            {
+              key: "staff", label: "Staff", sortable: true,
+              sortValue: (bill) => bill.staffName,
+              render: (bill) => (
+                <span className="rounded bg-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-700">{bill.staffName}</span>
+              ),
+            },
+            {
+              key: "status", label: "Status", sortable: true,
+              sortValue: (bill) => bill.status,
+              render: (bill) => (
+                <span className="rounded bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-600">{bill.status}</span>
+              ),
+            },
+            {
+              key: "total", label: "Total", align: "right", sortable: true,
+              sortValue: (bill) => bill.totalAmount,
+              total: (bill) => bill.totalAmount,
+              render: (bill) => formatINR(bill.totalAmount),
+            },
+            {
+              key: "paid", label: "Paid", align: "right", sortable: true,
+              sortValue: (bill) => bill.paidAmount,
+              total: (bill) => bill.paidAmount,
+              render: (bill) => formatINR(bill.paidAmount),
+            },
+            {
+              key: "owed", label: "Owed", align: "right", sortable: true,
+              sortValue: (bill) => bill.owedAmount,
+              total: (bill) => bill.owedAmount,
+              render: (bill) => <span className="text-base font-black text-red-500">{formatINR(bill.owedAmount)}</span>,
+            },
+            {
+              key: "actions", label: "Actions", hideable: false,
+              render: (bill) => (
+                <span className="flex flex-wrap items-center gap-2">
+                  {/* Plain span: the click bubbles to the row, toggling Verify. */}
+                  <span className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-black text-slate-600" title="Verify bill items">
+                    Verify <ChevronDown size={14} />
+                  </span>
                   {bill.mobileNumber && (
                     <a
                       href={whatsappWebUrl(bill.mobileNumber)}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
                       className="flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-black text-emerald-700 transition hover:bg-emerald-100"
                       title="WhatsApp customer (WhatsApp Web)"
                     >
                       <MessageCircle size={14} /> WhatsApp
                     </a>
                   )}
-
-                  <button 
-                    onClick={() => handleSettleBill(bill)}
+                  <button
+                    onClick={(e) => { e.stopPropagation(); handleSettleBill(bill); }}
                     className="flex items-center gap-1 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-5 py-2.5 text-xs font-black text-white shadow-lg shadow-cyan-500/20 transition-all hover:-translate-y-0.5 hover:shadow-xl"
                   >
                     Settle Bill
                     <ChevronDown size={14} />
                   </button>
-
                   {isAdmin && (
                     <button
-                      onClick={() => handleDeleteBill(bill)}
+                      onClick={(e) => { e.stopPropagation(); void handleDeleteBill(bill); }}
                       className="flex items-center gap-1 rounded-xl border border-red-300 bg-red-100 px-4 py-2.5 text-xs font-black text-red-700 transition-all hover:-translate-y-0.5 hover:bg-red-200 hover:shadow-md dark:border-red-400/40 dark:bg-red-950/60 dark:text-red-300"
                       title="Delete credit bill"
                     >
                       Delete
                     </button>
                   )}
-                </div>
-                {expandedId === bill.id && (
-                  <div className="w-full rounded-2xl border border-rose-100 bg-rose-50/40 p-4 text-xs">
-                    {bill.items.length > 0 ? (
-                      <ul className="space-y-1.5">
-                        {bill.items.map((item, idx) => (
-                          <li key={idx} className="flex items-center justify-between font-semibold text-slate-600">
-                            <span>{item.name}{item.qty ? ` × ${item.qty}` : ''}</span>
-                            <span className="font-black text-slate-800">{formatINR((Number(item.srvChg || 0) + Number(item.walletChg || 0)) * Number(item.qty || 1))}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="font-semibold text-slate-400">No service items recorded on this credit bill.</p>
-                    )}
-                    <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 border-t border-rose-100 pt-3 font-bold text-slate-600">
-                      <span>Total: <b className="text-slate-900">{formatINR(bill.totalAmount)}</b></span>
-                      <span>Paid: <b className="text-emerald-600">{formatINR(bill.paidAmount)}</b></span>
-                      <span>Owed: <b className="text-rose-600">{formatINR(bill.owedAmount)}</b></span>
-                    </div>
-                  </div>
-                )}
+                </span>
+              ),
+            },
+          ]}
+          expandRender={(bill) => (
+            <div className="rounded-2xl border border-rose-100 bg-rose-50/40 p-4 text-xs">
+              {bill.items.length > 0 ? (
+                <ul className="space-y-1.5">
+                  {bill.items.map((item, idx) => (
+                    <li key={idx} className="flex items-center justify-between font-semibold text-slate-600">
+                      <span>{item.name}{item.qty ? ` × ${item.qty}` : ''}</span>
+                      <span className="font-black text-slate-800">{formatINR((Number(item.srvChg || 0) + Number(item.walletChg || 0)) * Number(item.qty || 1))}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="font-semibold text-slate-400">No service items recorded on this credit bill.</p>
+              )}
+              <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 border-t border-rose-100 pt-3 font-bold text-slate-600">
+                <span>Total: <b className="text-slate-900">{formatINR(bill.totalAmount)}</b></span>
+                <span>Paid: <b className="text-emerald-600">{formatINR(bill.paidAmount)}</b></span>
+                <span>Owed: <b className="text-rose-600">{formatINR(bill.owedAmount)}</b></span>
               </div>
-            ))
+            </div>
           )}
-        </div>
+        />
 
       </div>
     </div>

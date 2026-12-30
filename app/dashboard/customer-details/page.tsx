@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, RefreshCw, User, Phone, Mail, MapPin, X, MessageCircle } from 'lucide-react';
 import { formatINR, whatsappWebUrl } from '@/app/dashboard/lib/untouchedHelpers';
+import DataTable from "@/app/components/DataTable";
 
 interface CustomerRecord {
   id: string;
@@ -143,7 +144,7 @@ function CustomerDetailsPage() {
           ['Balance to Collect', formatINR(totalOwed)],
           ['Customers With Balance', String(customersWithBalance)],
         ].map(([label, value]) => (
-          <div key={label} className="rounded-3xl border border-slate-200/80 bg-white/95 p-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)] backdrop-blur-xl transition-all hover:-translate-y-0.5 hover:shadow-lg">
+          <div key={label} className="h-full rounded-3xl border border-slate-200/80 bg-white/95 p-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)] backdrop-blur-xl transition-all hover:-translate-y-0.5 hover:shadow-lg">
             <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">{label}</p>
             <p className="mt-1 text-2xl font-black text-slate-800">{value}</p>
           </div>
@@ -171,71 +172,69 @@ function CustomerDetailsPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-400">
-                <th className="py-3 px-4">Customer Name</th>
-                <th className="py-3 px-4">Mobile</th>
-                <th className="py-3 px-4">Email</th>
-                <th className="py-3 px-4">Address</th>
-                <th className="py-3 px-4">Visits</th>
-                <th className="py-3 px-4">Total Paid</th>
-                <th className="py-3 px-4">Balance</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {filteredCustomers.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="text-center py-8 text-slate-400 text-xs font-medium">
-                    No customers found. Add entries with name and mobile number from Service Entry.
-                  </td>
-                </tr>
-              ) : (
-                filteredCustomers.map((cust) => {
-                  const initialLetter = cust.name ? cust.name.charAt(0).toUpperCase() : 'C';
-                  return (
-                    <tr key={cust.id} className="font-medium transition-all hover:bg-cyan-50/30">
-                      <td className="py-4 px-4 flex items-center gap-3">
-                        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-100 to-blue-100 text-xs font-black text-cyan-700">
-                          {initialLetter}
-                        </span>
-                        <span className="font-black text-slate-800">{cust.name}</span>
-                      </td>
-                      <td className="py-4 px-4 text-slate-600 font-mono text-xs">{cust.mobile}</td>
-                      <td className="py-4 px-4 text-slate-400 text-xs">{cust.email || '-'}</td>
-                      <td className="py-4 px-4 text-slate-400 text-xs">{cust.address || '-'}</td>
-                      <td className="py-4 px-4 text-slate-600 text-xs font-bold">
-                        {cust.visits || 0}
-                        {cust.lastVisit && <span className="block text-[10px] font-semibold text-slate-400">{String(cust.lastVisit).slice(0, 10)}</span>}
-                      </td>
-                      <td className="py-4 px-4 text-slate-700 font-bold">{formatINR(cust.totalPaid)}</td>
-                      <td className="py-4 px-4">
-                        <span className={`px-2.5 py-1 rounded-lg text-xs font-bold ${cust.balance > 0 ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'}`}>
-                          {formatINR(cust.balance)}
-                        </span>
-                      </td>
-                      <td className="py-4 px-4 text-right">
-                        <a href={whatsappWebUrl(cust.mobile)} target="_blank" rel="noopener noreferrer"
-                          title="WhatsApp customer (WhatsApp Web)" aria-label="WhatsApp customer"
-                          className="mr-2 inline-flex rounded-xl border border-emerald-200 bg-emerald-50 p-2 align-middle text-emerald-700 transition hover:bg-emerald-100">
-                          <MessageCircle size={15} />
-                        </a>
-                        <button
-                          onClick={() => setSelectedCustomer(cust)}
-                          className="rounded-xl border border-cyan-200 bg-cyan-50 px-3.5 py-2 text-xs font-black text-cyan-700 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-cyan-100"
-                        >
-                          View Details
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          rows={filteredCustomers}
+          rowKey={(cust) => `${cust.mobile}-${cust.name}`}
+          storageKey="customer-details"
+          emptyText="No customers found. Add entries with name and mobile number from Service Entry."
+          pageSize={50}
+          minTableWidth={900}
+          groupOptions={[
+            { key: "balance", label: "Balance Status", value: (c) => (c.balance > 0 ? "With Balance" : "No Balance") },
+            { key: "letter", label: "First Letter", value: (c) => (c.name?.trim().charAt(0).toUpperCase() || "#") },
+          ]}
+          columns={[
+            { key: "name", label: "Customer Name", sortable: true, sortValue: (c) => c.name, minWidth: 180,
+              render: (cust) => (
+                <span className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-100 to-blue-100 text-xs font-black text-cyan-700">
+                    {cust.name ? cust.name.charAt(0).toUpperCase() : 'C'}
+                  </span>
+                  <span className="font-black text-slate-800">{cust.name}</span>
+                </span>
+              ) },
+            { key: "mobile", label: "Mobile", sortable: true, sortValue: (c) => c.mobile,
+              render: (cust) => <span className="font-mono text-xs text-slate-600">{cust.mobile}</span> },
+            { key: "email", label: "Email", sortable: true, sortValue: (c) => c.email || "",
+              render: (cust) => <span className="text-xs text-slate-400">{cust.email || '-'}</span> },
+            { key: "address", label: "Address", sortable: true, sortValue: (c) => c.address || "",
+              render: (cust) => <span className="text-xs text-slate-400">{cust.address || '-'}</span> },
+            { key: "visits", label: "Visits", align: "right", sortable: true, sortValue: (c) => c.visits || 0,
+              total: (c) => c.visits || 0, totalFormat: (v) => String(v),
+              render: (cust) => (
+                <span className="text-xs font-bold text-slate-600">
+                  {cust.visits || 0}
+                  {cust.lastVisit && <span className="block text-[10px] font-semibold text-slate-400">{String(cust.lastVisit).slice(0, 10)}</span>}
+                </span>
+              ) },
+            { key: "totalPaid", label: "Total Paid", align: "right", sortable: true, sortValue: (c) => c.totalPaid,
+              total: (c) => c.totalPaid,
+              render: (cust) => <span className="font-bold text-slate-700">{formatINR(cust.totalPaid)}</span> },
+            { key: "balance", label: "Balance", align: "right", sortable: true, sortValue: (c) => c.balance,
+              total: (c) => c.balance,
+              render: (cust) => (
+                <span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${cust.balance > 0 ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'}`}>
+                  {formatINR(cust.balance)}
+                </span>
+              ) },
+            { key: "actions", label: "Actions", align: "right", hideable: false,
+              render: (cust) => (
+                <span onClick={(e) => e.stopPropagation()}>
+                  <a href={whatsappWebUrl(cust.mobile)} target="_blank" rel="noopener noreferrer"
+                    title="WhatsApp customer (WhatsApp Web)" aria-label="WhatsApp customer"
+                    className="mr-2 inline-flex rounded-xl border border-emerald-200 bg-emerald-50 p-2 align-middle text-emerald-700 transition hover:bg-emerald-100">
+                    <MessageCircle size={15} />
+                  </a>
+                  <button
+                    onClick={() => setSelectedCustomer(cust)}
+                    className="rounded-xl border border-cyan-200 bg-cyan-50 px-3.5 py-2 text-xs font-black text-cyan-700 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-cyan-100"
+                  >
+                    View Details
+                  </button>
+                </span>
+              ) },
+          ]}
+        />
       </div>
 
       {/* Customer Profile Modal */}

@@ -1,11 +1,12 @@
 "use client";
 
 import { confirmPopup } from "@/lib/components/AppPopup";
+import DataTable from "@/app/components/DataTable";
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Search, RefreshCw, ChevronDown, ChevronUp, Trash2,
-  Clock, Smartphone, Calendar, ReceiptText
+  Search, RefreshCw, Trash2,
+  Smartphone, Calendar, ReceiptText
 } from 'lucide-react';
 import { formatINR, whatsappWebUrl } from '@/app/dashboard/lib/untouchedHelpers';
 import { billNumberMapFromStorage } from '@/app/dashboard/lib/billNumber';
@@ -41,7 +42,6 @@ export default function SavedBillsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [selectedDate, setSelectedDate] = useState(''); // '' = all dates: older pending drafts must not hide
-  const [expandedId, setExpandedId] = useState('');
   const [savedBills, setSavedBills] = useState<SavedBill[]>([]);
 
   // LocalStorage-ൽ നിന്ന് ഡാറ്റ എടുക്കുന്ന ഫങ്ക്ഷൻ (Role-based filtering ഉൾപ്പെടുത്തി)
@@ -233,107 +233,136 @@ export default function SavedBillsPage() {
         </div>
       </div>
 
-      <div className="staff-fill-main flex flex-col gap-3">
-        {filteredBills.length > 0 ? (
-          filteredBills.map((bill) => (
-            <div 
-              key={bill.id}
-              className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-1 flex-col md:flex-row md:flex-wrap md:items-center justify-between gap-4 hover:border-violet-200 hover:shadow-md transition duration-200"
-            >
-              <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-full bg-indigo-600 flex items-center justify-center text-white font-black text-sm uppercase shadow-inner shrink-0">
-                  {bill.customerName.charAt(0)}
-                </div>
-                <div>
-                  <h4 className="font-bold text-slate-800 text-base capitalize tracking-tight">{bill.customerName}</h4>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-xs font-semibold text-slate-400">
-                    <span className="flex items-center gap-1">
-                      <Smartphone size={12} className="text-slate-300" /> {bill.mobile}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Calendar size={12} className="text-slate-300" /> {bill.date}
-                    </span>
-                    <span className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-[10px] font-bold uppercase tracking-wide">
-                      {bill.staffName}
-                    </span>
-                    {bill.displayBillNumber && (
-                      <span className="px-2 py-0.5 bg-violet-100 text-violet-700 rounded text-[10px] font-bold tracking-wide" title={bill.id}>
-                        Bill {bill.displayBillNumber}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between md:justify-end gap-4 border-t md:border-t-0 pt-3 md:pt-0 border-slate-100">
-                <span className="px-2.5 py-1 bg-amber-50 text-amber-700 text-xs font-bold rounded-lg border border-amber-100">
-                  {bill.pendingCount}
+      {/* Draft list — shared advanced DataTable; row click shows items.
+          Date/search filters above stay; Amount/Balance totals sum the
+          filtered drafts exactly as the header cards do. */}
+      <div className="staff-fill-main">
+        <DataTable
+          rows={filteredBills}
+          rowKey={(bill) => bill.id}
+          storageKey="saved-bills"
+          emptyText="No pending draft bills found."
+          pageSize={25}
+          minTableWidth={980}
+          groupOptions={[
+            { key: "staff", label: "Staff", value: (bill) => bill.staffName },
+            { key: "date", label: "Date", value: (bill) => dateKey(bill.date) || bill.date },
+          ]}
+          columns={[
+            {
+              key: "customer", label: "Customer", sortable: true,
+              sortValue: (bill) => bill.customerName,
+              render: (bill) => (
+                <span className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-sm font-black uppercase text-white shadow-inner">
+                    {bill.customerName.charAt(0)}
+                  </span>
+                  <span className="font-bold capitalize tracking-tight text-slate-800">{bill.customerName}</span>
                 </span>
-
-                <div className="flex items-center gap-2">
-                  <button 
-                    onClick={() => router.push(`/dashboard/service-entry?resume=${bill.id}`)}
-                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition active:scale-95 cursor-pointer"
+              ),
+            },
+            {
+              key: "bill", label: "Bill", sortable: true,
+              sortValue: (bill) => bill.displayBillNumber || bill.id,
+              render: (bill) => bill.displayBillNumber
+                ? <span className="rounded bg-violet-100 px-2 py-0.5 text-[10px] font-bold tracking-wide text-violet-700" title={bill.id}>Bill {bill.displayBillNumber}</span>
+                : "—",
+            },
+            {
+              key: "mobile", label: "Mobile", sortable: true,
+              sortValue: (bill) => bill.mobile,
+              render: (bill) => (
+                <span className="flex items-center gap-1 text-xs font-semibold text-slate-400">
+                  <Smartphone size={12} className="text-slate-300" /> {bill.mobile}
+                </span>
+              ),
+            },
+            {
+              key: "date", label: "Date", sortable: true,
+              sortValue: (bill) => dateKey(bill.date),
+              render: (bill) => (
+                <span className="flex items-center gap-1 text-xs font-semibold text-slate-400">
+                  <Calendar size={12} className="text-slate-300" /> {bill.date}
+                </span>
+              ),
+            },
+            {
+              key: "staff", label: "Staff", sortable: true,
+              sortValue: (bill) => bill.staffName,
+              render: (bill) => (
+                <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600">{bill.staffName}</span>
+              ),
+            },
+            {
+              key: "status", label: "Status", sortable: true,
+              sortValue: (bill) => bill.pendingCount,
+              render: (bill) => (
+                <span className="rounded-lg border border-amber-100 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700">{bill.pendingCount}</span>
+              ),
+            },
+            {
+              key: "amount", label: "Amount", align: "right", sortable: true,
+              sortValue: (bill) => bill.amount,
+              total: (bill) => bill.amount,
+              render: (bill) => <span className="text-xs font-black text-slate-700">{formatINR(bill.amount)}</span>,
+            },
+            {
+              key: "balance", label: "Balance", align: "right", sortable: true,
+              sortValue: (bill) => Math.max(bill.balance, 0),
+              total: (bill) => Math.max(bill.balance, 0),
+              render: (bill) => <span className="font-black text-rose-600">{formatINR(Math.max(bill.balance, 0))}</span>,
+            },
+            {
+              key: "actions", label: "Actions", hideable: false,
+              render: (bill) => (
+                <span className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={(e) => { e.stopPropagation(); router.push(`/dashboard/service-entry?resume=${bill.id}`); }}
+                    className="cursor-pointer rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700 active:scale-95"
                   >
                     Complete Bill
                   </button>
-
-                  <div className="flex items-center gap-1 bg-slate-50 border border-slate-100 py-1.5 pl-3 pr-1.5 rounded-xl text-slate-700">
-                    <span className="text-xs font-black">{formatINR(bill.amount)}</span>
-                    <button
-                      onClick={() => setExpandedId(expandedId === bill.id ? '' : bill.id)}
-                      className="p-0.5 text-slate-400 hover:text-slate-600 transition"
-                      title="Show bill details"
-                      aria-label="Show bill details"
-                    >
-                      {expandedId === bill.id ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                    </button>
-                  </div>
                   <button
-                    onClick={() => handleDeleteDraft(bill)}
+                    onClick={(e) => { e.stopPropagation(); void handleDeleteDraft(bill); }}
                     className="rounded-xl border border-rose-200 bg-rose-50 p-2 text-rose-500 transition hover:bg-rose-100 hover:text-rose-700"
                     title="Delete draft"
                     aria-label="Delete draft"
                   >
                     <Trash2 size={15} />
                   </button>
-                </div>
-              </div>
-              {expandedId === bill.id && (
-                <div className="w-full rounded-2xl border border-violet-100 bg-violet-50/50 p-4 text-xs">
-                  {bill.items.length > 0 ? (
-                    <ul className="space-y-1.5">
-                      {bill.items.map((item, idx) => (
-                        <li key={idx} className="flex items-center justify-between font-semibold text-slate-600">
-                          <span>{item.name}{item.qty ? ` × ${item.qty}` : ''}</span>
-                          <span className="font-black text-slate-800">{formatINR((Number(item.srvChg || 0) + Number(item.walletChg || 0)) * Number(item.qty || 1))}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="font-semibold text-slate-400">No service items saved in this draft.</p>
-                  )}
-                  <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 border-t border-violet-100 pt-3 font-bold text-slate-600">
-                    <span>Total: <b className="text-slate-900">{formatINR(bill.amount)}</b></span>
-                    <span>Paid: <b className="text-emerald-600">{formatINR(bill.paidAmount)}</b></span>
-                    <span>Balance: <b className="text-rose-600">{formatINR(Math.max(bill.balance, 0))}</b></span>
-                    {bill.mobile && bill.mobile !== 'N/A' && (
-                      <a href={whatsappWebUrl(bill.mobile)} target="_blank" rel="noopener noreferrer" className="font-black text-emerald-700 hover:underline">
-                        WhatsApp customer
-                      </a>
-                    )}
-                  </div>
-                </div>
+                </span>
+              ),
+            },
+          ]}
+          expandRender={(bill) => (
+            <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-4 text-xs">
+              {bill.items.length > 0 ? (
+                <ul className="space-y-1.5">
+                  {bill.items.map((item, idx) => (
+                    <li key={idx} className="flex items-center justify-between font-semibold text-slate-600">
+                      <span>{item.name}{item.qty ? ` × ${item.qty}` : ''}</span>
+                      <span className="font-black text-slate-800">{formatINR((Number(item.srvChg || 0) + Number(item.walletChg || 0)) * Number(item.qty || 1))}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="font-semibold text-slate-400">No service items saved in this draft.</p>
               )}
+              <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 border-t border-violet-100 pt-3 font-bold text-slate-600">
+                <span>Total: <b className="text-slate-900">{formatINR(bill.amount)}</b></span>
+                <span>Paid: <b className="text-emerald-600">{formatINR(bill.paidAmount)}</b></span>
+                <span>Balance: <b className="text-rose-600">{formatINR(Math.max(bill.balance, 0))}</b></span>
+                {bill.mobile && bill.mobile !== 'N/A' && (
+                  <a href={whatsappWebUrl(bill.mobile)} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="font-black text-emerald-700 hover:underline">
+                    WhatsApp customer
+                  </a>
+                )}
+              </div>
             </div>
-          ))
-        ) : (
-          <div className="flex flex-1 flex-col items-center justify-center bg-white rounded-xl border border-dashed border-slate-200 p-12 text-center text-slate-400">
-            <Clock size={32} className="mx-auto mb-2 text-slate-300" />
-            <p className="text-xs font-semibold">No pending draft bills found.</p>
-          </div>
-        )}
+          )}
+        />
       </div>
+
     </div>
   );
 }

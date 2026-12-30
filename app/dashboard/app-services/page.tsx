@@ -1,6 +1,7 @@
 "use client";
 
 import { confirmPopup } from "@/lib/components/AppPopup";
+import DataTable from "@/app/components/DataTable";
 import { CalendarDays, FileText, Search, Save, UserRound, Hash, Filter, RotateCcw, ShieldAlert, Trash2, MessageCircle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -351,148 +352,177 @@ export default function AppServicesPage() {
               </p>
             </div>
           ) : (
-            <div className="flex flex-1 flex-col gap-4">
-              {filteredApplications.map((application) => (
-                <article
-                  key={application.applicationNumber}
-                  className="flex-1 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] transition hover:border-cyan-200 hover:shadow-lg sm:p-6"
-                >
-                  <div className="grid gap-5 xl:grid-cols-[1fr_1.15fr]">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-600 px-3 py-2 text-sm font-black tracking-[0.18em] text-white">
-                          <Hash size={14} />
-                          {application.applicationNumber}
-                        </span>
-                        <span className="rounded-full bg-slate-100 px-3 py-1.5 text-[10px] font-black text-slate-600">
-                          {formatDate(application.submittedAt)}
-                        </span>
-                      </div>
-
-                      <h2 className="mt-4 flex items-center gap-2 text-lg font-black text-slate-900">
-                        <UserRound size={18} className="text-cyan-600" />
+            <>
+            {/* Applications — shared advanced DataTable. Status/note stay
+                editable in-row exactly as the cards (Save/Delete unchanged,
+                no pagination so an unsaved edit is never hidden); row click
+                expands submitted/documents/note details. Status chips,
+                search and date filters above stay. */}
+            <DataTable
+              rows={filteredApplications}
+              rowKey={(application) => application.applicationNumber}
+              storageKey="app-services-applications"
+              emptyText="No Applications Found"
+              minTableWidth={1180}
+              groupOptions={[
+                { key: "status", label: "Status", value: (application) => application.status || "Submitted" },
+                { key: "service", label: "Service", value: (application) => application.service },
+              ]}
+              columns={[
+                {
+                  key: "application", label: "Application", sortable: true,
+                  sortValue: (application) => application.applicationNumber,
+                  render: (application) => (
+                    <span>
+                      <span className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-600 px-3 py-2 text-sm font-black tracking-[0.18em] text-white">
+                        <Hash size={14} />
+                        {application.applicationNumber}
+                      </span>
+                      <span className="mt-1.5 block text-[10px] font-black text-slate-500">{formatDate(application.submittedAt)}</span>
+                    </span>
+                  ),
+                },
+                {
+                  key: "customer", label: "Customer", sortable: true,
+                  sortValue: (application) => application.customer?.name || "",
+                  render: (application) => (
+                    <span>
+                      <span className="flex items-center gap-2 font-black text-slate-900">
+                        <UserRound size={16} className="text-cyan-600" />
                         {application.customer?.name || "Customer"}
-                      </h2>
-
-                      <div className="mt-3 grid gap-2 text-xs font-semibold text-slate-500 sm:grid-cols-2">
-                        <div className="flex items-center gap-2">
-                          <span><span className="text-slate-400">Mobile:</span> {application.customer?.mobile || "—"}</span>
-                          {application.customer?.mobile && (
-                            <a
-                              href={whatsappWebUrl(application.customer.mobile)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-label={`WhatsApp ${application.customer.name || "customer"}`}
-                              title="Open WhatsApp chat"
-                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-                            >
-                              <MessageCircle size={16} strokeWidth={2.4} />
-                            </a>
-                          )}
-                        </div>
-                        <p><span className="text-slate-400">Service:</span> {application.service}</p>
-                        <p><span className="text-slate-400">For:</span> {application.audience || "—"}</p>
-                        <p><span className="text-slate-400">Documents:</span> {application.documentNames?.length || 0}</p>
-                      </div>
-
-                      <div className="mt-4 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5">
-                        <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                          Submitted
-                        </p>
-                        <p className="mt-1 text-xs font-bold text-slate-600">
-                          {new Date(application.submittedAt).toLocaleString("en-IN")}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl border border-cyan-100 bg-gradient-to-br from-cyan-50/70 via-white to-blue-50/60 p-4 sm:p-5">
-                      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-                        <label>
-                          <span className="mb-2 block text-[10px] font-black uppercase tracking-wider text-slate-500">
-                            Application Status
-                          </span>
-                          <select
-                            value={application.status || "Submitted"}
-                            onChange={(event) =>
-                              updateLocal(application.applicationNumber, {
-                                status: event.target.value,
-                              })
-                            }
-                            className="w-full rounded-xl border border-cyan-200 bg-white px-3.5 py-3 text-sm font-black text-cyan-700 outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-500/10"
+                      </span>
+                      <span className="mt-1 flex items-center gap-2 text-xs font-semibold text-slate-500">
+                        <span><span className="text-slate-400">Mobile:</span> {application.customer?.mobile || "—"}</span>
+                        {application.customer?.mobile && (
+                          <a
+                            href={whatsappWebUrl(application.customer.mobile)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`WhatsApp ${application.customer.name || "customer"}`}
+                            title="Open WhatsApp chat"
+                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
                           >
-                            {APPLICATION_STATUSES.map((status) => (
-                              <option key={status} value={status}>
-                                {status}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-
-                        <button
-                          type="button"
-                          onClick={() => saveApplication(application)}
-                          disabled={savingNumber === application.applicationNumber || savedSnapshot[application.applicationNumber] === snapshotOf(application)}
-                          className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-cyan-500/20 transition hover:-translate-y-0.5 hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-60"
-                        >
-                          <Save size={16} />
-                          {savingNumber === application.applicationNumber
-                            ? "Saving..."
-                            : savedSnapshot[application.applicationNumber] === snapshotOf(application)
-                              ? "Saved ✓"
-                              : "Save Changes"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => deleteApplication(application.applicationNumber)}
-                          disabled={deletingNumber === application.applicationNumber}
-                          className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm font-black text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
-                          title="Admin only: permanently delete this application"
-                        >
-                          <Trash2 size={16} />
-                          {deletingNumber === application.applicationNumber ? "Deleting..." : "Delete"}
-                        </button>
-                      </div>
-
-                      <label className="mt-4 block">
-                        <span className="mb-2 block text-[10px] font-black uppercase tracking-wider text-slate-500">
-                          Note / Customer Message
-                        </span>
-                        <textarea
-                          value={application.note || ""}
-                          onChange={(event) =>
-                            updateLocal(application.applicationNumber, {
-                              note: event.target.value,
-                            })
-                          }
-                          rows={3}
-                          placeholder="ഉദാ: Aadhaar copy pending / Payment ₹500 pending / Original document കൊണ്ടുവരണം..."
-                          className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm font-medium text-slate-700 outline-none placeholder:text-slate-400 focus:border-cyan-400 focus:ring-4 focus:ring-cyan-500/10"
-                        />
-                      </label>
-
+                            <MessageCircle size={16} strokeWidth={2.4} />
+                          </a>
+                        )}
+                      </span>
+                    </span>
+                  ),
+                },
+                {
+                  key: "service", label: "Service", sortable: true,
+                  sortValue: (application) => application.service,
+                  render: (application) => (
+                    <span className="text-xs font-semibold text-slate-500">
+                      <span className="block text-sm font-bold text-slate-700">{application.service}</span>
+                      <span className="block"><span className="text-slate-400">For:</span> {application.audience || "—"}</span>
+                      <span className="block"><span className="text-slate-400">Documents:</span> {application.documentNames?.length || 0}</span>
+                    </span>
+                  ),
+                },
+                {
+                  key: "status", label: "Application Status", sortable: true, minWidth: 180,
+                  sortValue: (application) => application.status || "Submitted",
+                  render: (application) => (
+                    <select
+                      value={application.status || "Submitted"}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(event) =>
+                        updateLocal(application.applicationNumber, {
+                          status: event.target.value,
+                        })
+                      }
+                      className="w-full rounded-xl border border-cyan-200 bg-white px-3.5 py-3 text-sm font-black text-cyan-700 outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-500/10"
+                    >
+                      {APPLICATION_STATUSES.map((status) => (
+                        <option key={status} value={status}>
+                          {status}
+                        </option>
+                      ))}
+                    </select>
+                  ),
+                },
+                {
+                  key: "note", label: "Note / Customer Message", minWidth: 260,
+                  render: (application) => (
+                    <textarea
+                      value={application.note || ""}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(event) =>
+                        updateLocal(application.applicationNumber, {
+                          note: event.target.value,
+                        })
+                      }
+                      rows={3}
+                      placeholder="ഉദാ: Aadhaar copy pending / Payment ₹500 pending / Original document കൊണ്ടുവരണം..."
+                      className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm font-medium text-slate-700 outline-none placeholder:text-slate-400 focus:border-cyan-400 focus:ring-4 focus:ring-cyan-500/10"
+                    />
+                  ),
+                },
+                {
+                  key: "actions", label: "Actions", hideable: false,
+                  render: (application) => (
+                    <span className="flex flex-col gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); void saveApplication(application); }}
+                        disabled={savingNumber === application.applicationNumber || savedSnapshot[application.applicationNumber] === snapshotOf(application)}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-cyan-500/20 transition hover:-translate-y-0.5 hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <Save size={16} />
+                        {savingNumber === application.applicationNumber
+                          ? "Saving..."
+                          : savedSnapshot[application.applicationNumber] === snapshotOf(application)
+                            ? "Saved ✓"
+                            : "Save Changes"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); void deleteApplication(application.applicationNumber); }}
+                        disabled={deletingNumber === application.applicationNumber}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm font-black text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        title="Admin only: permanently delete this application"
+                      >
+                        <Trash2 size={16} />
+                        {deletingNumber === application.applicationNumber ? "Deleting..." : "Delete"}
+                      </button>
                       {savedSnapshot[application.applicationNumber] !== undefined &&
                         savedSnapshot[application.applicationNumber] !== snapshotOf(application) && (
-                        <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-700">
+                        <span className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-700">
                           Unsaved changes — tap Save Changes to update the customer.
-                        </div>
+                        </span>
                       )}
-
-                      {application.note && (
-                        <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-800">
-                          Customer-visible note: {application.note}
-                        </div>
-                      )}
-
-                      {application.updatedAt && (
-                        <p className="mt-3 text-[10px] font-semibold text-slate-400">
-                          Last updated: {new Date(application.updatedAt).toLocaleString("en-IN")}
-                        </p>
-                      )}
-                    </div>
+                    </span>
+                  ),
+                },
+              ]}
+              expandRender={(application) => (
+                <div className="rounded-2xl border border-cyan-100 bg-gradient-to-br from-cyan-50/70 via-white to-blue-50/60 p-4 text-xs sm:p-5">
+                  <div className="grid gap-2 font-semibold text-slate-500 sm:grid-cols-2">
+                    <p><span className="text-slate-400">Application:</span> {application.applicationNumber}</p>
+                    <p><span className="text-slate-400">Service:</span> {application.service}</p>
+                    <p><span className="text-slate-400">For:</span> {application.audience || "—"}</p>
+                    <p><span className="text-slate-400">Documents:</span> {application.documentNames?.length || 0}</p>
                   </div>
-                </article>
-              ))}
-            </div>
+                  <div className="mt-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Submitted</p>
+                    <p className="mt-1 font-bold text-slate-600">{new Date(application.submittedAt).toLocaleString("en-IN")}</p>
+                  </div>
+                  {application.note && (
+                    <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 font-bold text-amber-800">
+                      Customer-visible note: {application.note}
+                    </div>
+                  )}
+                  {application.updatedAt && (
+                    <p className="mt-3 text-[10px] font-semibold text-slate-400">
+                      Last updated: {new Date(application.updatedAt).toLocaleString("en-IN")}
+                    </p>
+                  )}
+                </div>
+              )}
+            />
+            </>
           )}
         </section>
       </div>

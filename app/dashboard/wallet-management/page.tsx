@@ -18,6 +18,7 @@ import {
   Banknote,
 } from "lucide-react";
 import { showPopup, confirmPopup } from "@/lib/components/AppPopup";
+import DataTable from "@/app/components/DataTable";
 
 interface WalletItem {
   id: string;
@@ -336,68 +337,63 @@ export default function WalletManagementPage() {
         </div>
 
         {/* Table Section */}
-        <div className="overflow-x-auto rounded-2xl border border-slate-200/80 shadow-sm">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/80 text-[10px] font-black uppercase tracking-wider text-slate-400">
-                <th className="py-4 px-6">WALLET NAME</th>
-                <th className="py-4 px-6 text-right">OPENING BALANCE</th>
-                <th className="py-4 px-6 text-right">CURRENT BALANCE</th>
-                <th className="py-4 px-6 text-center">LAST UPDATED</th>
-                <th className="py-4 px-6 text-center">ACTIONS</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-              {filteredWallets.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="text-center py-12 text-slate-400 text-xs">No wallets found matching your search.</td>
-                </tr>
-              ) : (
-                filteredWallets.map((w) => (
-                  <tr key={w.id} className="transition-colors hover:bg-cyan-50/30">
-                    <td className="py-4 px-6 flex items-center gap-3.5">
-                      <div className="rounded-2xl border border-cyan-100 bg-cyan-50 p-2.5 text-cyan-600">
-                        <Wallet size={16} />
-                      </div>
-                      <span className="font-black text-slate-900">{w.name}</span>
-                    </td>
-                    <td className="py-4 px-6 text-right text-slate-500 font-semibold">₹{w.openingBalance.toFixed(2)}</td>
-                    <td className="px-6 py-4 text-right font-black">
-                      <span className={w.currentBalance < 0 ? "text-rose-500" : "text-emerald-600"}>
-                        ₹{w.currentBalance.toFixed(2)}
-                      </span>
-                    </td>
-                    <td className="py-4 px-6 text-center text-xs text-slate-400 font-medium">{w.lastUpdated}</td>
-                    <td className="py-4 px-6 text-center">
-                      <div className="flex items-center justify-center gap-2">
-                        <button 
-                          onClick={() => { setSelectedWallet(w); setShowAdjustBalanceModal(true); }} 
-                          className="flex items-center gap-1 rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-black text-cyan-700 transition-all hover:bg-cyan-100"
-                        >
-                          <Plus size={12} /> Add
-                        </button>
-                        <button 
-                          onClick={() => { setSelectedWallet(w); setEditWalletName(w.name); setShowEditModal(true); }} 
-                          className="rounded-xl p-2 text-slate-400 transition-all hover:bg-blue-50 hover:text-blue-600"
-                          title="Edit Wallet"
-                        >
-                          <Pencil size={15} />
-                        </button>
-                        <button 
-                          onClick={() => handleDeleteWallet(w.id)} 
-                          className="rounded-xl p-2 text-slate-400 transition-all hover:bg-rose-50 hover:text-rose-600"
-                          title="Delete Wallet"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          rows={filteredWallets}
+          rowKey={(w) => w.id}
+          storageKey="wallet-management"
+          emptyText="No wallets found matching your search."
+          minTableWidth={760}
+          columns={[
+            { key: "name", label: "WALLET NAME", sortable: true, sortValue: (w) => w.name,
+              render: (w) => (
+                <span className="flex items-center gap-3.5">
+                  <span className="rounded-2xl border border-cyan-100 bg-cyan-50 p-2.5 text-cyan-600">
+                    <Wallet size={16} />
+                  </span>
+                  <span className="font-black text-slate-900">{w.name}</span>
+                </span>
+              ) },
+            { key: "opening", label: "OPENING BALANCE", align: "right", sortable: true,
+              sortValue: (w) => Number(w.openingBalance || 0),
+              total: (w) => Number(w.openingBalance || 0),
+              render: (w) => <span className="font-semibold text-slate-500">₹{Number(w.openingBalance || 0).toFixed(2)}</span> },
+            { key: "current", label: "CURRENT BALANCE", align: "right", sortable: true,
+              sortValue: (w) => Number(w.currentBalance || 0),
+              total: (w) => Number(w.currentBalance || 0),
+              render: (w) => (
+                <span className={`font-black ${w.currentBalance < 0 ? "text-rose-500" : "text-emerald-600"}`}>
+                  ₹{Number(w.currentBalance || 0).toFixed(2)}
+                </span>
+              ) },
+            { key: "updated", label: "LAST UPDATED", align: "center", sortable: true, sortValue: (w) => w.lastUpdated || "",
+              render: (w) => <span className="text-xs font-medium text-slate-400">{w.lastUpdated}</span> },
+            { key: "actions", label: "ACTIONS", align: "center", hideable: false,
+              render: (w) => (
+                <span className="flex items-center justify-center gap-2" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    onClick={() => { setSelectedWallet(w); setShowAdjustBalanceModal(true); }}
+                    className="flex items-center gap-1 rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-black text-cyan-700 transition-all hover:bg-cyan-100"
+                  >
+                    <Plus size={12} /> Add
+                  </button>
+                  <button
+                    onClick={() => { setSelectedWallet(w); setEditWalletName(w.name); setShowEditModal(true); }}
+                    className="rounded-xl p-2 text-slate-400 transition-all hover:bg-blue-50 hover:text-blue-600"
+                    title="Edit Wallet"
+                  >
+                    <Pencil size={15} />
+                  </button>
+                  <button
+                    onClick={() => handleDeleteWallet(w.id)}
+                    className="rounded-xl p-2 text-slate-400 transition-all hover:bg-rose-50 hover:text-rose-600"
+                    title="Delete Wallet"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </span>
+              ) },
+          ]}
+        />
       </div>
 
       {/* Floating Action Button */}

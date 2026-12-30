@@ -4,6 +4,7 @@ import React from "react";
 import { FileText } from "lucide-react";
 
 import { PendingBill } from "../types";
+import DataTable from "@/app/components/DataTable";
 
 interface PendingBillsProps {
   bills: PendingBill[];
@@ -81,100 +82,72 @@ export default function PendingBills({
         </span>
       </div>
 
-      <div className="overflow-x-auto">
-
-        <table className="w-full text-left text-sm">
-
-          <thead>
-
-            <tr className="border-b border-slate-200 bg-slate-50/50 text-slate-400 uppercase text-[11px] tracking-wider">
-
-              <th className="py-3 px-4">
-                Date / Time
-              </th>
-
-              <th className="py-3 px-4">
-                Staff Name
-              </th>
-
-              <th className="py-3 px-4">
-                Customer Name
-              </th>
-
-              <th className="py-3 px-4">
-                Phone
-              </th>
-
-              <th className="py-3 px-4 text-right">
-                Amount
-              </th>
-
-              <th className="py-3 px-4 text-center">
-                Status
-              </th>
-
-            </tr>
-
-          </thead>
-
-          <tbody className="divide-y divide-slate-100">
-                        {filteredPendingBills.map((bill) => (
-
-              <tr
-                key={bill.id}
-                className="hover:bg-slate-50/80 transition text-slate-700"
-              >
-
-                <td className="py-3.5 px-4 text-xs font-mono text-slate-500">
-                  {new Date(
-                    bill.timestamp
-                  ).toLocaleString("en-GB", {
-                    day: "2-digit",
-                    month: "short",
-                    year: "numeric",
-                  })}
-                </td>
-
-                <td className="py-3.5 px-4 font-bold text-indigo-600">
-
-                  <span className="bg-indigo-50 px-2.5 py-1 rounded-lg text-xs">
-                    {bill.staffName || "Admin User"}
-                  </span>
-
-                </td>
-
-                <td className="py-3.5 px-4 font-medium">
-                  {bill.customerName || "Customer"}
-                </td>
-
-                <td className="py-3.5 px-4 text-xs font-mono">
-                  {bill.phone || "N/A"}
-                </td>
-
-                <td className="py-3.5 px-4 text-right font-black text-slate-900">
-                  ₹
-                  {Number(
-                    bill.totalAmount || 0
-                  ).toFixed(2)}
-                </td>
-
-                <td className="py-3.5 px-4 text-center">
-
-                  <span className="bg-amber-50 text-amber-700 px-2.5 py-1 rounded-full text-[10px] font-bold">
-                    Pending
-                  </span>
-
-                </td>
-
-              </tr>
-
-            ))}
-
-          </tbody>
-
-        </table>
-
-      </div>
+      <DataTable
+        rows={filteredPendingBills}
+        rowKey={(bill) => String(bill.id)}
+        storageKey="staff-performance-pending-bills"
+        totalLabel="Total"
+        emptyText="No pending bills found."
+        groupOptions={[
+          { key: "staff", label: "Staff", value: (bill) => bill.staffName || "Admin User" },
+          {
+            key: "date", label: "Date",
+            value: (bill) =>
+              new Date(bill.timestamp).toLocaleString("en-GB", {
+                day: "2-digit", month: "short", year: "numeric",
+              }),
+          },
+        ]}
+        columns={[
+          {
+            key: "date", label: "Date / Time", group: "Bill Details", sortable: true,
+            sortValue: (bill) => {
+              const t = new Date(bill.timestamp).getTime();
+              return Number.isNaN(t) ? 0 : t;
+            },
+            render: (bill) => (
+              <span className="text-xs font-mono text-slate-500">
+                {new Date(bill.timestamp).toLocaleString("en-GB", {
+                  day: "2-digit", month: "short", year: "numeric",
+                })}
+              </span>
+            ),
+          },
+          {
+            key: "staff", label: "Staff Name", group: "Bill Details", sortable: true,
+            sortValue: (bill) => bill.staffName || "Admin User",
+            render: (bill) => (
+              <span className="bg-indigo-50 px-2.5 py-1 rounded-lg text-xs font-bold text-indigo-600">
+                {bill.staffName || "Admin User"}
+              </span>
+            ),
+          },
+          {
+            key: "customer", label: "Customer Name", group: "Bill Details", sortable: true,
+            sortValue: (bill) => bill.customerName || "Customer",
+            render: (bill) => <span className="font-medium">{bill.customerName || "Customer"}</span>,
+          },
+          {
+            key: "phone", label: "Phone", group: "Bill Details",
+            render: (bill) => <span className="text-xs font-mono">{bill.phone || "N/A"}</span>,
+          },
+          {
+            key: "amount", label: "Amount", group: "Payment", align: "right", sortable: true,
+            sortValue: (bill) => Number(bill.totalAmount || 0),
+            total: (bill) => Number(bill.totalAmount || 0),
+            totalFormat: (value) => `₹${value.toFixed(2)}`,
+            render: (bill) => (
+              <span className="font-black text-slate-900">₹{Number(bill.totalAmount || 0).toFixed(2)}</span>
+            ),
+          },
+          {
+            key: "status", label: "Status", group: "Payment", align: "center",
+            render: () => (
+              <span className="bg-amber-50 text-amber-700 px-2.5 py-1 rounded-full text-[10px] font-bold">Pending</span>
+            ),
+          },
+        ]}
+      />
 
     </div>
 
