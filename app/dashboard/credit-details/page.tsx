@@ -394,7 +394,7 @@ export default function CreditDetailsPage() {
       </div>
 
       {isAdmin && (
-        <div className="rounded-3xl border border-cyan-200 bg-cyan-50/70 p-5 shadow-sm">
+        <div className="rounded-3xl border border-cyan-200 bg-cyan-50/70 p-5 shadow-sm dark:border-cyan-400/25 dark:bg-cyan-950/50">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-start gap-3">
               <div className="rounded-2xl bg-cyan-600 p-3 text-white shadow-lg shadow-cyan-500/20">
@@ -621,7 +621,7 @@ export default function CreditDetailsPage() {
                   {isAdmin && (
                     <button
                       onClick={() => handleDeleteBill(bill)}
-                      className="flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-black text-red-600 transition-all hover:-translate-y-0.5 hover:bg-red-100 hover:shadow-md"
+                      className="flex items-center gap-1 rounded-xl border border-red-300 bg-red-100 px-4 py-2.5 text-xs font-black text-red-700 transition-all hover:-translate-y-0.5 hover:bg-red-200 hover:shadow-md dark:border-red-400/40 dark:bg-red-950/60 dark:text-red-300"
                       title="Delete credit bill"
                     >
                       Delete
