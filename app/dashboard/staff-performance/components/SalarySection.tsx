@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Wallet,
   History,
@@ -11,12 +11,16 @@ import {
 } from "lucide-react";
 
 import { supabase } from "@/lib/supabase";
+import { captureElementCanvas } from "@/lib/screen-fit";
+import { salaryAttendanceFor, salaryBreakdown } from "../reporting";
 import { PerformanceRecord, SalaryHistory } from "../types";
-import { getDate, calculateMonthlySalary } from "./SummaryHelpers";
+import { getDate } from "./SummaryHelpers";
 import { dedupeByBillId } from "@/app/dashboard/lib/billingLedger";
 
 interface SalarySectionProps {
   records: PerformanceRecord[];
+  attendanceLogs?: any[];
+  holidays?: { date: string }[];
   salaryHistory: SalaryHistory[];
   selectedStaff: string;
   selectedMonth: number;
@@ -30,10 +34,13 @@ interface StaffPaymentInfo {
   name: string;
   salary: number;
   upiId: string;
+  phone: string;
 }
 
 export default function SalarySection({
   records,
+  attendanceLogs = [],
+  holidays = [],
   salaryHistory,
   selectedStaff,
   selectedMonth,
@@ -47,6 +54,21 @@ export default function SalarySection({
   const [staffLoading, setStaffLoading] = useState(false);
   const [allStaff, setAllStaff] = useState<StaffPaymentInfo[]>([]);
   const [showSalaryQr, setShowSalaryQr] = useState(false);
+  // Salary-pay options (Irfan, 2026-12-30): deductions auto-calculated,
+  // each can be switched off or its amount edited before paying.
+  const [applyLate, setApplyLate] = useState(true);
+  const [applyLeave, setApplyLeave] = useState(true);
+  const [lateOverride, setLateOverride] = useState<string | null>(null);
+  const [leaveOverride, setLeaveOverride] = useState<string | null>(null);
+  const [slipMessage, setSlipMessage] = useState("");
+  const slipRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    setApplyLate(true);
+    setApplyLeave(true);
+    setLateOverride(null);
+    setLeaveOverride(null);
+    setSlipMessage("");
+  }, [selectedStaff, selectedMonth, selectedYear]);
   // IMPORTANT: Salary Summary uses the exact same PerformanceRecord dataset
   // as Monthly Performance. Do not substitute serviceEntries/billedServicesData here.
   const monthlyRecords = useMemo(
@@ -71,11 +93,6 @@ export default function SalarySection({
 
   const totalServices = monthlyRecords.reduce((sum, r) => sum + (Number(r.totalServices || 0) > 0 ? Number(r.totalServices) : 1), 0);
 
-  const totalCommission = monthlyRecords.reduce(
-    (sum, record) => sum + Number(record.commission || 0),
-    0
-  );
-
   const totalDepartmentFee = monthlyRecords.reduce(
     (sum, record) => sum + Number(record.departmentFee || 0),
     0
@@ -93,7 +110,7 @@ export default function SalarySection({
     const loadStaffPaymentInfo = async () => {
       setStaffLoading(true);
       const { data, error } = await Promise.race([
-        supabase.from("staff").select("name, salary, upi_id").order("name", { ascending: true }),
+        supabase.from("staff").select("name, salary, upi_id, phone").order("name", { ascending: true }),
         new Promise<any>((resolve) =>
           setTimeout(() => resolve({ data: null, error: new Error("timeout") }), 4000)
         ),
@@ -108,7 +125,7 @@ export default function SalarySection({
             rows.forEach((row: any) => {
               const name = String(row?.name || row?.staffName || row?.username || "");
               if (name && !local.some((x) => x.name === name))
-                local.push({ name, salary: Number(row?.salary || 0), upiId: String(row?.upiId || row?.upi_id || "") });
+                local.push({ name, salary: Number(row?.salary || 0), upiId: String(row?.upiId || row?.upi_id || ""), phone: String(row?.phone || row?.mobile || "") });
             });
           } catch {}
         }
@@ -121,6 +138,7 @@ export default function SalarySection({
           name: String(row.name ?? ""),
           salary: Number(row.salary ?? 0),
           upiId: String(row.upi_id ?? "").trim(),
+          phone: String(row.phone ?? "").trim(),
         })).filter((r: StaffPaymentInfo) => r.name);
         setAllStaff(rows);
         setStaffPaymentInfo(
@@ -135,31 +153,83 @@ export default function SalarySection({
     return () => { cancelled = true; };
   }, [selectedStaff]);
 
-  const currentMonthPaidAmount =
-    latestSalary &&
-    latestSalary.paymentDate &&
-    (() => {
-      const paymentDate = new Date(latestSalary.paymentDate);
-      return (
-        paymentDate.getMonth() === selectedMonth &&
-        paymentDate.getFullYear() === selectedYear
-      );
-    })()
-      ? Number(latestSalary.amount || 0)
-      : 0;
+  const currentMonthPaidAmount = salaryHistory
+    .filter((h) => {
+      const d = new Date(h.paymentDate);
+      return !Number.isNaN(d.getTime()) && d.getMonth() === selectedMonth && d.getFullYear() === selectedYear;
+    })
+    .reduce((sum, h) => sum + Number(h.amount || 0), 0);
 
   const basicSalary = Number(staffPaymentInfo?.salary || 0);
-  const { bonus: monthlyBonus, finalSalary: finalSalary } =
-    calculateMonthlySalary(totalServiceCharge, basicSalary);
-  // QR amount is the FINAL payable (basic + bonus), same as Monthly card.
-  const salaryAmount = finalSalary;
+  const attendance = selectedStaff === "All"
+    ? null
+    : salaryAttendanceFor(attendanceLogs, selectedStaff, selectedYear, selectedMonth, holidays);
+  const breakdown = salaryBreakdown({
+    basicSalary,
+    serviceCharge: totalServiceCharge,
+    year: selectedYear,
+    monthIndex: selectedMonth,
+    lateMinutes: attendance?.lateMinutes ?? 0,
+    leaveDays: attendance?.leaveDays ?? 0,
+    applyLateDeduction: applyLate,
+    applyLeaveDeduction: applyLeave,
+    lateDeductionOverride: lateOverride === null || lateOverride === "" ? null : Number(lateOverride),
+    leaveDeductionOverride: leaveOverride === null || leaveOverride === "" ? null : Number(leaveOverride),
+  });
+  const monthlyBonus = breakdown.bonus;
+  // QR amount is the FINAL payable after the selected deductions.
+  const salaryAmount = breakdown.totalPayable;
   const allStaffRows = allStaff.map((member) => {
     const charge = monthlyRecords
       .filter((r) => String(r.staffName || "").trim().toLowerCase() === member.name.trim().toLowerCase())
       .reduce((sum, r) => sum + Number(r.serviceCharge || 0), 0);
-    const calc = calculateMonthlySalary(charge, member.salary);
-    return { ...member, serviceCharge: charge, bonus: calc.bonus, final: calc.finalSalary };
+    const att = salaryAttendanceFor(attendanceLogs, member.name, selectedYear, selectedMonth, holidays);
+    const calc = salaryBreakdown({
+      basicSalary: member.salary,
+      serviceCharge: charge,
+      year: selectedYear,
+      monthIndex: selectedMonth,
+      lateMinutes: att.lateMinutes,
+      leaveDays: att.leaveDays,
+    });
+    return { ...member, serviceCharge: charge, bonus: calc.bonus, lateDeduction: calc.lateDeduction, leaveDeduction: calc.leaveDeduction, final: calc.totalPayable };
   });
+
+  const monthLabel = new Date(selectedYear, selectedMonth).toLocaleString("en-IN", { month: "long", year: "numeric" });
+  const staffPhoneDigits = String(staffPaymentInfo?.phone || "").replace(/\D/g, "").slice(-10);
+
+  const copySlipImage = async (): Promise<boolean> => {
+    if (!slipRef.current) return false;
+    try {
+      const canvas = await captureElementCanvas(slipRef.current, { backgroundColor: "#ffffff", scale: 2 });
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+      if (!blob) return false;
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const handleCopySlip = async () => {
+    const ok = await copySlipImage();
+    setSlipMessage(ok ? "Salary slip copied — paste it anywhere (Ctrl+V)." : "Copy failed in this browser. Take a screenshot of the slip instead.");
+  };
+
+  const handleWhatsAppSlip = async () => {
+    // Open the tab first (popup blockers), copy the slip image, then go to
+    // WhatsApp Web like the bill flow: staff pastes the image with Ctrl+V.
+    const win = window.open("about:blank", "_blank");
+    const ok = await copySlipImage();
+    const url = staffPhoneDigits.length === 10
+      ? `https://web.whatsapp.com/send?phone=91${staffPhoneDigits}`
+      : "https://web.whatsapp.com/";
+    if (win) win.location.href = url;
+    else window.open(url, "_blank");
+    setSlipMessage(ok
+      ? "Salary slip copied — in WhatsApp Web press Ctrl+V and send."
+      : "WhatsApp Web opened, but slip copy failed — use Copy Salary Slip first, then paste.");
+  };
 
   const upiId = staffPaymentInfo?.upiId || "";
 
@@ -197,7 +267,7 @@ export default function SalarySection({
               Salary Summary
             </h2>
             <p className="text-sm text-slate-500">
-              Monthly salary & commission overview
+              Monthly salary, bonus (5%) and deductions
             </p>
           </div>
         </div>
@@ -278,12 +348,12 @@ export default function SalarySection({
         <div className="rounded-2xl border border-indigo-200 bg-indigo-50 p-5">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
-              Total Commission
+              Bonus (5%)
             </p>
             <IndianRupee size={18} className="text-indigo-700" />
           </div>
           <h3 className="mt-4 text-3xl font-black text-indigo-700">
-            ₹{totalCommission.toFixed(2)}
+            ₹{monthlyBonus.toFixed(2)}
           </h3>
         </div>
       </div>
@@ -318,6 +388,8 @@ export default function SalarySection({
                   {selectedStaff !== "All" && (
                     <p className="mt-1 text-xs font-semibold text-slate-500">
                       Basic ₹{basicSalary.toFixed(2)} + Bonus (5%) ₹{monthlyBonus.toFixed(2)}
+                      {breakdown.lateDeduction > 0 ? ` − Late ₹${breakdown.lateDeduction.toFixed(2)}` : ""}
+                      {breakdown.leaveDeduction > 0 ? ` − Leave ₹${breakdown.leaveDeduction.toFixed(2)}` : ""}
                       {currentMonthPaidAmount > 0 ? ` · Paid this month ₹${currentMonthPaidAmount.toFixed(2)}` : ""}
                     </p>
                   )}
@@ -431,12 +503,120 @@ export default function SalarySection({
         </div>
       </div>
 
+
+      {selectedStaff !== "All" && (
+        <div className="grid gap-5 px-6 pb-6 lg:grid-cols-2">
+          {/* Deduction options at pay time */}
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6">
+            <h3 className="text-lg font-bold text-slate-800">Deductions — {monthLabel}</h3>
+            <p className="mt-1 text-sm text-slate-500">
+              Auto-calculated from attendance. Switch off or edit the amount before paying.
+              Present {attendance?.presentWorkingDays ?? 0} / {attendance?.workingDays ?? 0} working days.
+            </p>
+            <div className="mt-5 space-y-4">
+              <div className="rounded-xl border border-slate-200 bg-white p-4">
+                <label className="flex cursor-pointer items-center justify-between gap-3">
+                  <span className="font-bold text-slate-700">Late deduction</span>
+                  <input type="checkbox" checked={applyLate} onChange={(e) => setApplyLate(e.target.checked)} className="h-5 w-5 accent-emerald-600" aria-label="Apply late deduction" />
+                </label>
+                <p className="mt-1 text-xs font-semibold text-slate-500">
+                  {breakdown.lateMinutes} late minute{breakdown.lateMinutes === 1 ? "" : "s"} × ₹1 = ₹{breakdown.autoLateDeduction.toFixed(2)}
+                </p>
+                <div className="mt-3 flex items-center gap-2">
+                  <span className="text-sm font-bold text-slate-500">₹</span>
+                  <input
+                    type="number" min="0" step="0.01" inputMode="decimal"
+                    aria-label="Late deduction amount"
+                    disabled={!applyLate}
+                    value={lateOverride ?? String(breakdown.autoLateDeduction)}
+                    onChange={(e) => setLateOverride(e.target.value)}
+                    className="h-10 w-36 rounded-xl border border-slate-200 px-3 font-bold text-slate-800 outline-none focus:border-emerald-400 disabled:bg-slate-100 disabled:text-slate-400"
+                  />
+                  {lateOverride !== null && (
+                    <button type="button" onClick={() => setLateOverride(null)} className="text-xs font-bold text-emerald-700 underline">Reset to auto</button>
+                  )}
+                </div>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white p-4">
+                <label className="flex cursor-pointer items-center justify-between gap-3">
+                  <span className="font-bold text-slate-700">Leave deduction</span>
+                  <input type="checkbox" checked={applyLeave} onChange={(e) => setApplyLeave(e.target.checked)} className="h-5 w-5 accent-emerald-600" aria-label="Apply leave deduction" />
+                </label>
+                <p className="mt-1 text-xs font-semibold text-slate-500">
+                  {breakdown.leaveDays} leave day{breakdown.leaveDays === 1 ? "" : "s"} · first 1 free · {breakdown.extraLeaves} extra × ₹{breakdown.perDaySalary.toFixed(2)}/day
+                  (basic ÷ {breakdown.daysInMonth} days) = ₹{breakdown.autoLeaveDeduction.toFixed(2)}
+                </p>
+                <div className="mt-3 flex items-center gap-2">
+                  <span className="text-sm font-bold text-slate-500">₹</span>
+                  <input
+                    type="number" min="0" step="0.01" inputMode="decimal"
+                    aria-label="Leave deduction amount"
+                    disabled={!applyLeave}
+                    value={leaveOverride ?? String(breakdown.autoLeaveDeduction)}
+                    onChange={(e) => setLeaveOverride(e.target.value)}
+                    className="h-10 w-36 rounded-xl border border-slate-200 px-3 font-bold text-slate-800 outline-none focus:border-emerald-400 disabled:bg-slate-100 disabled:text-slate-400"
+                  />
+                  {leaveOverride !== null && (
+                    <button type="button" onClick={() => setLeaveOverride(null)} className="text-xs font-bold text-emerald-700 underline">Reset to auto</button>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center justify-between rounded-xl bg-emerald-600 px-4 py-3 text-white">
+                <span className="font-bold">Total Payable</span>
+                <span className="text-xl font-black">₹{breakdown.totalPayable.toFixed(2)}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Salary slip — preview is exactly the copied image */}
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6">
+            <h3 className="text-lg font-bold text-slate-800">Salary Slip</h3>
+            <p className="mt-1 text-sm text-slate-500">Copy as image, or send on WhatsApp Web (paste with Ctrl+V).</p>
+            <div className="mt-5 flex justify-center">
+              <div ref={slipRef} style={{ width: 400, maxWidth: "100%", background: "#ffffff", borderRadius: 18, overflow: "hidden", fontFamily: "Arial, Helvetica, sans-serif", color: "#0f172a", boxShadow: "0 10px 30px rgba(15,23,42,0.14)", border: "1px solid #e2e8f0" }}>
+                <div style={{ background: "linear-gradient(120deg,#065f46,#0e7490)", color: "#ffffff", padding: "18px 22px" }}>
+                  <div style={{ fontSize: 19, fontWeight: 900, letterSpacing: 0.4 }}>AKSHAYA POOKIPARAMB</div>
+                  <div style={{ fontSize: 12, fontWeight: 700, opacity: 0.9, marginTop: 2 }}>Salary Slip · {monthLabel}</div>
+                </div>
+                <div style={{ padding: "16px 22px 6px" }}>
+                  <div style={{ fontSize: 16, fontWeight: 900 }}>{staffPaymentInfo?.name || selectedStaff}</div>
+                  <div style={{ fontSize: 12, color: "#64748b", fontWeight: 700, marginTop: 2 }}>
+                    Service charge ₹{breakdown.serviceCharge.toFixed(2)} · Present {attendance?.presentWorkingDays ?? 0}/{attendance?.workingDays ?? 0} days
+                  </div>
+                </div>
+                <table style={{ width: "calc(100% - 44px)", margin: "10px 22px", borderCollapse: "collapse", fontSize: 14 }}>
+                  <tbody>
+                    <tr><td style={{ padding: "7px 0", borderBottom: "1px dashed #e2e8f0" }}>Basic Salary</td><td style={{ padding: "7px 0", borderBottom: "1px dashed #e2e8f0", textAlign: "right", fontWeight: 800 }}>₹{breakdown.basic.toFixed(2)}</td></tr>
+                    <tr><td style={{ padding: "7px 0", borderBottom: "1px dashed #e2e8f0" }}>Bonus (5%)</td><td style={{ padding: "7px 0", borderBottom: "1px dashed #e2e8f0", textAlign: "right", fontWeight: 800, color: "#059669" }}>+ ₹{breakdown.bonus.toFixed(2)}</td></tr>
+                    <tr><td style={{ padding: "7px 0", borderBottom: "1px dashed #e2e8f0" }}>Late Deduction{breakdown.applyLateDeduction ? ` (${breakdown.lateMinutes} min)` : " (not applied)"}</td><td style={{ padding: "7px 0", borderBottom: "1px dashed #e2e8f0", textAlign: "right", fontWeight: 800, color: "#e11d48" }}>− ₹{breakdown.lateDeduction.toFixed(2)}</td></tr>
+                    <tr><td style={{ padding: "7px 0", borderBottom: "1px dashed #e2e8f0" }}>Leave Deduction{breakdown.applyLeaveDeduction ? ` (${breakdown.leaveDays} leave, 1 free)` : " (not applied)"}</td><td style={{ padding: "7px 0", borderBottom: "1px dashed #e2e8f0", textAlign: "right", fontWeight: 800, color: "#e11d48" }}>− ₹{breakdown.leaveDeduction.toFixed(2)}</td></tr>
+                  </tbody>
+                </table>
+                <div style={{ margin: "4px 22px 18px", background: "#ecfdf5", border: "1px solid #a7f3d0", borderRadius: 12, padding: "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <span style={{ fontWeight: 900, fontSize: 14 }}>Total Payable</span>
+                  <span style={{ fontWeight: 900, fontSize: 22, color: "#047857" }}>₹{breakdown.totalPayable.toFixed(2)}</span>
+                </div>
+                <div style={{ padding: "0 22px 16px", fontSize: 11, color: "#94a3b8", fontWeight: 700, textAlign: "center" }}>Thank you · AKSHAYA POOKIPARAMB</div>
+              </div>
+            </div>
+            <div className="mt-5 flex flex-wrap justify-center gap-3">
+              <button type="button" onClick={handleCopySlip} className="rounded-xl bg-slate-800 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-slate-900">Copy Salary Slip</button>
+              <button type="button" onClick={handleWhatsAppSlip} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700">WhatsApp Salary Slip</button>
+            </div>
+            {staffPhoneDigits.length !== 10 && (
+              <p className="mt-2 text-center text-[11px] text-slate-400">Staff phone not set — WhatsApp Web opens without a chat selected.</p>
+            )}
+            {slipMessage && <p className="mt-3 text-center text-xs font-bold text-emerald-700">{slipMessage}</p>}
+          </div>
+        </div>
+      )}
+
       {selectedStaff === "All" && allStaffRows.length > 0 && (
         <div className="px-6 pb-6">
           <div className="overflow-x-auto rounded-2xl border border-slate-200">
-            <table className="w-full min-w-[640px] text-sm">
+            <table className="w-full min-w-[820px] text-sm">
               <thead className="bg-slate-50 text-left text-xs font-black uppercase text-slate-500">
-                <tr>{["Staff","Service Charge","Basic Salary","Bonus (5%)","Final Salary"].map(h=><th key={h} className="px-4 py-3">{h}</th>)}</tr>
+                <tr>{["Staff","Service Charge","Basic Salary","Bonus (5%)","Late Ded.","Leave Ded.","Final Salary"].map(h=><th key={h} className="px-4 py-3">{h}</th>)}</tr>
               </thead>
               <tbody>
                 {allStaffRows.map((r) => (
@@ -445,6 +625,8 @@ export default function SalarySection({
                     <td className="px-4 py-3">₹{r.serviceCharge.toFixed(2)}</td>
                     <td className="px-4 py-3">₹{r.salary.toFixed(2)}</td>
                     <td className="px-4 py-3">₹{r.bonus.toFixed(2)}</td>
+                    <td className="px-4 py-3 text-rose-600">− ₹{r.lateDeduction.toFixed(2)}</td>
+                    <td className="px-4 py-3 text-rose-600">− ₹{r.leaveDeduction.toFixed(2)}</td>
                     <td className="px-4 py-3 font-black text-emerald-700">₹{r.final.toFixed(2)}</td>
                   </tr>
                 ))}
@@ -453,6 +635,8 @@ export default function SalarySection({
                   <td className="px-4 py-3">₹{allStaffRows.reduce((a,r)=>a+r.serviceCharge,0).toFixed(2)}</td>
                   <td className="px-4 py-3">₹{allStaffRows.reduce((a,r)=>a+r.salary,0).toFixed(2)}</td>
                   <td className="px-4 py-3">₹{allStaffRows.reduce((a,r)=>a+r.bonus,0).toFixed(2)}</td>
+                  <td className="px-4 py-3 text-rose-600">− ₹{allStaffRows.reduce((a,r)=>a+r.lateDeduction,0).toFixed(2)}</td>
+                  <td className="px-4 py-3 text-rose-600">− ₹{allStaffRows.reduce((a,r)=>a+r.leaveDeduction,0).toFixed(2)}</td>
                   <td className="px-4 py-3 text-emerald-700">₹{allStaffRows.reduce((a,r)=>a+r.final,0).toFixed(2)}</td>
                 </tr>
               </tbody>

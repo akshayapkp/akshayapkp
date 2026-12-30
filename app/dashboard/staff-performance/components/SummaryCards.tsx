@@ -5,6 +5,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { dedupeByBillId } from "@/app/dashboard/lib/billingLedger";
+import { salaryAttendanceFor, salaryBreakdown } from "../reporting";
 
 import { PerformanceRecord } from "../types";
 
@@ -29,6 +30,7 @@ import {
 interface SummaryCardsProps {
   records: PerformanceRecord[];
   attendanceLogs: any[];
+  holidays?: { date: string }[];
   selectedStaff: string;
 
   dailyDate: Date;
@@ -53,6 +55,8 @@ interface SummaryCardsProps {
 
 export default function SummaryCards({
   records,
+  attendanceLogs,
+  holidays = [],
   selectedStaff,
 
   dailyDate,
@@ -319,14 +323,6 @@ export default function SummaryCards({
       ? staffRecords.reduce((sum, row) => sum + Number(row.salary || 0), 0)
       : Number(staff?.salary || 0);
 
-  const chargeByStaff = (rows: PerformanceRecord[]) => {
-    const map = new Map<string, number>();
-    rows.forEach((row) => {
-      const key = String(row.staffName || "").trim().replace(/\s+/g, " ").toLowerCase();
-      map.set(key, (map.get(key) || 0) + Number(row.serviceCharge || 0));
-    });
-    return map;
-  };
 
   const daily = createSummary(
     dailyRecords,
@@ -343,31 +339,54 @@ export default function SummaryCards({
     getCredit(yearlyBills)
   );
 
-  const monthlySalaryCalc =
-    selectedStaff === "All"
-      ? (() => {
-          const charges = chargeByStaff(monthlyRecords);
-          let bonus = 0;
-          staffRecords.forEach((row) => {
-            const key = String(row.staffName || row.name || "").trim().replace(/\s+/g, " ").toLowerCase();
-            bonus += calculateMonthlySalary(charges.get(key) || 0, Number(row.salary || 0)).bonus;
-          });
-          return { bonus, finalSalary: basicSalary + bonus };
-        })()
-      : calculateMonthlySalary(monthly.serviceCharge, basicSalary);
+  // Monthly final = basic + bonus (5% of total service charge) − auto
+  // late/leave deductions, the same defaults as the Salary Summary pay
+  // screen (where each deduction can be switched off / edited). All-Staff
+  // bonus is 5% of the centre total so it tallies even if a billed staff
+  // name is missing/renamed in the staff list.
+  const monthlySalaryCalc = (() => {
+    if (selectedStaff !== "All") {
+      const att = salaryAttendanceFor(attendanceLogs || [], selectedStaff, selectedYear, selectedMonth, holidays);
+      const b = salaryBreakdown({
+        basicSalary, serviceCharge: monthly.serviceCharge,
+        year: selectedYear, monthIndex: selectedMonth,
+        lateMinutes: att.lateMinutes, leaveDays: att.leaveDays,
+      });
+      return { bonus: b.bonus, lateDeduction: b.lateDeduction, leaveDeduction: b.leaveDeduction, finalSalary: b.totalPayable };
+    }
+    const bonus = calculateMonthlySalary(monthly.serviceCharge, 0).bonus;
+    let lateDeduction = 0;
+    let leaveDeduction = 0;
+    const seen = new Set<string>();
+    for (const row of staffRecords) {
+      const name = String(row.staffName || row.name || "").trim();
+      const key = name.toLowerCase();
+      if (!name || seen.has(key)) continue;
+      seen.add(key);
+      const att = salaryAttendanceFor(attendanceLogs || [], name, selectedYear, selectedMonth, holidays);
+      const b = salaryBreakdown({
+        basicSalary: Number(row.salary || 0), serviceCharge: 0,
+        year: selectedYear, monthIndex: selectedMonth,
+        lateMinutes: att.lateMinutes, leaveDays: att.leaveDays,
+      });
+      lateDeduction += b.lateDeduction;
+      leaveDeduction += b.leaveDeduction;
+    }
+    lateDeduction = Math.round(lateDeduction * 100) / 100;
+    leaveDeduction = Math.round(leaveDeduction * 100) / 100;
+    return {
+      bonus, lateDeduction, leaveDeduction,
+      finalSalary: Math.round((basicSalary + bonus - lateDeduction - leaveDeduction) * 100) / 100,
+    };
+  })();
   const { bonus: monthlyBonus, finalSalary: finalMonthlySalary } = monthlySalaryCalc;
 
   const yearlySalaryCalc =
     selectedStaff === "All"
       ? (() => {
-          const charges = chargeByStaff(yearlyRecords);
-          let bonus = 0;
-          staffRecords.forEach((row) => {
-            const key = String(row.staffName || row.name || "").trim().replace(/\s+/g, " ").toLowerCase();
-            bonus += calculateYearlySalary(charges.get(key) || 0, Number(row.salary || 0)).yearlyBonus;
-          });
-          const yearlySalary = basicSalary * 12;
-          return { yearlySalary, yearlyBonus: bonus, finalSalary: yearlySalary + bonus };
+          const bonus = calculateYearlySalary(yearly.serviceCharge, 0).yearlyBonus;
+          const yearlySalary = Math.round(basicSalary * 12 * 100) / 100;
+          return { yearlySalary, yearlyBonus: bonus, finalSalary: Math.round((yearlySalary + bonus) * 100) / 100 };
         })()
       : calculateYearlySalary(yearly.serviceCharge, basicSalary);
   const {
@@ -397,6 +416,8 @@ export default function SummaryCards({
         }
         basicSalary={basicSalary}
         monthlyBonus={monthlyBonus}
+        lateDeduction={monthlySalaryCalc.lateDeduction}
+        leaveDeduction={monthlySalaryCalc.leaveDeduction}
         finalMonthlySalary={
           finalMonthlySalary
         }

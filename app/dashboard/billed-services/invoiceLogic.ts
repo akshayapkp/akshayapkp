@@ -34,6 +34,8 @@ export interface InvoiceBillLike {
   cashReceived?: unknown;
   gpayAmount?: unknown;
   pendingAmount?: unknown;
+  previousBalance?: unknown;
+  openingBalance?: unknown;
   originalData?: InvoiceItemLike[];
 }
 
@@ -191,6 +193,8 @@ const escapeHtml = (value: unknown): string =>
     .replace(/"/g, '&quot;');
 
 export interface PrintBill {
+  previousBalance?: unknown;
+  openingBalance?: unknown;
   displayBillNumber?: unknown;
   billId?: unknown;
   id?: unknown;
@@ -261,8 +265,8 @@ export const buildBillPrintHtml = (bill: PrintBill, printedBy: string): string =
           <div class="header">
             <div class="left">
               <img class="logo" src="/logo.png" alt="Akshaya">
-              <div class="company">AKSHAYA CENTRE<br>POOKIPARAMB</div>
-              <div class="small">MPM250<br>Ph : 9037298582<br>Email : akshayapkp@gmail.com</div>
+              <div class="company">AKSHAYA<br>POOKIPARAMB</div>
+              <div class="small">MPM250<br>Ph : 9447906582<br>WhatsApp : 9037296582<br>Email : akshayapkp@gmail.com</div>
             </div>
             <div class="center">
               <div class="title">INVOICE</div>
@@ -310,6 +314,7 @@ export const buildBillPrintHtml = (bill: PrintBill, printedBy: string): string =
               <td><b>Cash</b></td>
               <td style="text-align:right">₹${num(bill?.cashReceived).toFixed(2)}</td>
             </tr>
+            ${num(bill?.previousBalance ?? bill?.openingBalance) > 0 ? `<tr><td><b>Previous Balance</b></td><td style="text-align:right">₹${num(bill?.previousBalance ?? bill?.openingBalance).toFixed(2)}</td><td colspan="2"></td></tr>` : ""}
             <tr>
               <td><b>Gross Total</b></td>
               <td style="text-align:right">₹${num(bill?.totalAmount).toFixed(2)}</td>
@@ -325,7 +330,7 @@ export const buildBillPrintHtml = (bill: PrintBill, printedBy: string): string =
           <div class="footer">
             <hr style="margin:20px 0;">
             <h3 style="margin-bottom:8px;">Thank You!</h3>
-            <p>We appreciate your visit to <b>Akshaya e Centre Pookiparamb</b>.</p>
+            <p>We appreciate your visit to <b>AKSHAYA POOKIPARAMB</b>.</p>
             <p style="margin-top:8px;">This is a computer generated invoice.</p>
             <p style="margin-top:6px;">Generated on : ${escapeHtml(new Date().toLocaleString())}</p>
           </div>

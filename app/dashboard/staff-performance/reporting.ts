@@ -10,6 +10,16 @@
 // Late rule (as described by the owner, no grace found in existing code):
 // office start 10:00; marking after 10:00 counts the minutes past 10:00
 // as late (10:01 = 1 minute late). Flagged for owner confirmation.
+// Stored lateMinutes (QR attendance, configurable opening time) wins over
+// the 10:00 derivation when present — same rule Report.tsx already used,
+// so Attendance, Report, chatbot and salary deduction tally together.
+//
+// Pay rules (Irfan, 2026-12-30):
+//   bonus          = 5% of the TOTAL service charge (every service,
+//                    petty included) — NOT 5% of charge above basic.
+//   late deduction = ₹1 per late minute.
+//   leave          = first 1 leave free; each extra leave deducts
+//                    basicSalary / actual days in that month.
 
 import { normalizeLocalDateKey } from "./utils.ts";
 import { dedupeByBillId } from "../lib/billingLedger.ts";
@@ -59,8 +69,14 @@ export function isWorkingDay(key: string, holidays: { date: string }[] = []): bo
   return keyToDate(key).getDay() !== 0 && !holidayKeys.has(key);
 }
 
-/** Minutes past 10:00 for an attendance log; 0 when on time / unknown. */
+/** Late minutes for an attendance log: stored value wins (QR attendance
+ *  uses the configured opening time); old local logs without it fall back
+ *  to minutes past 10:00. 0 when on time / unknown. */
 export function lateMinutesForLog(log: any): number {
+  if (log?.lateMinutes != null && log?.lateMinutes !== "") {
+    const stored = Number(log.lateMinutes);
+    if (Number.isFinite(stored)) return Math.max(0, Math.round(stored));
+  }
   const ts = log?.timestamp || log?.createdAt;
   if (ts) {
     const d = new Date(ts);
@@ -123,7 +139,9 @@ export function attendanceDays(
   for (const log of Array.isArray(logs) ? logs : []) {
     const staffName = String(log?.staffName || log?.staff || "").trim().replace(/\s+/g, " ");
     if (!staffName) continue;
-    const key = dateKeyOf(log?.timestamp || log?.date || log?.createdAt);
+    // Business date first: cloud login_at is UTC, its date part can be the
+    // previous IST day; the stored attendance_date is authoritative.
+    const key = dateKeyOf(log?.date || log?.timestamp || log?.createdAt);
     if (!key || key < from || key > to) continue;
     const t = new Date(log?.timestamp || log?.createdAt || `${key}T00:00:00`).getTime();
     const id = `${normStaff(staffName)}|${key}`;
@@ -149,10 +167,11 @@ export function attendanceSummaries(
   from: string,
   to: string,
   holidays: { date: string }[] = [],
-  staffNames: string[] = []
+  staffNames: string[] = [],
+  now = new Date()
 ): AttendanceSummary[] {
   const days = attendanceDays(logs, from, to, holidays);
-  const workingDays = workingDaysBetween(from, to, holidays);
+  const workingDays = workingDaysBetween(from, to, holidays, now);
   const names = new Map<string, string>();
   for (const n of staffNames) if (normStaff(n) && normStaff(n) !== "all") names.set(normStaff(n), n.trim());
   for (const d of days) if (!names.has(normStaff(d.staffName))) names.set(normStaff(d.staffName), d.staffName);
@@ -246,15 +265,138 @@ export function creditOutstanding(bills: any[], from?: string, to?: string) {
   };
 }
 
-/** Existing bonus rule (unchanged, awaiting owner confirmation). */
+export const BONUS_RATE = 0.05;
+export const LATE_DEDUCTION_PER_MINUTE = 1;
+export const FREE_LEAVES_PER_MONTH = 1;
+
+const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
+
+/** Bonus = 5% of the total service charge (Irfan, 2026-12-30). Every
+ *  service counts, petty included, because petty is stored as service
+ *  charge. Total bonus therefore equals exactly 5% of total charge. */
+export function bonusFor(serviceCharge: number): number {
+  return round2(Math.max(Number(serviceCharge || 0), 0) * BONUS_RATE);
+}
+
 export function salaryFor(serviceCharge: number, basicSalary: number) {
-  const basic = Number(basicSalary || 0);
-  const bonus = Math.max(Number(serviceCharge || 0) - basic, 0) * 0.05;
-  return { basic, bonus, final: basic + bonus };
+  const basic = round2(Number(basicSalary || 0));
+  const bonus = bonusFor(serviceCharge);
+  return { basic, bonus, final: round2(basic + bonus) };
+}
+
+/** Actual calendar days in a month (monthIndex 0-11): 28/29/30/31. */
+export function daysInMonth(year: number, monthIndex: number): number {
+  return new Date(year, monthIndex + 1, 0).getDate();
+}
+
+export interface SalaryBreakdownInput {
+  basicSalary: number;
+  serviceCharge: number;
+  year: number;
+  monthIndex: number; // 0-11
+  lateMinutes?: number;
+  leaveDays?: number; // absent working days in the month
+  applyLateDeduction?: boolean; // default true
+  applyLeaveDeduction?: boolean; // default true
+  /** Editable overrides chosen at pay time; null/undefined = auto amount. */
+  lateDeductionOverride?: number | null;
+  leaveDeductionOverride?: number | null;
+}
+
+export interface SalaryBreakdown {
+  basic: number;
+  serviceCharge: number;
+  bonus: number;
+  lateMinutes: number;
+  leaveDays: number;
+  freeLeaves: number;
+  extraLeaves: number;
+  daysInMonth: number;
+  perDaySalary: number;
+  autoLateDeduction: number;
+  autoLeaveDeduction: number;
+  lateDeduction: number; // applied (0 when switched off)
+  leaveDeduction: number; // applied (0 when switched off)
+  applyLateDeduction: boolean;
+  applyLeaveDeduction: boolean;
+  totalPayable: number;
 }
 
 /**
- * Salary for a date range: bonus is a monthly rule, so service charge is
+ * Full monthly salary breakdown shown at pay time and on the salary slip.
+ * Deductions are auto-calculated but the payer may switch each off or
+ * edit its amount; the applied amounts are what the slip/QR use.
+ */
+export function salaryBreakdown(input: SalaryBreakdownInput): SalaryBreakdown {
+  const basic = round2(Math.max(Number(input.basicSalary || 0), 0));
+  const serviceCharge = round2(Number(input.serviceCharge || 0));
+  const bonus = bonusFor(serviceCharge);
+  const lateMinutes = Math.max(0, Math.round(Number(input.lateMinutes || 0)));
+  const leaveDays = Math.max(0, Math.round(Number(input.leaveDays || 0)));
+  const dim = daysInMonth(input.year, input.monthIndex);
+  const perDaySalary = dim > 0 ? round2(basic / dim) : 0;
+  const extraLeaves = Math.max(leaveDays - FREE_LEAVES_PER_MONTH, 0);
+  const autoLateDeduction = round2(lateMinutes * LATE_DEDUCTION_PER_MINUTE);
+  // Exact per-day fraction, rounded once at the end (not perDay x days
+  // with a pre-rounded per-day, which drifts by paise).
+  const autoLeaveDeduction = dim > 0 ? round2((basic / dim) * extraLeaves) : 0;
+  const applyLate = input.applyLateDeduction !== false;
+  const applyLeave = input.applyLeaveDeduction !== false;
+  const override = (v: number | null | undefined, auto: number) =>
+    v == null || !Number.isFinite(Number(v)) ? auto : round2(Math.max(Number(v), 0));
+  const lateDeduction = applyLate ? override(input.lateDeductionOverride, autoLateDeduction) : 0;
+  const leaveDeduction = applyLeave ? override(input.leaveDeductionOverride, autoLeaveDeduction) : 0;
+  return {
+    basic,
+    serviceCharge,
+    bonus,
+    lateMinutes,
+    leaveDays,
+    freeLeaves: FREE_LEAVES_PER_MONTH,
+    extraLeaves,
+    daysInMonth: dim,
+    perDaySalary,
+    autoLateDeduction,
+    autoLeaveDeduction,
+    lateDeduction,
+    leaveDeduction,
+    applyLateDeduction: applyLate,
+    applyLeaveDeduction: applyLeave,
+    totalPayable: round2(basic + bonus - lateDeduction - leaveDeduction),
+  };
+}
+
+/**
+ * Attendance inputs for one staff member's salary month: late minutes and
+ * leave (absent working) days, from the same summaries the Attendance tab
+ * shows. Future days never count as leave; Sundays/holidays are not
+ * working days. For the current month this is month-to-date.
+ */
+export function salaryAttendanceFor(
+  logs: any[],
+  staffName: string,
+  year: number,
+  monthIndex: number,
+  holidays: { date: string }[] = [],
+  now = new Date()
+) {
+  const mm = String(monthIndex + 1).padStart(2, "0");
+  const from = `${year}-${mm}-01`;
+  const to = `${year}-${mm}-${String(daysInMonth(year, monthIndex)).padStart(2, "0")}`;
+  const summaries = attendanceSummaries(logs, from, to, holidays, [staffName], now);
+  const own = summaries.find((s) => normStaff(s.staffName) === normStaff(staffName));
+  return {
+    lateMinutes: own?.totalLateMinutes ?? 0,
+    lateDays: own?.lateDays ?? 0,
+    leaveDays: own?.absentDays ?? 0,
+    presentWorkingDays: own?.presentWorkingDays ?? 0,
+    workingDays: own?.workingDays ?? 0,
+    attendancePercent: own?.attendancePercent ?? 0,
+  };
+}
+
+/**
+ * Salary for a date range: service charge is
  * grouped by calendar month and the formula applied per month; basic is
  * counted once per month touched by the range.
  */
@@ -288,8 +430,9 @@ export function salaryForRange(
     serviceCharge += charge;
     bonus += salaryFor(charge, basicSalary).bonus;
   }
-  const basic = Number(basicSalary || 0) * months.length;
-  return { basic, bonus, final: basic + bonus, serviceCharge, months: months.length };
+  const basic = round2(Number(basicSalary || 0) * months.length);
+  bonus = round2(bonus);
+  return { basic, bonus, final: round2(basic + bonus), serviceCharge: round2(serviceCharge), months: months.length };
 }
 
 export function expensesInRange(expenses: any[], from: string, to: string) {

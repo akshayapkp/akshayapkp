@@ -81,7 +81,9 @@ export default function MonthlyDriveExport({
     const creditBills = readLocalArray("smart_akshaya_bills");
     const credit = creditOutstanding(creditBills, from, to);
     const expense = expensesInRange(readLocalArray("expensesData"), from, to);
-    const billed = dedupeByBillId(readLocalArray("serviceEntries")).filter((r) =>
+    // serviceEntries is one row PER ITEM (same billId repeats) — deduping
+    // by billId here dropped every item after the first from the export.
+    const billed = readLocalArray("serviceEntries").filter((r) =>
       recordInRange(r, from, to)
     );
     const transactions = readLocalArray("walletTransactions").filter((r) => recordInRange(r, from, to));
@@ -122,7 +124,7 @@ export default function MonthlyDriveExport({
       { Item: "Total Credit Pending (all time)", Value: round2(credit.totalAmount) },
       { Item: "Expenses", Value: round2(expense.total) },
       { Item: "Final Salary Total (all staff)", Value: round2(salaryRows.reduce((s, x) => s + x.final, 0)) },
-      { Item: "Note", Value: "Credit = still-owed amount; settled bills drop out. Late = minutes after 10:00 AM." },
+      { Item: "Note", Value: "Credit = still-owed amount; settled bills drop out. Bonus = 5% of total service charge (petty included)." },
     ]);
 
     addSheet(

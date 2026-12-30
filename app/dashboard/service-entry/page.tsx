@@ -761,8 +761,12 @@ function ServiceEntryForm() {
 
       setCustomerName(String(bill.customerName || bill.name || ''));
       setMobile(String(bill.mobile || bill.mobileNumber || bill.customerPhone || ''));
-      setGpay(Number(bill.gpay ?? bill.gpayAmount ?? 0));
-      setCash(Number(bill.cash ?? bill.cashReceived ?? 0));
+      // Credit bills written before cash/gpay were stored on the bill:
+      // restore the split from the bill's serviceEntries shares, or the
+      // already-paid part is lost and settling double-charges the customer.
+      const entryState = billStateFromEntries(String(bill.id || bill.billId || resumeId));
+      setGpay(Number(bill.gpay ?? bill.gpayAmount ?? entryState?.gpay ?? 0));
+      setCash(Number(bill.cash ?? bill.cashReceived ?? entryState?.cash ?? 0));
       setPreviousBalance(Number(bill.previousBalance ?? 0));
       setItems(restoreItems(Array.isArray(bill.items) ? bill.items : []));
       setSearchService('');
@@ -1000,8 +1004,8 @@ function ServiceEntryForm() {
         <div class="invoice">
           <div class="header">
             <div class="left">
-              <div class="company">AKSHAYA CENTRE<br>POOKIPARAMBA</div>
-              <div class="small">MPM250<br>Ph : 9037298582<br>Email : akshayapkp@gmail.com</div>
+              <div class="company">AKSHAYA<br>POOKIPARAMB</div>
+              <div class="small">MPM250<br>Ph : 9447906582<br>WhatsApp : 9037296582<br>Email : akshayapkp@gmail.com</div>
             </div>
             <div class="center">
               <div class="title">INVOICE</div>
@@ -1049,6 +1053,7 @@ function ServiceEntryForm() {
               <td><b>Cash</b></td>
               <td style="text-align:right">₹${Number(targetBill.cash ?? cash).toFixed(2)}</td>
             </tr>
+            ${Number(targetBill.previousBalance ?? previousBalance) > 0 ? `<tr><td><b>Previous Balance</b></td><td style="text-align:right">₹${Number(targetBill.previousBalance ?? previousBalance).toFixed(2)}</td><td colspan="2"></td></tr>` : ""}
             <tr>
               <td><b>Gross Total</b></td>
               <td style="text-align:right">₹${Number(targetBill.totalAmount ?? totalAmount).toFixed(2)}</td>
@@ -1064,7 +1069,7 @@ function ServiceEntryForm() {
           <div class="footer">
             <hr style="margin:20px 0;">
             <h3 style="margin-bottom:8px;">Thank You!</h3>
-            <p>We appreciate your visit to <b>Akshaya e Centre Pookiparamba</b>.</p>
+            <p>We appreciate your visit to <b>AKSHAYA POOKIPARAMB</b>.</p>
             <p style="margin-top:8px;">This is a computer generated invoice.</p>
             <p style="margin-top:6px;">Generated on : ${new Date().toLocaleString()}</p>
           </div>
@@ -1116,10 +1121,10 @@ function ServiceEntryForm() {
 
       container.innerHTML = `
         <div style="text-align:center;">
-          <h2 style="margin:0;">Akshaya e Centre</h2>
+          <h2 style="margin:0;">AKSHAYA POOKIPARAMB</h2>
           <h3 style="margin:4px 0;">MPM250</h3>
-          <div>POOKIPARAMBA</div>
-          <div>Ph : 9037298582</div>
+          <div>POOKIPARAMB</div>
+          <div>Ph : 9447906582 · WhatsApp : 9037296582</div>
           <hr>
           <h2>INVOICE</h2>
         </div>
@@ -1137,6 +1142,7 @@ function ServiceEntryForm() {
           ${rows}
         </table>
         <table style="width:100%;margin-top:15px;border-collapse:collapse;">
+          ${Number(targetBill.previousBalance ?? previousBalance) > 0 ? `<tr><td style="border:1px solid #999;padding:6px;">Previous Balance</td><td style="border:1px solid #999;padding:6px;text-align:right;">₹${Number(targetBill.previousBalance ?? previousBalance).toFixed(2)}</td></tr>` : ""}
           <tr>
             <td style="border:1px solid #999;padding:6px;"><b>Gross Total</b></td>
             <td style="border:1px solid #999;padding:6px;text-align:right;"><b>₹${Number(targetBill.totalAmount).toFixed(2)}</b></td>
@@ -1155,7 +1161,7 @@ function ServiceEntryForm() {
           </tr>
         </table>
         <div style="margin-top:20px;text-align:center;font-size:13px;color:#555;">
-          Thank you for choosing<br><b>Akshaya e Centre POOKIPARAMBA</b>
+          Thank you for choosing<br><b>AKSHAYA POOKIPARAMB</b>
         </div>
       `;
 
@@ -1348,6 +1354,14 @@ function ServiceEntryForm() {
     })();
     const oldState = (editId || isCreditResume) ? billStateFromEntries(billId) : null;
     const walletNames = (() => { try { return JSON.parse(localStorage.getItem('managedWallets') || '[]').map((w: any) => String(w.name || '')); } catch { return []; } })();
+    // Never silently credit cash/UPI to a wrong (first) wallet or lose a
+    // dept-fee deduction: stop before any money moves if a needed wallet
+    // does not exist.
+    const hasWallet = (needles: string[]) => walletNames.some((n: string) => needles.some((k) => n.toLowerCase().includes(k)));
+    if (Number(cash) > 0 && !hasWallet(['cash'])) { alert("⚠️ No Cash wallet found. Check Wallet Management before completing this bill."); return; }
+    if (Number(gpay) > 0 && !hasWallet(['bank', 'upi', 'gpay'])) { alert("⚠️ No BANK/UPI wallet found for Google Pay. Check Wallet Management before completing this bill."); return; }
+    const missingItemWallet = items.find((item) => Number(item.walletChg) > 0 && !walletNames.some((n: string) => n.trim().toLowerCase() === String(item.wallet).trim().toLowerCase()));
+    if (missingItemWallet) { alert(`⚠️ Wallet not found: ${missingItemWallet.wallet}. Check Wallet Management before completing this bill.`); return; }
     if (oldState) {
       applyWalletEffects(walletEffectsForBill(oldState.items, oldState.cash, oldState.gpay, walletNames, -1), billId, currentStaff, editId ? "Bill edited — reversal" : "Credit settle — reversal");
     }
@@ -1384,12 +1398,15 @@ function ServiceEntryForm() {
 
     const itemTotals = items.map((item) =>
       (Number(item.walletChg || 0) + Number(item.srvChg || 0)) * (Number(item.qty) || 1));
-    // Exact-paise allocation: shares sum precisely to the bill-level
-    // cash/gpay/pending applied to these items (previous balance excluded).
-    const applied = (amt: number) => totalAmount > 0 ? round2((amt * billTotal) / totalAmount) : 0;
-    const cashShares = allocateShares(applied(Number(cash)), itemTotals);
-    const gpayShares = allocateShares(applied(Number(gpay)), itemTotals);
-    const pendingShares = allocateShares(applied(Math.max(balance, 0)), itemTotals);
+    // Exact-paise allocation of the FULL cash/gpay/pending across items.
+    // (Previously scaled by billTotal/totalAmount to exclude a previous
+    // balance, which made Billed Services, Customer Details and edit/
+    // delete reversals understate every previous-balance bill. A resumed
+    // credit/saved bill reuses the same billId and replaces its entries,
+    // so full allocation never double-counts.)
+    const cashShares = allocateShares(Number(cash), itemTotals);
+    const gpayShares = allocateShares(Number(gpay), itemTotals);
+    const pendingShares = allocateShares(Math.max(balance, 0), itemTotals);
     items.forEach((item, itemIndex) => {
       const itemQty = Number(item.qty) || 1;
       const itemTotal = itemTotals[itemIndex];
@@ -1444,6 +1461,9 @@ function ServiceEntryForm() {
         status: "Credit",
         totalAmount,
         paidAmount: totalPaid,
+        cash: Number(cash),
+        gpay: Number(gpay),
+        previousBalance: Number(previousBalance),
         owedAmount: balance,
         items: [...items],
       });
@@ -1479,7 +1499,7 @@ function ServiceEntryForm() {
       staffName: editId && existingEditData?.staffName ? existingEditData.staffName : currentStaff,
       customerName: customerName || "Walk-in",
       phone: mobile,
-      totalServices: items.length,
+      totalServices: items.reduce((sum, item) => sum + (Number(item.qty) || 1), 0),
       departmentFee,
       serviceCharge,
       totalAmount,
@@ -1528,6 +1548,7 @@ function ServiceEntryForm() {
       balance,
       gpay,
       cash,
+      previousBalance: Number(previousBalance),
       date: billTimestamp,
     });
 
@@ -1613,7 +1634,7 @@ function ServiceEntryForm() {
   const balanceReturnAmount = customerPaidNum > totalAmount ? customerPaidNum - totalAmount : 0;
 
   const upiPayeeVPA = "aksmpm250@oksbi";
-  const upiPayeeName = "Akshaya e Centre Pookiparamba";
+  const upiPayeeName = "AKSHAYA POOKIPARAMB";
   
   const currentGpayAmount = Number(gpay) > 0 ? Number(gpay).toFixed(2) : "0.00";
   const dynamicUpiUri = `upi://pay?pa=${upiPayeeVPA}&pn=${encodeURIComponent(upiPayeeName)}&am=${currentGpayAmount}&cu=INR&tn=${encodeURIComponent('Bill Payment - Akshaya')}`;

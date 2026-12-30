@@ -405,7 +405,7 @@ export default function StaffPerformanceReport({
       [28, 44, 34, 34, 21, 21]
     );
 
-    heading("Salary & Bonus (bonus = 5% of service charge above basic)");
+    heading("Salary & Bonus (bonus = 5% of total service charge)");
     table(
       ["Staff", "Svc Charge", "Basic", "Bonus", "Final Salary", "Paid (history)"],
       salaryRows.map((x) => [x.name, pdfMoney(x.serviceCharge), pdfMoney(x.basic), pdfMoney(x.bonus), pdfMoney(x.final), pdfMoney(x.paid)]),

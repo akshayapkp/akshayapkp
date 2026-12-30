@@ -23,7 +23,11 @@ export function allocateShares(amount: number, itemTotals: number[]): number[] {
   const total = itemTotals.reduce((s, v) => s + (Number(v) || 0), 0);
   const target = round2(amount);
   if (itemTotals.length === 0) return [];
-  if (total <= 0) return itemTotals.map(() => 0);
+  if (total <= 0) {
+    // Free items but money moved (e.g. settling a previous balance):
+    // park the whole amount on the first item so shares still sum exact.
+    return itemTotals.map((_, i) => (i === 0 ? target : 0));
+  }
   const shares = itemTotals.map((v) => round2((target * (Number(v) || 0)) / total));
   const drift = round2(target - shares.reduce((s, v) => s + v, 0));
   if (drift !== 0) {
