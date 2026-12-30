@@ -62,7 +62,7 @@ check("hard-coded config files are gone", () => {
 });
 
 check("forms page calls internal route, no Google key in client code", () => {
-  const page = readFileSync("app/dashboard/application-forms/page.tsx", "utf8");
+  const page = readFileSync("app/dashboard/application-forms/ApplicationFormsLibrary.tsx", "utf8");
   assert.ok(page.includes('fetch("/api/google-drive/forms"'));
   assert.ok(page.includes("setupNeeded"));
   assert.ok(!/AIza[0-9A-Za-z_-]{20,}/.test(page));
