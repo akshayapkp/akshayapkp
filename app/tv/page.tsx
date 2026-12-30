@@ -108,8 +108,12 @@ export default function PublicTVDisplayPage() {
   const ticker = tickerItems(playlist.notices || [], settings.ticker_text);
   const transition = transitionFor(settings, safeIndex, reducedMotion);
 
+  /* Layout: header / slide / progress / ticker / contact bar are all
+     in normal flow (flex column) — the poster area is exactly the
+     space left between them, so the clock and the booking/contact
+     strip can never overlap the poster at any screen size. */
   return (
-    <main className="relative h-[100dvh] w-screen overflow-hidden bg-[#07111f] text-white" onDoubleClick={enterFullscreen}>
+    <main className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#07111f] text-white" onDoubleClick={enterFullscreen}>
       <style jsx global>{`
         @keyframes tvSlideFade { from { opacity: .15; } to { opacity: 1; } }
         @keyframes tvSlideLeft { from { opacity: .35; transform: translateX(6%); } to { opacity: 1; transform: translateX(0); } }
@@ -129,103 +133,107 @@ export default function PublicTVDisplayPage() {
       `}</style>
 
       {/* Ambient background */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,#164e63,#07111f_55%,#2e1065)]" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,#164e63,#07111f_55%,#2e1065)]" />
       {current.kind === "poster" && (
-        <div className="absolute inset-0">
+        <div className="pointer-events-none absolute inset-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={current.poster.image_url} alt="" className="h-full w-full scale-110 object-cover opacity-60 blur-3xl" />
           <div className="absolute inset-0 bg-black/25" />
         </div>
       )}
 
-      {/* Header */}
-      <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-[3vw] py-[2vh]">
-        <div className="flex items-center gap-4">
+      {/* Header — own row, never over the poster */}
+      <header className="relative z-20 flex shrink-0 items-center justify-between gap-4 px-[3vw] pb-[1vh] pt-[2vh]">
+        <div className="flex min-w-0 items-center gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="" className="h-[7vh] w-[7vh] rounded-2xl bg-white/95 object-contain p-1" />
-          <div>
-            <div className="text-[2.2vw] font-black leading-none tracking-wide">AKSHAYA POOKIPARAMB</div>
-            <div className="mt-1 text-[1.2vw] text-white/70">അക്ഷയ പൂക്കിപ്പറമ്പ് · അവസരങ്ങളുടെ ജാലകം</div>
+          <img src="/logo.png" alt="" className="h-[7vh] w-[7vh] shrink-0 rounded-2xl bg-white/95 object-contain p-1" />
+          <div className="min-w-0">
+            <div className="truncate text-[clamp(18px,2.2vw,44px)] font-black leading-none tracking-wide">AKSHAYA POOKIPARAMB</div>
+            <div className="mt-1 truncate text-[clamp(12px,1.2vw,24px)] text-white/70">അക്ഷയ പൂക്കിപ്പറമ്പ് · അവസരങ്ങളുടെ ജാലകം</div>
           </div>
         </div>
-        <div className="text-right">
-          <div className="text-[2.4vw] font-black leading-none tabular-nums">{clock}</div>
-          <div className="mt-1 text-[1.1vw] text-white/70">{dateLabel}{malayalamDate ? ` · ${malayalamDate}` : ""}</div>
+        <div className="shrink-0 text-right">
+          <div className="text-[clamp(20px,2.4vw,48px)] font-black leading-none tabular-nums">{clock}</div>
+          <div className="mt-1 text-[clamp(11px,1.1vw,22px)] text-white/70">{dateLabel}{malayalamDate ? ` · ${malayalamDate}` : ""}</div>
         </div>
       </header>
 
-      {/* Slide */}
-      <section key={current.id + safeIndex} className={`absolute inset-0 z-10 flex items-center justify-center px-[4vw] pb-[16vh] pt-[14vh] ${transition}`}>
+      {/* Slide — fills only the space between header and ticker */}
+      <section key={current.id + safeIndex} className={`relative z-10 flex min-h-0 flex-1 items-center justify-center px-[3vw] py-[1vh] ${transition}`}>
         {current.kind === "poster" && (current.poster.subtitle?.trim() ? (
-          <div className="flex h-full w-full items-center gap-[3vw]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={current.poster.image_url} alt={current.poster.title} className="max-h-full w-[52%] rounded-3xl object-contain shadow-2xl" draggable={false} />
-            <div className="w-[45%] rounded-[2rem] border border-white/15 bg-white/10 p-[2.5vw] shadow-2xl backdrop-blur-xl">
-              <span className="rounded-full bg-cyan-400 px-4 py-1.5 text-[1.1vw] font-black text-slate-950">കൊണ്ടുവരേണ്ട രേഖകൾ</span>
-              <h2 className="mt-4 text-[2.8vw] font-black leading-snug">{current.poster.title}</h2>
+          <div className="grid h-full w-full max-w-[1800px] grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-center gap-[2.5vw]">
+            <div className="flex h-full min-h-0 items-center justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={current.poster.image_url} alt={current.poster.title} className="max-h-full max-w-full rounded-3xl object-contain shadow-2xl" draggable={false} />
+            </div>
+            <div className="max-h-full overflow-hidden rounded-[2rem] border border-white/15 bg-white/10 p-[2.2vw] shadow-2xl backdrop-blur-xl">
+              <span className="rounded-full bg-cyan-400 px-4 py-1.5 text-[clamp(11px,1.1vw,22px)] font-black text-slate-950">കൊണ്ടുവരേണ്ട രേഖകൾ</span>
+              <h2 className="mt-4 text-[clamp(20px,2.8vw,54px)] font-black leading-snug">{current.poster.title}</h2>
               <ul className="mt-5 space-y-3">
-                {current.poster.subtitle.split("\n").map(x => x.trim()).filter(Boolean).map((line, i) => (
-                  <li key={i} className="flex items-start gap-3 text-[1.7vw] font-semibold leading-snug">
-                    <span className="mt-1 grid h-[2vw] w-[2vw] shrink-0 place-items-center rounded-full bg-emerald-400 text-[1.1vw] font-black text-slate-950">✓</span>{line}
+                {current.poster.subtitle.split("\n").map(x => x.trim()).filter(Boolean).slice(0, 8).map((line, i) => (
+                  <li key={i} className="flex items-start gap-3 text-[clamp(14px,1.7vw,34px)] font-semibold leading-snug">
+                    <span className="mt-1 grid h-[2vw] max-h-10 min-h-6 w-[2vw] min-w-6 max-w-10 shrink-0 place-items-center rounded-full bg-emerald-400 text-[clamp(11px,1.1vw,22px)] font-black text-slate-950">✓</span>{line}
                   </li>
                 ))}
               </ul>
             </div>
           </div>
         ) : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={current.poster.image_url} alt={current.poster.title} className="max-h-full max-w-full rounded-3xl object-contain shadow-2xl" draggable={false} />
+          <div className="flex h-full w-full items-center justify-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={current.poster.image_url} alt={current.poster.title} className="max-h-full max-w-full rounded-3xl object-contain shadow-2xl" draggable={false} />
+          </div>
         ))}
         {current.kind === "centre" && (
           <div className="text-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo.png" alt="" className="mx-auto h-[26vh] w-[26vh] rounded-[2rem] bg-white/95 object-contain p-3 shadow-2xl" />
-            <h1 className="mt-6 text-[4.5vw] font-black leading-tight">അക്ഷയ പൂക്കിപ്പറമ്പ്</h1>
-            <p className="mt-2 text-[1.8vw] text-white/75">AKSHAYA POOKIPARAMB · എല്ലാ സർക്കാർ സേവനങ്ങളും ഒരിടത്ത്</p>
+            <h1 className="mt-6 text-[clamp(28px,4.5vw,88px)] font-black leading-tight">അക്ഷയ പൂക്കിപ്പറമ്പ്</h1>
+            <p className="mt-2 text-[clamp(14px,1.8vw,36px)] text-white/75">AKSHAYA POOKIPARAMB · എല്ലാ സർക്കാർ സേവനങ്ങളും ഒരിടത്ത്</p>
           </div>
         )}
         {current.kind === "notice" && (
-          <div className="w-full max-w-[80vw] rounded-[2rem] border border-white/15 bg-white/10 p-[3vw] shadow-2xl backdrop-blur-xl">
+          <div className="max-h-full w-full max-w-[80vw] overflow-hidden rounded-[2rem] border border-white/15 bg-white/10 p-[2.6vw] shadow-2xl backdrop-blur-xl">
             <div className="flex flex-wrap items-center gap-3">
-              <span className="rounded-full bg-cyan-400 px-4 py-1.5 text-[1.1vw] font-black text-slate-950">പുതിയ അറിയിപ്പ്</span>
-              {current.isNew && <span className="animate-pulse rounded-full bg-rose-500 px-4 py-1.5 text-[1.1vw] font-black">NEW · പുതുത്</span>}
-              {current.notice.tag && <span className="rounded-full bg-white/15 px-4 py-1.5 text-[1.1vw] font-bold">{current.notice.tag}</span>}
-              {current.notice.lastDate && <span className="rounded-full bg-amber-400 px-4 py-1.5 text-[1.1vw] font-black text-slate-950">അവസാന തീയതി: {current.notice.lastDate}</span>}
+              <span className="rounded-full bg-cyan-400 px-4 py-1.5 text-[clamp(11px,1.1vw,22px)] font-black text-slate-950">പുതിയ അറിയിപ്പ്</span>
+              {current.isNew && <span className="animate-pulse rounded-full bg-rose-500 px-4 py-1.5 text-[clamp(11px,1.1vw,22px)] font-black">NEW · പുതുത്</span>}
+              {current.notice.tag && <span className="rounded-full bg-white/15 px-4 py-1.5 text-[clamp(11px,1.1vw,22px)] font-bold">{current.notice.tag}</span>}
+              {current.notice.lastDate && <span className="rounded-full bg-amber-400 px-4 py-1.5 text-[clamp(11px,1.1vw,22px)] font-black text-slate-950">അവസാന തീയതി: {current.notice.lastDate}</span>}
             </div>
-            <h2 className="mt-5 text-[3.4vw] font-black leading-snug">{current.notice.title}</h2>
-            <p className="mt-4 text-[1.9vw] leading-relaxed text-white/85">{current.notice.description}</p>
+            <h2 className="mt-5 text-[clamp(22px,3.4vw,66px)] font-black leading-snug">{current.notice.title}</h2>
+            <p className="mt-4 text-[clamp(15px,1.9vw,38px)] leading-relaxed text-white/85">{current.notice.description}</p>
             {current.notice.documents?.length ? (
               <div className="mt-6 rounded-3xl bg-black/25 p-5">
-                <p className="text-[1.3vw] font-black text-cyan-200">കൊണ്ടുവരേണ്ട രേഖകൾ</p>
+                <p className="text-[clamp(13px,1.3vw,26px)] font-black text-cyan-200">കൊണ്ടുവരേണ്ട രേഖകൾ</p>
                 <ul className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2">
-                  {current.notice.documents.map((d, i) => <li key={i} className="text-[1.4vw] font-semibold">✓ {d}</li>)}
+                  {current.notice.documents.map((d, i) => <li key={i} className="text-[clamp(13px,1.4vw,28px)] font-semibold">✓ {d}</li>)}
                 </ul>
               </div>
             ) : null}
-            <p className="mt-6 text-[1.3vw] text-white/60">കൂടുതൽ വിവരങ്ങൾക്ക് കൗണ്ടറിൽ ചോദിക്കുക.</p>
+            <p className="mt-6 text-[clamp(12px,1.3vw,26px)] text-white/60">കൂടുതൽ വിവരങ്ങൾക്ക് കൗണ്ടറിൽ ചോദിക്കുക.</p>
           </div>
         )}
         {current.kind === "date" && (
           <div className="text-center">
-            <div className="text-[7vw] font-black leading-none tabular-nums">{clock}</div>
-            <div className="mt-4 text-[2.6vw] font-bold">{dateLabel}</div>
-            {malayalamDate && <div className="mt-2 text-[2vw] text-cyan-200">മലയാളം തീയതി: {malayalamDate}</div>}
+            <div className="text-[clamp(44px,7vw,140px)] font-black leading-none tabular-nums">{clock}</div>
+            <div className="mt-4 text-[clamp(20px,2.6vw,52px)] font-bold">{dateLabel}</div>
+            {malayalamDate && <div className="mt-2 text-[clamp(16px,2vw,40px)] text-cyan-200">മലയാളം തീയതി: {malayalamDate}</div>}
           </div>
         )}
         {current.kind === "services" && (
           <div className="w-full max-w-[85vw] text-center">
-            <h2 className="text-[3.2vw] font-black">ഞങ്ങളുടെ സേവനങ്ങൾ</h2>
+            <h2 className="text-[clamp(24px,3.2vw,62px)] font-black">ഞങ്ങളുടെ സേവനങ്ങൾ</h2>
             <div className="mt-8 grid grid-cols-4 gap-4">
               {TV_SERVICES.map(s => (
-                <div key={s} className="rounded-3xl border border-white/15 bg-white/10 px-4 py-[3vh] text-[1.6vw] font-bold backdrop-blur-xl">{s}</div>
+                <div key={s} className="rounded-3xl border border-white/15 bg-white/10 px-4 py-[3vh] text-[clamp(13px,1.6vw,32px)] font-bold backdrop-blur-xl">{s}</div>
               ))}
             </div>
           </div>
         )}
       </section>
 
-      {/* Progress + dots */}
-      <div className="absolute inset-x-0 bottom-[14vh] z-20 flex flex-col items-center gap-2">
+      {/* Progress + dots — own row */}
+      <div className="relative z-20 flex shrink-0 flex-col items-center gap-2 pb-[1vh]">
         <div className="flex gap-2">
           {slides.map((s, i) => (
             <span key={s.id} className={`h-2 rounded-full transition-all ${i === safeIndex ? "w-10 bg-cyan-300" : "w-2 bg-white/30"}`} />
@@ -236,10 +244,10 @@ export default function PublicTVDisplayPage() {
         </div>
       </div>
 
-      {/* Ticker */}
-      <div className="absolute inset-x-0 bottom-[7vh] z-20 flex h-[5.5vh] items-center overflow-hidden bg-black/45 backdrop-blur">
-        <span className="z-10 shrink-0 bg-rose-600 px-4 py-1 text-[1.2vw] font-black">അറിയിപ്പുകൾ</span>
-        <div className="tv-ticker-track flex whitespace-nowrap text-[1.4vw] font-semibold">
+      {/* Ticker — own row */}
+      <div className="relative z-20 flex h-[5.5vh] min-h-9 shrink-0 items-center overflow-hidden bg-black/45 backdrop-blur">
+        <span className="z-10 shrink-0 bg-rose-600 px-4 py-1 text-[clamp(11px,1.2vw,24px)] font-black">അറിയിപ്പുകൾ</span>
+        <div className="tv-ticker-track flex whitespace-nowrap text-[clamp(13px,1.4vw,28px)] font-semibold">
           {[0, 1].map(copy => (
             <span key={copy} className="flex">
               {ticker.map((item, i) => <span key={i} className="mx-8">• {item}</span>)}
@@ -247,15 +255,15 @@ export default function PublicTVDisplayPage() {
           ))}
         </div>
       </div>
-      {/* Permanent bottom bar — never changes between slides */}
-      <footer className="absolute inset-x-0 bottom-0 z-30 flex h-[7vh] items-center justify-between bg-gradient-to-r from-cyan-700 via-indigo-800 to-violet-800 px-[3vw] shadow-2xl">
-        <div className="flex items-center gap-3">
+      {/* Permanent bottom contact/booking bar — own row, never over poster */}
+      <footer className="relative z-30 flex h-[7vh] min-h-11 shrink-0 items-center justify-between gap-4 bg-gradient-to-r from-cyan-700 via-indigo-800 to-violet-800 px-[3vw] shadow-2xl">
+        <div className="flex min-w-0 items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="" className="h-[5vh] w-[5vh] rounded-xl bg-white object-contain p-0.5" />
-          <span className="text-[1.9vw] font-black tracking-wide">AKSHAYA POOKIPARAMB</span>
-          <span className="text-[1.2vw] text-white/75">അക്ഷയ പൂക്കിപ്പറമ്പ്</span>
+          <img src="/logo.png" alt="" className="h-[5vh] w-[5vh] shrink-0 rounded-xl bg-white object-contain p-0.5" />
+          <span className="truncate text-[clamp(15px,1.9vw,38px)] font-black tracking-wide">AKSHAYA POOKIPARAMB</span>
+          <span className="hidden truncate text-[clamp(11px,1.2vw,24px)] text-white/75 lg:inline">അക്ഷയ പൂക്കിപ്പറമ്പ്</span>
         </div>
-        <div className="flex items-center gap-[2.5vw] text-[1.6vw] font-black tabular-nums">
+        <div className="flex shrink-0 items-center gap-[2.5vw] text-[clamp(13px,1.6vw,32px)] font-black tabular-nums">
           <span>📞 {settings.contact_mobile || "9447906582"}</span>
           <span className="rounded-full bg-emerald-500 px-4 py-1">WhatsApp: {settings.contact_whatsapp || "9037296582"}</span>
         </div>

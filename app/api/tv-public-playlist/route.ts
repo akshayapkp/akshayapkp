@@ -8,7 +8,16 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // Public read-only TV playlist. Admin mutations remain protected by /api/tv-admin.
-export async function GET() {
+export async function GET(request: Request) {
+  /* One poster library (TV Management -> tv_advertisements) feeds both
+     surfaces, so the homepage shows the same posters added there.
+     Homepage (?for=homepage) gets every active library poster —
+     previously it reused the TV filter (show_on tv/both), so a
+     "Homepage മാത്രം" poster never reached the homepage. The TV
+     display keeps show_on tv/both, so homepage-only posters stay
+     off the TV. Existing posters (default show_on=tv) keep showing
+     on the homepage exactly as before. */
+  const forHomepage = new URL(request.url).searchParams.get("for") === "homepage";
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) {
@@ -36,12 +45,13 @@ export async function GET() {
     // Newer columns (starts_at/show_on/pinned) may not exist before the
     // 202612290003 migration — fall back to the original column set.
     let ads: any[] | null = null;
-    const rich = await db.from("tv_advertisements")
+    let richQuery = db.from("tv_advertisements")
       .select("id,title,subtitle,public_url,duration_seconds,sort_order,starts_at,show_on,pinned")
       .eq("display_id", display.id).eq("status", "active")
       .or("expires_at.is.null,expires_at.gt." + now)
-      .or("starts_at.is.null,starts_at.lte." + now)
-      .in("show_on", ["tv", "both"])
+      .or("starts_at.is.null,starts_at.lte." + now);
+    if (!forHomepage) richQuery = richQuery.in("show_on", ["tv", "both"]);
+    const rich = await richQuery
       .order("pinned", { ascending: false })
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true });
