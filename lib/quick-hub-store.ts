@@ -16,7 +16,9 @@
 import { supabase } from "./supabase";
 import {
   HUB_ANNOUNCEMENTS_LOCAL_KEY,
+  HUB_DASHBOARD_CARDS_LOCAL_KEY,
   HUB_LINKS_LOCAL_KEY,
+  HUB_PERSONAL_CARDS_LOCAL_KEY,
   QUICK_HUB_ROW_ID,
   hubPayload,
   normalizeHubData,
@@ -26,9 +28,17 @@ import {
 
 export function readLocalHubData(): HubData {
   try {
+    const cardsRaw = localStorage.getItem(HUB_DASHBOARD_CARDS_LOCAL_KEY);
+    const personalRaw = localStorage.getItem(HUB_PERSONAL_CARDS_LOCAL_KEY);
     return normalizeHubData({
       announcements: JSON.parse(localStorage.getItem(HUB_ANNOUNCEMENTS_LOCAL_KEY) || "[]"),
       quickLinks: JSON.parse(localStorage.getItem(HUB_LINKS_LOCAL_KEY) || "[]"),
+      // Absent key = never customized (defaults apply); a stored
+      // empty array = admin removed every card. Keep them distinct.
+      ...(cardsRaw === null ? {} : { dashboardCards: JSON.parse(cardsRaw) }),
+      ...(personalRaw === null
+        ? {}
+        : { personalDashboardCards: JSON.parse(personalRaw) }),
     });
   } catch {
     return { announcements: [], quickLinks: [] };
@@ -39,6 +49,23 @@ export function writeLocalHubData(data: HubData) {
   try {
     localStorage.setItem(HUB_ANNOUNCEMENTS_LOCAL_KEY, JSON.stringify(data.announcements));
     localStorage.setItem(HUB_LINKS_LOCAL_KEY, JSON.stringify(data.quickLinks));
+    if (data.dashboardCards === undefined) {
+      localStorage.removeItem(HUB_DASHBOARD_CARDS_LOCAL_KEY);
+    } else {
+      localStorage.setItem(
+        HUB_DASHBOARD_CARDS_LOCAL_KEY,
+        JSON.stringify(data.dashboardCards),
+      );
+    }
+    if (!data.personalDashboardCards ||
+        Object.keys(data.personalDashboardCards).length === 0) {
+      localStorage.removeItem(HUB_PERSONAL_CARDS_LOCAL_KEY);
+    } else {
+      localStorage.setItem(
+        HUB_PERSONAL_CARDS_LOCAL_KEY,
+        JSON.stringify(data.personalDashboardCards),
+      );
+    }
   } catch {}
 }
 

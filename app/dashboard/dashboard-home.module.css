@@ -600,9 +600,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Quick actions strip */
+/* Quick cards strip — admin-customized in Quick Hub (1-12 cards).
+   --quick-cols = min(card count, 5), set inline, so fewer cards
+   stretch full width and more wrap to the next row. */
 .quickStrip {
-  display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px;
+  display: grid; grid-template-columns: repeat(var(--quick-cols, 5), 1fr); gap: 10px;
 }
 @media (max-width: 1100px) { .quickStrip { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 640px) { .quickStrip { grid-template-columns: repeat(2, 1fr); } }
@@ -636,13 +638,13 @@
   box-shadow: 0 12px 24px color-mix(in srgb, var(--staff-primary) 40%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.45);
   transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
-.quickStrip > :nth-child(2) .quickIcon { background: linear-gradient(140deg, #0f766e, #2dd4bf); }
-.quickStrip > :nth-child(3) .quickIcon { background: linear-gradient(140deg, #b45309, #f5c542); }
-.quickStrip > :nth-child(4) .quickIcon { background: linear-gradient(140deg, #0369a1, #38bdf8); }
-.quickStrip > :nth-child(5) .quickIcon { background: linear-gradient(140deg, #be123c, #fb7185); }
+.quickStrip > :nth-child(5n+2) .quickIcon { background: linear-gradient(140deg, #0f766e, #2dd4bf); }
+.quickStrip > :nth-child(5n+3) .quickIcon { background: linear-gradient(140deg, #b45309, #f5c542); }
+.quickStrip > :nth-child(5n+4) .quickIcon { background: linear-gradient(140deg, #0369a1, #38bdf8); }
+.quickStrip > :nth-child(5n+5) .quickIcon { background: linear-gradient(140deg, #be123c, #fb7185); }
 .quickAction:hover .quickIcon { transform: translateY(-3px) rotate(-9deg) scale(1.12); }
-.quickLabel { display: block; font-size: 13px; font-weight: 900; line-height: 1.2; }
-.quickSub { display: block; font-size: 11px; font-weight: 600; opacity: 0.62; margin-top: 1px; }
+.quickLabel { display: block; font-size: 13px; font-weight: 900; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.quickSub { display: block; font-size: 11px; font-weight: 600; opacity: 0.62; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .quickArrow { margin-left: auto; flex-shrink: 0; opacity: 0.35; transition: transform 0.28s ease, opacity 0.28s ease; }
 .quickAction:hover .quickArrow { opacity: 1; transform: translate(2px, -2px); }
 

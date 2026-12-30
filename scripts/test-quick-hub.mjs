@@ -4,8 +4,13 @@
 import assert from "node:assert";
 import { existsSync } from "node:fs";
 import {
-  announcementVisibleTo, hubPayload, normalizeQuickLinkUrl, parseHubPayload,
-  siteShortcuts, upsertAnnouncement, upsertQuickLink, visibleAnnouncements,
+  DEFAULT_DASHBOARD_CARDS, MAX_DASHBOARD_CARDS, announcementVisibleTo,
+  dashboardCardTargets, dashboardCardsForUser, dashboardCardsOrDefault,
+  hubPayload, reorderVisibleDashboardCards, withPersonalDashboardCards,
+  moveDashboardCard, normalizeDashboardCardHref, normalizeQuickLinkUrl,
+  parseHubPayload, reorderDashboardCard, siteShortcuts,
+  upsertAnnouncement, upsertDashboardCard, upsertQuickLink,
+  visibleAnnouncements, visibleDashboardCards,
 } from "../lib/quick-hub.ts";
 import {
   activeBellNotices, bellBadgeCount, bellNoticesFromResponse, toBellNotices,
@@ -130,6 +135,139 @@ check("Quick Hub permission OFF blocks, public pages stay open", () => {
   assert.equal(hasFeatureAccess(off, "Quick Hub", "admin"), true);
   assert.equal(permissionForPath("/smart-contacts"), null);
   assert.equal(permissionForPath("/"), null);
+});
+
+// ---- Dashboard cards (Quick Hub customizable top strip) ----
+
+check("old payload without dashboardCards keeps default strip", () => {
+  const old = parseHubPayload(hubPayload({ announcements: [], quickLinks: [] }));
+  assert.equal(old.dashboardCards, undefined);
+  assert.deepEqual(
+    dashboardCardsOrDefault(old).map((c) => c.label),
+    ["New Service Entry", "Billed Services", "Tools", "Print Station", "Portal Websites"],
+  );
+  // Admin removing every card is deliberate: empty stays empty.
+  const emptied = parseHubPayload(hubPayload({
+    announcements: [], quickLinks: [], dashboardCards: [],
+  }));
+  assert.deepEqual(emptied.dashboardCards, []);
+  assert.deepEqual(dashboardCardsOrDefault(emptied), []);
+});
+
+check("dashboard cards sync round-trip, unsafe hrefs dropped", () => {
+  const cards = [
+    { id: "c1", label: "Dummy Seasonal", sub: "Apply now", href: "https://example.gov.in/apply", icon: "globe" },
+    { id: "c2", label: "Bad", sub: "", href: "javascript:alert(1)", icon: "globe" },
+    { id: "c3", label: "Plain http", sub: "", href: "http://example.com", icon: "globe" },
+    { id: "c1", label: "Duplicate id", sub: "", href: "/dashboard", icon: "home" },
+  ];
+  const parsed = parseHubPayload(hubPayload({
+    announcements: [], quickLinks: [], dashboardCards: cards,
+  }));
+  assert.deepEqual(parsed.dashboardCards.map((c) => c.id), ["c1"]);
+  assert.equal(parsed.dashboardCards[0].permissionName, undefined);
+  assert.equal(normalizeDashboardCardHref("example.gov.in"), "https://example.gov.in");
+  assert.equal(normalizeDashboardCardHref("/portal-websites"), "/portal-websites");
+  assert.equal(normalizeDashboardCardHref("//evil.example"), null);
+});
+
+check("internal card permission derives from path when not stored", () => {
+  const parsed = parseHubPayload(hubPayload({
+    announcements: [], quickLinks: [],
+    dashboardCards: [{ id: "x", label: "Bills", sub: "", href: "/dashboard/billed-services", icon: "receipt" }],
+  }));
+  assert.equal(parsed.dashboardCards[0].permissionName, "Billed Services");
+});
+
+check("card order: move up/down, drag reorder, cap", () => {
+  const list = DEFAULT_DASHBOARD_CARDS;
+  const moved = moveDashboardCard(list, list[0].id, 1);
+  assert.equal(moved[1].id, list[0].id);
+  assert.equal(moveDashboardCard(list, list[0].id, -1), list);
+  const dragged = reorderDashboardCard(list, list[4].id, list[0].id);
+  assert.equal(dragged[0].id, list[4].id);
+  assert.equal(dragged.length, list.length);
+  let full = [];
+  for (let i = 0; i < MAX_DASHBOARD_CARDS + 3; i++) {
+    full = upsertDashboardCard(full, {
+      id: `card-${i}`, label: `Card ${i}`, sub: "", href: "/dashboard", icon: "home",
+    });
+  }
+  assert.equal(full.length, MAX_DASHBOARD_CARDS);
+  // Editing an existing card still works at the cap.
+  assert.equal(upsertDashboardCard(full, { ...full[0], label: "Renamed" })[0].label, "Renamed");
+});
+
+check("permissions hide internal cards, external + public stay", () => {
+  const cards = [
+    ...DEFAULT_DASHBOARD_CARDS,
+    { id: "ext", label: "Dummy Seasonal", sub: "", href: "https://example.gov.in", icon: "globe" },
+    { id: "scan", label: "Smart Scan", sub: "", href: "/smart-scan", icon: "scan-text" },
+  ];
+  // Default staff: Billed Services + Print Station are OFF by default.
+  const staff = visibleDashboardCards(cards, mergePermissions([]), "staff");
+  assert.deepEqual(staff.map((c) => c.label),
+    ["New Service Entry", "Tools", "Portal Websites", "Dummy Seasonal", "Smart Scan"]);
+  // Admin sees everything.
+  assert.equal(visibleDashboardCards(cards, mergePermissions([]), "admin").length, cards.length);
+  // Tools master OFF also hides tool cards (Portal Websites).
+  const toolsOff = mergePermissions([]).map((i) =>
+    i.featureName === "Tools" ? { ...i, staffAccess: false } : i);
+  const labels = visibleDashboardCards(cards, toolsOff, "staff").map((c) => c.label);
+  assert.ok(!labels.includes("Tools") && !labels.includes("Portal Websites"));
+  assert.ok(labels.includes("Dummy Seasonal"));
+  // Granting Billed Services brings that card back.
+  const granted = mergePermissions([]).map((i) =>
+    i.featureName === "Billed Services" ? { ...i, staffAccess: true } : i);
+  assert.ok(visibleDashboardCards(cards, granted, "staff")
+    .some((c) => c.label === "Billed Services"));
+});
+
+check("every internal card target resolves to a real page", () => {
+  const targets = dashboardCardTargets();
+  assert.ok(targets.length >= 40, `targets=${targets.length}`);
+  for (const t of targets) {
+    const page = t.href === "/"
+      ? new URL("../app/page.tsx", import.meta.url)
+      : new URL(`../app${t.href}/page.tsx`, import.meta.url);
+    assert.ok(existsSync(page), `${t.label} -> ${t.href} has no page`);
+  }
+  const hrefs = targets.map((t) => t.href);
+  assert.equal(new Set(hrefs).size, hrefs.length, "no duplicate targets");
+  for (const href of ["/dashboard/service-entry", "/portal-websites", "/print-station-admin", "/smart-scan", "/dashboard/quick-hub"]) {
+    assert.ok(hrefs.includes(href), `missing target ${href}`);
+  }
+});
+
+check("personal cards affect only that login, common untouched", () => {
+  const common = [{ id: "c", label: "Common", sub: "", href: "/dashboard", icon: "home" }];
+  const mine = [{ id: "m", label: "Mine", sub: "", href: "https://example.gov.in", icon: "globe" }];
+  let data = { announcements: [], quickLinks: [], dashboardCards: common };
+  data = withPersonalDashboardCards(data, " Staff One ", mine);
+  assert.equal(dashboardCardsForUser(data, "staff one").source, "personal");
+  assert.deepEqual(dashboardCardsForUser(data, "staff one").cards.map((c) => c.label), ["Mine"]);
+  assert.deepEqual(dashboardCardsForUser(data, "other").cards.map((c) => c.label), ["Common"]);
+  assert.equal(dashboardCardsForUser(data, "other").source, "common");
+  assert.deepEqual(data.dashboardCards, common);
+  // Sync round-trip keeps personal map; clearing returns to common.
+  const parsed = parseHubPayload(hubPayload(data));
+  assert.deepEqual(parsed.personalDashboardCards["staff one"].map((c) => c.label), ["Mine"]);
+  const cleared = withPersonalDashboardCards(parsed, "staff one", undefined);
+  assert.equal(cleared.personalDashboardCards, undefined);
+  assert.equal(dashboardCardsForUser(cleared, "staff one").source, "common");
+  // No common + no personal = original five.
+  assert.equal(dashboardCardsForUser({ announcements: [], quickLinks: [] }, "x").source, "default");
+  // Empty personal list is deliberate (own panel shows no cards).
+  const emptied = withPersonalDashboardCards(data, "staff one", []);
+  assert.deepEqual(dashboardCardsForUser(emptied, "staff one").cards, []);
+});
+
+check("drag reorder of visible boxes keeps hidden boxes in their slots", () => {
+  const full = ["a", "hidden", "b", "c"].map((id) => ({
+    id, label: id, sub: "", href: "/dashboard", icon: "home",
+  }));
+  const next = reorderVisibleDashboardCards(full, ["c", "a", "b"]);
+  assert.deepEqual(next.map((x) => x.id), ["c", "hidden", "a", "b"]);
 });
 
 console.log(`\n${passed}/${passed} quick-hub checks passed`);

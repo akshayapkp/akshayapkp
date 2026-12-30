@@ -105,8 +105,8 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
     sidebar: { label: "Smart Contacts", path: "/dashboard/smart-contacts", section: "Main", order: 16 },
     settingsCard: { key: "smart-contacts-import", title: "Smart Contacts Import", desc: "Bulk import contacts from Excel / CSV into Smart Contacts", sub: "Open bulk import", tone: "teal", group: "Services & Print", order: 12, action: "route:/dashboard/smart-contacts/import" } }),
   f({ id: "15", permissionName: "Quick Hub", group: "Sidebar & Dashboard", icon: "share-2",
-    description: "Quick Hub & Announcements in Settings (announcements appear in the dashboard bell).", defaults: [true, true, false],
-    settingsCard: { key: "quick-hub", title: "Quick Hub & Announcements", desc: "Write staff announcements (they appear in the dashboard bell) and team quick links", sub: "Manage announcements", tone: "rose", group: "Services & Print", order: 13, action: "route:/dashboard/quick-hub" } }),
+    description: "Quick Hub in Settings: dashboard top cards, announcements (dashboard bell) and team quick links. Common dashboard cards are admin-edited; each login can keep personal cards for its own panel only.", defaults: [true, true, false],
+    settingsCard: { key: "quick-hub", title: "Quick Hub & Announcements", desc: "Dashboard top cards, staff announcements (dashboard bell) and team quick links", sub: "Manage cards & announcements", tone: "rose", group: "Services & Print", order: 13, action: "route:/dashboard/quick-hub" } }),
   f({ id: "25", permissionName: "Notices", group: "Sidebar & Dashboard", icon: "bell",
     description: "Notices bell and panel on the dashboard home, and the Notices page they open.", defaults: ON,
     routes: ["/dashboard/notices"] }),
@@ -245,7 +245,7 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
 
   // ---- Extra Features --------------------------------------------------
   f({ id: "49", permissionName: "Petty Service", group: "Extra Features", icon: "coins",
-    description: "Floating Petty quick-entry button on staff pages (Photostat/Print/Lamination/PVC small entries).", defaults: ON }),
+    description: "Floating Quick button on staff pages — Petty Service quick entry (Photostat/Print/Lamination/PVC small entries).", defaults: ON }),
   f({ id: "50", permissionName: "Staff AI Chatbot", group: "Extra Features", icon: "bot",
     description: "Floating Staff AI assistant chatbot on staff pages.", defaults: ON,
     aiConnections: [{ toolId: "staff-chatbot", label: "Staff AI Chatbot (Ask AI)", kind: "text", help: "The Ask AI chatbot button on staff pages — staff ask questions, the chatbot answers." }] }),

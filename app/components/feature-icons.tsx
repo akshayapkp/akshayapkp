@@ -14,9 +14,9 @@ import {
   FileSignature, FileSpreadsheet, FileText, FileType2, FileUser,
   Globe, GraduationCap, History, Home, IdCard, ImagePlus, Languages,
   LayoutDashboard, LayoutGrid, Palette, PenLine, PlugZap, Printer, QrCode,
-  Receipt, ReceiptText, Ruler, ScanText, Settings, Settings2,
+  Receipt, ReceiptText, Rocket, Ruler, ScanText, Settings, Settings2, Star,
   Share2, ShieldCheck, Smartphone, TrendingDown, Tv, UserCheck,
-  UsersRound, Wallet, type LucideIcon,
+  UsersRound, Wallet, Zap, type LucideIcon,
 } from "lucide-react";
 
 export const FEATURE_ICONS: Record<string, LucideIcon> = {
@@ -58,6 +58,9 @@ export const FEATURE_ICONS: Record<string, LucideIcon> = {
   printer: Printer,
   "qr-code": QrCode,
   receipt: Receipt,
+  rocket: Rocket,
+  star: Star,
+  zap: Zap,
   "receipt-text": ReceiptText,
   ruler: Ruler,
   "scan-text": ScanText,
