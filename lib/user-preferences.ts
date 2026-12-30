@@ -38,12 +38,14 @@ export const PREF_KEYS = [
   "sidebar", // personal: dashboard sidebar expanded/collapsed
   "appearanceStaff", // personal override of the common staff theme
   "serviceEntryTheme", // scoped: Service Entry colour theme
+  "mascotBuddy", // scoped: Mascot Buddy own-panel on/off, size, frequency, water
 ] as const;
 
 export type PrefKey = (typeof PREF_KEYS)[number];
 
 /** Keys where an admin common default exists under the personal override. */
 export const SCOPED_KEYS: ReadonlySet<PrefKey> = new Set([
+  "mascotBuddy",
   "serviceEntryTheme",
   "toolsLayout",
   "dashboardCards",
@@ -254,6 +256,16 @@ export function sanitizePreference(key: PrefKey, value: unknown): unknown {
     }
     case "sidebar":
       return { pinned: r.pinned !== false } satisfies SidebarPref;
+    case "mascotBuddy": {
+      // MascotPersonalPref (lib/mascot-buddy.ts). Validated inline so
+      // this module stays import-free for the dummy-data tests.
+      const out: Record<string, unknown> = {};
+      if (typeof r.enabled === "boolean") out.enabled = r.enabled;
+      if (["small", "normal", "large"].includes(String(r.size))) out.size = r.size;
+      if (["low", "normal", "high"].includes(String(r.frequency))) out.frequency = r.frequency;
+      if ([0, 30, 60].includes(r.waterInterval as number)) out.waterInterval = r.waterInterval;
+      return Object.keys(out).length ? out : null;
+    }
     case "appearanceStaff": {
       // A staff SurfaceSelection (lib/appearance-themes.ts). Kept loose
       // here; normalizeAppearance() validates it fully on read.
