@@ -4,7 +4,7 @@
    Gazette status, extracted unchanged from the old dashboard popup. */
 
 import React, { useState } from "react";
-import { ArrowLeft, ArrowUpRight, ClipboardCheck, ScrollText, Landmark, FileSearch, ReceiptText, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ClipboardCheck, ScrollText, Landmark, FileSearch, ReceiptText, ShieldCheck, FolderSearch, CalendarCheck } from "lucide-react";
 
 /* Status Center embedded tools: no iframe, no nested Dashboard/sidebar. */
 type CertificateOption = {
@@ -1099,7 +1099,11 @@ function StatusGazetteTool() {
    application status (incl. Tharam Mattam), Pokkuvaravu,
    Thandaper/Tax Dues and PEARL EC (captcha relay: staff types the
    captcha shown here). Ration/Passport/Aadhaar left out — see
-   status-center-new-demo/REPORT.md. */
+   status-center-new-demo/REPORT.md.
+   Added 2026-12-30 at Irfan's request: K-SMART file/application
+   status (public, no login/captcha) and Passport Seva appointment
+   availability (captcha relay, default Kozhikode → PSK
+   Malappuram II). */
 
 type GovResult = { found: boolean; message: string; rows: string[][] };
 type GovOption = { value: string; label: string };
@@ -1121,12 +1125,12 @@ const DISTRICTS: GovOption[] = [
   { value: "14", label: "കാസർഗോഡ്" },
 ];
 
-async function postJson(url: string, payload: unknown) {
+async function postJson(url: string, payload: unknown, timeoutMs = CLIENT_TIMEOUT_MS) {
   const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(CLIENT_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || data.success === false) {
@@ -1147,9 +1151,9 @@ function govErrorText(err: unknown): string {
 }
 
 const govInputClass =
-  "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100";
+  "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:disabled:bg-slate-900";
 const govLabelClass =
-  "mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500";
+  "mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400";
 
 function GovShell({
   title,
@@ -1163,13 +1167,13 @@ function GovShell({
   children: React.ReactNode;
 }) {
   return (
-    <main className="bg-[#f3f9ff] p-4 text-[#16324f] sm:p-6">
+    <main className="bg-[#f3f9ff] p-4 text-[#16324f] dark:bg-slate-950 dark:text-slate-100 sm:p-6">
       <div className="w-full">
         <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
-        <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
-        <section className="mt-4 rounded-2xl border border-blue-100 bg-white p-4 shadow-sm sm:p-5">
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>
+        <section className="mt-4 rounded-2xl border border-blue-100 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-5">
           {children}
-          <p className="mt-3 text-xs text-slate-500">{hint}</p>
+          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{hint}</p>
         </section>
       </div>
     </main>
@@ -1185,18 +1189,18 @@ function GovResultView({
 }) {
   if (!result.found) {
     return (
-      <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+      <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
         {result.message}
       </div>
     );
   }
   return (
-    <section className="mt-4 overflow-hidden rounded-xl border border-emerald-200 bg-white">
-      <div className="border-b border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-extrabold text-emerald-800">
+    <section className="mt-4 overflow-hidden rounded-xl border border-emerald-200 bg-white dark:border-emerald-900 dark:bg-slate-900">
+      <div className="border-b border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-extrabold text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300">
         Status കിട്ടി — {source}
       </div>
       {result.message && (
-        <p className="whitespace-pre-line px-4 py-3 text-sm font-semibold text-slate-800">
+        <p className="whitespace-pre-line px-4 py-3 text-sm font-semibold text-slate-800 dark:text-slate-200">
           {result.message}
         </p>
       )}
@@ -1205,14 +1209,14 @@ function GovResultView({
           <table className="w-full border-collapse text-sm">
             <tbody>
               {result.rows.map((row, i) => (
-                <tr key={i} className={i % 2 ? "bg-slate-50" : "bg-white"}>
+                <tr key={i} className={i % 2 ? "bg-slate-50 dark:bg-slate-800/60" : "bg-white dark:bg-slate-900"}>
                   {row.map((cell, j) => (
                     <td
                       key={j}
-                      className={`border-b border-slate-100 px-4 py-2.5 align-top ${
+                      className={`whitespace-pre-line border-b border-slate-100 px-4 py-2.5 align-top dark:border-slate-800 ${
                         j === 0 && row.length > 1
-                          ? "w-56 font-bold text-slate-600"
-                          : "font-semibold text-slate-900"
+                          ? "w-56 font-bold text-slate-600 dark:text-slate-400"
+                          : "font-semibold text-slate-900 dark:text-slate-100"
                       }`}
                     >
                       {cell || "—"}
@@ -1257,7 +1261,7 @@ function useGovSearch(source: string) {
     <>
       {loading && <StatusLoading source={source} />}
       {error && (
-        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
           {error}
         </div>
       )}
@@ -1648,7 +1652,317 @@ function StatusEcTool() {
 }
 
 
-type StatusView = "center" | "edistrict" | "gazette" | "revenue-application" | "pokkuvaravu" | "thandaper" | "ec";
+function StatusKsmartTool() {
+  const [mode, setMode] = useState<"file" | "application">("file");
+  const [number, setNumber] = useState("");
+  const search = useGovSearch("K-SMART");
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = number.trim();
+    if (!value) {
+      search.setError(
+        mode === "file"
+          ? "File No enter ചെയ്യൂ."
+          : "Application / Inward Number enter ചെയ്യൂ."
+      );
+      return;
+    }
+    void search.run(async () => {
+      const data = await postJson("/api/ksmart-status", { mode, number: value });
+      return { found: !!data.found, message: data.message ?? "", rows: data.rows ?? [] };
+    });
+  }
+
+  return (
+    <GovShell
+      title="K-SMART File / Application Status"
+      subtitle="പഞ്ചായത്ത് / നഗരസഭ K-SMART അപേക്ഷയുടെ status-ഉം file ഇപ്പോൾ ഏത് seat-ൽ ആണെന്നും"
+      hint="Customer കയ്യിൽ കരുതേണ്ടത്: K-SMART acknowledgement-ലെ File No (ഉദാ: 1234567-2026) അല്ലെങ്കിൽ Application / Inward Number. Login/OTP വേണ്ട. Source: K-SMART, LSGD Kerala."
+    >
+      <form onSubmit={submit} className="grid gap-4 sm:grid-cols-[1fr_1.4fr_auto] sm:items-end">
+        <div>
+          <label className={govLabelClass} htmlFor="ks-mode">Search By</label>
+          <select
+            id="ks-mode"
+            className={govInputClass}
+            value={mode}
+            onChange={(e) => setMode(e.target.value as "file" | "application")}
+          >
+            <option value="file">File No</option>
+            <option value="application">Application / Inward Number</option>
+          </select>
+        </div>
+        <div>
+          <label className={govLabelClass} htmlFor="ks-number">
+            {mode === "file" ? "File No" : "Application / Inward Number"}
+          </label>
+          <input
+            id="ks-number"
+            className={govInputClass}
+            value={number}
+            onChange={(e) => setNumber(e.target.value.toUpperCase())}
+            placeholder={mode === "file" ? "ഉദാ: 1234567-2026" : "Acknowledgement-ലെ number"}
+            autoComplete="off"
+          />
+        </div>
+        <button type="submit" disabled={search.loading} className="h-11 rounded-lg bg-blue-600 px-5 text-sm font-bold text-white disabled:opacity-60">
+          {search.loading ? "Checking..." : "Check Status"}
+        </button>
+      </form>
+      {search.feedback}
+    </GovShell>
+  );
+}
+
+function PassportAppointmentForm() {
+  const [offices, setOffices] = useState<GovOption[]>([]);
+  const [centres, setCentres] = useState<GovOption[]>([]);
+  // Centre is in Malappuram district: RPO Kozhikode (id 24 on the
+  // official list) serves it; default centre PSK Malappuram II.
+  // Staff can change both — lists come live from Passport Seva.
+  const [pboId, setPboId] = useState("24");
+  const [pskName, setPskName] = useState("PSK Malappuram II");
+  const [captcha, setCaptcha] = useState("");
+  const [captchaImage, setCaptchaImage] = useState("");
+  const [sessionId, setSessionId] = useState("");
+  const [captchaLoading, setCaptchaLoading] = useState(false);
+  const search = useGovSearch("Passport Seva");
+
+  const loadCaptcha = React.useCallback(async () => {
+    setCaptchaLoading(true);
+    setCaptcha("");
+    try {
+      const data = await postJson("/api/passport-appointment", { kind: "captcha" });
+      setSessionId(data.sessionId);
+      setCaptchaImage(data.captchaImage);
+    } catch (err) {
+      setCaptchaImage("");
+      search.setError(govErrorText(err));
+    } finally {
+      setCaptchaLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const loadCentres = React.useCallback(async (officeId: string) => {
+    try {
+      const data = await postJson("/api/passport-appointment", {
+        kind: "options",
+        pboId: officeId,
+      });
+      if (Array.isArray(data.offices) && data.offices.length > 0) {
+        setOffices(data.offices);
+      }
+      const list: GovOption[] = Array.isArray(data.centres) ? data.centres : [];
+      setCentres(list);
+      setPskName((current) =>
+        list.some((c) => c.value === current)
+          ? current
+          : list.find((c) => c.value === "PSK Malappuram II")?.value ?? ""
+      );
+    } catch {
+      // Keep the Kozhikode/Malappuram defaults; check will surface
+      // a friendly error if Passport Seva is unreachable.
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void loadCaptcha();
+    void loadCentres("24");
+  }, [loadCaptcha, loadCentres]);
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!pboId || !captcha.trim()) {
+      search.setError("Passport Office select ചെയ്ത് captcha enter ചെയ്യൂ.");
+      return;
+    }
+    if (!sessionId) {
+      search.setError("Captcha refresh ചെയ്തിട്ട് വീണ്ടും try ചെയ്യൂ.");
+      return;
+    }
+    void search.run(async () => {
+      try {
+        const data = await postJson("/api/passport-appointment", {
+          kind: "check",
+          pboId,
+          pskName,
+          captcha: captcha.trim(),
+          sessionId,
+        });
+        return { found: !!data.found, message: data.message ?? "", rows: data.rows ?? [] };
+      } finally {
+        // Captcha is single-use; load a fresh one for the next check.
+        void loadCaptcha();
+      }
+    });
+  }
+
+  return (
+    <>
+      <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1.2fr_1.2fr_auto] lg:items-end">
+        <div>
+          <label className={govLabelClass} htmlFor="pp-office">Passport Office (RPO)</label>
+          <select
+            id="pp-office"
+            className={govInputClass}
+            value={pboId}
+            onChange={(e) => {
+              setPboId(e.target.value);
+              setCentres([]);
+              void loadCentres(e.target.value);
+            }}
+          >
+            {offices.length === 0 && <option value="24">Kozhikode</option>}
+            {offices.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className={govLabelClass} htmlFor="pp-centre">PSK / POPSK Centre</label>
+          <select
+            id="pp-centre"
+            className={govInputClass}
+            value={pskName}
+            onChange={(e) => setPskName(e.target.value)}
+          >
+            <option value="">എല്ലാ centres-ഉം (All centres)</option>
+            {centres.length === 0 && (
+              <option value="PSK Malappuram II">PSK Malappuram II</option>
+            )}
+            {centres.map((c) => (
+              <option key={c.value} value={c.value}>{c.label}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className={govLabelClass} htmlFor="pp-captcha">Captcha</label>
+          <div className="flex items-center gap-2">
+            {captchaImage ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={captchaImage} alt="Captcha" className="h-14 w-[150px] shrink-0 rounded-lg border border-slate-300 bg-white object-contain dark:border-slate-600" />
+            ) : (
+              <div className="flex h-14 w-[150px] shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-slate-50 text-xs text-slate-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                {captchaLoading ? "Loading…" : "—"}
+              </div>
+            )}
+            <button type="button" onClick={() => void loadCaptcha()} disabled={captchaLoading} className="h-11 rounded-lg bg-slate-200 px-3 text-sm font-bold text-slate-700 disabled:opacity-60 dark:bg-slate-700 dark:text-slate-100" aria-label="Captcha refresh">
+              ↻
+            </button>
+            <input
+              id="pp-captcha"
+              className={govInputClass}
+              value={captcha}
+              onChange={(e) => setCaptcha(e.target.value.toUpperCase())}
+              placeholder="Captcha"
+              autoComplete="off"
+            />
+          </div>
+        </div>
+        <button type="submit" disabled={search.loading || captchaLoading} className="h-11 rounded-lg bg-blue-600 px-5 text-sm font-bold text-white disabled:opacity-60">
+          {search.loading ? "Checking..." : "Check Availability"}
+        </button>
+      </form>
+      {search.feedback}
+    </>
+  );
+}
+
+function PassportTrackForm() {
+  const [fileNo, setFileNo] = useState("");
+  const [dob, setDob] = useState("");
+  const search = useGovSearch("Passport Seva");
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!fileNo.trim() || !dob) {
+      search.setError("File Number-ഉം Date of Birth-ഉം enter ചെയ്യൂ.");
+      return;
+    }
+    const [yyyy, mm, dd] = dob.split("-");
+    void search.run(async () => {
+      const data = await postJson(
+        "/api/passport-appointment",
+        { kind: "track", fileNo: fileNo.trim(), dob: `${dd}-${mm}-${yyyy}` },
+        55_000
+      );
+      return { found: !!data.found, message: data.message ?? "", rows: data.rows ?? [] };
+    });
+  }
+
+  return (
+    <>
+      <form onSubmit={submit} className="grid gap-4 sm:grid-cols-[1.4fr_1fr_auto] sm:items-end">
+        <div>
+          <label className={govLabelClass} htmlFor="pp-fileno">File Number</label>
+          <input
+            id="pp-fileno"
+            className={govInputClass}
+            value={fileNo}
+            onChange={(e) => setFileNo(e.target.value.toUpperCase())}
+            placeholder="ഉദാ: KOZ071234567890"
+            autoComplete="off"
+            maxLength={15}
+          />
+        </div>
+        <div>
+          <label className={govLabelClass} htmlFor="pp-dob">Date of Birth</label>
+          <input
+            id="pp-dob"
+            type="date"
+            className={govInputClass}
+            value={dob}
+            onChange={(e) => setDob(e.target.value)}
+            autoComplete="off"
+          />
+        </div>
+        <button type="submit" disabled={search.loading} className="h-11 rounded-lg bg-blue-600 px-5 text-sm font-bold text-white disabled:opacity-60">
+          {search.loading ? "Checking..." : "Track Status"}
+        </button>
+      </form>
+      {search.feedback}
+    </>
+  );
+}
+
+function StatusPassportAppointmentTool() {
+  const [tab, setTab] = useState<"appointment" | "track">("appointment");
+  const tabClass = (active: boolean) =>
+    `h-10 flex-1 rounded-lg px-3 text-sm font-bold transition sm:flex-none sm:px-5 ${
+      active
+        ? "bg-blue-600 text-white shadow-sm"
+        : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+    }`;
+  return (
+    <GovShell
+      title="Passport Services"
+      subtitle={
+        tab === "appointment"
+          ? "ഏത് PSK/POPSK-ൽ ഏറ്റവും അടുത്ത appointment തീയതി കിട്ടും എന്ന് (Normal / Tatkaal / PCC)"
+          : "Passport application status — File Number + Date of Birth (captcha/login വേണ്ട)"
+      }
+      hint={
+        tab === "appointment"
+          ? "Login വേണ്ട. Passport Office-ഉം centre-ഉം select ചെയ്ത് captcha type ചെയ്താൽ മതി. Kozhikode RPO-യുടെ appointment opening time ഉച്ചയ്ക്ക് 1:30 ആണ്. Source: Passport Seva, Ministry of External Affairs."
+          : "Customer കയ്യിൽ കരുതേണ്ടത്: acknowledgement-ലെ File Number-ഉം Date of Birth-ഉം. Source: Passport Seva Virtual Assistant, Ministry of External Affairs."
+      }
+    >
+      <div className="mb-4 flex gap-2">
+        <button type="button" className={tabClass(tab === "appointment")} onClick={() => setTab("appointment")}>
+          Appointment Availability
+        </button>
+        <button type="button" className={tabClass(tab === "track")} onClick={() => setTab("track")}>
+          Track Application Status
+        </button>
+      </div>
+      {tab === "appointment" ? <PassportAppointmentForm /> : <PassportTrackForm />}
+    </GovShell>
+  );
+}
+
+type StatusView = "center" | "edistrict" | "gazette" | "revenue-application" | "pokkuvaravu" | "thandaper" | "ec" | "ksmart" | "passport-appointment";
 
 export default function StatusCenterTool() {
   const [view, setView] = useState<StatusView>("center");
@@ -1660,11 +1974,11 @@ export default function StatusCenterTool() {
           <button
             type="button"
             onClick={() => setView("center")}
-            className="mb-3 flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-extrabold text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-100"
+            className="mb-3 flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-extrabold text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700 dark:hover:bg-slate-800"
           >
             <ArrowLeft size={14} /> Status Center
           </button>
-          <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+          <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
             {view === "edistrict" ? (
               <StatusEdistrictTool />
             ) : view === "gazette" ? (
@@ -1675,6 +1989,10 @@ export default function StatusCenterTool() {
               <StatusPokkuvaravuTool />
             ) : view === "thandaper" ? (
               <StatusThandaperTool />
+            ) : view === "ksmart" ? (
+              <StatusKsmartTool />
+            ) : view === "passport-appointment" ? (
+              <StatusPassportAppointmentTool />
             ) : (
               <StatusEcTool />
             )}
@@ -1690,10 +2008,10 @@ export default function StatusCenterTool() {
         <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-blue-600">
           Available Services
         </p>
-        <h2 className="mt-1 text-xl font-black tracking-tight text-slate-800">
+        <h2 className="mt-1 text-xl font-black tracking-tight text-slate-800 dark:text-slate-100">
           Check application status
         </h2>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Government application status &amp; certificate services
         </p>
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -1708,8 +2026,8 @@ export default function StatusCenterTool() {
               </div>
               <ArrowUpRight size={16} className="text-slate-300 transition group-hover:text-blue-600" />
             </div>
-            <h3 className="mt-3 text-sm font-black text-slate-800">e-District</h3>
-            <p className="mt-0.5 text-xs leading-4 text-slate-500">
+            <h3 className="mt-3 text-sm font-black text-slate-800 dark:text-slate-100">e-District</h3>
+            <p className="mt-0.5 text-xs leading-4 text-slate-500 dark:text-slate-400">
               Certificate application status
             </p>
           </button>
@@ -1724,8 +2042,8 @@ export default function StatusCenterTool() {
               </div>
               <ArrowUpRight size={16} className="text-slate-300 transition group-hover:text-violet-600" />
             </div>
-            <h3 className="mt-3 text-sm font-black text-slate-800">Kerala Gazette</h3>
-            <p className="mt-0.5 text-xs leading-4 text-slate-500">
+            <h3 className="mt-3 text-sm font-black text-slate-800 dark:text-slate-100">Kerala Gazette</h3>
+            <p className="mt-0.5 text-xs leading-4 text-slate-500 dark:text-slate-400">
               Gazette application status
             </p>
           </button>
@@ -1766,6 +2084,24 @@ export default function StatusCenterTool() {
               bg: "from-rose-50 to-white",
               chip: "bg-rose-600",
             },
+            {
+              view: "ksmart" as const,
+              title: "K-SMART Status",
+              desc: "പഞ്ചായത്ത്/നഗരസഭ file & application status",
+              icon: <FolderSearch size={19} />,
+              ring: "border-cyan-100 hover:border-cyan-300",
+              bg: "from-cyan-50 to-white",
+              chip: "bg-cyan-600",
+            },
+            {
+              view: "passport-appointment" as const,
+              title: "Passport Services",
+              desc: "Appointment dates & application status",
+              icon: <CalendarCheck size={19} />,
+              ring: "border-indigo-100 hover:border-indigo-300",
+              bg: "from-indigo-50 to-white",
+              chip: "bg-indigo-600",
+            },
           ].map((card) => (
             <button
               key={card.view}
@@ -1779,8 +2115,8 @@ export default function StatusCenterTool() {
                 </div>
                 <ArrowUpRight size={16} className="text-slate-300 transition group-hover:text-blue-600" />
               </div>
-              <h3 className="mt-3 text-sm font-black text-slate-800">{card.title}</h3>
-              <p className="mt-0.5 text-xs leading-4 text-slate-500">{card.desc}</p>
+              <h3 className="mt-3 text-sm font-black text-slate-800 dark:text-slate-100">{card.title}</h3>
+              <p className="mt-0.5 text-xs leading-4 text-slate-500 dark:text-slate-400">{card.desc}</p>
             </button>
           ))}
         </div>
