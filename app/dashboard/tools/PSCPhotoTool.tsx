@@ -661,6 +661,7 @@ export default function PSCPhotoTool({
 
       </div>
       <RectCropDialog
+        targetLabel="PSC size"
         targetAspect={225 / 247}
         open={Boolean(pendingCropImage)}
         image={pendingCropImage}

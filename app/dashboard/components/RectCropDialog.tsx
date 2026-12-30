@@ -15,9 +15,27 @@ function fitRect(aspect: number | null, W: number, H: number): Rect {
   const w = Math.min(W * .9, H * .9 * aspect), h = w / aspect;
   return { x: (W - w) / 2, y: (H - h) / 2, w, h };
 }
+/** Switching shape keeps the staff framing: Free Size keeps the box
+ *  exactly as-is (just unlocks it); a fixed shape keeps the centre and
+ *  width, deriving height from the aspect. Never stretches the photo. */
+function rectForAspect(aspect: number | null, current: Rect, W: number, H: number): Rect {
+  if (!W || !H) return current;
+  if (!aspect) return current;
+  let w = Math.min(current.w, W), h = w / aspect;
+  if (h > H) { h = H; w = h * aspect; }
+  const cx = current.x + current.w / 2, cy = current.y + current.h / 2;
+  return { x: clamp(cx - w / 2, 0, W - w), y: clamp(cy - h / 2, 0, H - h), w, h };
+}
 
-export default function RectCropDialog({ open, image, onCancel, onDone, targetAspect }: {
+export default function RectCropDialog({ open, image, onCancel, onDone, targetAspect, targetLabel, defaultFree = true }: {
   open: boolean; image: string | null; onCancel: () => void; onDone: (image: string) => void; targetAspect?: number;
+  /** Name for the exact-output preset button, e.g. "PSC size". */
+  targetLabel?: string;
+  /** Every crop tool starts in Free Size (Irfan, 2026-12-30), PSC
+   *  included. The exact final output size is still enforced by the
+   *  caller (uniform fit, never stretched); staff tap the output-size
+   *  preset when they want the crop locked to it. */
+  defaultFree?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sourceRef = useRef<HTMLCanvasElement | null>(null);
@@ -32,17 +50,20 @@ export default function RectCropDialog({ open, image, onCancel, onDone, targetAs
   const [hasTransparency, setHasTransparency] = useState(false);
   const [backgroundColor, setBackgroundColor] = useState("#ffffff");
   const validTarget = Number.isFinite(targetAspect) && (targetAspect ?? 0) > 0;
-  // When the caller already chose an output shape, lock the crop to it:
-  // offering Free/other ratios only caused a silent cover-crop later.
-  const ratios = validTarget
-    ? [{ key: "output", label: "Output size", value: targetAspect as number }]
-    : [
-        { key: "free", label: "Free", value: null as number | null },
-        { key: "1:1", label: "1:1", value: 1 },
-        { key: "7:9", label: "7:9 (35×45)", value: 7 / 9 },
-        { key: "3:4", label: "3:4", value: 3 / 4 },
-        { key: "4:3", label: "4:3", value: 4 / 3 },
-      ];
+  // Free Size is ALWAYS offered first (Irfan, 2026-12-30): staff may
+  // crop any rectangle; where the tool has an exact final size the
+  // caller fits this crop into it uniformly — never squashed.
+  const presets = [
+    { key: "1:1", label: "1:1", value: 1 },
+    { key: "7:9", label: "7:9 (35×45)", value: 7 / 9 },
+    { key: "3:4", label: "3:4", value: 3 / 4 },
+    { key: "4:3", label: "4:3", value: 4 / 3 },
+  ].filter(r => !validTarget || Math.abs(r.value - (targetAspect as number)) > 0.01);
+  const ratios: { key: string; label: string; value: number | null }[] = [
+    { key: "free", label: "Free Size", value: null },
+    ...(validTarget ? [{ key: "output", label: targetLabel || "Output size", value: targetAspect as number }] : []),
+    ...presets,
+  ];
   const ratio = ratios.find(r => r.key === ratioKey)?.value ?? null;
 
   useEffect(() => {
@@ -65,7 +86,7 @@ export default function RectCropDialog({ open, image, onCancel, onDone, targetAs
       setBackgroundColor("#ffffff");
       setRotation(0);
       setSize({ width: src.width, height: src.height });
-      const key = validTarget ? "output" : "free";
+      const key = validTarget && !defaultFree ? "output" : "free";
       setRatioKey(key);
       setRect(fitRect(key === "output" ? targetAspect as number : null, src.width, src.height));
       setError("");
@@ -246,7 +267,7 @@ export default function RectCropDialog({ open, image, onCancel, onDone, targetAs
         <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_auto] gap-2 overflow-hidden p-2 sm:gap-3 sm:p-3 md:grid-cols-[minmax(0,1fr)_200px] md:grid-rows-1 md:p-4">
           <div className="min-h-0 min-w-0 overflow-hidden rounded-xl border bg-slate-100"><canvas ref={canvasRef} className="block h-full w-full touch-none rounded-xl" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }}/></div>
           <aside className="grid min-h-0 grid-cols-2 content-start gap-2 overflow-hidden md:flex md:flex-col md:gap-2">
-            <div className="col-span-2 rounded-xl bg-slate-50 p-2.5 md:col-span-1 md:p-3"><p className="text-sm font-bold text-slate-800">Shape</p><div className="mt-1.5 flex flex-wrap gap-1.5">{ratios.map(r => <button key={r.key} type="button" onClick={() => { setRatioKey(r.key); setRect(fitRect(r.value, size.width, size.height)); }} className={`rounded-lg border px-2.5 py-1.5 text-xs font-bold ${ratioKey === r.key ? "border-cyan-600 bg-cyan-50 text-cyan-800" : "border-slate-200 bg-white text-slate-600"}`}>{r.label}</button>)}</div><p className="mt-1.5 hidden text-[11px] leading-4 text-slate-500 md:block">{ratio ? "Shape is locked. Use the corners to resize." : "Free shape: corners and edges both work."}</p></div>
+            <div className="col-span-2 rounded-xl bg-slate-50 p-2.5 md:col-span-1 md:p-3"><p className="text-sm font-bold text-slate-800">Crop size</p><div className="mt-1.5 flex flex-wrap gap-1.5">{ratios.map(r => <button key={r.key} type="button" aria-pressed={ratioKey === r.key} onClick={() => { setRatioKey(r.key); setRect(cur => rectForAspect(r.value, cur, size.width, size.height)); }} className={`rounded-lg border px-2.5 py-1.5 text-xs font-bold ${ratioKey === r.key ? "border-cyan-600 bg-cyan-50 text-cyan-800" : "border-slate-200 bg-white text-slate-600"}`}>{r.label}</button>)}</div><p className="mt-1.5 hidden text-[11px] leading-4 text-slate-500 md:block">{ratio ? "Shape locked to this size. Corners resize, or tap Free Size for any shape." : "Free Size: drag any rectangle — corners and edges both work."}{validTarget && !ratio ? " Final output stays exact, fitted without stretching." : ""}</p>{size.width > 0 && <p className="mt-1 text-[11px] font-bold tabular-nums text-slate-600">Crop: {Math.round(rect.w)} × {Math.round(rect.h)} px</p>}</div>
             {hasTransparency && <div className="col-span-2 rounded-xl border border-cyan-200 bg-cyan-50/60 p-2.5 md:col-span-1">
               <p className="text-sm font-bold text-slate-800">Transparent PNG Background</p>
               <p className="mt-1 hidden text-xs text-slate-600 md:block">Transparent areas detected. This colour is filled behind the photo in the cropped result.</p>
@@ -265,7 +286,7 @@ export default function RectCropDialog({ open, image, onCancel, onDone, targetAs
               </div>
             </div>
             <button type="button" onClick={() => setRect(fitRect(ratio, size.width, size.height))} className="rounded-xl border px-3 py-2.5 text-sm font-bold hover:bg-slate-50">Reset box</button>
-            {!validTarget && <button type="button" onClick={saveFullPhoto} className="rounded-xl border border-dashed px-3 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50">Skip crop: use full photo</button>}
+            <button type="button" onClick={saveFullPhoto} className="rounded-xl border border-dashed px-3 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50">Skip crop: use full photo</button>
             {error && <p role="alert" className="col-span-2 rounded-xl bg-red-50 p-2.5 text-xs text-red-700 md:col-span-1">{error}</p>}
           </aside>
         </div>

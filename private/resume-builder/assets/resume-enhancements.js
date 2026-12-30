@@ -351,7 +351,7 @@
 
   const buttonStyle = 'padding:9px 10px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#334155;font-size:12px;font-weight:700;cursor:pointer';
   const ratios = [
-    { label: 'Free', value: null },
+    { label: 'Free Size', value: null },
     { label: '1:1', value: 1 },
     { label: '7:9 (35×45)', value: 7 / 9 },
     { label: '3:4', value: 3 / 4 },
@@ -385,7 +385,7 @@
       <div class="rc-body">
         <canvas class="rc-canvas"></canvas>
         <aside class="rc-aside">
-          <section class="rc-wide" style="padding:10px 12px;border-radius:12px;background:#f8fafc"><strong style="font-size:14px;color:#0f172a">Shape</strong><div data-ratios style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div><p data-ratio-hint class="rc-hint" style="font-size:11px;color:#64748b;line-height:1.5;margin:8px 0 0">Free shape: corners and edges both work.</p></section>
+          <section class="rc-wide" style="padding:10px 12px;border-radius:12px;background:#f8fafc"><strong style="font-size:14px;color:#0f172a">Shape</strong><div data-ratios style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div><p data-ratio-hint class="rc-hint" style="font-size:11px;color:#64748b;line-height:1.5;margin:8px 0 0">Free Size: drag any rectangle — corners and edges both work.</p></section>
           <section class="rc-wide" style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:12px"><div style="display:flex;justify-content:space-between;align-items:center"><strong style="font-size:14px;color:#0f172a">Fine rotation</strong><strong data-angle style="font-size:14px;color:#0f172a">0°</strong></div><p class="rc-hint" style="font-size:11px;color:#64748b;margin:4px 0 8px">Each click rotates the photo by exactly 1°.</p>
             <div class="rc-rot"><button type="button" data-rotate-left style="${buttonStyle}">↶ Rotate Left</button><button type="button" data-rotate-right style="${buttonStyle}">↷ Rotate Right</button><button type="button" data-reset-rotation style="${buttonStyle}">Reset Rotation</button></div>
           </section>
@@ -420,7 +420,7 @@
           x.style.background = active ? '#ecfeff' : '#fff';
           x.style.color = active ? '#155e75' : '#334155';
         });
-        overlay.querySelector('[data-ratio-hint]').textContent = ratio ? 'Shape is locked. Use the corners to resize.' : 'Free shape: corners and edges both work.';
+        overlay.querySelector('[data-ratio-hint]').textContent = ratio ? 'Shape is locked. Use the corners to resize, or tap Free Size for any shape.' : 'Free Size: drag any rectangle — corners and edges both work.';
         fit(ratio);
       });
       ratioContainer.appendChild(b);
@@ -566,13 +566,13 @@
         originalSource.width = img.naturalWidth; originalSource.height = img.naturalHeight;
         originalSource.getContext('2d').drawImage(img, 0, 0);
         source = originalSource; rotation = 0;
-        // Start locked to the chosen photo shape (circle 1:1, else 3:4)
-        // so the resume preview does not cover-crop a Free crop again.
-        const shapeEl = document.getElementById('profilePhotoShape');
-        ratio = shapeEl && shapeEl.value === 'circle' ? 1 : 3 / 4;
+        // Free Size default (Irfan, 2026-12-30): any rectangle; the
+        // chosen photo shape (circle 1:1 / 3:4) is one tap away and
+        // the resume output still fits the photo into that shape.
+        ratio = null;
         if (!overlay) build();
         fit(ratio); updateAngle(); overlay.style.display = 'flex';
-        const wanted = overlay.querySelector(`[data-ratios] button[data-ratio-value="${ratio}"]`);
+        const wanted = overlay.querySelector('[data-ratios] button[data-ratio-value="free"]');
         wanted?.click();
       };
       img.onerror = () => window.__rbToast && window.__rbToast('Could not open this image.', 'error');

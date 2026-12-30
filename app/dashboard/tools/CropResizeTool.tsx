@@ -503,6 +503,8 @@ export default function CropResizeTool({
       </div>
     </div>
     <RectCropDialog
+      defaultFree
+      targetLabel={`Output size (${previewWidth}×${previewHeight}px)`}
       targetAspect={previewAspect}
       open={isActive && Boolean(crop.pendingUpload)}
       image={crop.pendingUpload?.dataUrl ?? null}

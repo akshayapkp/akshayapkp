@@ -18,14 +18,14 @@ import {
 } from "./signerCore";
 
 const SIGN_ASPECTS: { label: string; value: number | null }[] = [
-  { label: "Free", value: null },
+  { label: "Free Size", value: null },
   { label: "3:1", value: 3 },
   { label: "2:1", value: 2 },
   { label: "4:1", value: 4 },
 ];
 const PHOTO_ASPECTS: { label: string; value: number | null }[] = [
+  { label: "Free Size", value: null },
   { label: "3.5 × 4.5 cm (Passport)", value: 3.5 / 4.5 },
-  { label: "Free", value: null },
   { label: "1:1", value: 1 },
   { label: "3:4", value: 3 / 4 },
   { label: "4:3", value: 4 / 3 },
@@ -55,7 +55,9 @@ export default function CreatorModal({
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [displayUrl, setDisplayUrl] = useState("");
   const [crop, setCrop] = useState<CropState>({ x: 0.08, y: 0.08, w: 0.84, h: 0.84, rotate: 0, flipX: false, flipY: false });
-  const [aspect, setAspect] = useState<number | null>(isSign ? 3 : 3.5 / 4.5);
+  // Free Size default for both (Irfan, 2026-12-30); passport/3:1 etc.
+  // remain one tap away as presets.
+  const [aspect, setAspect] = useState<number | null>(null);
   const [zoom, setZoom] = useState(1);
   const [croppedUrl, setCroppedUrl] = useState("");
   const [previewUrl, setPreviewUrl] = useState("");
