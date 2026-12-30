@@ -5,6 +5,9 @@ import React, { useState, useEffect, Suspense, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter, useSearchParams } from 'next/navigation';
 import QuickReceiptScan from "./components/QuickReceiptScan";
+import { useUserPreferences } from "@/app/components/useUserPreferences";
+import PrefScopeToggle from "@/app/components/PrefScopeToggle";
+import type { PrefScope } from "@/lib/user-preferences";
 import { supabase } from '@/lib/supabase';
 import { captureElementCanvas } from '@/lib/screen-fit';
 import { allocateShares, applyWalletEffects, adjustCustomerTotals, billStateFromEntries, round2, walletEffectsForBill } from '@/app/dashboard/lib/billingLedger';
@@ -384,6 +387,16 @@ const editWindowExpiredForCurrentUser = (createdAt: unknown, dateTime: unknown):
   return Date.now() - stamp > EDIT_WINDOW_MS;
 };
 
+const SE_THEMES = [
+  { id: 'royal', name: 'Royal Luxury', swatch: 'linear-gradient(135deg,#2a1454,#7c3aed 55%,#d9a441)' },
+  { id: 'slate', name: 'Light Slate', swatch: 'linear-gradient(135deg,#0f2a52,#06b6d4)' },
+  { id: 'green', name: 'Soft Green', swatch: 'linear-gradient(135deg,#065f46,#34d399)' },
+  { id: 'blue', name: 'Soft Blue', swatch: 'linear-gradient(135deg,#1e40af,#38bdf8)' },
+  { id: 'purple', name: 'Soft Purple', swatch: 'linear-gradient(135deg,#581c87,#c084fc)' },
+  { id: 'amber', name: 'Soft Amber', swatch: 'linear-gradient(135deg,#92400e,#fbbf24)' },
+  { id: 'rose', name: 'Soft Rose', swatch: 'linear-gradient(135deg,#9f1239,#fb7185)' },
+] as const;
+
 function ServiceEntryForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -391,8 +404,30 @@ function ServiceEntryForm() {
   const editId = searchParams.get('edit');
   const editDataRef = useRef<any>(null);
 
-  // Theme State
+  // Theme State — per-login personal (staff own panel only; admin
+  // common vs own-only), saved server-side via user-preferences.
+  const prefs = useUserPreferences();
   const [currentTheme, setCurrentTheme] = useState<string>('royal');
+  const [previewTheme, setPreviewTheme] = useState<string | null>(null);
+  const [showThemePicker, setShowThemePicker] = useState(false);
+  const [themeScope, setThemeScope] = useState<PrefScope>('own');
+  const themeAppliedRef = useRef(false);
+  useEffect(() => {
+    if (!prefs.ready || themeAppliedRef.current) return;
+    themeAppliedRef.current = true;
+    const saved = prefs.get<{ theme?: string }>('serviceEntryTheme')?.theme;
+    if (saved && SE_THEMES.some((t) => t.id === saved)) setCurrentTheme(saved);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefs.ready]);
+  const chooseTheme = (theme: string) => {
+    setCurrentTheme(theme);
+    setPreviewTheme(null);
+    setShowThemePicker(false);
+    void prefs.save('serviceEntryTheme', { theme }, prefs.isAdmin ? themeScope : 'own');
+  };
+  const effectiveTheme = previewTheme || currentTheme;
+  const [highlightedService, setHighlightedService] = useState(0);
+  const [addPop, setAddPop] = useState(false);
 
   const [staffList, setStaffList] = useState<StaffUser[]>(DEFAULT_STAFF_MEMBERS);
   const [currentStaff, setCurrentStaff] = useState<string>('Admin User');
@@ -546,7 +581,7 @@ function ServiceEntryForm() {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setShowDropdown(false);
       }
-      if (customerDropdownRef.current && !customerDropdownRef.current.contains(event.target as Node)) {
+      if (!(event.target as HTMLElement).closest('[data-customer-field]')) {
         setShowMobileDropdown(false);
         setShowNameDropdown(false);
       }
@@ -895,6 +930,9 @@ function ServiceEntryForm() {
     setSrvChg(0);
     setQty(1);
     setShowDropdown(false);
+    setAddPop(true);
+    setTimeout(() => setAddPop(false), 500);
+    setTimeout(() => serviceInputRef.current?.focus(), 30);
   };
 
   const handleRemoveItem = (id: string) => {
@@ -1666,6 +1704,10 @@ function ServiceEntryForm() {
     ? Math.abs(Number(matchedMobileCustomer.balance) || 0)
     : 0;
 
+  const filteredServices = services.filter((srv) =>
+    srv.name.toLowerCase().includes(searchService.toLowerCase())
+  );
+
   const filteredByName = customerName.trim().length >= 3 
     ? savedCustomersList.filter(c => c.name && c.name.toLowerCase().includes(customerName.trim().toLowerCase()))
     : [];
@@ -1681,7 +1723,7 @@ function ServiceEntryForm() {
     rose: { bg: 'bg-[#fff1f2]', cardBg: 'bg-[#ffe4e6]', text: 'text-rose-950', border: 'border-rose-200', hoverColor: 'hover:bg-rose-200' },
   };
 
-  const activeTheme = themeClasses[currentTheme] || themeClasses.royal;
+  const activeTheme = themeClasses[effectiveTheme] || themeClasses.royal;
 
   // Clear wallet picker: button + list with balance, never an empty list
   // (shared loader guarantees options). Used in Add Service and bill rows.
@@ -1785,7 +1827,7 @@ function ServiceEntryForm() {
         </div>
       )}
 
-      <div data-theme={currentTheme} className={`service-entry-shell luxury-portal premium-enter relative mx-auto w-full max-w-none space-y-2 px-2 py-2 transition-colors duration-300 lg:px-3 ${activeTheme.bg} ${activeTheme.text}`} ref={customerDropdownRef}>
+      <div data-theme={effectiveTheme} className={`service-entry-shell luxury-portal premium-enter relative mx-auto w-full max-w-none space-y-2 px-2 py-2 transition-colors duration-300 lg:px-3 ${activeTheme.bg} ${activeTheme.text}`} ref={customerDropdownRef}>
         {showStaffModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-md">
             <div className="se-modal w-full max-w-sm rounded-3xl border border-slate-200/80 bg-white/95 px-5 py-4 shadow-[0_25px_70px_rgba(15,23,42,0.18)] backdrop-blur-xl">
@@ -1977,7 +2019,7 @@ function ServiceEntryForm() {
         )}
 
         {/* Service Entry header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-indigo-700 via-blue-700 to-cyan-600 px-3.5 py-2.5 text-white shadow-lg shadow-indigo-500/20">
+        <div className="relative z-40 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-indigo-700 via-blue-700 to-cyan-600 px-3.5 py-2.5 text-white shadow-lg shadow-indigo-500/20">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/20">
               <ReceiptText size={19} />
@@ -2000,32 +2042,74 @@ function ServiceEntryForm() {
               <p className="text-lg font-black">₹{totalAmount.toFixed(2)}</p>
             </div>
             <div className="shrink-0">
-              <QuickReceiptScan theme={(currentTheme === "royal" ? "purple" : currentTheme) as "slate" | "green" | "blue" | "purple" | "amber" | "rose"} />
+              <QuickReceiptScan theme={(effectiveTheme === "royal" ? "purple" : effectiveTheme) as "slate" | "green" | "blue" | "purple" | "amber" | "rose"} />
             </div>
             <button
               type="button"
               onClick={() => setShowStaffModal(true)}
-              className="hidden items-center gap-1 rounded-xl bg-white/15 px-2.5 py-2 text-[11px] font-black transition hover:bg-white/25 sm:inline-flex"
+              className="se-shine hidden items-center gap-1 rounded-xl bg-white/15 px-2.5 py-2 text-[11px] font-black transition hover:bg-white/25 sm:inline-flex"
               title="Switch staff login"
             >
               <User size={13} /> Switch Staff
             </button>
-            <div className="flex items-center gap-1.5 rounded-xl bg-white/15 px-2 py-1.5">
-              <Palette size={13} />
-              <select
-                aria-label="Theme"
-                value={currentTheme}
-                onChange={(e) => setCurrentTheme(e.target.value)}
-                className="max-w-[110px] bg-transparent text-[11px] font-bold text-white outline-none [&>option]:text-slate-800"
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="Colour theme"
+                aria-haspopup="listbox"
+                aria-expanded={showThemePicker}
+                onClick={() => setShowThemePicker((v) => !v)}
+                className="se-shine flex items-center gap-1.5 rounded-xl bg-white/15 px-2.5 py-2 text-[11px] font-black text-white transition hover:bg-white/25"
               >
-                <option value="royal">Royal Luxury</option>
-                <option value="slate">Light Slate</option>
-                <option value="green">Soft Green</option>
-                <option value="blue">Soft Blue</option>
-                <option value="purple">Soft Purple</option>
-                <option value="amber">Soft Amber</option>
-                <option value="rose">Soft Rose</option>
-              </select>
+                <Palette size={13} />
+                <span className="size-3.5 rounded-full ring-2 ring-white/70" style={{ background: SE_THEMES.find((t) => t.id === effectiveTheme)?.swatch }} />
+                {SE_THEMES.find((t) => t.id === effectiveTheme)?.name}
+                <ChevronDown size={13} className={`transition-transform duration-200 ${showThemePicker ? 'rotate-180' : ''}`} />
+              </button>
+              {showThemePicker && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => { setShowThemePicker(false); setPreviewTheme(null); }} />
+                  <div
+                    role="listbox"
+                    aria-label="Colour theme"
+                    className="se-pop absolute right-0 top-full z-50 mt-1.5 w-[290px] rounded-2xl border border-slate-200 bg-white p-2.5 text-left shadow-[0_22px_55px_rgba(15,23,42,0.28)]"
+                    onMouseLeave={() => setPreviewTheme(null)}
+                  >
+                    <p className="px-1 pb-1.5 text-[11px] font-black uppercase tracking-wider text-slate-500">Colour theme — hover to preview</p>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {SE_THEMES.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          role="option"
+                          data-theme-option={t.id}
+                          aria-selected={currentTheme === t.id}
+                          onMouseEnter={() => setPreviewTheme(t.id)}
+                          onFocus={() => setPreviewTheme(t.id)}
+                          onClick={() => chooseTheme(t.id)}
+                          className={`flex items-center gap-2 rounded-xl border-2 px-2 py-2 text-left text-[12px] font-extrabold transition ${
+                            currentTheme === t.id
+                              ? 'border-indigo-600 bg-indigo-50 text-indigo-900'
+                              : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/60'
+                          }`}
+                        >
+                          <span className="size-6 shrink-0 rounded-lg shadow-inner ring-1 ring-black/10" style={{ background: t.swatch }} />
+                          <span className="min-w-0 flex-1 leading-tight">{t.name}</span>
+                          {currentTheme === t.id && <Check size={14} strokeWidth={3.5} className="shrink-0 text-indigo-600" />}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="mt-2 flex items-center justify-between gap-2 px-1">
+                      <PrefScopeToggle isAdmin={prefs.isAdmin} scope={themeScope} onChange={setThemeScope} compact />
+                    </div>
+                    <p className="px-1 pt-1 text-[10.5px] font-semibold text-slate-500">
+                      {prefs.isAdmin
+                        ? 'Common = default for staff who have not picked their own.'
+                        : 'Your theme changes only your panel.'}
+                    </p>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -2045,7 +2129,7 @@ function ServiceEntryForm() {
               )}
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
-              <div className="relative">
+              <div className="relative" data-customer-field>
                 <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-slate-500">Mobile Number</label>
                 <div className="flex h-10 items-center rounded-xl border border-slate-300 bg-white px-2.5 shadow-sm transition focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/15">
                   <Phone size={14} className="mr-1.5 shrink-0 text-slate-400" />
@@ -2062,15 +2146,15 @@ function ServiceEntryForm() {
                 {showMobileDropdown && filteredByMobile.length > 0 && (
                   <div className="se-pop absolute left-0 top-full z-30 mt-1 max-h-44 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
                     {filteredByMobile.map((cust, idx) => (
-                      <button key={idx} type="button" onClick={() => handleSelectCustomer(cust)} className="w-full rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-cyan-50">
-                        <span className="block font-bold text-slate-700">{cust.name}</span>
-                        <span className="block text-[10px] font-bold text-indigo-600">{cust.mobile}</span>
+                      <button key={idx} type="button" onClick={() => handleSelectCustomer(cust)} className="w-full rounded-lg px-3 py-2 text-left transition hover:bg-indigo-50">
+                        <span className="block text-[13px] font-extrabold text-slate-900">{cust.name}</span>
+                        <span className="block text-[11px] font-bold text-indigo-700">{cust.mobile}</span>
                       </button>
                     ))}
                   </div>
                 )}
               </div>
-              <div className="relative">
+              <div className="relative" data-customer-field>
                 <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-slate-500">Customer Name</label>
                 <div className="flex h-10 items-center rounded-xl border border-slate-300 bg-white px-2.5 shadow-sm transition focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/15">
                   <Search size={14} className="mr-1.5 shrink-0 text-slate-400" />
@@ -2086,9 +2170,9 @@ function ServiceEntryForm() {
                 {showNameDropdown && filteredByName.length > 0 && (
                   <div className="se-pop absolute left-0 top-full z-30 mt-1 max-h-44 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
                     {filteredByName.map((cust, idx) => (
-                      <button key={idx} type="button" onClick={() => handleSelectCustomer(cust)} className="w-full rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-cyan-50">
-                        <span className="block font-bold text-slate-700">{cust.name}</span>
-                        <span className="block text-[10px] font-bold text-indigo-600">{cust.mobile}</span>
+                      <button key={idx} type="button" onClick={() => handleSelectCustomer(cust)} className="w-full rounded-lg px-3 py-2 text-left transition hover:bg-indigo-50">
+                        <span className="block text-[13px] font-extrabold text-slate-900">{cust.name}</span>
+                        <span className="block text-[11px] font-bold text-indigo-700">{cust.mobile}</span>
                       </button>
                     ))}
                   </div>
@@ -2118,13 +2202,23 @@ function ServiceEntryForm() {
                     placeholder="Select / search service"
                     className="w-full bg-transparent text-[13px] font-semibold text-slate-800 outline-none placeholder:font-normal placeholder:text-slate-400"
                     value={searchService}
-                    onChange={(e) => { setSearchService(e.target.value); setShowDropdown(true); }}
+                    onChange={(e) => { setSearchService(e.target.value); setShowDropdown(true); setHighlightedService(0); }}
                     onClick={() => setShowDropdown(true)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
+                      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                         e.preventDefault();
-                        const first = services.find((srv) => srv.name.toLowerCase().includes(searchService.trim().toLowerCase()));
-                        if (showDropdown && first && !selectedService) handleSelectService(first);
+                        setShowDropdown(true);
+                        setHighlightedService((i) => {
+                          const n = filteredServices.length;
+                          if (!n) return 0;
+                          return e.key === 'ArrowDown' ? Math.min(i + 1, n - 1) : Math.max(i - 1, 0);
+                        });
+                      } else if (e.key === 'Escape') {
+                        setShowDropdown(false);
+                      } else if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const picked = filteredServices[Math.min(highlightedService, Math.max(filteredServices.length - 1, 0))];
+                        if (showDropdown && picked && !selectedService) handleSelectService(picked);
                         else handleAddItem();
                       }
                     }}
@@ -2136,23 +2230,25 @@ function ServiceEntryForm() {
                     style={{ top: serviceDropdownPosition.top, left: serviceDropdownPosition.left, width: Math.max(serviceDropdownPosition.width, 300) }}
                     onMouseDown={(event) => event.stopPropagation()}
                   >
-                    {services
-                      .filter((srv) => srv.name.toLowerCase().includes(searchService.toLowerCase()))
-                      .map((srv) => (
+                    {filteredServices.map((srv, idx) => (
                         <button
                           key={srv.id}
                           type="button"
+                          ref={idx === highlightedService ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
+                          onMouseEnter={() => setHighlightedService(idx)}
                           onClick={() => handleSelectService(srv)}
-                          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition ${activeTheme.hoverColor}`}
+                          className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left transition ${
+                            idx === highlightedService ? 'bg-indigo-600 shadow-md shadow-indigo-500/25' : 'hover:bg-indigo-50'
+                          }`}
                         >
                           <span className="min-w-0">
-                            <span className="block truncate font-bold text-slate-900">{srv.name}</span>
-                            <span className="block text-[10px] font-medium text-slate-500">Dept fee ₹{srv.deptChg} · Service charge ₹{srv.srvChg}</span>
+                            <span className={`block truncate text-[13.5px] font-extrabold ${idx === highlightedService ? 'text-white' : 'text-slate-900'}`}>{srv.name}</span>
+                            <span className={`block text-[11px] font-semibold ${idx === highlightedService ? 'text-indigo-100' : 'text-slate-600'}`}>Dept fee ₹{srv.deptChg} · Service charge ₹{srv.srvChg}</span>
                           </span>
-                          <span className="shrink-0 rounded-lg bg-indigo-50 px-2 py-1 text-[11px] font-black text-indigo-700">₹{Number(srv.deptChg) + Number(srv.srvChg)}</span>
+                          <span className={`shrink-0 rounded-lg px-2 py-1 text-[12px] font-black ${idx === highlightedService ? 'bg-white text-indigo-700' : 'bg-indigo-600 text-white'}`}>₹{Number(srv.deptChg) + Number(srv.srvChg)}</span>
                         </button>
                       ))}
-                    {services.filter((srv) => srv.name.toLowerCase().includes(searchService.toLowerCase())).length === 0 && (
+                    {filteredServices.length === 0 && (
                       <p className="px-2.5 py-2 text-xs font-semibold text-slate-500">No match — type the full name and press Add to create it.</p>
                     )}
                   </div>,
@@ -2223,7 +2319,7 @@ function ServiceEntryForm() {
               <button
                 type="button"
                 onClick={handleAddItem}
-                className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-5 text-[13px] font-black text-white shadow-md shadow-cyan-500/25 transition hover:-translate-y-0.5 active:scale-95"
+                className={`se-shine flex h-10 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-5 text-[13px] font-black text-white shadow-md shadow-cyan-500/25 transition hover:-translate-y-0.5 active:scale-95 ${addPop ? 'se-success-pop' : ''}`}
               >
                 <Plus size={15} strokeWidth={3} /> Add to Bill
               </button>
@@ -2414,14 +2510,14 @@ function ServiceEntryForm() {
               <button
                 type="button"
                 onClick={handleSettleCash}
-                className="rounded-xl bg-emerald-600 px-2 py-2.5 text-[11px] font-black text-white shadow-sm transition hover:bg-emerald-700 active:scale-95"
+                className="se-shine rounded-xl bg-emerald-600 px-2 py-2.5 text-[11px] font-black text-white shadow-sm transition hover:bg-emerald-700 active:scale-95"
               >
                 Settle Cash <span className="rounded bg-emerald-700 px-1 text-[8px] font-mono">F7</span>
               </button>
               <button
                 type="button"
                 onClick={() => { setCustomerPaidInput(''); setShowCalculator(true); }}
-                className="rounded-xl bg-blue-600 px-2 py-2.5 text-[11px] font-black text-white shadow-sm transition hover:bg-blue-700 active:scale-95"
+                className="se-shine rounded-xl bg-blue-600 px-2 py-2.5 text-[11px] font-black text-white shadow-sm transition hover:bg-blue-700 active:scale-95"
               >
                 <Calculator size={12} className="mr-1 inline" /> Balance Calc
               </button>
@@ -2466,7 +2562,7 @@ function ServiceEntryForm() {
             type="button"
             onClick={handleCompleteBill}
             disabled={hasInProgressItems || isSubmitting}
-            className={`flex items-center justify-center gap-1.5 rounded-xl px-6 py-3 text-[13px] font-black text-white shadow-md transition active:scale-95 sm:mr-auto ${hasInProgressItems ? 'cursor-not-allowed bg-slate-300 shadow-none' : 'bg-gradient-to-r from-emerald-600 to-teal-600 shadow-emerald-500/30 hover:-translate-y-0.5'}`}
+            className={`se-shine flex items-center justify-center gap-1.5 rounded-xl px-6 py-3 text-[13px] font-black text-white shadow-md transition active:scale-95 sm:mr-auto ${showSuccessToast ? 'se-success-pop ' : ''}${hasInProgressItems ? 'cursor-not-allowed bg-slate-300 shadow-none' : 'bg-gradient-to-r from-emerald-600 to-teal-600 shadow-emerald-500/30 hover:-translate-y-0.5'}`}
             title={hasInProgressItems ? 'Cannot complete bill while items are In Progress. Use Save instead.' : 'Complete bill'}
           >
             <Check size={16} strokeWidth={3.5} /> Complete Bill <span className="rounded bg-black/20 px-1.5 py-0.5 text-[9px] font-mono">F9</span>
@@ -2475,7 +2571,7 @@ function ServiceEntryForm() {
           <button
             type="button"
             onClick={handlePrint}
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-3 text-[12px] font-black text-slate-700 shadow-sm transition hover:bg-slate-50 active:scale-95"
+            className="se-shine flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-3 text-[12px] font-black text-slate-700 shadow-sm transition hover:bg-slate-50 active:scale-95"
           >
             <Printer size={14} /> Print Bill
           </button>
@@ -2483,7 +2579,7 @@ function ServiceEntryForm() {
           <button
             type="button"
             onClick={() => { setIsModalGPayQr(true); setShowQRModal(true); }}
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-cyan-300 bg-cyan-50 px-4 py-3 text-[12px] font-black text-cyan-800 shadow-sm transition hover:bg-cyan-100 active:scale-95"
+            className="se-shine flex items-center justify-center gap-1.5 rounded-xl border border-cyan-300 bg-cyan-50 px-4 py-3 text-[12px] font-black text-cyan-800 shadow-sm transition hover:bg-cyan-100 active:scale-95"
           >
             <QrCode size={14} /> GPay / WhatsApp QR
           </button>
@@ -2502,7 +2598,7 @@ function ServiceEntryForm() {
           <button
             type="button"
             onClick={handleClearForm}
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-[12px] font-black text-rose-700 shadow-sm transition hover:bg-rose-100 active:scale-95"
+            className="se-shine flex items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-[12px] font-black text-rose-700 shadow-sm transition hover:bg-rose-100 active:scale-95"
           >
             <Trash2 size={14} /> Clear <span className="rounded bg-rose-100 px-1 text-[8px] font-mono">F10</span>
           </button>

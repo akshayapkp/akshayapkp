@@ -37,12 +37,14 @@ export const PREF_KEYS = [
   "themeMode", // personal: dark/light + animation on/off
   "sidebar", // personal: dashboard sidebar expanded/collapsed
   "appearanceStaff", // personal override of the common staff theme
+  "serviceEntryTheme", // scoped: Service Entry colour theme
 ] as const;
 
 export type PrefKey = (typeof PREF_KEYS)[number];
 
 /** Keys where an admin common default exists under the personal override. */
 export const SCOPED_KEYS: ReadonlySet<PrefKey> = new Set([
+  "serviceEntryTheme",
   "toolsLayout",
   "dashboardCards",
   "dashboardFavouriteTools",
@@ -160,6 +162,10 @@ export interface ThemeMode {
   animation: "on" | "off";
 }
 
+export interface ServiceEntryTheme {
+  theme: "royal" | "slate" | "green" | "blue" | "purple" | "amber" | "rose";
+}
+
 export interface SidebarPref {
   pinned: boolean;
 }
@@ -241,6 +247,11 @@ export function sanitizePreference(key: PrefKey, value: unknown): unknown {
         mode: r.mode === "dark" ? "dark" : "light",
         animation: r.animation === "off" ? "off" : "on",
       } satisfies ThemeMode;
+    case "serviceEntryTheme": {
+      const theme = String(r.theme ?? "");
+      if (!["royal","slate","green","blue","purple","amber","rose"].includes(theme)) return null;
+      return { theme: theme as ServiceEntryTheme["theme"] } satisfies ServiceEntryTheme;
+    }
     case "sidebar":
       return { pinned: r.pinned !== false } satisfies SidebarPref;
     case "appearanceStaff": {
