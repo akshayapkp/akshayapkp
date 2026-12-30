@@ -32,7 +32,7 @@
   ];
   const DECLARATION = 'prev-declaration-container';
   const MOVABLE = [...SIDEBAR_DEFAULT, ...MAIN_DEFAULT];
-  const TOP_TEMPLATES = ['template-3', 'template-4', 'template-14', 'template-17', 'template-21', 'template-28'];
+  const TOP_TEMPLATES = ['template-3', 'template-4', 'template-14', 'template-17', 'template-21', 'template-28', 'template-31', 'template-33'];
 
   let state = { sidebar: [...SIDEBAR_DEFAULT], main: [...MAIN_DEFAULT, DECLARATION] };
 
