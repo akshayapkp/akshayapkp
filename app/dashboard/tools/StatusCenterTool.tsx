@@ -5,6 +5,11 @@
 
 import React, { useState } from "react";
 import { ArrowLeft, ArrowUpRight, ClipboardCheck, ScrollText, Landmark, FileSearch, ReceiptText, ShieldCheck, FolderSearch, CalendarCheck } from "lucide-react";
+import {
+  CustomStatusLinkCards,
+  CustomStatusLinkManager,
+  CustomStatusLinksProvider,
+} from "./StatusCustomLinks";
 
 /* Status Center embedded tools: no iframe, no nested Dashboard/sidebar. */
 type CertificateOption = {
@@ -2003,6 +2008,7 @@ export default function StatusCenterTool() {
   }
 
   return (
+    <CustomStatusLinksProvider>
     <div className="h-full overflow-y-auto bg-[var(--staff-background,#f7f3ff)] dark:bg-slate-950">
       <div className="w-full px-4 py-5 sm:px-6">
         <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-blue-600">
@@ -2119,8 +2125,11 @@ export default function StatusCenterTool() {
               <p className="mt-0.5 text-xs leading-4 text-slate-500 dark:text-slate-400">{card.desc}</p>
             </button>
           ))}
+          <CustomStatusLinkCards />
         </div>
+        <CustomStatusLinkManager />
       </div>
     </div>
+    </CustomStatusLinksProvider>
   );
 }

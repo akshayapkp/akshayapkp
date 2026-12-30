@@ -208,7 +208,7 @@ check("future-proof guard: every staff route is registered or public", () => {
   for (const item of [...sidebarFeatures(), ...settingsCardFeatures()])
     assert.ok(PERMISSION_CATALOG.some((c) => c.featureName === item.permissionName), item.permissionName);
   assert.equal(sidebarFeatures().length, 16);
-  assert.equal(settingsCardFeatures().length, 16); // round 3 settings + Connections + Homepage Services cards
+  assert.equal(settingsCardFeatures().length, 17); // round 3 settings + Connections + Homepage Services + Status Custom Links cards
   assert.equal(toolFeatures().length, 19);
 });
 
@@ -220,13 +220,14 @@ import { readFileSync } from "node:fs";
 
 check("round3: all settings have an icon card in Settings, grouped", () => {
   const cards = settingsCardFeatures();
-  assert.equal(cards.length, 16);
+  assert.equal(cards.length, 17);
   const titles = cards.map((c) => c.settingsCard.title);
   for (const t of ["Customer Homepage", "Posters & Notices", "Service Forms",
     "Appearance", "Staff Management", "Feature Permissions",
     "Attendance QR Settings", "Service Management", "Print Station — Live Jobs & Settings",
     "TV Management", "Portal Websites — Master", "Smart Contacts Import",
-    "Quick Hub & Announcements", "Application Forms Library", "Connections"])
+    "Quick Hub & Announcements", "Application Forms Library", "Connections",
+    "Status Center — Custom Links"])
     assert.ok(titles.includes(t), t);
   for (const c of cards) {
     assert.ok(c.settingsCard.group, c.settingsCard.title);
