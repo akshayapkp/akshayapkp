@@ -8,15 +8,8 @@ import {
   MAX_FILES_PER_ORDER,
   MAX_FILE_BYTES,
   MAX_TOTAL_BYTES,
-  a4PageRate,
-  idSheetRate,
   mimeMatchesKind,
   checkRateLimit,
-  miniAmount,
-  normalizePaymentSettings,
-  passportAmount,
-  paymentMethodAllowed,
-  pvcAmount,
   sanitizeDocumentOptions,
   sniffFileKind,
   validateCustomer,
@@ -52,7 +45,8 @@ export async function POST(req: Request) {
       .trim()
       .slice(0, 20);
     const service = String(form.get("service") || "").trim();
-    const payment = String(form.get("paymentMethod") || "hand");
+    // No payment method anymore — counter collects. Any legacy
+    // paymentMethod field from an old cached page is ignored.
     const clientIp =
       (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() ||
       req.headers.get("x-real-ip") ||
@@ -69,11 +63,6 @@ export async function POST(req: Request) {
     if (!files.length || !service)
       return NextResponse.json(
         { error: "Choose a service and upload at least one file." },
-        { status: 400 },
-      );
-    if (!["gpay", "hand"].includes(payment))
-      return NextResponse.json(
-        { error: "Choose a valid payment method." },
         { status: 400 },
       );
     const customerError = validateCustomer(name, mobile);
@@ -120,15 +109,6 @@ export async function POST(req: Request) {
     if (se) throw se;
     const s = sd.settings || {};
     const pricing = s.pricing || {};
-    const paymentSettings = normalizePaymentSettings(s.payment);
-    if (!paymentMethodAllowed(paymentSettings, payment))
-      return NextResponse.json(
-        {
-          error:
-            "ഈ payment രീതി ഇപ്പോൾ ലഭ്യമല്ല. മറ്റൊന്ന് തിരഞ്ഞെടുക്കൂ. (That payment method is not available.)",
-        },
-        { status: 400 },
-      );
 
     const services = Array.isArray(pricing.services) ? pricing.services : [];
     const selected = services.find((x: { id: string }) => x.id === service);
@@ -204,57 +184,18 @@ export async function POST(req: Request) {
       await getDriveDateFolder(accessToken, connection.drive_folder_id);
     const orderId = crypto.randomUUID();
     const createdAt = new Date().toISOString();
-    const results: {
-      id: string;
-      name: string;
-      url: string | null;
-      amount: number;
-    }[] = [];
-    let total = 0;
+    const results: { id: string; name: string; url: string | null }[] = [];
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       const opt = options[i] || {};
-      const pages =
-        Array.isArray(opt.pages) && opt.pages.length ? opt.pages : [1];
       const copies = Math.max(
         minimumCopies,
         Math.min(100, Number(opt.copies) || 1),
       );
-      const colour = opt.colour === "bw" ? "bw" : "colour";
 
-      let amount = 0;
-      if (isIdCopy) {
-        // Composed sheet carries the whole amount; a legacy back row is 0.
-        amount =
-          opt.cardSide === "back" && !opt.composedSheet
-            ? 0
-            : idSheetRate(pricing, colour) * copies;
-      } else if (isPvc) {
-        amount =
-          opt.cardSide === "back"
-            ? 0
-            : pvcAmount(pricing, Number(opt.pvcQuantity) || 1);
-      } else if (service === "passport") {
-        amount = passportAmount(pricing, Number(opt.passportPack) || 4);
-      } else if (service === "mini") {
-        // Composed collage sheets: whole amount on the first sheet row.
-        amount =
-          i === 0
-            ? miniAmount(
-                pricing,
-                Math.max(1, Math.min(200, Number(opt.sheets) || 1)),
-                Math.max(1, Math.min(100, Number(opt.miniCopies) || 1)),
-              )
-            : 0;
-      } else {
-        // A4 (and any document service): pages × copies × colour rate.
-        amount =
-          service === "a4"
-            ? a4PageRate(pricing, colour) * pages.length * copies
-            : Number(selected.price || 0) * pages.length * copies;
-      }
-      amount = Math.round(amount * 100) / 100;
+      // No charge is computed or stored; payment happens at the counter.
+      const amount = 0;
 
       const metadata = {
         name: file.name,
@@ -268,8 +209,6 @@ export async function POST(req: Request) {
           mobile +
           " | " +
           selected.name +
-          " | " +
-          payment +
           " | " +
           dateFolderName,
       };
@@ -322,18 +261,16 @@ export async function POST(req: Request) {
         paper_size: selected.name,
         created_at: createdAt,
         order_id: orderId,
-        payment_method: payment,
-        payment_status: "pending",
+        payment_method: null,
+        payment_status: null,
         document_options: { ...opt, serviceId: service, copies },
       };
       const { error: je } = await db.from("print_station_jobs").insert(row);
       if (je) throw je;
-      total += amount;
       results.push({
         id: uploaded.id,
         name: file.name,
         url: uploaded.webViewLink || null,
-        amount,
       });
     }
 
@@ -341,9 +278,6 @@ export async function POST(req: Request) {
       success: true,
       orderId,
       files: results,
-      amount: Math.round(total * 100) / 100,
-      paymentMethod: payment,
-      paymentStatus: "pending",
       driveFolder: dateFolderName,
       message: "Order submitted and files sent to Google Drive.",
     });

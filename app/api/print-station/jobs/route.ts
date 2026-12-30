@@ -33,7 +33,16 @@ export async function GET() {
       .order("created_at", { ascending: false })
       .limit(100);
     if (error) throw error;
-    return NextResponse.json({ jobs: data || [] });
+    // No amount/payment surfaces anymore — strip legacy columns so old
+    // rows never show a charge or payment state to staff.
+    const jobs = (data || []).map((j: Record<string, unknown>) => {
+      const { amount, payment_method, payment_status, ...rest } = j;
+      void amount;
+      void payment_method;
+      void payment_status;
+      return rest;
+    });
+    return NextResponse.json({ jobs });
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Could not load print jobs." },
@@ -42,8 +51,7 @@ export async function GET() {
   }
 }
 
-/* Update one job's status / payment confirmation. Uses only the existing
-   status and payment_status columns — no schema change. */
+/* Update one job's status. No payment state anymore (counter collects). */
 export async function PATCH(request: Request) {
   if (!(await requirePrintStationStaff()))
     return NextResponse.json(
@@ -60,14 +68,6 @@ export async function PATCH(request: Request) {
       if (!["pending", "done"].includes(body.status))
         return NextResponse.json({ error: "Invalid status." }, { status: 400 });
       update.status = body.status;
-    }
-    if (body.payment_status !== undefined) {
-      if (!["pending", "paid"].includes(body.payment_status))
-        return NextResponse.json(
-          { error: "Invalid payment status." },
-          { status: 400 },
-        );
-      update.payment_status = body.payment_status;
     }
     if (!Object.keys(update).length)
       return NextResponse.json(

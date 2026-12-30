@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import {
-  canonicalCustomerUrl,
-  normalizePaymentSettings,
-} from "@/lib/print-station-core";
+import { canonicalCustomerUrl } from "@/lib/print-station-core";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,14 +36,27 @@ export async function GET() {
     return NextResponse.json(
       {
         settings: {
-          pricing: s.pricing || {},
+          // Service names only — no prices or payment settings are ever
+          // sent to customers (payment is collected at the counter).
+          services: (Array.isArray(s.pricing?.services)
+            ? s.pricing.services
+            : []
+          ).map((x: Record<string, unknown>) => ({
+            id: String(x.id || ""),
+            name: String(x.name || ""),
+            unit: String(x.unit || "page"),
+            group: String(x.group || "PRINT DOCUMENTS"),
+          })),
+          minimumCopies: Math.max(
+            1,
+            Math.floor(Number(s.pricing?.minimumCopies) || 1),
+          ),
           // Centre name/address only — no location verification anymore,
           // so coordinates are never sent to customers.
           location: {
             name: s.location?.name || "",
             address: s.location?.address || "",
           },
-          payment: normalizePaymentSettings(s.payment),
           qr: { customerUrl: canonicalCustomerUrl(s.qr?.customerUrl) },
         },
         storageConnected: !!drive,
