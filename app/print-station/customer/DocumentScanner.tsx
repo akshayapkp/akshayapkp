@@ -239,6 +239,25 @@ export default function DocumentScanner({
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
       let corners = quadRef.current;
+      // Full-quality detection on the captured still (live guide uses
+      // fast mode); prefer it over the smoothed live quad.
+      try {
+        const ds = Math.min(1, 640 / Math.max(canvas.width, canvas.height));
+        const small = document.createElement("canvas");
+        small.width = Math.max(40, Math.round(canvas.width * ds));
+        small.height = Math.max(40, Math.round(canvas.height * ds));
+        const sctx = small.getContext("2d", { willReadFrequently: true });
+        if (sctx) {
+          sctx.drawImage(canvas, 0, 0, small.width, small.height);
+          const img = sctx.getImageData(0, 0, small.width, small.height);
+          const found = detectDocumentCorners(img.data, small.width, small.height);
+          if (found)
+            corners = found.corners.map((c) => ({
+              x: clamp01(c.x / small.width),
+              y: clamp01(c.y / small.height),
+            }));
+        }
+      } catch { /* live quad / guide frame remains */ }
       if (!corners) {
         // Manual capture with no detection: use the guide frame, mapped
         // back through the object-cover crop into video coordinates.
@@ -329,6 +348,7 @@ export default function DocumentScanner({
         image.data,
         canvas.width,
         canvas.height,
+        { fast: true }, // live guide only; full detection on capture
       );
       if (!found) {
         missRef.current += 1;

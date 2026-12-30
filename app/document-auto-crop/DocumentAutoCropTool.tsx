@@ -444,17 +444,27 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
       const notes: string[] = [];
       let first = true;
       for (const file of list) {
+       try {
+        const lowerName = file.name.toLowerCase();
         const isPdf = file.type === "application/pdf" ||
-          file.name.toLowerCase().endsWith(".pdf");
+          lowerName.endsWith(".pdf");
+        const isHeic = file.type === "image/heic" || file.type === "image/heif" ||
+          lowerName.endsWith(".heic") || lowerName.endsWith(".heif");
         let pages: { src: string; fromPdf: boolean }[] = [];
-        if (isPdf) {
+        if (isHeic) {
+          // Chrome/Firefox cannot decode iPhone HEIC photos. Say so
+          // plainly instead of failing the whole batch silently.
+          notes.push("HEIC photo cannot open here. Please send it as JPG (WhatsApp photo works).");
+          continue;
+        } else if (isPdf) {
           const { srcs, total } = await pdfPagesToDataUrls(file, MAX_PDF_PAGES);
           pages = srcs.map((src) => ({ src, fromPdf: true }));
           if (total > MAX_PDF_PAGES)
             notes.push(`Only first ${MAX_PDF_PAGES} pages added.`);
           else if (total > 1)
             notes.push(`${total} Pages added ✅`);
-        } else if (file.type.startsWith("image/")) {
+        } else if (file.type.startsWith("image/") ||
+                   /\.(jpe?g|png|webp|gif|bmp|avif)$/.test(lowerName)) {
           pages = [{ src: await fileToDataUrl(file), fromPdf: false }];
         } else {
           notes.push("Please add a JPG / PNG / WEBP photo or a PDF only.");
@@ -469,8 +479,12 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
           doc.slot = slot;
           newDocs.push(doc);
           if (!doc.detected)
-            notes.push("Could not find the document. Open Adjust → Fix corners.");
+            notes.push("Could not find the document automatically — drag the blue corners to its 4 corners.");
         }
+       } catch {
+         // One bad file must not lose the rest of the batch.
+         notes.push(`Could not open "${file.name}". Please try a JPG/PNG photo or PDF.`);
+       }
       }
       if (newDocs.length) {
         const combined = [...base, ...newDocs].sort(
@@ -479,6 +493,10 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
         setDocs(applySpreadAuto(combined));
         setSelectedId(newDocs[0].id);
         setSheetIdx(0);
+        // Never silently do nothing: if detection failed, show the
+        // drag handles straight away.
+        const undetected = newDocs.find((d) => !d.detected);
+        if (undetected) setAdjustId(undetected.id);
       }
       if (notes.length) setMessage([...new Set(notes)].join(" "));
     } catch {
@@ -551,7 +569,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     const fresh = await buildDoc(doc.label, doc.src, { fromPdf: doc.fromPdf });
     setDocs((prev) => applySpreadAuto(prev.map((d) => (d.id === doc.id ? { ...fresh, id: doc.id, slot: doc.slot, scale: doc.scale, enhance: doc.enhance, colourStrength: doc.colourStrength, levels: doc.levels } : d))));
     if (!fresh.detected)
-      setMessage("Could not find the document. Open Adjust → Fix corners.");
+      setMessage("Could not find the document automatically — drag the blue corners to its 4 corners.");
   };
 
   const exportPdf = async () => {
@@ -726,15 +744,15 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
             className="w-full rounded-xl border-2 border-dashed border-violet-400 bg-white/80 px-4 py-3 text-base font-extrabold text-violet-800 transition hover:bg-violet-50">
             + Add Page
           </button>
-          <input ref={fileRef} type="file" accept="image/*,.pdf" multiple className="hidden"
+          <input ref={fileRef} type="file" accept="image/*,.pdf,.heic,.heif" multiple className="hidden"
             onChange={(e) => { if (e.target.files) void addFiles(e.target.files); e.target.value = ""; }} />
-          <input ref={slotRef} type="file" accept="image/*,.pdf" className="hidden"
+          <input ref={slotRef} type="file" accept="image/*,.pdf,.heic,.heif" className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f) void handleSlotFile(slotIndex.current, f);
               e.target.value = "";
             }} />
-          <input ref={replaceRef} type="file" accept="image/*,.pdf" className="hidden"
+          <input ref={replaceRef} type="file" accept="image/*,.pdf,.heic,.heif" className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f && replaceTarget.current) void replaceDoc(replaceTarget.current, f);
