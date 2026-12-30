@@ -4,7 +4,12 @@
    Gazette status, extracted unchanged from the old dashboard popup. */
 
 import React, { useState } from "react";
-import { ArrowLeft, ArrowUpRight, ClipboardCheck, ScrollText, Landmark, FileSearch, ReceiptText, ShieldCheck, FolderSearch, CalendarCheck } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ClipboardCheck, ScrollText, Landmark, FileSearch, ReceiptText, ShieldCheck, FolderSearch, CalendarCheck, MapPinned } from "lucide-react";
+import {
+  CustomStatusLinkCards,
+  CustomStatusLinkManager,
+  CustomStatusLinksProvider,
+} from "./StatusCustomLinks";
 
 /* Status Center embedded tools: no iframe, no nested Dashboard/sidebar. */
 type CertificateOption = {
@@ -1278,7 +1283,7 @@ const REVENUE_SERVICES: GovOption[] = [
   { value: "2", label: "Location Map" },
   { value: "5", label: "FMB" },
   { value: "6", label: "e-BTR" },
-  { value: "50", label: "LTIN" },
+  { value: "50", label: "LTIN (Application Number)" },
 ];
 
 function StatusRevenueApplicationTool() {
@@ -1652,6 +1657,118 @@ function StatusEcTool() {
 }
 
 
+function StatusEnteBhoomiLtinTool() {
+  const [ltin, setLtin] = useState("");
+  const [captcha, setCaptcha] = useState("");
+  const [captchaImage, setCaptchaImage] = useState("");
+  const [sessionId, setSessionId] = useState("");
+  const [captchaLoading, setCaptchaLoading] = useState(false);
+  const search = useGovSearch("Ente Bhoomi");
+
+  const loadCaptcha = React.useCallback(async () => {
+    setCaptchaLoading(true);
+    setCaptcha("");
+    try {
+      const response = await fetch("/api/entebhoomi-ltin/captcha", {
+        signal: AbortSignal.timeout(45_000),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.success === false) {
+        throw new Error(data.error || "Captcha എടുക്കാൻ കഴിഞ്ഞില്ല.");
+      }
+      setSessionId(data.sessionId);
+      setCaptchaImage(data.captchaImage);
+    } catch (err) {
+      setCaptchaImage("");
+      search.setError(govErrorText(err));
+    } finally {
+      setCaptchaLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  React.useEffect(() => { void loadCaptcha(); }, [loadCaptcha]);
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!ltin.trim() || !captcha.trim()) {
+      search.setError("LTIN code-ഉം captcha-യും enter ചെയ്യൂ.");
+      return;
+    }
+    if (!sessionId) {
+      search.setError("Captcha refresh ചെയ്തിട്ട് വീണ്ടും try ചെയ്യൂ.");
+      return;
+    }
+    void search.run(async () => {
+      try {
+        const data = await postJson(
+          "/api/entebhoomi-ltin/status",
+          {
+            sessionId,
+            ltin: ltin.trim(),
+            captcha: captcha.trim(),
+          },
+          45_000
+        );
+        return { found: !!data.found, message: data.message ?? "", rows: data.rows ?? [] };
+      } finally {
+        // Captcha is single-use; load a fresh one for the next search.
+        void loadCaptcha();
+      }
+    });
+  }
+
+  return (
+    <GovShell
+      title="Ente Bhoomi LTIN Status"
+      subtitle="എന്റെ ഭൂമി — land transaction (LTIN) application status"
+      hint="Customer കയ്യിൽ കരുതേണ്ടത്: Ente Bhoomi-യിൽ അപേക്ഷിച്ചപ്പോൾ കിട്ടിയ LTIN code (ഉദാ: 2020ABCDEF). Captcha ചിത്രത്തിൽ കാണുന്നത് അതേപടി type ചെയ്യൂ. Site slow ആകാം, കുറച്ച് wait ചെയ്യൂ."
+    >
+      <form onSubmit={submit} className="grid gap-4 sm:grid-cols-[1.2fr_1fr_auto] sm:items-end">
+        <div>
+          <label className={govLabelClass} htmlFor="eb-ltin">LTIN Code</label>
+          <input
+            id="eb-ltin"
+            className={govInputClass}
+            value={ltin}
+            onChange={(e) => setLtin(e.target.value.toUpperCase())}
+            placeholder="ഉദാ: 2020ABCDEF"
+            autoComplete="off"
+          />
+        </div>
+        <div>
+          <label className={govLabelClass} htmlFor="eb-captcha">Captcha</label>
+          <div className="flex items-center gap-2">
+            {captchaImage ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={captchaImage} alt="Captcha" className="h-11 rounded-lg border border-slate-300 bg-white" />
+            ) : (
+              <div className="flex h-11 w-[120px] items-center justify-center rounded-lg border border-slate-300 bg-slate-50 text-xs text-slate-500">
+                {captchaLoading ? "Loading…" : "—"}
+              </div>
+            )}
+            <button type="button" onClick={() => void loadCaptcha()} disabled={captchaLoading} className="h-11 rounded-lg bg-slate-200 px-3 text-sm font-bold text-slate-700 disabled:opacity-60" aria-label="Captcha refresh">
+              ↻
+            </button>
+            <input
+              id="eb-captcha"
+              className={govInputClass}
+              value={captcha}
+              onChange={(e) => setCaptcha(e.target.value)}
+              placeholder="Captcha"
+              autoComplete="off"
+            />
+          </div>
+        </div>
+        <button type="submit" disabled={search.loading || captchaLoading} className="h-11 rounded-lg bg-blue-600 px-5 text-sm font-bold text-white disabled:opacity-60">
+          {search.loading ? "Checking..." : "Check Status"}
+        </button>
+      </form>
+      {search.feedback}
+    </GovShell>
+  );
+}
+
 function StatusKsmartTool() {
   const [mode, setMode] = useState<"file" | "application">("file");
   const [number, setNumber] = useState("");
@@ -1962,7 +2079,7 @@ function StatusPassportAppointmentTool() {
   );
 }
 
-type StatusView = "center" | "edistrict" | "gazette" | "revenue-application" | "pokkuvaravu" | "thandaper" | "ec" | "ksmart" | "passport-appointment";
+type StatusView = "center" | "edistrict" | "gazette" | "revenue-application" | "pokkuvaravu" | "thandaper" | "ec" | "entebhoomi-ltin" | "ksmart" | "passport-appointment";
 
 export default function StatusCenterTool() {
   const [view, setView] = useState<StatusView>("center");
@@ -1993,6 +2110,8 @@ export default function StatusCenterTool() {
               <StatusKsmartTool />
             ) : view === "passport-appointment" ? (
               <StatusPassportAppointmentTool />
+            ) : view === "entebhoomi-ltin" ? (
+              <StatusEnteBhoomiLtinTool />
             ) : (
               <StatusEcTool />
             )}
@@ -2003,6 +2122,7 @@ export default function StatusCenterTool() {
   }
 
   return (
+    <CustomStatusLinksProvider>
     <div className="h-full overflow-y-auto bg-[var(--staff-background,#f7f3ff)] dark:bg-slate-950">
       <div className="w-full px-4 py-5 sm:px-6">
         <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-blue-600">
@@ -2085,6 +2205,15 @@ export default function StatusCenterTool() {
               chip: "bg-rose-600",
             },
             {
+              view: "entebhoomi-ltin" as const,
+              title: "Ente Bhoomi LTIN Status",
+              desc: "Land transaction (LTIN) status",
+              icon: <MapPinned size={19} />,
+              ring: "border-green-100 hover:border-green-300",
+              bg: "from-green-50 to-white",
+              chip: "bg-green-600",
+            },
+            {
               view: "ksmart" as const,
               title: "K-SMART Status",
               desc: "പഞ്ചായത്ത്/നഗരസഭ file & application status",
@@ -2119,8 +2248,11 @@ export default function StatusCenterTool() {
               <p className="mt-0.5 text-xs leading-4 text-slate-500 dark:text-slate-400">{card.desc}</p>
             </button>
           ))}
+          <CustomStatusLinkCards />
         </div>
+        <CustomStatusLinkManager />
       </div>
     </div>
+    </CustomStatusLinksProvider>
   );
 }
