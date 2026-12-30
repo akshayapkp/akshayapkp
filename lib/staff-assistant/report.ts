@@ -19,6 +19,7 @@
 
 import {
   attendanceSummaries,
+  bonusFor,
   creditOutstanding,
   dateKeyOf,
   normStaff,
@@ -32,6 +33,7 @@ export type ReportLang = "ml" | "roman" | "en";
 export type ReportIntent =
   | "credit"
   | "serviceCharge"
+  | "bonus"
   | "received"
   | "entries"
   | "serviceCount"
@@ -165,6 +167,8 @@ export function parseReportQuestion(
 
   if (has(/credit|ക്രെഡിറ്റ്/) && has(/balance|ബാലൻസ്|എത്ര|ethra|how much|pending|ബാക്കി|outstanding|report|റിപ്പോർട്ട്|ഉണ്ട്|und/)) {
     intent = "credit";
+  } else if (has(/bonus|ബോണസ്/)) {
+    intent = "bonus";
   } else if (has(/service charge|സർവീസ് ചാർജ്|സർവിസ് ചാർജ്|servicecharge/)) {
     intent = "serviceCharge";
   } else if (has(/petty|പെറ്റി/)) {
@@ -295,6 +299,7 @@ const T = {
   creditBalance: { ml: "credit balance (ബാക്കി കിട്ടാനുള്ളത്)", roman: "credit balance (bakki kittanullath)", en: "credit balance outstanding" },
   bills: { ml: "bill", roman: "bill", en: "bills" },
   serviceCharge: { ml: "service charge", roman: "service charge", en: "service charge" },
+  bonus: { ml: "bonus (5%)", roman: "bonus (5%)", en: "bonus (5%)" },
   received: { ml: "ആകെ കിട്ടിയത് (cash + UPI)", roman: "aake kittiyath (cash + UPI)", en: "total received (cash + UPI)" },
   billed: { ml: "ആകെ bill amount", roman: "aake bill amount", en: "total billed amount" },
   entries: { ml: "entry / bill", roman: "entry / bill", en: "entries / bills" },
@@ -412,9 +417,19 @@ export function buildReportReply(
     case "serviceCharge": {
       const t = scopedTotals(data, period, scope);
       lines.push(`**${when} ${who} ${T.serviceCharge[lang]}: ${fmtRs(t.serviceCharge)}**`);
-      lines.push(`${t.bills} ${T.bills[lang]} · ${t.services} ${T.services[lang]}`);
+      lines.push(`${t.bills} ${T.bills[lang]} · ${t.services} ${T.services[lang]} · ${T.bonus[lang]}: ${fmtRs(bonusFor(t.serviceCharge))}`);
       if (scope.staffName === null && t.rows.length > 1)
         for (const r of t.rows) lines.push(`• ${r.staffName}: ${fmtRs(r.serviceCharge)} (${r.bills} ${T.bills[lang]})`);
+      break;
+    }
+    case "bonus": {
+      // Bonus = 5% of total service charge, petty included (it is stored
+      // as service charge). Same scoping as every other report.
+      const t = scopedTotals(data, period, scope);
+      lines.push(`**${when} ${who} ${T.bonus[lang]}: ${fmtRs(bonusFor(t.serviceCharge))}**`);
+      lines.push(`${T.serviceCharge[lang]}: ${fmtRs(t.serviceCharge)} · ${t.bills} ${T.bills[lang]}`);
+      if (scope.staffName === null && t.rows.length > 1)
+        for (const r of t.rows) lines.push(`• ${r.staffName}: ${fmtRs(bonusFor(r.serviceCharge))} (${fmtRs(r.serviceCharge)})`);
       break;
     }
     case "received": {
@@ -521,7 +536,7 @@ export function buildReportReply(
       const credit = creditOutstanding(bills, period.from, period.to);
       lines.push(`**${when} report — ${who}**`);
       lines.push(`• ${T.entries[lang]}: ${t.bills} (${t.services} ${T.services[lang]})`);
-      lines.push(`• ${T.serviceCharge[lang]}: ${fmtRs(t.serviceCharge)}`);
+      lines.push(`• ${T.serviceCharge[lang]}: ${fmtRs(t.serviceCharge)} · ${T.bonus[lang]}: ${fmtRs(bonusFor(t.serviceCharge))}`);
       lines.push(`• ${T.received[lang]}: ${fmtRs(t.cash + t.upi)}`);
       lines.push(`• ${T.creditBalance[lang]}: ${fmtRs(credit.totalAmount)} (${credit.totalCount} ${T.bills[lang]})`);
       if (scope.staffName === null && t.rows.length > 1)

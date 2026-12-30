@@ -37,6 +37,8 @@ export default function MonthlyCard({
   setSelectedYear,
   basicSalary,
   monthlyBonus,
+  lateDeduction = 0,
+  leaveDeduction = 0,
   finalMonthlySalary,
   upiId = "",
 }: MonthlyCardWithUpiProps) {
@@ -118,6 +120,8 @@ export default function MonthlyCard({
           <StatRow label="Total Cash" value={monthly.totalCash} />
           <StatRow label="Basic Salary" value={basicSalary} />
           <StatRow label="Bonus (5%)" value={monthlyBonus} />
+          <StatRow label="Late Deduction" value={-lateDeduction} />
+          <StatRow label="Leave Deduction" value={-leaveDeduction} />
         </div>
 
         <button

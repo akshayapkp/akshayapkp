@@ -220,7 +220,7 @@ export default function SavedBillsPage() {
                   </button>
 
                   <div className="flex items-center gap-1 bg-slate-50 border border-slate-100 py-1.5 pl-3 pr-1.5 rounded-xl text-slate-700">
-                    <span className="text-xs font-black">₹{bill.amount.toLocaleString('en-IN')}.00</span>
+                    <span className="text-xs font-black">₹{bill.amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     <button className="p-0.5 text-slate-400 hover:text-slate-600 transition">
                       <ChevronDown size={14} />
                     </button>

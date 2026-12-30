@@ -4,6 +4,7 @@ import { BillRecord, Summary } from "./types";
 import { PerformanceRecord } from "../types";
 import { normalizeLocalDateKey } from "../utils";
 import { dedupeByBillId } from "@/app/dashboard/lib/billingLedger";
+import { bonusFor } from "../reporting";
 
 export const formatCurrency = (value: number) =>
   `₹${Number(value || 0).toLocaleString("en-IN", {
@@ -85,17 +86,13 @@ export const calculateMonthlySalary = (
   serviceCharge: number,
   basicSalary: number
 ) => {
-  const profit = Math.max(
-    serviceCharge - basicSalary,
-    0
-  );
-
-  const bonus = profit * 0.05;
-
+  // Bonus = 5% of total service charge (Irfan, 2026-12-30), petty included.
+  const bonus = bonusFor(serviceCharge);
+  const basic = Math.round((Number(basicSalary || 0)) * 100) / 100;
   return {
-    profit,
+    profit: Math.max(serviceCharge - basicSalary, 0),
     bonus,
-    finalSalary: basicSalary + bonus,
+    finalSalary: Math.round((basic + bonus) * 100) / 100,
   };
 };
 
@@ -103,20 +100,13 @@ export const calculateYearlySalary = (
   yearlyServiceCharge: number,
   basicSalary: number
 ) => {
-  const yearlySalary = basicSalary * 12;
-
-  const yearlyProfit = Math.max(
-    yearlyServiceCharge - yearlySalary,
-    0
-  );
-
-  const yearlyBonus = yearlyProfit * 0.05;
-
+  const yearlySalary = Math.round(Number(basicSalary || 0) * 12 * 100) / 100;
+  // 5% of the year's total service charge = sum of the 12 monthly bonuses.
+  const yearlyBonus = bonusFor(yearlyServiceCharge);
   return {
     yearlySalary,
-    yearlyProfit,
+    yearlyProfit: Math.max(yearlyServiceCharge - yearlySalary, 0),
     yearlyBonus,
-    finalSalary:
-      yearlySalary + yearlyBonus,
+    finalSalary: Math.round((yearlySalary + yearlyBonus) * 100) / 100,
   };
 };

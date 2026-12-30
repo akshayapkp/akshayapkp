@@ -178,6 +178,7 @@ interface BilledServiceItem {
   billId?: string;
   displayBillNumber?: string;
   serviceCount?: number;
+  previousBalance?: number;
   createdAt?: string;
   businessDate?: string;
 }
@@ -368,6 +369,17 @@ export default function BilledServicesPage() {
           total > 0 || fee > 0 || charge > 0;
         const isPerformanceRecord = performanceRecords.includes(record);
         if (id && isPerformanceRecord && hasBilledSignal && record?.staffName) completedPerformanceBillIds.add(id);
+      });
+
+      // Bill-level money truth from performanceRecords (written by Service
+      // Entry/Petty at completion): total includes any previous balance,
+      // cash/gpay are the full amounts. Entry shares / a stale saved draft
+      // must not override these, or Billed Services disagrees with Staff
+      // Performance, the printed bill and the wallet.
+      const canonicalMoneyByBill = new Map<string, any>();
+      performanceRecords.forEach((record: any) => {
+        const id = getBillKey(record);
+        if (id && !canonicalMoneyByBill.has(id)) canonicalMoneyByBill.set(id, record);
       });
 
       const performanceByBill = new Map<string, any[]>();
@@ -601,12 +613,14 @@ export default function BilledServicesPage() {
             (sum: number, entry: any) => sum + Number(entry.pendingAmount ?? entry.balance ?? 0),
             0
           );
-          const pendingAmount = Number(
-            savedBill?.balance ?? savedBill?.owedAmount ?? savedBill?.pendingAmount ?? entryPending
-          ) || 0;
+          const canonical = canonicalMoneyByBill.get(billKey);
+          const previousBalance = Number(canonical?.openingBalance ?? canonical?.previousBalance ?? savedBill?.previousBalance ?? 0) || 0;
+          const pendingAmount = canonical
+            ? Math.max(0, Number(canonical.balance ?? canonical.pendingAmount ?? canonical.owedAmount ?? entryPending) || 0)
+            : Number(savedBill?.balance ?? savedBill?.owedAmount ?? savedBill?.pendingAmount ?? entryPending) || 0;
 
           const rawStatus = String(
-            savedBill?.status ?? firstItem.status ?? ''
+            (canonicalMoneyByBill.has(billKey) ? firstItem.status : savedBill?.status) ?? firstItem.status ?? ''
           ).trim().toLowerCase();
           const displayStatus =
             rawStatus === 'credit' || rawStatus === 'pending' || pendingAmount > 0
@@ -649,10 +663,13 @@ export default function BilledServicesPage() {
             serviceName: serviceNames[0]?.name || 'Service',
             quantity: serviceNames[0]?.quantity || 1,
             serviceCount: serviceNames.length,
-            totalAmount: Number(savedBill?.totalAmount ?? totalAmount) || 0,
-            receivedAmount: Number(savedBill?.totalPaid ?? receivedAmount) || 0,
-            cashReceived: Number(savedBill?.cash ?? cashReceived) || 0,
-            gpayAmount: Number(savedBill?.gpay ?? gpayAmount) || 0,
+            previousBalance,
+            totalAmount: Number(canonical?.totalAmount ?? savedBill?.totalAmount ?? totalAmount) || 0,
+            receivedAmount: canonical && (canonical.cashAmount != null || canonical.cash != null || canonical.gpayUpiAmount != null || canonical.gpay != null)
+              ? (Number(canonical.cashAmount ?? canonical.cash ?? 0) || 0) + (Number(canonical.gpayUpiAmount ?? canonical.gpay ?? 0) || 0)
+              : Number(savedBill?.totalPaid ?? receivedAmount) || 0,
+            cashReceived: Number(canonical?.cashAmount ?? canonical?.cash ?? savedBill?.cash ?? cashReceived) || 0,
+            gpayAmount: Number(canonical?.gpayUpiAmount ?? canonical?.gpay ?? savedBill?.gpay ?? gpayAmount) || 0,
             pendingAmount,
             staffName:
               canonicalStaffByBill.get(billKey) ||
@@ -966,7 +983,7 @@ export default function BilledServicesPage() {
           totalPaid: item.receivedAmount,
           cash: item.cashReceived,
           gpay: item.gpayAmount,
-          previousBalance: 0,
+          previousBalance: Number(item.previousBalance || 0),
           pendingAmount: item.pendingAmount,
           staffName: item.staffName,
           dateTime: item.dateTime,
