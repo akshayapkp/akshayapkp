@@ -33,6 +33,7 @@ import {
   clockLineKey,
   effectiveMascotOptions,
   frequencyBaseMs,
+  is3DCharacter,
   istMinutes,
   jitter,
   loginTiming,
@@ -49,6 +50,8 @@ import {
   shuffled,
   sizeScale,
   type MascotCharacterId,
+  type MascotFace,
+  type MascotState,
   type MascotFrequency,
   type MascotMode,
   type MascotNote,
@@ -73,11 +76,6 @@ const SETTINGS_CACHE_KEY = "akshaya-mascot-settings";
 const PERSONAL_KEY = "akshaya-mascot-personal";
 const NOTE_INTERVAL_MS = 25000;
 
-type MascotState =
-  | "idle" | "walk" | "run" | "wave" | "namaste" | "jump" | "laugh"
-  | "cry" | "dizzy" | "dance" | "sit" | "sleep" | "drag" | "scold";
-type MascotFace =
-  | "normal" | "happy" | "laugh" | "cry" | "dizzy" | "love" | "sleep" | "wow" | "scold";
 
 function readLoggedIn(): boolean {
   try {
@@ -171,7 +169,9 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
   const timers = useRef<{ wander?: number; note?: number; water?: number; bubble?: number; minute?: number }>({});
   const noteQueue = useRef<MascotNote[]>([]);
   const pokeTimes = useRef<number[]>([]);
-  const dragRef = useRef<null | { sx: number; sy: number; x0: number; y0: number; moved: boolean; vx: number; lastX: number; lastT: number }>(null);
+  const dragRef = useRef<null | { sx: number; sy: number; x0: number; y0: number; moved: boolean; vx: number; lastX: number; lastT: number; oyaw: number }>(null);
+  /* 3D avatars: drag-orbit yaw + travel direction for the three.js avatar. */
+  const orbitRef = useRef({ yaw: 0, dragging: false, dir: 1 });
   const lastTap = useRef(0);
   const pressTimer = useRef<number | null>(null);
   const enteredFor = useRef<string>("");
@@ -209,7 +209,12 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
     root.style.transform = `translate(${x}px, ${-yOff}px)`;
     root.style.width = `${W * scale}px`;
     root.style.height = `${H * scale}px`;
-    if (flipRef.current) flipRef.current.style.transform = `scaleX(${dir})`;
+    orbitRef.current.dir = dir;
+    // 3D avatar turns in real 3D — never mirror her with scaleX.
+    if (flipRef.current) {
+      flipRef.current.style.transform =
+        is3DCharacter(characterRef.current) ? "scaleX(1)" : `scaleX(${dir})`;
+    }
     // Keep the speech bubble inside the screen wherever she stands.
     const bubble = bubbleRef.current;
     if (bubble) {
@@ -317,7 +322,9 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
       settingsRef.current,
       modeRef.current === "customer" ? "customer" : "staff"
     );
-    return area === "mixed" ? "chechi" : area;
+    if (area !== "mixed") return area;
+    const chosen = settingsRef.current.customerCharacter;
+    return chosen !== "mixed" ? chosen : "chechi";
   }, []);
 
   const spawnHearts = useCallback((n = 7) => {
@@ -603,6 +610,14 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
     };
   }, []);
 
+  /* Admin character choice arriving from the settings fetch (or a
+     later change) must swap her live — entrance may have run with
+     defaults/cache before the fetch landed. */
+  useEffect(() => {
+    applyCharacter(baseCharacter(), true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.characterMode, settings.customerCharacter, settings.staffCharacter, mode]);
+
   useEffect(() => {
     if (mode !== "staff") return;
     let cancelled = false;
@@ -740,6 +755,12 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
     void run();
     return () => {
       cancelled = true;
+      // Dev StrictMode double-mounts effects: without resetting, the
+      // cancelled first entrance leaves busy=true + state "walk"
+      // forever and the second mount skips re-entering.
+      actRef.current++;
+      busyRef.current = false;
+      if (enteredFor.current === key) enteredFor.current = "";
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, pathname, options.enabled]);
@@ -877,6 +898,7 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
       vx: 0,
       lastX: e.clientX,
       lastT: performance.now(),
+      oyaw: orbitRef.current.yaw,
     };
     if (pressTimer.current) window.clearTimeout(pressTimer.current);
     pressTimer.current = window.setTimeout(() => {
@@ -889,7 +911,24 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
-    if (!drag || motionOffRef.current) return;
+    if (!drag) return;
+    /* 3D avatar: dragging rotates them 360° instead of throwing. */
+    if (is3DCharacter(characterRef.current)) {
+      const dx = e.clientX - drag.sx;
+      if (Math.abs(dx) > 6) {
+        if (!drag.moved) {
+          drag.moved = true;
+          if (pressTimer.current) window.clearTimeout(pressTimer.current);
+          // Hold still while being rotated — no wandering off mid-drag.
+          if (timers.current.wander) window.clearTimeout(timers.current.wander);
+          say("തിരിക്കൂ! 🔄 360° കാണാം!", 1500);
+        }
+        orbitRef.current.dragging = true;
+        orbitRef.current.yaw = drag.oyaw + dx * 0.022;
+      }
+      return;
+    }
+    if (motionOffRef.current) return;
     const zoom = screenFitZoom() || 1;
     const dx = (e.clientX - drag.sx) / zoom;
     const dy = (e.clientY - drag.sy) / zoom;
@@ -924,6 +963,11 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
     const wasDrag = drag.moved;
     const vx = drag.vx;
     dragRef.current = null;
+    if (is3DCharacter(characterRef.current) && wasDrag) {
+      orbitRef.current.dragging = false; // eases back to front
+      schedule();
+      return;
+    }
     if (wasDrag) {
       throwFly(vx);
       return;
@@ -1191,7 +1235,15 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
               dragRef.current = null;
             }}
           >
-            <MascotCharacter character={character} mode={mode} />
+            <MascotCharacter
+              character={character}
+              mode={mode}
+              state={state}
+              face={face}
+              active={!hidden}
+              motionOff={motionOff}
+              orbitRef={orbitRef}
+            />
           </div>
         </div>
         <div className={styles.shadow} />
