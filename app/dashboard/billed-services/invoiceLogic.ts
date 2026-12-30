@@ -310,6 +310,7 @@ export const buildBillPrintHtml = (bill: PrintBill, printedBy: string): string =
               <td><b>Cash</b></td>
               <td style="text-align:right">₹${num(bill?.cashReceived).toFixed(2)}</td>
             </tr>
+            ${num(bill?.previousBalance) > 0 ? `<tr><td><b>Previous Balance</b></td><td style="text-align:right">₹${num(bill?.previousBalance).toFixed(2)}</td><td colspan="2"></td></tr>` : ""}
             <tr>
               <td><b>Gross Total</b></td>
               <td style="text-align:right">₹${num(bill?.totalAmount).toFixed(2)}</td>
@@ -325,7 +326,7 @@ export const buildBillPrintHtml = (bill: PrintBill, printedBy: string): string =
           <div class="footer">
             <hr style="margin:20px 0;">
             <h3 style="margin-bottom:8px;">Thank You!</h3>
-            <p>We appreciate your visit to <b>Akshaya e Centre Pookiparamb</b>.</p>
+            <p>We appreciate your visit to <b>AKSHAYA POOKIPARAMB</b>.</p>
             <p style="margin-top:8px;">This is a computer generated invoice.</p>
             <p style="margin-top:6px;">Generated on : ${escapeHtml(new Date().toLocaleString())}</p>
           </div>

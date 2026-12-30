@@ -23,7 +23,7 @@ export default function TVPosterStudioPage() {
   const [title, setTitle] = useState("അക്ഷയ കേന്ദ്രം പൂക്കിപ്പറമ്പ");
   const [subtitle, setSubtitle] = useState("നിങ്ങളുടെ എല്ലാ സർക്കാർ സേവനങ്ങളും ഇനി എളുപ്പത്തിൽ");
   const [badge, setBadge] = useState("AKSHAYA POOKIPARAMB");
-  const [footer, setFooter] = useState("AKSHAYA CENTRE POOKIPARAMBA | നിങ്ങളുടെ സേവനത്തിന് ഞങ്ങൾ ഒപ്പമുണ്ട്");
+  const [footer, setFooter] = useState("AKSHAYA POOKIPARAMB | നിങ്ങളുടെ സേവനത്തിന് ഞങ്ങൾ ഒപ്പമുണ്ട്");
   const [themeIndex, setThemeIndex] = useState(0);
   const [backgroundImage, setBackgroundImage] = useState("");
   const [logo, setLogo] = useState("");
@@ -67,7 +67,7 @@ export default function TVPosterStudioPage() {
     setTitle("അക്ഷയ കേന്ദ്രം പൂക്കിപ്പറമ്പ");
     setSubtitle("നിങ്ങളുടെ എല്ലാ സർക്കാർ സേവനങ്ങളും ഇനി എളുപ്പത്തിൽ");
     setBadge("AKSHAYA POOKIPARAMB");
-    setFooter("AKSHAYA CENTRE POOKIPARAMBA | നിങ്ങളുടെ സേവനത്തിന് ഞങ്ങൾ ഒപ്പമുണ്ട്");
+    setFooter("AKSHAYA POOKIPARAMB | നിങ്ങളുടെ സേവനത്തിന് ഞങ്ങൾ ഒപ്പമുണ്ട്");
     setThemeIndex(0); setBackgroundImage(""); setLogo(""); setAlign("left"); setHeadingScale(100); setOverlay(55);
   }
 
