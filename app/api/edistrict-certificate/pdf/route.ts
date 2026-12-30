@@ -1,4 +1,12 @@
 import { NextResponse } from "next/server";
+import { requireStaff } from "@/app/lib/status-center-server";
+
+/* Staff-only (2026-12-30 audit): this original-certificate PDF relay
+   was reachable without login and its upstream calls had no timeout.
+   Every upstream fetch goes through timedFetch now. */
+function timedFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(url, { ...init, signal: AbortSignal.timeout(20_000) });
+}
 
 const ORIGIN = "https://edistrict.kerala.gov.in";
 const SEARCH_PAGE_URL = `${ORIGIN}/openSearch.do?openStat=openSearch&lang=en`;
@@ -93,7 +101,7 @@ async function getWithSession(
   let currentCookies = cookies;
 
   for (let attempt = 0; attempt < 5; attempt++) {
-    const response = await fetch(currentUrl, {
+    const response = await timedFetch(currentUrl, {
       method: "GET",
       headers: browserHeaders(currentCookies, { Referer: referer }),
       cache: "no-store",
@@ -230,6 +238,8 @@ function fileName(applicationNumber: string) {
 }
 
 export async function POST(request: Request) {
+  const denied = await requireStaff();
+  if (denied) return denied;
   try {
     const body = await request.json();
     const applicationNumber = String(body?.applicationNumber ?? "").trim();
@@ -278,7 +288,7 @@ export async function POST(request: Request) {
       callId: "0",
     });
 
-    const generateResponse = await fetch(
+    const generateResponse = await timedFetch(
       `${ORIGIN}/dwr/call/plaincall/__System.generateId.dwr`,
       {
         method: "POST",
@@ -321,7 +331,7 @@ export async function POST(request: Request) {
       callId: "0",
     });
 
-    const certificatesResponse = await fetch(
+    const certificatesResponse = await timedFetch(
       `${ORIGIN}/dwr/call/plaincall/organizationDAO.getAllCertificates.dwr`,
       {
         method: "POST",
@@ -356,7 +366,7 @@ export async function POST(request: Request) {
     form.append("token", "");
     form.append("ctypecheck", "");
 
-    const searchResponse = await fetch(SEARCH_URL, {
+    const searchResponse = await timedFetch(SEARCH_URL, {
       method: "POST",
       headers: browserHeaders(cookies, {
         "Content-Type": "application/x-www-form-urlencoded",
@@ -411,7 +421,7 @@ export async function POST(request: Request) {
     printForm.append("token", "");
     printForm.append("ctypecheck", "");
 
-    const printResponse = await fetch(PDF_URL, {
+    const printResponse = await timedFetch(PDF_URL, {
       method: "POST",
       headers: browserHeaders(cookies, {
         "Content-Type": "application/x-www-form-urlencoded",
@@ -433,7 +443,7 @@ export async function POST(request: Request) {
     if (printResponse.status >= 300 && printResponse.status < 400) {
       const location = printResponse.headers.get("location");
       if (location) {
-        const redirected = await fetch(new URL(location, PDF_URL).toString(), {
+        const redirected = await timedFetch(new URL(location, PDF_URL).toString(), {
           method: "GET",
           headers: browserHeaders(cookies, {
             Accept: "application/pdf,application/octet-stream,*/*",
@@ -469,7 +479,7 @@ export async function POST(request: Request) {
       retryForm.set("token", "");
       retryForm.set("ctypecheck", "");
 
-      const retryResponse = await fetch(PDF_URL, {
+      const retryResponse = await timedFetch(PDF_URL, {
         method: "POST",
         headers: browserHeaders(cookies, {
           "Content-Type": "application/x-www-form-urlencoded",
@@ -489,7 +499,7 @@ export async function POST(request: Request) {
       if (retryResponse.status >= 300 && retryResponse.status < 400) {
         const location = retryResponse.headers.get("location");
         if (location) {
-          const redirectedRetry = await fetch(
+          const redirectedRetry = await timedFetch(
             new URL(location, PDF_URL).toString(),
             {
               method: "GET",

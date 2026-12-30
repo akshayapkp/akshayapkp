@@ -1110,7 +1110,16 @@ function StatusGazetteTool() {
    availability (captcha relay, default Kozhikode → PSK
    Malappuram II). */
 
-type GovResult = { found: boolean; message: string; rows: string[][] };
+type GovResult = {
+  found: boolean;
+  message: string;
+  rows: string[][];
+  /* EC only: original signed PDF relay (never window.print). */
+  ecStage?: string;
+  ecDownloadAvailable?: boolean;
+  ecDownloadSessionId?: string;
+  ecTransactionId?: string;
+};
 type GovOption = { value: string; label: string };
 
 const DISTRICTS: GovOption[] = [
@@ -1233,14 +1242,130 @@ function GovResultView({
           </table>
         </div>
       )}
-      <button
-        type="button"
-        onClick={() => window.print()}
-        className="m-4 h-10 rounded-lg bg-teal-700 px-4 text-sm font-bold text-white hover:bg-teal-800 print:hidden"
-      >
-        Print
-      </button>
+      {result.ecStage ? (
+        <EcResultActions result={result} />
+      ) : (
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="m-4 h-10 rounded-lg bg-teal-700 px-4 text-sm font-bold text-white hover:bg-teal-800 print:hidden"
+        >
+          Print
+        </button>
+      )}
     </section>
+  );
+}
+
+/* EC result actions: Download/Print relay the ORIGINAL digitally
+   signed EC PDF from PEARL through our server — never a screenshot
+   of this page. Not-ready stages get a clear Malayalam note instead
+   of a dead button. */
+function EcResultActions({ result }: { result: GovResult }) {
+  const [busy, setBusy] = useState<"" | "download" | "print">("");
+  const [error, setError] = useState("");
+
+  async function fetchEcPdf(): Promise<Blob> {
+    const response = await fetch("/api/ec-status/download", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sessionId: result.ecDownloadSessionId,
+        transactionId: result.ecTransactionId,
+      }),
+      signal: AbortSignal.timeout(45_000),
+    });
+    const type = response.headers.get("content-type") || "";
+    if (!response.ok || !type.includes("application/pdf")) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(
+        data.error || "Original EC PDF കിട്ടിയില്ല. കുറച്ച് കഴിഞ്ഞ് വീണ്ടും try ചെയ്യൂ."
+      );
+    }
+    return response.blob();
+  }
+
+  async function download() {
+    setBusy("download");
+    setError("");
+    try {
+      const blob = await fetchEcPdf();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "EC.pdf";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (err) {
+      setError(govErrorText(err));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function printPdf() {
+    setBusy("print");
+    setError("");
+    const win = window.open("", "_blank");
+    try {
+      const blob = await fetchEcPdf();
+      const url = URL.createObjectURL(blob);
+      if (win) {
+        win.location.href = url;
+      } else {
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "EC.pdf";
+        a.click();
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 120_000);
+    } catch (err) {
+      win?.close();
+      setError(govErrorText(err));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  if (!result.ecDownloadAvailable) {
+    return (
+      <p className="m-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
+        {result.ecStage === "issued-not-signed"
+          ? "Certificate issued ആയി, പക്ഷേ digital signing കഴിഞ്ഞിട്ടില്ല. Signing കഴിഞ്ഞാൽ original EC PDF ഇവിടെ നിന്ന് download ചെയ്യാം. കുറച്ച് കഴിഞ്ഞ് വീണ്ടും check ചെയ്യൂ."
+          : "EC ഇതുവരെ ready ആയിട്ടില്ല (in process). Ready ആയാൽ original signed EC PDF ഇവിടെ നിന്ന് തന്നെ download / print ചെയ്യാം. കുറച്ച് കഴിഞ്ഞ് വീണ്ടും check ചെയ്യൂ."}
+      </p>
+    );
+  }
+
+  return (
+    <div className="m-4 print:hidden">
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => void download()}
+          disabled={busy !== ""}
+          className="h-10 rounded-lg bg-teal-700 px-4 text-sm font-bold text-white hover:bg-teal-800 disabled:opacity-60"
+        >
+          {busy === "download" ? "Downloading…" : "Download EC PDF"}
+        </button>
+        <button
+          type="button"
+          onClick={() => void printPdf()}
+          disabled={busy !== ""}
+          className="h-10 rounded-lg bg-blue-700 px-4 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-60"
+        >
+          {busy === "print" ? "Opening…" : "Print EC PDF"}
+        </button>
+      </div>
+      <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+        PEARL-ലെ original digitally signed EC PDF ആണ് കിട്ടുക.
+      </p>
+      {error ? (
+        <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -1597,9 +1722,18 @@ function StatusEcTool() {
           transactionId: transactionId.trim(),
           captcha: captcha.trim(),
         });
-        return { found: !!data.found, message: data.message ?? "", rows: data.rows ?? [] };
+        return {
+          found: !!data.found,
+          message: data.message ?? "",
+          rows: data.rows ?? [],
+          ecStage: data.isEc ? (data.stage ?? "message") : undefined,
+          ecDownloadAvailable: !!data.downloadAvailable,
+          ecDownloadSessionId: data.downloadSessionId ?? "",
+          ecTransactionId: transactionId.trim().toUpperCase(),
+        };
       } finally {
         // Captcha is single-use; load a fresh one for the next search.
+        // (The download session is separate and stays valid 15 min.)
         void loadCaptcha();
       }
     });

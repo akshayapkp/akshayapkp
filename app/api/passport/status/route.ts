@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireStaff } from "@/app/lib/status-center-server";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,8 @@ function clean(value: unknown): string {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await requireStaff();
+  if (denied) return denied;
   try {
     const body = await req.json();
 
@@ -51,6 +54,7 @@ export async function POST(req: NextRequest) {
       },
       body: JSON.stringify(payload),
       cache: "no-store",
+      signal: AbortSignal.timeout(20_000),
     });
 
     const raw = await upstream.text();
