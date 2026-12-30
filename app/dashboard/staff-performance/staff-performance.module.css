@@ -1,0 +1,419 @@
+/* Staff Performance — aligned redesign (2026-12-30).
+   Staff-only surface, open all day on the centre computer.
+   Colours follow the Appearance Theme Studio staff palette
+   (--staff-*) with royal ink/violet/gold fallbacks, matching
+   the luxury dashboard. Light + dark both fully designed. */
+
+.shell {
+  --sp-primary: var(--staff-primary, #6d28d9);
+  --sp-accent: var(--staff-accent, #c026d3);
+  --sp-deep: var(--staff-deep, #1b1140);
+  --sp-gold: var(--staff-gold, #d9a441);
+  --sp-ink: var(--staff-ink, #1c1830);
+  --sp-muted: var(--staff-muted, #6d5aa8);
+  --sp-border: color-mix(in srgb, var(--sp-gold) 42%, transparent);
+  --sp-card: linear-gradient(160deg, rgba(255, 255, 255, 0.94), rgba(246, 240, 226, 0.8) 55%, rgba(243, 236, 251, 0.88));
+  --sp-row: rgba(255, 255, 255, 0.55);
+  --sp-row-border: rgba(167, 139, 250, 0.22);
+  position: relative;
+  z-index: 1;
+  color: var(--sp-ink);
+}
+:global(html.dark) .shell {
+  --sp-ink: #f3efff;
+  --sp-muted: #c9bdf5;
+  --sp-card: linear-gradient(160deg, rgba(38, 28, 78, 0.9), rgba(16, 10, 36, 0.94) 60%, rgba(28, 16, 58, 0.92));
+  --sp-row: rgba(255, 255, 255, 0.05);
+  --sp-row-border: rgba(167, 139, 250, 0.2);
+}
+
+@keyframes spRise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes spSheen {
+  0% { transform: translateX(-130%) skewX(-18deg); }
+  100% { transform: translateX(240%) skewX(-18deg); }
+}
+@keyframes spPanel {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes spShimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+/* ---------- Header hero ---------- */
+.hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 26px;
+  border: 1px solid var(--sp-border);
+  background:
+    radial-gradient(34rem 16rem at 88% -30%, color-mix(in srgb, var(--sp-gold) 34%, transparent), transparent 62%),
+    radial-gradient(30rem 18rem at -6% 120%, color-mix(in srgb, var(--sp-accent) 30%, transparent), transparent 60%),
+    linear-gradient(115deg, var(--sp-deep), color-mix(in srgb, var(--sp-primary) 72%, #12082e) 58%, color-mix(in srgb, var(--sp-accent) 55%, #2a0a3a));
+  box-shadow: 0 22px 48px rgba(27, 17, 64, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  color: #fff;
+  animation: spRise 0.55s cubic-bezier(0.22, 0.9, 0.28, 1) both;
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 34%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.13), transparent);
+  animation: spSheen 5.5s ease-in-out infinite;
+  pointer-events: none;
+}
+.shell .heroTitle {
+  background: linear-gradient(92deg, #fff7e0, #ffffff 42%, #f0abfc 78%, #fcd34d);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.shell .cardTitle,
+.shell .panelTitle {
+  background: none;
+  color: var(--sp-ink);
+  -webkit-text-fill-color: var(--sp-ink);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.12);
+  padding: 0.28rem 0.75rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #fdf6e3;
+  backdrop-filter: blur(6px);
+  white-space: nowrap;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 3.4rem;
+  height: 3.4rem;
+  flex: none;
+  border-radius: 1.1rem;
+  border: 1px solid rgba(252, 211, 77, 0.65);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.06));
+  font-size: 1.05rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #fde68a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 10px 24px rgba(0, 0, 0, 0.3);
+}
+.control {
+  height: 3rem;
+  border-radius: 0.95rem;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  background: rgba(255, 255, 255, 0.13);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 800;
+  outline: none;
+  backdrop-filter: blur(8px);
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+.control::placeholder { color: rgba(255, 255, 255, 0.62); font-weight: 600; }
+.control:focus {
+  border-color: rgba(252, 211, 77, 0.9);
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: 0 0 0 4px rgba(217, 164, 65, 0.28);
+}
+.control:disabled { opacity: 0.75; cursor: not-allowed; }
+.control option { color: #1c1830; font-weight: 700; }
+.qrLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  height: 3rem;
+  border-radius: 0.95rem;
+  border: 1px solid rgba(252, 211, 77, 0.55);
+  background: linear-gradient(120deg, rgba(217, 164, 65, 0.3), rgba(217, 164, 65, 0.14));
+  padding: 0 1rem;
+  font-size: 0.82rem;
+  font-weight: 900;
+  color: #fde68a;
+  white-space: nowrap;
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+.qrLink:hover { transform: translateY(-1px); filter: brightness(1.12); }
+
+/* ---------- Period summary cards (one aligned grid) ---------- */
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 24px;
+  border: 1px solid var(--sp-border);
+  background: var(--sp-card);
+  box-shadow: 0 18px 42px rgba(76, 29, 149, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(14px);
+  padding: 1.35rem 1.35rem 1.15rem;
+  animation: spRise 0.6s cubic-bezier(0.22, 0.9, 0.28, 1) both;
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+.card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 26px 54px rgba(76, 29, 149, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+:global(html.dark) .card {
+  box-shadow: 0 20px 46px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 5px;
+  background: var(--sp-tone, var(--sp-primary));
+}
+.cardDaily { --sp-tone: linear-gradient(90deg, #0284c7, #06b6d4, #38bdf8); animation-delay: 0.05s; }
+.cardMonthly { --sp-tone: linear-gradient(90deg, var(--sp-deep), var(--sp-primary), var(--sp-accent)); animation-delay: 0.13s; }
+.cardYearly { --sp-tone: linear-gradient(90deg, #047857, #0e9f6e, var(--sp-gold)); animation-delay: 0.21s; }
+
+.cardHead { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.eyebrow {
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--sp-muted);
+}
+.cardTitle { font-size: 1.32rem; font-weight: 900; letter-spacing: -0.01em; line-height: 1.15; color: var(--sp-ink); }
+.iconChip {
+  display: grid;
+  place-items: center;
+  width: 2.7rem;
+  height: 2.7rem;
+  flex: none;
+  border-radius: 0.9rem;
+  color: #fff;
+  background: var(--sp-tone, var(--sp-primary));
+  box-shadow: 0 10px 22px rgba(76, 29, 149, 0.28);
+}
+.periodBar { margin-top: 1rem; min-height: 2.85rem; display: flex; align-items: stretch; gap: 0.55rem; }
+.periodSelect {
+  flex: 1;
+  min-width: 0;
+  height: 2.85rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--sp-row-border);
+  background: var(--sp-row);
+  padding: 0 0.8rem;
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: var(--sp-ink);
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.periodSelect:focus { border-color: var(--sp-primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--sp-primary) 16%, transparent); }
+.periodSelect option { color: #1c1830; }
+.stepBtn {
+  display: grid;
+  place-items: center;
+  width: 2.85rem;
+  flex: none;
+  border-radius: 0.85rem;
+  border: 1px solid var(--sp-row-border);
+  background: var(--sp-row);
+  color: var(--sp-primary);
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+.stepBtn:hover { transform: translateY(-1px); background: color-mix(in srgb, var(--sp-primary) 12%, transparent); }
+:global(html.dark) .stepBtn { color: #e9d5ff; }
+.periodLabel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.85rem;
+  border: 1px solid var(--sp-row-border);
+  background: var(--sp-row);
+  line-height: 1.15;
+}
+.servicesRow {
+  margin-top: 1rem;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 3.4rem;
+}
+.servicesNum {
+  font-size: 2.9rem;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  background: var(--sp-tone, var(--sp-primary));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.servicesLbl {
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--sp-muted);
+}
+.stats { margin-top: 0.65rem; display: flex; flex: 1; flex-direction: column; justify-content: space-evenly; }
+.statRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 3.05rem;
+  padding: 0.55rem 0.85rem;
+  border-bottom: 1px dashed var(--sp-row-border);
+}
+.statRow:last-child { border-bottom: none; }
+.statLbl { font-size: 0.86rem; font-weight: 700; color: var(--sp-muted); }
+.statVal {
+  font-size: 1.02rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--sp-ink);
+  white-space: nowrap;
+}
+.creditRow {
+  border: 1px solid rgba(217, 164, 65, 0.55);
+  border-radius: 0.85rem;
+  background: linear-gradient(120deg, rgba(217, 164, 65, 0.16), rgba(217, 164, 65, 0.05));
+  margin: 0.3rem 0;
+}
+.creditRow .statLbl { color: #92600a; font-weight: 900; }
+.creditRow .statVal { color: #92600a; }
+:global(html.dark) .creditRow .statLbl,
+:global(html.dark) .creditRow .statVal { color: #fcd34d; }
+.finalRow {
+  margin-top: 0.55rem;
+  border-radius: 1rem;
+  padding: 0.8rem 0.95rem;
+  color: #fff;
+  background: linear-gradient(115deg, var(--sp-deep), var(--sp-primary) 58%, var(--sp-accent));
+  box-shadow: 0 14px 30px rgba(76, 29, 149, 0.32);
+}
+.finalRow .statLbl { color: rgba(255, 255, 255, 0.82); font-weight: 900; }
+.finalRow .statVal { color: #fde68a; font-size: 1.18rem; }
+.finalClickable { cursor: pointer; transition: transform 0.18s ease, filter 0.18s ease; }
+.finalClickable:hover { transform: translateY(-2px); filter: brightness(1.1); }
+.finalHint { margin-top: 0.15rem; font-size: 0.68rem; font-weight: 700; color: rgba(255, 255, 255, 0.72); }
+.cardFoot { margin-top: auto; padding-top: 0.8rem; text-align: center; font-size: 0.74rem; font-weight: 700; color: var(--sp-muted); }
+.todayBtn {
+  border-radius: 999px;
+  border: 1px solid var(--sp-row-border);
+  background: var(--sp-row);
+  padding: 0.22rem 0.8rem;
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: var(--sp-primary);
+  transition: background 0.16s ease, transform 0.16s ease;
+}
+.todayBtn:hover { transform: translateY(-1px); background: color-mix(in srgb, var(--sp-primary) 12%, transparent); }
+:global(html.dark) .todayBtn { color: #e9d5ff; }
+
+/* ---------- Tab bar + section panel ---------- */
+.tabBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  border-radius: 20px;
+  border: 1px solid var(--sp-border);
+  background: var(--sp-card);
+  box-shadow: 0 16px 38px rgba(76, 29, 149, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(14px);
+  padding: 0.5rem;
+  animation: spRise 0.6s cubic-bezier(0.22, 0.9, 0.28, 1) 0.24s both;
+}
+.tabBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1 1 auto;
+  justify-content: center;
+  border-radius: 14px;
+  padding: 0.78rem 1rem;
+  font-size: 0.9rem;
+  font-weight: 900;
+  color: var(--sp-muted);
+  white-space: nowrap;
+  transition: transform 0.18s ease, background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+.tabBtn:hover { color: var(--sp-ink); background: color-mix(in srgb, var(--sp-primary) 9%, transparent); transform: translateY(-1px); }
+.tabActive {
+  color: #fff !important;
+  background: linear-gradient(115deg, var(--sp-deep), var(--sp-primary) 58%, var(--sp-accent));
+  box-shadow: 0 12px 26px rgba(76, 29, 149, 0.34);
+}
+.tabCount {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 999px;
+  padding: 0 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--sp-primary) 14%, transparent);
+  color: var(--sp-primary);
+}
+.tabActive .tabCount { background: rgba(252, 211, 77, 0.92); color: #3a2403; }
+:global(html.dark) .tabCount { color: #e9d5ff; }
+:global(html.dark) .tabActive .tabCount { color: #3a2403; }
+
+.panel {
+  border-radius: 24px;
+  border: 1px solid var(--sp-border);
+  background: var(--sp-card);
+  box-shadow: 0 18px 42px rgba(76, 29, 149, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(14px);
+  padding: 1.4rem;
+  animation: spPanel 0.45s cubic-bezier(0.22, 0.9, 0.28, 1) both;
+}
+.panelHead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem; margin-bottom: 1.1rem; }
+.panelIcon {
+  display: grid;
+  place-items: center;
+  width: 2.9rem;
+  height: 2.9rem;
+  flex: none;
+  border-radius: 0.95rem;
+  color: #fff;
+  background: linear-gradient(135deg, var(--sp-primary), var(--sp-accent));
+  box-shadow: 0 12px 26px rgba(76, 29, 149, 0.3);
+}
+.panelTitle { font-size: 1.28rem; font-weight: 900; line-height: 1.15; color: var(--sp-ink); }
+.panelDesc { font-size: 0.83rem; font-weight: 600; color: var(--sp-muted); margin-top: 0.12rem; }
+.panel :global(table) { font-variant-numeric: tabular-nums; }
+.panel :global(input),
+.panel :global(select) { border-radius: 0.8rem; }
+
+/* ---------- Loading skeleton ---------- */
+.skeleton {
+  border-radius: 24px;
+  border: 1px solid var(--sp-border);
+  min-height: 21rem;
+  background: linear-gradient(100deg, rgba(167, 139, 250, 0.1) 40%, rgba(217, 164, 65, 0.2) 50%, rgba(167, 139, 250, 0.1) 60%);
+  background-size: 200% 100%;
+  animation: spShimmer 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero, .card, .tabBar, .panel, .skeleton { animation: none; }
+  .hero::after { animation: none; display: none; }
+  .card:hover, .tabBtn:hover, .finalClickable:hover { transform: none; }
+}

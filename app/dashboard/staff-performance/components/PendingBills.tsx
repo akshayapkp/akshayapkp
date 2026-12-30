@@ -38,6 +38,11 @@ export default function PendingBills({
     }
   );
 
+  const pendingTotal = filteredPendingBills.reduce(
+    (sum, bill) => sum + Number(bill.totalAmount || 0),
+    0
+  );
+
   if (filteredPendingBills.length === 0) {
     return (
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
@@ -52,6 +57,9 @@ export default function PendingBills({
           <p className="text-sm font-semibold">
             No pending bills found.
           </p>
+          <p className="mt-1 text-xs font-medium">
+            All credit is collected for this selection. 🎉
+          </p>
 
         </div>
 
@@ -62,6 +70,16 @@ export default function PendingBills({
   return (
 
     <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200/70 bg-amber-50/70 px-4 py-3">
+        <span className="text-sm font-extrabold text-amber-800">
+          {filteredPendingBills.length} pending{" "}
+          {filteredPendingBills.length === 1 ? "bill" : "bills"} to collect
+        </span>
+        <span className="rounded-full bg-amber-500/15 px-3.5 py-1.5 text-sm font-black tabular-nums text-amber-800">
+          Total ₹{pendingTotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </span>
+      </div>
 
       <div className="overflow-x-auto">
 

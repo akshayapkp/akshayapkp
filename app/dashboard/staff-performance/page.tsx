@@ -1,6 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import {
+  Award,
+  CalendarCheck2,
+  FileBarChart2,
+  Hourglass,
+  QrCode,
+  ReceiptText,
+  Search,
+  Users,
+  Wallet,
+} from "lucide-react";
+import styles from "./staff-performance.module.css";
 
 import SummaryCards from "./components/SummaryCards";
 import PendingBills from "./components/PendingBills";
@@ -105,6 +117,8 @@ export default function StaffPerformancePage() {
     "pending" | "billed" | "attendance" | "salary" | "report"
   >("pending");
 
+  const [loaded, setLoaded] = useState(false);
+
   /* ---------------- INITIAL LOAD ---------------- */
 
   useEffect(() => {
@@ -183,6 +197,8 @@ export default function StaffPerformancePage() {
     } else {
       loadStaffMembers();
     }
+
+    setLoaded(true);
   }, []);
 
   /* QR marks made on staff phones should appear without a reload:
@@ -524,201 +540,242 @@ export default function StaffPerformancePage() {
       selectedStaff,
     ]);
 
+  const isAdmin = currentUser?.role?.toLowerCase() === "admin";
+  const monthNames = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+  ];
+  const initials =
+    selectedStaff === "All"
+      ? "ALL"
+      : selectedStaff
+          .trim()
+          .split(/\s+/)
+          .slice(0, 2)
+          .map((part) => part.charAt(0).toUpperCase())
+          .join("") || "S";
+
+  const tabs = [
+    {
+      id: "pending" as const,
+      label: "Pending Bills",
+      icon: Hourglass,
+      count: staffPendingBills.length,
+      desc: "Credit bills still to collect — customer, phone and amount.",
+    },
+    {
+      id: "billed" as const,
+      label: "Billed Services",
+      icon: ReceiptText,
+      count: filteredRecords.length,
+      desc: "Every billed service with bill number, dept fee and service charge.",
+    },
+    {
+      id: "attendance" as const,
+      label: "Attendance",
+      icon: CalendarCheck2,
+      count: null,
+      desc: "Present days, working days, absent, percentage and late minutes.",
+    },
+    {
+      id: "salary" as const,
+      label: "Salary Summary",
+      icon: Wallet,
+      count: null,
+      desc: "Basic salary, bonus and final salary for the selected month.",
+    },
+    {
+      id: "report" as const,
+      label: "Report",
+      icon: FileBarChart2,
+      count: null,
+      desc: "Full report PDF / Print, monthly Excel and Drive backup export.",
+    },
+  ];
+  const activeTabInfo = tabs.find((tab) => tab.id === activeTab) ?? tabs[0];
+  const ActiveIcon = activeTabInfo.icon;
+
   return (
-    <div className="luxury-portal min-h-screen space-y-5 p-4 sm:p-5 lg:p-6">
+    <div className={`luxury-portal ${styles.shell} min-h-screen space-y-5 p-4 sm:p-5 lg:p-6`}>
+      {/* ---------- Header: who + period + search ---------- */}
+      <div className={`${styles.hero} p-5 sm:p-6`}>
+        <div className="relative z-[1] flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex min-w-0 flex-1 items-start gap-4">
+            <div className={styles.avatar} aria-hidden="true">
+              {initials}
+            </div>
+            <div>
+              <p className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-[0.3em] text-amber-200/90">
+                <Award size={13} /> AKSHAYA POOKIPARAMB
+              </p>
+              <h1 className={`${styles.heroTitle} mt-1 text-2xl font-black tracking-tight sm:text-3xl`}>
+                Staff Performance
+              </h1>
+              <p className="mt-1 text-xs font-semibold text-white/75 sm:text-sm">
+                Attendance, billing, credit, salary and reports — all in one place.
+              </p>
+            </div>
+          </div>
 
-      <div className="flex flex-col items-start justify-between gap-4 rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl lg:flex-row lg:items-center">
+          <div className="flex w-full flex-col flex-wrap gap-3 sm:flex-row xl:w-auto">
+            <label className="relative block min-w-[13rem] flex-1 sm:w-64 sm:flex-none">
+              <Search
+                size={17}
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-white/60"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search customer / phone…"
+                aria-label="Search pending and billed services"
+                className={`${styles.control} w-full pl-10 pr-3`}
+              />
+            </label>
 
-        <div>
-          <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
-            Staff Performance Dashboard
-          </h1>
-
-          <p className="mt-1 text-xs font-medium text-slate-500 sm:text-sm">
-            Monitor attendance, performance,
-            billing and salary.
-          </p>
-        </div>
-
-        <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-          {currentUser?.role?.toLowerCase() === "admin" && (
-            <a
-              href="/dashboard/settings/attendance-qr"
-              title="QR settings moved to Settings"
-              className="inline-flex items-center justify-center rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-black text-indigo-700 transition hover:bg-indigo-100"
+            <select
+              value={selectedStaff}
+              onChange={(e) => setSelectedStaff(e.target.value)}
+              disabled={!!currentUser && !isAdmin}
+              aria-label="Select staff member"
+              className={`${styles.control} w-full px-4 sm:w-60`}
             >
-              QR Settings → Settings
-            </a>
-          )}
-          <select
-            value={selectedStaff}
-            onChange={(e) =>
-              setSelectedStaff(e.target.value)
-            }
-            disabled={
-              currentUser &&
-              currentUser.role?.toLowerCase() !==
-                "admin"
-            }
-            className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm font-black text-slate-700 outline-none transition-all focus:border-cyan-400 focus:bg-white focus:ring-4 focus:ring-cyan-500/10 disabled:bg-slate-100 disabled:text-slate-500 sm:w-72"
-          >
-            {staffList.map((staff) => (
-              <option
-                key={staff}
-                value={staff}
+              {staffList.map((staff) => (
+                <option key={staff} value={staff}>
+                  {staff === "All" ? "All Staff Members" : staff}
+                </option>
+              ))}
+            </select>
+
+            {isAdmin && (
+              <a
+                href="/dashboard/settings/attendance-qr"
+                title="QR settings moved to Settings"
+                className={styles.qrLink}
               >
-                {staff === "All"
-                  ? "All Staff Members"
-                  : staff}
-              </option>
-            ))}
-          </select>
+                <QrCode size={16} /> QR Settings → Settings
+              </a>
+            )}
+          </div>
         </div>
+              <div className="relative z-[1] mt-4 flex flex-wrap gap-2 sm:pl-[4.4rem]">
+                <span className={styles.chip}>
+                  <Users size={13} />
+                  {selectedStaff === "All" ? "All Staff Members" : selectedStaff}
+                </span>
+                <span className={styles.chip}>
+                  {monthNames[summaryMonth]} {summaryYear}
+                </span>
+                <span className={styles.chip}>
+                  {isAdmin ? "Admin view — all staff" : "My view — own figures only"}
+                </span>
+              </div>
       </div>
 
-      <SummaryCards
-        records={staffRecords}
-        attendanceLogs={attendanceRecords}
-        selectedStaff={selectedStaff}
-        dailyDate={summaryDate}
-        setDailyDate={setSummaryDate}
-        selectedMonth={summaryMonth}
-        selectedYear={summaryYear}
-        setSelectedMonth={setSummaryMonth}
-        setSelectedYear={setSummaryYear}
-        yearlyYear={summaryYear}
-        setYearlyYear={setSummaryYear}
-      />
+      {/* ---------- Daily / Monthly / Yearly boxes ---------- */}
+      {!loaded ? (
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3" aria-label="Loading staff performance">
+          <div className={styles.skeleton} />
+          <div className={styles.skeleton} />
+          <div className={styles.skeleton} />
+        </div>
+      ) : (
+        <SummaryCards
+          records={staffRecords}
+          attendanceLogs={attendanceRecords}
+          selectedStaff={selectedStaff}
+          dailyDate={summaryDate}
+          setDailyDate={setSummaryDate}
+          selectedMonth={summaryMonth}
+          selectedYear={summaryYear}
+          setSelectedMonth={setSummaryMonth}
+          setSelectedYear={setSummaryYear}
+          yearlyYear={summaryYear}
+          setYearlyYear={setSummaryYear}
+        />
+      )}
 
-      {currentUser?.role?.toLowerCase() === "admin" ? (
-        <div className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm">
-          <h2 className="mb-2 text-sm font-extrabold text-slate-800">Monthly Backup Report</h2>
-          <MonthlyDriveExport
-            records={records}
-            pendingBills={pendingBills}
-            salaryHistory={salaryHistory}
-            attendanceLogs={attendanceLogs}
-            holidays={holidays}
-            staffList={staffList}
-            month={summaryMonth}
-            year={summaryYear}
+      {/* ---------- Sections ---------- */}
+      <div className={styles.tabBar} role="tablist" aria-label="Staff performance sections">
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActiveTab(tab.id)}
+              className={`${styles.tabBtn} ${active ? styles.tabActive : ""}`}
+            >
+              <Icon size={17} />
+              {tab.label}
+              {tab.count !== null && <span className={styles.tabCount}>{tab.count}</span>}
+            </button>
+          );
+        })}
+      </div>
+
+      <div key={activeTab} className={styles.panel}>
+        <div className={styles.panelHead}>
+          <div className={styles.panelIcon}>
+            <ActiveIcon size={21} />
+          </div>
+          <div>
+            <h2 className={styles.panelTitle}>{activeTabInfo.label}</h2>
+            <p className={styles.panelDesc}>
+              {activeTabInfo.desc}{" "}
+              <span className="font-black">
+                {selectedStaff === "All" ? "All Staff Members" : selectedStaff}
+              </span>
+            </p>
+          </div>
+        </div>
+
+        {activeTab === "pending" && (
+          <PendingBills
+            bills={staffPendingBills}
+            selectedStaff={selectedStaff}
+            searchQuery={searchQuery}
           />
-        </div>
-      ) : null}
+        )}
 
-      <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white/95 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl">
-        <div className="flex flex-wrap border-b border-slate-200 bg-slate-50/60">
+        {activeTab === "billed" && (
+          <BilledServices
+            records={filteredRecords}
+            selectedStaff={selectedStaff}
+            searchQuery={searchQuery}
+          />
+        )}
 
-          <button
-            onClick={() =>
-              setActiveTab("pending")
-            }
-            className={`px-5 py-4 text-sm font-black transition-all ${
-              activeTab === "pending"
-                ? "border-b-2 border-cyan-500 text-cyan-700 bg-cyan-50/50"
-                : "text-slate-500 hover:bg-white hover:text-slate-800"
-            }`}
-          >
-            Pending Bills
-          </button>
+        {activeTab === "attendance" && (
+          <AttendanceCalendar
+            currentMonth={currentMonth}
+            onMonthChange={setCurrentMonth}
+            records={attendanceRecords}
+            holidays={holidays}
+            selectedStaff={selectedStaff}
+            staffList={staffList}
+            onDateClick={handleDateClick}
+          />
+        )}
 
-          <button
-            onClick={() =>
-              setActiveTab("billed")
-            }
-            className={`px-5 py-4 text-sm font-black transition-all ${
-              activeTab === "billed"
-                ? "border-b-2 border-cyan-500 text-cyan-700 bg-cyan-50/50"
-                : "text-slate-500 hover:bg-white hover:text-slate-800"
-            }`}
-          >
-            Billed Services
-          </button>
+        {activeTab === "salary" && (
+          <SalarySection
+            records={staffRecords}
+            salaryHistory={selectedSalaryHistory}
+            selectedStaff={selectedStaff}
+            selectedMonth={summaryMonth}
+            selectedYear={summaryYear}
+            setSelectedMonth={setSummaryMonth}
+            setSelectedYear={setSummaryYear}
+            onOpenHistory={() => setSalaryHistoryOpen(true)}
+          />
+        )}
 
-          <button
-            onClick={() =>
-              setActiveTab("attendance")
-            }
-            className={`px-5 py-4 text-sm font-black transition-all ${
-              activeTab === "attendance"
-                ? "border-b-2 border-cyan-500 text-cyan-700 bg-cyan-50/50"
-                : "text-slate-500 hover:bg-white hover:text-slate-800"
-            }`}
-          >
-            Attendance
-          </button>
-
-          <button
-            onClick={() =>
-              setActiveTab("salary")
-            }
-            className={`px-5 py-4 text-sm font-black transition-all ${
-              activeTab === "salary"
-                ? "border-b-2 border-cyan-500 text-cyan-700 bg-cyan-50/50"
-                : "text-slate-500 hover:bg-white hover:text-slate-800"
-            }`}
-          >
-            Salary Summary
-          </button>
-
-          <button
-            onClick={() =>
-              setActiveTab("report")
-            }
-            className={activeTab === "report"
-              ? "border-b-2 border-cyan-500 text-cyan-700 bg-cyan-50/50 px-5 py-4 text-sm font-black transition-all"
-              : "px-5 py-4 text-sm font-black text-slate-500 transition-all hover:bg-white hover:text-slate-800"}
-          >
-            Report
-          </button>
-
-        </div>
-
-        <div className="p-5 sm:p-6">
-                    {activeTab === "pending" && (
-<PendingBills
-  bills={staffPendingBills}
-  selectedStaff={selectedStaff}
-  searchQuery={searchQuery}
-/>
-          )}
-
-          {activeTab === "billed" && (
-<BilledServices
-  records={filteredRecords}
-  selectedStaff={selectedStaff}
-  searchQuery={searchQuery}
-/>
-          )}
-
-          {activeTab === "attendance" && (
-            <AttendanceCalendar
-              currentMonth={currentMonth}
-              onMonthChange={setCurrentMonth}
-              records={attendanceRecords}
-              holidays={holidays}
-              selectedStaff={selectedStaff}
-              staffList={staffList}
-              onDateClick={handleDateClick}
-            />
-          )}
-
-          {activeTab === "salary" && (
-<SalarySection
-  records={staffRecords}
-  salaryHistory={selectedSalaryHistory}
-  selectedStaff={selectedStaff}
-  selectedMonth={summaryMonth}
-  selectedYear={summaryYear}
-  setSelectedMonth={setSummaryMonth}
-  setSelectedYear={setSummaryYear}
-  onOpenHistory={() =>
-    setSalaryHistoryOpen(true)
-  }
-/>
-          )}
-
-          {activeTab === "report" && (
+        {activeTab === "report" && (
+          <div className="space-y-5">
             <StaffPerformanceReport
               records={records}
               attendanceLogs={attendanceLogs}
@@ -728,29 +785,53 @@ export default function StaffPerformancePage() {
               staffList={staffList}
               selectedStaff={selectedStaff}
               onStaffChange={setSelectedStaff}
-              staffLocked={!!currentUser && currentUser.role?.toLowerCase() !== "admin"}
+              staffLocked={!!currentUser && !isAdmin}
             />
-          )}
-        </div>
+
+            {isAdmin && (
+              <div className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm">
+                <h3 className="mb-2 text-sm font-extrabold text-slate-800">
+                  Monthly Backup Report
+                </h3>
+                <MonthlyDriveExport
+                  records={records}
+                  pendingBills={pendingBills}
+                  salaryHistory={salaryHistory}
+                  attendanceLogs={attendanceLogs}
+                  holidays={holidays}
+                  staffList={staffList}
+                  month={summaryMonth}
+                  year={summaryYear}
+                />
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-<AttendanceModal
-  open={attendanceModalOpen}
-  onClose={closeAttendanceModal}
-  date={selectedDate}
-  record={selectedRecord}
-  holiday={selectedHoliday}
-  selectedStaff={selectedStaff}
-  onHolidayChange={() => {
-    setHolidays(loadHolidays());
+      <AttendanceModal
+        open={attendanceModalOpen}
+        onClose={closeAttendanceModal}
+        date={selectedDate}
+        record={selectedRecord}
+        holiday={selectedHoliday}
+        selectedStaff={selectedStaff}
+        onHolidayChange={() => {
+          setHolidays(loadHolidays());
 
-    if (selectedDate) {
-setSelectedHoliday(
-  getHoliday(loadHolidays(), selectedDate) ?? null
-);
-    }
-  }}
-/>
+          if (selectedDate) {
+            setSelectedHoliday(
+              getHoliday(loadHolidays(), selectedDate) ?? null
+            );
+          }
+        }}
+      />
+
+      <SalaryHistoryModal
+        isOpen={salaryHistoryOpen}
+        salaryHistory={selectedSalaryHistory}
+        onClose={() => setSalaryHistoryOpen(false)}
+      />
     </div>
   );
 }

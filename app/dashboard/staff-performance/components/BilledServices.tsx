@@ -67,6 +67,8 @@ interface BilledRow {
   staffName: string;
   customerName: string;
   businessDate?: string;
+  /* Performance-record fallback rows carry bill totals, not per-unit fees. */
+  feesAreTotals?: boolean;
 }
 
 const todayKey = () => {
@@ -333,6 +335,7 @@ export default function BilledServices({ records, selectedStaff, searchQuery }: 
           totalAmount: Number(record?.totalAmount || 0),
           staffName: String(record?.staffName || record?.staff || "Admin User").trim(),
           customerName: String(record?.customerName || "Walk-in Customer"),
+          feesAreTotals: true,
         });
         detailedBillIds.add(billId);
       });
@@ -402,8 +405,10 @@ export default function BilledServices({ records, selectedStaff, searchQuery }: 
 
   // The fee columns display per-unit charges beside Quantity. Summary totals
   // must multiply each unit charge by quantity so they reconcile with line totals.
-  const totalDepartmentFee = filteredRows.reduce((sum, row) => sum + row.departmentFee * row.quantity, 0);
-  const totalServiceCharge = filteredRows.reduce((sum, row) => sum + row.serviceCharge * row.quantity, 0);
+  const totalDepartmentFee = filteredRows.reduce(
+    (sum, row) => sum + (row.feesAreTotals ? row.departmentFee : row.departmentFee * row.quantity), 0);
+  const totalServiceCharge = filteredRows.reduce(
+    (sum, row) => sum + (row.feesAreTotals ? row.serviceCharge : row.serviceCharge * row.quantity), 0);
   const grandTotal = filteredRows.reduce((sum, row) => sum + row.totalAmount, 0);
 
   return (

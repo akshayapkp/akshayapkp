@@ -3,31 +3,24 @@
 "use client";
 
 import React from "react";
-import { Calendar } from "lucide-react";
+import { CalendarClock } from "lucide-react";
 
 import { YearlyCardProps } from "./types";
 import { formatCurrency } from "./SummaryHelpers";
-
-const glass =
-  "relative overflow-hidden rounded-3xl border border-white/20 bg-white/10 backdrop-blur-3xl shadow-[0_20px_60px_rgba(0,0,0,.35)]";
+import styles from "../staff-performance.module.css";
 
 const StatRow = ({
   label,
   value,
-  color,
+  credit = false,
 }: {
   label: string;
   value: number;
-  color: string;
+  credit?: boolean;
 }) => (
-  <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/10 px-4 py-3 backdrop-blur-xl">
-    <span className="text-sm font-medium text-white/80">
-      {label}
-    </span>
-
-    <span className={`text-lg font-black ${color}`}>
-      {formatCurrency(value)}
-    </span>
+  <div className={`${styles.statRow} ${credit ? styles.creditRow : ""}`}>
+    <span className={styles.statLbl}>{label}</span>
+    <span className={styles.statVal}>{formatCurrency(value)}</span>
   </div>
 );
 
@@ -40,104 +33,57 @@ export default function YearlyCard({
   finalYearlySalary,
 }: YearlyCardProps) {
   return (
-    <div
-      className={`${glass} bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-700 p-6`}
-    >
-      <div className="mb-6 flex items-center justify-between">
+    <div className={`${styles.card} ${styles.cardYearly}`}>
+      <div className={styles.cardHead}>
         <div>
-          <p className="text-xs uppercase tracking-[0.35em] text-emerald-100">
-            Yearly
-          </p>
-
-          <h2 className="text-2xl font-black text-white">
-            Performance
-          </h2>
+          <p className={styles.eyebrow}>Yearly</p>
+          <h2 className={styles.cardTitle}>Yearly Performance</h2>
         </div>
-
-        <div className="rounded-2xl bg-white/20 p-3">
-          <Calendar
-            size={22}
-            className="text-white"
-          />
+        <div className={styles.iconChip}>
+          <CalendarClock size={22} />
         </div>
       </div>
 
-      <div className="mb-6">
+      <div className={styles.periodBar}>
         <select
+          aria-label="Year"
           value={yearlyYear}
-          onChange={(e) =>
-            setYearlyYear(Number(e.target.value))
-          }
-          className="w-full rounded-2xl border border-white/20 bg-white/10 p-3 text-center text-sm font-semibold text-white backdrop-blur-xl outline-none"
+          onChange={(e) => setYearlyYear(Number(e.target.value))}
+          className={`${styles.periodSelect} text-center`}
         >
           {Array.from(
             { length: 10 },
-            (_, i) =>
-              new Date().getFullYear() - 5 + i
+            (_, i) => new Date().getFullYear() - 5 + i
           ).map((year) => (
-            <option
-              key={year}
-              value={year}
-              className="text-black"
-            >
+            <option key={year} value={year}>
               {year}
             </option>
           ))}
         </select>
       </div>
 
-      <div className="mb-6 text-center">
-        <h1 className="text-4xl font-black text-white">
-          {yearly.services}
-        </h1>
-
-        <p className="text-xs uppercase tracking-widest text-white/70">
-          Total Services
-        </p>
+      <div className={styles.servicesRow}>
+        <span className={styles.servicesNum}>{yearly.services}</span>
+        <span className={styles.servicesLbl}>Total Services</span>
       </div>
 
-      <div className="space-y-3">
-        <StatRow
-          label="Dept Fee"
-          value={yearly.deptFee}
-          color="text-cyan-300"
-        />
+      <div className={styles.stats}>
+        <StatRow label="Dept Fee" value={yearly.deptFee} />
+        <StatRow label="Service Charge" value={yearly.serviceCharge} />
+        <StatRow label="Yearly Credit Pending" value={yearly.credit} credit />
+        <StatRow label="Total Cash" value={yearly.totalCash} />
+        <StatRow label="Year Salary" value={yearlySalary} />
+        <StatRow label="Total Bonus" value={yearlyBonus} />
+      </div>
 
-        <StatRow
-          label="Service Charge"
-          value={yearly.serviceCharge}
-          color="text-fuchsia-300"
-        />
-
-        <StatRow
-          label="Yearly Credit Pending"
-          value={yearly.credit}
-          color="text-emerald-300"
-        />
-
-        <StatRow
-          label="Total Cash"
-          value={yearly.totalCash}
-          color="text-yellow-300"
-        />
-
-        <StatRow
-          label="Year Salary"
-          value={yearlySalary}
-          color="text-sky-300"
-        />
-
-        <StatRow
-          label="Total Bonus"
-          value={yearlyBonus}
-          color="text-lime-300"
-        />
-
-        <StatRow
-          label="Final Salary"
-          value={finalYearlySalary}
-          color="text-orange-300"
-        />
+      <div className={styles.finalRow}>
+        <div className="flex items-center justify-between gap-3">
+          <span className={styles.statLbl}>Final Salary</span>
+          <span className={styles.statVal}>
+            {formatCurrency(finalYearlySalary)}
+          </span>
+        </div>
+        <p className={styles.finalHint}>Year salary + total bonus for {yearlyYear}</p>
       </div>
     </div>
   );

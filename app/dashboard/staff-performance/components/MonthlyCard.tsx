@@ -3,44 +3,25 @@
 "use client";
 
 import React, { useState } from "react";
-import { Calendar, X, QrCode } from "lucide-react";
+import { CalendarRange, X, QrCode } from "lucide-react";
 
 import { MonthlyCardProps } from "./types";
 import { formatCurrency } from "./SummaryHelpers";
-
-const glass =
-  "relative overflow-hidden rounded-3xl border border-white/20 bg-white/10 backdrop-blur-3xl shadow-[0_20px_60px_rgba(0,0,0,.35)]";
+import styles from "../staff-performance.module.css";
 
 const StatRow = ({
   label,
   value,
-  color,
-  clickable = false,
-  onClick,
+  credit = false,
 }: {
   label: string;
   value: number;
-  color: string;
-  clickable?: boolean;
-  onClick?: () => void;
+  credit?: boolean;
 }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    disabled={!clickable}
-    className={`flex w-full items-center justify-between rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-left backdrop-blur-xl transition ${
-      clickable
-        ? "cursor-pointer hover:bg-white/20 active:scale-[0.99]"
-        : "cursor-default"
-    }`}
-    aria-label={clickable ? `${label} payment QR` : undefined}
-  >
-    <span className="text-sm font-medium text-white/80">{label}</span>
-
-    <span className={`text-lg font-black ${color}`}>
-      {formatCurrency(value)}
-    </span>
-  </button>
+  <div className={`${styles.statRow} ${credit ? styles.creditRow : ""}`}>
+    <span className={styles.statLbl}>{label}</span>
+    <span className={styles.statVal}>{formatCurrency(value)}</span>
+  </div>
 );
 
 type MonthlyCardWithUpiProps = MonthlyCardProps & {
@@ -83,107 +64,76 @@ export default function MonthlyCard({
 
   return (
     <>
-      <div
-        className={`${glass} bg-gradient-to-br from-fuchsia-600 via-purple-600 to-indigo-700 p-6`}
-      >
-        <div className="mb-6 flex items-center justify-between">
+      <div className={`${styles.card} ${styles.cardMonthly}`}>
+        <div className={styles.cardHead}>
           <div>
-            <p className="text-xs uppercase tracking-[0.35em] text-fuchsia-100">
-              Monthly
-            </p>
-
-            <h2 className="text-2xl font-black text-white">Performance</h2>
+            <p className={styles.eyebrow}>Monthly</p>
+            <h2 className={styles.cardTitle}>Monthly Performance</h2>
           </div>
-
-          <div className="rounded-2xl bg-white/20 p-3">
-            <Calendar size={22} className="text-white" />
+          <div className={styles.iconChip}>
+            <CalendarRange size={22} />
           </div>
         </div>
 
-        <div className="mb-6 grid grid-cols-2 gap-3">
+        <div className={styles.periodBar}>
           <select
+            aria-label="Month"
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(Number(e.target.value))}
-            className="rounded-2xl border border-white/20 bg-white/10 p-3 text-sm font-semibold text-white backdrop-blur-xl outline-none"
+            className={styles.periodSelect}
           >
             {monthNames.map((month, index) => (
-              <option key={month} value={index} className="text-black">
+              <option key={month} value={index}>
                 {month}
               </option>
             ))}
           </select>
 
           <select
+            aria-label="Year"
             value={selectedYear}
             onChange={(e) => setSelectedYear(Number(e.target.value))}
-            className="rounded-2xl border border-white/20 bg-white/10 p-3 text-sm font-semibold text-white backdrop-blur-xl outline-none"
+            className={styles.periodSelect}
           >
             {Array.from(
               { length: 10 },
               (_, i) => new Date().getFullYear() - 5 + i
             ).map((year) => (
-              <option key={year} value={year} className="text-black">
+              <option key={year} value={year}>
                 {year}
               </option>
             ))}
           </select>
         </div>
 
-        <div className="mb-6 text-center">
-          <h1 className="text-4xl font-black text-white">
-            {monthly.services}
-          </h1>
-
-          <p className="text-xs uppercase tracking-widest text-white/70">
-            Total Services
-          </p>
+        <div className={styles.servicesRow}>
+          <span className={styles.servicesNum}>{monthly.services}</span>
+          <span className={styles.servicesLbl}>Total Services</span>
         </div>
 
-        <div className="space-y-3">
-          <StatRow
-            label="Dept Fee"
-            value={monthly.deptFee}
-            color="text-cyan-300"
-          />
-
-          <StatRow
-            label="Service Charge"
-            value={monthly.serviceCharge}
-            color="text-fuchsia-300"
-          />
-
-          <StatRow
-            label="Monthly Credit Pending"
-            value={monthly.credit}
-            color="text-emerald-300"
-          />
-
-          <StatRow
-            label="Total Cash"
-            value={monthly.totalCash}
-            color="text-yellow-300"
-          />
-
-          <StatRow
-            label="Basic Salary"
-            value={basicSalary}
-            color="text-sky-300"
-          />
-
-          <StatRow
-            label="Bonus (5%)"
-            value={monthlyBonus}
-            color="text-lime-300"
-          />
-
-          <StatRow
-            label="Final Salary"
-            value={finalMonthlySalary}
-            color="text-orange-300"
-            clickable
-            onClick={() => setShowSalaryQr(true)}
-          />
+        <div className={styles.stats}>
+          <StatRow label="Dept Fee" value={monthly.deptFee} />
+          <StatRow label="Service Charge" value={monthly.serviceCharge} />
+          <StatRow label="Monthly Credit Pending" value={monthly.credit} credit />
+          <StatRow label="Total Cash" value={monthly.totalCash} />
+          <StatRow label="Basic Salary" value={basicSalary} />
+          <StatRow label="Bonus (5%)" value={monthlyBonus} />
         </div>
+
+        <button
+          type="button"
+          onClick={() => setShowSalaryQr(true)}
+          aria-label="Final Salary payment QR"
+          className={`${styles.finalRow} ${styles.finalClickable} w-full text-left`}
+        >
+          <span className="flex items-center justify-between gap-3">
+            <span className={styles.statLbl}>Final Salary</span>
+            <span className={styles.statVal}>{formatCurrency(finalMonthlySalary)}</span>
+          </span>
+          <span className={`${styles.finalHint} flex items-center gap-1.5`}>
+            <QrCode size={13} /> Tap to show payment QR
+          </span>
+        </button>
       </div>
 
       {showSalaryQr && (
