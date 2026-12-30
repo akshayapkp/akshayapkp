@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { Search, RotateCcw, ArrowUpRight, ArrowDownLeft, Calendar, RefreshCw, Trash2 } from 'lucide-react';
 import { billNumberMapFromStorage } from '@/app/dashboard/lib/billNumber';
+import { formatINR } from '@/app/dashboard/lib/untouchedHelpers';
 
 interface TransactionItem {
   id: string;
@@ -80,6 +81,7 @@ function TransactionHistoryContent() {
   const [isMounted, setIsMounted] = useState(false);
   const [currentStaff, setCurrentStaff] = useState('');
   const [currentRole, setCurrentRole] = useState('');
+  const [typeFilter, setTypeFilter] = useState<'ALL' | 'IN' | 'OUT' | 'UPDATE'>('ALL');
 
   // LocalStorage-ൽ നിന്ന് ഇടപാടുകൾ ലോഡ് ചെയ്യുക
   const loadTransactions = () => {
@@ -290,7 +292,9 @@ function TransactionHistoryContent() {
     if (!matchesStaff) return false;
     
     // Null-safe String Search
-    const matchesSearch = 
+    if (typeFilter !== 'ALL' && tx.type !== typeFilter) return false;
+    const matchesSearch =
+      String(tx.amount ?? '').includes(query) ||
       (tx.walletName || '').toLowerCase().includes(query) ||
       (tx.description || '').toLowerCase().includes(query) ||
       (tx.staffName || '').toLowerCase().includes(query) ||
@@ -320,34 +324,62 @@ function TransactionHistoryContent() {
   const totalOut = filteredTransactions
     .filter(t => t.type === 'OUT')
     .reduce((sum, t) => sum + (t.amount || 0), 0);
+  const netTotal = totalIn - totalOut;
+  const isAdminUser =
+    currentRole.includes('admin') ||
+    currentStaff.trim().toLowerCase() === 'admin' ||
+    currentStaff.trim().toLowerCase() === 'admin user';
 
   if (!isMounted) return null;
 
   return (
-    <div className="luxury-portal p-6 max-w-7xl mx-auto space-y-6 select-none font-sans min-h-screen">
+    <div className="luxury-portal tool-page-rise mx-auto min-h-screen w-full max-w-[1500px] select-none space-y-5 p-4 font-sans sm:p-5 lg:p-6">
       
-      {/* Green Header Banner */}
-      <div className="bg-emerald-600 rounded-2xl p-6 text-white shadow-md flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+      {/* Header Banner */}
+      <div className="relative flex flex-col items-start justify-between gap-6 overflow-hidden rounded-[30px] border border-emerald-400/20 bg-gradient-to-br from-slate-950 via-emerald-950 to-slate-900 p-6 text-white shadow-[0_22px_55px_rgba(15,23,42,0.2)] sm:p-7 md:flex-row md:items-center">
         <div>
-          <h1 className="text-3xl font-black tracking-tight">Transaction History</h1>
-          <p className="text-emerald-100 text-sm mt-1 font-medium">
-            Track all incoming and outgoing wallet transactions
+          <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">Transaction History</h1>
+          <p className="mt-1 text-xs font-medium text-emerald-200/80">
+            All incoming and outgoing wallet transactions{isAdminUser ? '' : ' — your entries only'}
           </p>
         </div>
-
-        <div className="flex flex-wrap gap-4 w-full md:w-auto">
-          <div className="bg-emerald-700/60 border border-emerald-500/40 rounded-xl px-5 py-3 flex-1 md:flex-initial">
-            <p className="text-[10px] uppercase tracking-wider font-extrabold text-emerald-200">TOTAL IN</p>
-            <p className="text-2xl font-black mt-0.5">₹{totalIn.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
+        <div className="flex flex-wrap gap-3">
+          <div className="rounded-2xl border border-white/10 bg-white/10 px-5 py-3 backdrop-blur-xl">
+            <p className="text-[10px] font-black uppercase tracking-wider text-emerald-200">Total In</p>
+            <p className="mt-0.5 text-2xl font-black">{formatINR(totalIn)}</p>
           </div>
-          <div className="bg-emerald-700/60 border border-emerald-500/40 rounded-xl px-5 py-3 flex-1 md:flex-initial">
-            <p className="text-[10px] uppercase tracking-wider font-extrabold text-emerald-200">TOTAL OUT</p>
-            <p className="text-2xl font-black mt-0.5">₹{totalOut.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
+          <div className="rounded-2xl border border-white/10 bg-white/10 px-5 py-3 backdrop-blur-xl">
+            <p className="text-[10px] font-black uppercase tracking-wider text-rose-200">Total Out</p>
+            <p className="mt-0.5 text-2xl font-black">{formatINR(totalOut)}</p>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-white/10 px-5 py-3 backdrop-blur-xl">
+            <p className="text-[10px] font-black uppercase tracking-wider text-cyan-200">Net ({filteredTransactions.length} entries)</p>
+            <p className={`mt-0.5 text-2xl font-black ${netTotal < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>{formatINR(netTotal)}</p>
           </div>
         </div>
       </div>
 
       {/* Filter and Search Bar */}
+      <div className="flex flex-wrap items-center gap-2">
+        {([
+          ['Today', () => { const t = getToday(); setFromDate(t); setToDate(t); }],
+          ['This Month', () => { const n = new Date(); setFromDate(`${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-01`); setToDate(getToday()); }],
+          ['All Dates', () => { setFromDate(''); setToDate(''); }],
+        ] as [string, () => void][]).map(([label, apply]) => (
+          <button key={label} type="button" onClick={apply}
+            className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-[11px] font-black text-slate-600 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700">
+            {label}
+          </button>
+        ))}
+        <span className="mx-1 h-5 w-px bg-slate-200" />
+        {(['ALL', 'IN', 'OUT', 'UPDATE'] as const).map((t) => (
+          <button key={t} type="button" onClick={() => setTypeFilter(t)}
+            className={`rounded-full px-3.5 py-1.5 text-[11px] font-black transition ${typeFilter === t ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/25' : 'border border-slate-200 bg-white text-slate-600 shadow-sm hover:bg-emerald-50 hover:text-emerald-700'}`}>
+            {t === 'ALL' ? 'All Types' : t}
+          </button>
+        ))}
+      </div>
+
       <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col md:flex-row gap-3 items-center justify-between">
         
         {/* Search Input */}
@@ -386,6 +418,7 @@ function TransactionHistoryContent() {
             onClick={() => {
               const today = getToday();
               setSearchQuery('');
+              setTypeFilter('ALL');
               setFromDate(today);
               setToDate(today);
               loadTransactions();
@@ -396,7 +429,8 @@ function TransactionHistoryContent() {
             <RotateCcw size={18} />
           </button>
 
-          {/* Clear All History Button */}
+          {/* Clear All History Button — admin only (destructive) */}
+          {isAdminUser && (
           <button 
             onClick={clearAllHistory}
             title="Clear All History"
@@ -404,6 +438,7 @@ function TransactionHistoryContent() {
           >
             <Trash2 size={16} /> Clear All
           </button>
+          )}
         </div>
 
       </div>
@@ -430,13 +465,13 @@ function TransactionHistoryContent() {
                   </td>
                 </tr>
               ) : (
-                filteredTransactions.map((tx) => {
+                filteredTransactions.map((tx, txIndex) => {
                   const dateParts = tx.dateTime ? tx.dateTime.split(' ') : ['-', ''];
                   const dateStr = dateParts[0];
                   const timeStr = dateParts.slice(1).join(' ');
 
                   return (
-                    <tr key={tx.id} className="hover:bg-slate-50/80 transition">
+                    <tr key={`${tx.id}-${txIndex}`} className="hover:bg-slate-50/80 transition">
                       <td className="py-4 px-6 font-medium text-slate-800">
                         <div className="font-bold text-xs">{dateStr}</div>
                         <div className="text-[11px] text-slate-400 mt-0.5">{timeStr}</div>
