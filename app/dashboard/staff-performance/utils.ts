@@ -1,9 +1,9 @@
-import {
+import type {
   PerformanceRecord,
   Holiday,
   PendingBill,
   SalaryHistory,
-} from "./types";
+} from "./types.ts";
 
 export const STORAGE_KEYS = {
   RECORDS: "performanceRecords",
