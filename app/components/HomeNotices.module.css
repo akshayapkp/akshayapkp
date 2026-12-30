@@ -378,3 +378,47 @@
 .documentsChevronOpen { transform: rotate(-90deg); }
 .documentsBox .documentsHint { margin-top: 7px; }
 @media (prefers-reduced-motion: reduce) { .documentsChevron { transition: none; } }
+
+/* Homepage Dark Mode (hanging-bulb toggle, 2026-12-30 night):
+   night version of the notices band; pastel tag/date chips stay
+   as they are (readable on dark cards). Screen only. */
+@media screen {
+  :global(html.dark) .section {
+    background:
+      radial-gradient(640px 300px at 6% 0%, rgba(124, 58, 237, 0.16), transparent 65%),
+      radial-gradient(640px 300px at 96% 8%, rgba(6, 182, 212, 0.14), transparent 65%),
+      linear-gradient(180deg, #0a1730 0%, #081226 55%, #0a1730 100%);
+  }
+  :global(html.dark) .heading h2 { color: #eef4ff; }
+  :global(html.dark) .heading p { color: #a9bad8; }
+  :global(html.dark) .eyebrow { color: #7db4ff; }
+  :global(html.dark) .countPill {
+    border-color: rgba(125, 180, 255, 0.35);
+    background: linear-gradient(100deg, rgba(11, 79, 214, 0.28), rgba(124, 58, 237, 0.28));
+    color: #bcd8ff;
+  }
+  :global(html.dark) .card {
+    border-color: rgba(125, 180, 255, 0.22);
+    background: linear-gradient(150deg, #12244a, #0d1c3a);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  }
+  :global(html.dark) .title { color: #eef4ff; }
+  :global(html.dark) .description { color: #a9bad8; }
+  :global(html.dark) .daysLeft { color: #8fa5c8; }
+  :global(html.dark) .detailsLink { color: #7db4ff; }
+  :global(html.dark) .empty { background: #0d1c3a; color: #a9bad8; }
+  :global(html.dark) .arrow {
+    border-color: rgba(125, 180, 255, 0.35);
+    background: #12244a;
+    color: #bcd8ff;
+  }
+  :global(html.dark) .arrow:hover { background: #18305e; }
+  :global(html.dark) .dot { background: rgba(125, 180, 255, 0.35); }
+  :global(html.dark) .setCounter { color: #8fa5c8; }
+  :global(html.dark) .documentsBox {
+    background: linear-gradient(150deg, rgba(245, 158, 11, 0.16), rgba(217, 119, 6, 0.1));
+  }
+  :global(html.dark) .documentsHeading { color: #fcd9a0; }
+  :global(html.dark) .documentsHint { color: #d9b878; }
+  :global(html.dark) .documentsItem { color: #f3e2c2; }
+}

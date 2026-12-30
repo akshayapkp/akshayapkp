@@ -1,0 +1,171 @@
+/* Hanging-bulb Light/Dark toggle — small bulb, thin wire, moderate cord.
+   Visual size: cord 68px long x 2px thin, bulb 26x36px, grab area 44x52px.
+   Fixed at the top-right edge; only the bulb itself takes pointer events. */
+
+.wrap {
+  position: fixed;
+  top: 0;
+  right: 4px;
+  width: 48px;
+  height: 170px;
+  z-index: 60;
+  pointer-events: none;
+  transform-origin: 50% 0;
+  will-change: transform;
+}
+
+.cord {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 2px;
+  height: 68px;
+  transform: translateX(-50%);
+  border-radius: 99px;
+  background: linear-gradient(180deg, #475569, #64748b);
+  box-shadow: 0.5px 0 1px rgba(15, 23, 42, 0.25);
+}
+
+.wrap[data-dark="true"] .cord {
+  background: linear-gradient(180deg, #94a3b8, #64748b);
+}
+
+/* Grab area: larger than the visual bulb, esp. for touch. */
+.bulb {
+  position: absolute;
+  left: 50%;
+  top: 68px;
+  width: 44px;
+  height: 52px;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  outline: none;
+}
+
+.bulb:active {
+  cursor: grabbing;
+}
+
+.bulb:focus-visible {
+  border-radius: 14px;
+  box-shadow: 0 0 0 2px rgba(245, 197, 66, 0.9);
+}
+
+.socket {
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  width: 14px;
+  height: 10px;
+  transform: translateX(-50%);
+  border-radius: 3px 3px 5px 5px;
+  background: linear-gradient(90deg, #475569, #cbd5e1 45%, #64748b);
+  box-shadow: inset 0 -3px 0 rgba(15, 23, 42, 0.2);
+  z-index: 2;
+}
+
+.glass {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  width: 26px;
+  height: 28px;
+  transform: translateX(-50%);
+  border-radius: 50% 50% 46% 46% / 58% 58% 42% 42%;
+  /* Lit (Light mode): warm glow, modest. */
+  background: radial-gradient(
+    circle at 38% 28%,
+    rgba(255, 255, 255, 0.98),
+    rgba(255, 226, 130, 0.95) 42%,
+    rgba(245, 158, 11, 0.78) 82%
+  );
+  border: 1.5px solid rgba(217, 119, 6, 0.45);
+  box-shadow:
+    0 0 14px 5px rgba(250, 204, 21, 0.45),
+    0 0 34px 12px rgba(250, 204, 21, 0.18),
+    inset -4px -5px 9px rgba(217, 119, 6, 0.22);
+  transition: background 0.45s ease, box-shadow 0.45s ease, border-color 0.45s ease;
+  overflow: hidden;
+}
+
+/* Unlit (Dark mode): visible silhouette, faint filament. */
+.wrap[data-dark="true"] .glass {
+  background: radial-gradient(
+    circle at 38% 28%,
+    rgba(255, 255, 255, 0.22),
+    rgba(148, 163, 184, 0.18) 48%,
+    rgba(51, 65, 85, 0.3)
+  );
+  border-color: rgba(203, 213, 225, 0.5);
+  box-shadow: inset -4px -5px 9px rgba(15, 23, 42, 0.3);
+}
+
+.filament {
+  position: absolute;
+  left: 50%;
+  top: 11px;
+  width: 12px;
+  height: 10px;
+  transform: translateX(-50%);
+  border-bottom: 2px solid #f59e0b;
+  border-left: 1.5px solid rgba(245, 158, 11, 0.75);
+  border-right: 1.5px solid rgba(245, 158, 11, 0.75);
+  border-radius: 0 0 9px 9px;
+  filter: drop-shadow(0 0 3px #facc15);
+  transition: opacity 0.35s ease;
+}
+
+.wrap[data-dark="true"] .filament {
+  opacity: 0.3;
+  filter: none;
+}
+
+/* Tiny pull hint under the bulb. */
+.chevron {
+  position: absolute;
+  left: 50%;
+  top: 39px;
+  transform: translateX(-50%);
+  font-size: 10px;
+  line-height: 1;
+  color: rgba(100, 116, 139, 0.75);
+  animation: bulbChevronBob 1.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.wrap[data-dark="true"] .chevron {
+  color: rgba(203, 213, 225, 0.8);
+}
+
+@keyframes bulbChevronBob {
+  0%,
+  100% {
+    transform: translateX(-50%) translateY(0);
+  }
+  50% {
+    transform: translateX(-50%) translateY(3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    animation: none;
+  }
+  .glass,
+  .filament {
+    transition: none;
+  }
+}
+
+@media print {
+  .wrap {
+    display: none !important;
+  }
+}

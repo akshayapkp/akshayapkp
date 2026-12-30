@@ -1,6 +1,7 @@
 "use client";
 
 import BackToTop from "./components/BackToTop";
+import HangingBulbToggle from "./components/HangingBulbToggle";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, FileText, ListChecks, Mail, MapPin, MessageCircle, Navigation, Phone, Search, ShieldCheck, X, Sparkles } from "lucide-react";
@@ -178,6 +179,24 @@ export default function HomePage() {
   const [copiedNumber, setCopiedNumber] = useState(false);
   const [activeBar, setActiveBar] = useState(0);
   const [serviceCount, setServiceCount] = useState(0);
+  // Hanging-bulb Light/Dark (Irfan, 2026-12-30): pull-only toggle.
+  // Same html.dark class + localStorage "theme" key as the dashboard,
+  // so the choice carries across homepage <-> dashboard and reloads
+  // (pre-paint script in app/layout.tsx, ThemeManager reapplies palette).
+  const [isDarkMode, setIsDarkMode] = useState(false);
+  useEffect(() => {
+    setIsDarkMode(document.documentElement.classList.contains("dark"));
+  }, []);
+  const toggleBulbTheme = () => {
+    setIsDarkMode((prev) => {
+      const next = !prev;
+      document.documentElement.classList.toggle("dark", next);
+      try {
+        localStorage.setItem("theme", next ? "dark" : "light");
+      } catch { /* storage unavailable: mode still applies this visit */ }
+      return next;
+    });
+  };
   const heroRef = useRef<HTMLElement>(null);
   const festivalState = useFestivalState();
   const activeFestival = festivalState.active;
@@ -794,6 +813,12 @@ export default function HomePage() {
   return <main className={styles.page}>
     <BrandLoader />
     <AnimationToggle state={festivalState} />
+    <HangingBulbToggle
+      isDark={isDarkMode}
+      onPullToggle={toggleBulbTheme}
+      label={isDarkMode ? "ബൾബ് താഴേക്ക് വലിച്ച് വിട്ടാൽ Light Mode വരും" : "ബൾബ് താഴേക്ക് വലിച്ച് വിട്ടാൽ Dark Mode ആകും"}
+      title="ബൾബ് താഴേക്ക് വലിച്ച് വിടൂ · Pull the bulb down and release"
+    />
     <div className={styles.scrollProgress} aria-hidden="true"><span ref={scrollProgressRef} /></div>
     <header className={styles.header}>
       <div className={styles.container + " " + styles.headerInner}>
