@@ -132,7 +132,12 @@ check("all five sections kept with same names", () => {
   for (const name of ["Pending Bills", "Billed Services", "Attendance", "Salary Summary", "Report"])
     assert.ok(page.includes(`label: "${name}"`), name);
   assert.ok(page.includes("Monthly Backup Report")); // admin export kept, inside Report
-  assert.ok(page.includes("/dashboard/settings/attendance-qr")); // QR settings link kept
+  // QR settings live in Settings only (Irfan, 2026-12-30): no duplicate link here,
+  // and the Settings registry card/route must remain.
+  assert.ok(!page.includes("/dashboard/settings/attendance-qr"));
+  const registry = readFileSync(join(root, "lib/site-features.ts"), "utf8");
+  assert.ok(registry.includes('title: "Attendance QR Settings"'));
+  assert.ok(registry.includes('"/dashboard/settings/attendance-qr"'));
 });
 check("role lock preserved: non-admin staff select disabled + report locked", () => {
   assert.ok(page.includes("disabled={!!currentUser && !isAdmin}"));

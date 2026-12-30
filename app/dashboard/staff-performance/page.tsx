@@ -6,7 +6,6 @@ import {
   CalendarCheck2,
   FileBarChart2,
   Hourglass,
-  QrCode,
   ReceiptText,
   Search,
   Users,
@@ -646,16 +645,6 @@ export default function StaffPerformancePage() {
                 </option>
               ))}
             </select>
-
-            {isAdmin && (
-              <a
-                href="/dashboard/settings/attendance-qr"
-                title="QR settings moved to Settings"
-                className={styles.qrLink}
-              >
-                <QrCode size={16} /> QR Settings → Settings
-              </a>
-            )}
           </div>
         </div>
               <div className="relative z-[1] mt-4 flex flex-wrap gap-2 sm:pl-[4.4rem]">

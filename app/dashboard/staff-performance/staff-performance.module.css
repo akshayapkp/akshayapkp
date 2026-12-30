@@ -130,24 +130,6 @@
 }
 .control:disabled { opacity: 0.75; cursor: not-allowed; }
 .control option { color: #1c1830; font-weight: 700; }
-.qrLink {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  height: 3rem;
-  border-radius: 0.95rem;
-  border: 1px solid rgba(252, 211, 77, 0.55);
-  background: linear-gradient(120deg, rgba(217, 164, 65, 0.3), rgba(217, 164, 65, 0.14));
-  padding: 0 1rem;
-  font-size: 0.82rem;
-  font-weight: 900;
-  color: #fde68a;
-  white-space: nowrap;
-  transition: transform 0.18s ease, filter 0.18s ease;
-}
-.qrLink:hover { transform: translateY(-1px); filter: brightness(1.12); }
-
 /* ---------- Period summary cards (one aligned grid) ---------- */
 .card {
   position: relative;
