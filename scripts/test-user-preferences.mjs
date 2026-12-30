@@ -225,4 +225,17 @@ check("Area 4 section order: scoped, hidden respected, new sections append", () 
   assert.equal(source(staffA, "dashboardSectionOrder"), "common");
 });
 
+check("Service Entry theme: staff own only, admin common default, own wins", () => {
+  assert.equal(writePref(staffA, "serviceEntryTheme", { theme: "green" }).ok, true);
+  assert.deepEqual(effective(staffA, "serviceEntryTheme"), { theme: "green" });
+  assert.equal(writePref(staffA, "serviceEntryTheme", { theme: "rose" }, "common").ok, false);
+  assert.equal(writePref(admin, "serviceEntryTheme", { theme: "blue" }, "common").ok, true);
+  assert.deepEqual(effective(staffB, "serviceEntryTheme"), { theme: "blue" });
+  assert.deepEqual(effective(staffA, "serviceEntryTheme"), { theme: "green" });
+  assert.equal(writePref(admin, "serviceEntryTheme", { theme: "amber" }).ok, true);
+  assert.deepEqual(effective(admin, "serviceEntryTheme"), { theme: "amber" });
+  assert.deepEqual(effective(staffB, "serviceEntryTheme"), { theme: "blue" });
+  assert.equal(writePref(staffB, "serviceEntryTheme", { theme: "neon" }).ok, false);
+});
+
 console.log(`\n${passed} checks passed`);
