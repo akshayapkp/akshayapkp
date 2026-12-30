@@ -242,7 +242,7 @@
 :global(html.dark) .statCard {
   border-color: color-mix(in srgb, var(--staff-gold)  30%, transparent);
   background: linear-gradient(145deg, rgba(32, 23, 66, 0.94), rgba(17, 12, 40, 0.9));
-  color: var(--staff-surface);
+  color: color-mix(in srgb, var(--staff-primary) 14%, #ffffff); /* explicit light: --staff-surface flips dark in night palettes */
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.09);
 }
 
@@ -278,7 +278,7 @@
 :global(html.dark) .panel {
   border-color: color-mix(in srgb, var(--staff-gold)  28%, transparent);
   background: linear-gradient(160deg, rgba(27, 19, 58, 0.92), rgba(13, 9, 32, 0.88));
-  color: var(--staff-surface);
+  color: color-mix(in srgb, var(--staff-primary) 14%, #ffffff); /* explicit light: --staff-surface flips dark in night palettes */
   box-shadow: 0 26px 58px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
@@ -433,7 +433,7 @@
 :global(html.dark) .serviceCard {
   border-color: color-mix(in srgb, var(--staff-gold)  28%, transparent);
   background: linear-gradient(150deg, rgba(34, 25, 70, 0.96), rgba(18, 12, 42, 0.92));
-  color: var(--staff-surface);
+  color: color-mix(in srgb, var(--staff-primary) 14%, #ffffff); /* explicit light: --staff-surface flips dark in night palettes */
 }
 
 .serviceIcon {
@@ -763,7 +763,7 @@
 
 /* Dark mode + Midnight Gold template */
 :global(html.dark) .quickAction, :global(html[data-staff-dark="true"]) .quickAction {
-  color: var(--staff-surface);
+  color: color-mix(in srgb, var(--staff-primary) 14%, #ffffff); /* explicit light: --staff-surface flips dark in night palettes */
   background: linear-gradient(145deg, rgba(34, 25, 70, 0.94), rgba(18, 12, 42, 0.9));
   box-shadow: 0 14px 32px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
@@ -774,7 +774,7 @@
 }
 :global(html.dark) .selectInput, :global(html.dark) .searchInput, :global(html.dark) .ghostButton,
 :global(html[data-staff-dark="true"]) .selectInput, :global(html[data-staff-dark="true"]) .searchInput, :global(html[data-staff-dark="true"]) .ghostButton {
-  color: var(--staff-surface);
+  color: color-mix(in srgb, var(--staff-primary) 14%, #ffffff); /* explicit light: --staff-surface flips dark in night palettes */
   background: rgba(255, 255, 255, 0.07);
 }
 :global(html.dark) .bigMoney, :global(html[data-staff-dark="true"]) .bigMoney {

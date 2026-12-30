@@ -1,17 +1,42 @@
 /* Hanging-bulb Light/Dark toggle — small bulb, thin wire, moderate cord.
    Visual size: cord 68px long x 2px thin, bulb 26x36px, grab area 44x52px.
-   Fixed at the top-right edge; only the bulb itself takes pointer events. */
+   Only the bulb itself takes pointer events.
+   Placement (fix round 2026-12-31): the anchor is inset from the right
+   edge so bulb + glow stay fully in frame at rest and at swing extremes
+   (rightward swing is clamped in the component). Homepage anchor centre
+   sits 72px from the right edge — clear of Official Login. Dashboard
+   anchor centre sits 190px from the right edge — left of the
+   calendar/bell cluster. Homepage <=1023px: the wrap starts below the
+   sticky header so the bulb hangs fully under it, never over the login
+   button (cord rest length shortens in the component to match). */
 
 .wrap {
   position: fixed;
   top: 0;
-  right: 4px;
+  right: 48px;
   width: 48px;
   height: 170px;
   z-index: 60;
   pointer-events: none;
   transform-origin: 50% 0;
   will-change: transform;
+}
+
+.wrapDashboard {
+  right: 166px;
+}
+
+@media (max-width: 1023px) {
+  .wrapHome {
+    top: 78px;
+  }
+}
+
+@media (max-width: 620px) {
+  .wrapHome {
+    top: 70px;
+    right: 36px;
+  }
 }
 
 .cord {
@@ -88,8 +113,8 @@
   );
   border: 1.5px solid rgba(217, 119, 6, 0.45);
   box-shadow:
-    0 0 14px 5px rgba(250, 204, 21, 0.45),
-    0 0 34px 12px rgba(250, 204, 21, 0.18),
+    0 0 10px 3px rgba(250, 204, 21, 0.45),
+    0 0 20px 6px rgba(250, 204, 21, 0.18),
     inset -4px -5px 9px rgba(217, 119, 6, 0.22);
   transition: background 0.45s ease, box-shadow 0.45s ease, border-color 0.45s ease;
   overflow: hidden;

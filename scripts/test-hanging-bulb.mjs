@@ -12,6 +12,8 @@ const bulb = read("app/components/HangingBulbToggle.tsx");
 const css = read("app/components/HangingBulbToggle.module.css");
 const home = read("app/page.tsx");
 const dash = read("app/dashboard/layout.tsx");
+const homeCss = read("app/home.module.css");
+const dashHomeCss = read("app/dashboard/dashboard-home.module.css");
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log("ok -", name); };
@@ -42,7 +44,7 @@ check("Enter/Space do not toggle; ArrowDown hold/release is the keyboard pull", 
 
 check("mouse brush swings without toggling", () => {
   assert.match(bulb, /pointerType !== "mouse"/);
-  assert.match(bulb, /p\.velocity \+= Math\.max\(-0\.008/);
+  assert.match(bulb, /p\.velocity -= Math\.max\(-0\.008/);
 });
 
 check("reduced motion + print hidden + pointer-events only on bulb", () => {
@@ -69,4 +71,29 @@ check("dashboard toggleTheme side effects preserved incl. per-login prefs", () =
   assert.match(dash, /localStorage\.setItem\("theme", next \? "dark" : "light"\)/);
 });
 
-console.log(`\n${passed}/9 hanging-bulb checks passed`);
+check("anchor inset from right edge; dashboard left of bell cluster", () => {
+  assert.match(css, /\.wrap \{[^}]*right: 48px/);
+  assert.match(css, /\.wrapDashboard \{[^}]*right: 166px/);
+  assert.match(home, /placement="home"/);
+  assert.match(dash, /placement="dashboard"/);
+});
+
+check("rightward swing clamped so bulb + glow stay in frame", () => {
+  assert.match(bulb, /MAX_ANGLE_RIGHT = \{ home: 0\.24, homeSmall: 0\.12, dashboard: 0\.14 \}/);
+  assert.match(bulb, /p\.angle < -p\.maxAngleRight/);
+  assert.match(bulb, /Math\.max\(\s*-p\.maxAngleRight,/);
+});
+
+check("homepage small screens: bulb hangs below the header", () => {
+  assert.match(css, /@media \(max-width: 1023px\) \{\s*\.wrapHome \{\s*top: 78px;/);
+  assert.match(css, /@media \(max-width: 620px\) \{\s*\.wrapHome \{\s*top: 70px;\s*right: 36px;/);
+  assert.match(bulb, /BULB_CORD_LENGTH_BELOW_HEADER = 34/);
+});
+
+check("dark stat/quick/panel text is explicit light, not flipping vars", () => {
+  assert.match(homeCss, /html\.dark\) \.heroStats strong \{ color: #eef4ff; \}/);
+  assert.doesNotMatch(dashHomeCss, /color: var\(--staff-surface\);/);
+  assert.match(dashHomeCss, /html\.dark\) \.quickAction[^{]*\{[^}]*color: color-mix\(in srgb, var\(--staff-primary\) 14%, #ffffff\)/);
+});
+
+console.log(`\n${passed}/13 hanging-bulb checks passed`);

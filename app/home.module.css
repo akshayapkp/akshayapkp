@@ -1763,7 +1763,10 @@
   }
 }
 @media screen {
-  :global(html.dark) .heroStats strong { color: var(--home-ink); }
+  /* Explicit light colours (not --home-ink/--home-muted): the stat
+     cards sit on a dark surface in every template's dark mode. */
+  :global(html.dark) .heroStats strong { color: #eef4ff; }
+  :global(html.dark) .heroStats span { color: #a9bad8; }
   :global(html.dark) .heroStats > div:first-child strong {
     color: color-mix(in srgb, var(--home-primary) 45%, #ffffff);
   }

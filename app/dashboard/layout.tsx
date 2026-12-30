@@ -942,6 +942,7 @@ export default function DashboardLayout({
           the same toggleTheme as the old sun/moon buttons (html.dark +
           localStorage + per-login themeMode prefs), which were removed. */}
       <HangingBulbToggle
+        placement="dashboard"
         isDark={isDarkMode}
         onPullToggle={toggleTheme}
         label={isDarkMode ? "Pull the bulb down and release for Light mode · ബൾബ് വലിച്ച് വിട്ടാൽ Light Mode" : "Pull the bulb down and release for Dark mode · ബൾബ് വലിച്ച് വിട്ടാൽ Dark Mode"}

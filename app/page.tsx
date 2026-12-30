@@ -814,6 +814,7 @@ export default function HomePage() {
     <BrandLoader />
     <AnimationToggle state={festivalState} />
     <HangingBulbToggle
+      placement="home"
       isDark={isDarkMode}
       onPullToggle={toggleBulbTheme}
       label={isDarkMode ? "ബൾബ് താഴേക്ക് വലിച്ച് വിട്ടാൽ Light Mode വരും" : "ബൾബ് താഴേക്ക് വലിച്ച് വിട്ടാൽ Dark Mode ആകും"}

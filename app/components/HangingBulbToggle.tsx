@@ -22,11 +22,20 @@ import styles from "./HangingBulbToggle.module.css";
 
 /** Resting cord length (px). Moderate, demo-like: room to swing/pull. */
 export const BULB_CORD_LENGTH = 68;
+/** Homepage <=1023px: the wrap starts below the sticky header, so a
+ *  shorter cord keeps the bulb just under it (never over Official Login). */
+const BULB_CORD_LENGTH_BELOW_HEADER = 34;
 /** Pull must stretch the cord at least this far past rest to toggle. */
 const PULL_THRESHOLD = 30;
-const MAX_LENGTH = BULB_CORD_LENGTH + 42;
-const MIN_LENGTH = BULB_CORD_LENGTH - 18;
-const MAX_ANGLE = 0.62;
+const MAX_STRETCH = 42;
+const MIN_SHRINK = 18;
+/** Swing limits (rad). CSS rotate() is clockwise-positive, so a
+ *  positive angle swings the bulb LEFT (away from the right edge) and
+ *  negative swings it RIGHT toward the edge. Away is generous; toward
+ *  the edge is clamped per placement so bulb + glow stay fully inside
+ *  the viewport and the cord never crosses Official Login / bell. */
+const MAX_ANGLE_AWAY = 0.62;
+const MAX_ANGLE_RIGHT = { home: 0.24, homeSmall: 0.12, dashboard: 0.14 } as const;
 
 type Props = {
   isDark: boolean;
@@ -36,6 +45,8 @@ type Props = {
   label: string;
   title: string;
   testId?: string;
+  /** Anchor inset + swing clamp differ per surface (see module CSS). */
+  placement?: "home" | "dashboard";
 };
 
 export default function HangingBulbToggle({
@@ -44,6 +55,7 @@ export default function HangingBulbToggle({
   label,
   title,
   testId = "hanging-bulb-toggle",
+  placement = "home",
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const cordRef = useRef<HTMLSpanElement>(null);
@@ -54,8 +66,10 @@ export default function HangingBulbToggle({
   const phys = useRef({
     angle: 0,
     velocity: 0,
+    restLength: BULB_CORD_LENGTH,
     length: BULB_CORD_LENGTH,
     lengthVelocity: 0,
+    maxAngleRight: MAX_ANGLE_RIGHT[placement] as number,
     dragging: false,
     keyPulling: false,
     keyPullStart: 0,
@@ -77,6 +91,22 @@ export default function HangingBulbToggle({
       p.reduced = e.matches;
     };
     mq.addEventListener("change", onMq);
+
+    // Homepage small screens: wrap sits below the header (module CSS),
+    // cord rest length shortens and the rightward swing tightens.
+    const smallMq = window.matchMedia("(max-width: 1023px)");
+    const applySmall = () => {
+      const small = placement === "home" && smallMq.matches;
+      p.restLength = small ? BULB_CORD_LENGTH_BELOW_HEADER : BULB_CORD_LENGTH;
+      p.maxAngleRight = small
+        ? MAX_ANGLE_RIGHT.homeSmall
+        : MAX_ANGLE_RIGHT[placement];
+      if (!p.dragging && !p.keyPulling) {
+        p.length = p.restLength;
+        p.lengthVelocity = 0;
+      }
+      render();
+    };
 
     let raf = 0;
     let running = false;
@@ -106,7 +136,10 @@ export default function HangingBulbToggle({
           // Keyboard pull: cord stretches with hold time (not frame
           // count, so it works even if rAF is throttled).
           const held = performance.now() - p.keyPullStart;
-          p.length = Math.min(MAX_LENGTH - 6, BULB_CORD_LENGTH + held * 0.09);
+          p.length = Math.min(
+            p.restLength + MAX_STRETCH - 6,
+            p.restLength + held * 0.09
+          );
           p.angle *= Math.pow(0.9, dt);
         } else {
           if (p.reduced) {
@@ -116,20 +149,28 @@ export default function HangingBulbToggle({
           } else {
             const gravity = -0.0036 * Math.sin(p.angle);
             p.velocity += (gravity - p.velocity * 0.011) * dt;
-            p.angle = Math.max(-0.7, Math.min(0.7, p.angle + p.velocity * dt));
+            p.angle += p.velocity * dt;
+            // Invisible wall toward the edge: bulb + glow stay in frame.
+            if (p.angle < -p.maxAngleRight) {
+              p.angle = -p.maxAngleRight;
+              p.velocity = Math.abs(p.velocity) * 0.35;
+            } else if (p.angle > MAX_ANGLE_AWAY) {
+              p.angle = MAX_ANGLE_AWAY;
+              p.velocity = -Math.abs(p.velocity) * 0.35;
+            }
             if (Math.abs(p.angle) < 0.0004 && Math.abs(p.velocity) < 0.00004) {
               p.angle = 0;
               p.velocity = 0;
             }
           }
-          const spring = (BULB_CORD_LENGTH - p.length) * 0.05;
+          const spring = (p.restLength - p.length) * 0.05;
           p.lengthVelocity += (spring - p.lengthVelocity * (p.reduced ? 0.5 : 0.16)) * dt;
           p.length += p.lengthVelocity * dt;
           if (
-            Math.abs(BULB_CORD_LENGTH - p.length) < 0.15 &&
+            Math.abs(p.restLength - p.length) < 0.15 &&
             Math.abs(p.lengthVelocity) < 0.05
           ) {
-            p.length = BULB_CORD_LENGTH;
+            p.length = p.restLength;
             p.lengthVelocity = 0;
           }
         }
@@ -139,7 +180,7 @@ export default function HangingBulbToggle({
         !p.dragging &&
         !p.keyPulling &&
         p.angle === 0 &&
-        p.length === BULB_CORD_LENGTH;
+        p.length === p.restLength;
       if (settled) {
         running = false;
         return;
@@ -177,7 +218,7 @@ export default function HangingBulbToggle({
         if (Math.hypot(dx, dy) < 58) {
           const move = ev.clientX - p.lastPointerX;
           if (Math.abs(move) > 1) {
-            p.velocity += Math.max(-0.008, Math.min(0.008, move * 0.0007));
+            p.velocity -= Math.max(-0.008, Math.min(0.008, move * 0.0007));
             p.velocity = Math.max(-0.035, Math.min(0.035, p.velocity));
             p.lastNudge = now;
             wake();
@@ -190,14 +231,17 @@ export default function HangingBulbToggle({
       passive: true,
     });
 
+    smallMq.addEventListener("change", applySmall);
+    applySmall();
     render();
     return () => {
       cancelAnimationFrame(raf);
       mq.removeEventListener("change", onMq);
+      smallMq.removeEventListener("change", applySmall);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pointermove", onWindowPointerMove);
     };
-  }, []);
+  }, [placement]);
 
   const wake = () => (phys.current as { wake?: () => void }).wake?.();
 
@@ -233,10 +277,13 @@ export default function HangingBulbToggle({
     const dx = (ev.clientX - p.startX) / zoom;
     const dy = (ev.clientY - p.startY) / zoom;
     p.moved = Math.max(p.moved, Math.hypot(dx, dy));
-    p.length = Math.max(MIN_LENGTH, Math.min(MAX_LENGTH, p.startLength + dy));
+    p.length = Math.max(
+      p.restLength - MIN_SHRINK,
+      Math.min(p.restLength + MAX_STRETCH, p.startLength + dy)
+    );
     p.angle = Math.max(
-      -MAX_ANGLE,
-      Math.min(MAX_ANGLE, p.startAngle + dx / Math.max(60, p.length))
+      -p.maxAngleRight,
+      Math.min(MAX_ANGLE_AWAY, p.startAngle - dx / Math.max(60, p.length))
     );
     wake();
   };
@@ -246,7 +293,7 @@ export default function HangingBulbToggle({
     if (!p.dragging) return;
     p.dragging = false;
     const pulledPast =
-      p.length >= BULB_CORD_LENGTH + PULL_THRESHOLD && p.moved > 12;
+      p.length >= p.restLength + PULL_THRESHOLD && p.moved > 12;
     if (pulledPast) {
       toggleRef.current();
       p.velocity += p.angle >= 0 ? 0.01 : -0.01;
@@ -287,7 +334,7 @@ export default function HangingBulbToggle({
     ev.preventDefault();
     p.keyPulling = false;
     const heldMs = performance.now() - p.keyPullStart;
-    if (heldMs >= 400 && p.length >= BULB_CORD_LENGTH + PULL_THRESHOLD - 4) {
+    if (heldMs >= 400 && p.length >= p.restLength + PULL_THRESHOLD - 4) {
       toggleRef.current();
     }
     wake();
@@ -296,7 +343,8 @@ export default function HangingBulbToggle({
   return (
     <div
       ref={wrapRef}
-      className={styles.wrap}
+      className={`${styles.wrap} ${placement === "dashboard" ? styles.wrapDashboard : styles.wrapHome}`}
+      data-placement={placement}
       data-dark={isDark ? "true" : "false"}
       data-testid={`${testId}-wrap`}
     >
