@@ -34,6 +34,9 @@ import {
   toolDescriptionFor,
   type QuickLinkItem,
 } from "../lib/quickTools";
+import { useUserPreferences } from "@/app/components/useUserPreferences";
+import PrefScopeToggle from "@/app/components/PrefScopeToggle";
+import type { PrefScope, ToolsLayout } from "@/lib/user-preferences";
 
 /* Distinct icon per tool — from the central feature registry, the
    same icon Feature Permissions shows for that tool. Staff-added
@@ -70,6 +73,11 @@ export default function ToolsHubPage() {
   const draggedOverItemIndex = useRef<number | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const { permissions, role, checking: permissionsChecking } = useFeaturePermissions();
+  /* Per-login layout (Area 10): staff rearrange only their own panel;
+     admin chooses common-for-everyone vs only-my-panel when saving. */
+  const prefs = useUserPreferences();
+  const [layoutScope, setLayoutScope] = useState<PrefScope>("own");
+  const layoutAppliedRef = useRef(false);
 
   /* Feature Permissions: a tool card shows only when its own switch
      (and the Tools master switch) is ON for this role. Hidden tools
@@ -88,6 +96,17 @@ export default function ToolsHubPage() {
   useEffect(() => {
     setQuickLinks(loadQuickTools());
   }, []);
+
+  /* When the login's saved layout arrives (own override, else admin
+     common), apply it over the localStorage paint. Once only, and
+     never mid-drag. */
+  useEffect(() => {
+    if (!prefs.ready || layoutAppliedRef.current || isCustomizing) return;
+    layoutAppliedRef.current = true;
+    const saved = prefs.get<ToolsLayout>("toolsLayout");
+    if (saved?.order?.length) setQuickLinks(loadQuickTools(saved.order));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefs.ready, isCustomizing]);
 
   // Ctrl+K focuses the tool search on this page (Portal Websites
   // keeps its own Ctrl+K service search on its page).
@@ -127,7 +146,21 @@ export default function ToolsHubPage() {
   };
 
   const handleSaveLayout = () => {
-    saveQuickToolsOrder(quickLinks);
+    saveQuickToolsOrder(quickLinks); // this computer's instant-paint cache
+    /* Server copy keyed by login: staff = own panel only; admin picks
+       common vs own with the toggle shown while customizing. */
+    void prefs.save(
+      "toolsLayout",
+      { order: quickLinks },
+      prefs.isAdmin ? layoutScope : "own"
+    );
+    setIsCustomizing(false);
+  };
+
+  const handleResetLayout = () => {
+    void prefs.reset("toolsLayout", prefs.isAdmin ? layoutScope : "own");
+    layoutAppliedRef.current = false;
+    setQuickLinks(loadQuickTools(null));
     setIsCustomizing(false);
   };
 
@@ -166,14 +199,29 @@ export default function ToolsHubPage() {
                 Customize Layout
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={handleSaveLayout}
-                className={`${styles.actionButton} flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-md transition hover:bg-emerald-700`}
-              >
-                <Save size={14} />
-                Save Layout
-              </button>
+              <span className="flex flex-wrap items-center gap-2">
+                <PrefScopeToggle
+                  isAdmin={prefs.isAdmin}
+                  scope={layoutScope}
+                  onChange={setLayoutScope}
+                  compact
+                />
+                <button
+                  type="button"
+                  onClick={handleResetLayout}
+                  className="rounded-xl bg-white/15 px-3 py-2 text-xs font-bold text-white backdrop-blur transition hover:bg-white/25"
+                >
+                  Reset
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveLayout}
+                  className={`${styles.actionButton} flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-md transition hover:bg-emerald-700`}
+                >
+                  <Save size={14} />
+                  Save Layout
+                </button>
+              </span>
             )}
           </div>
         </div>
@@ -288,7 +336,11 @@ export default function ToolsHubPage() {
 
         <p className="flex items-center gap-1.5 px-1 text-xs font-semibold text-slate-400 dark:text-slate-500">
           <FileText size={13} aria-hidden="true" />
-          Tip: use Customize Layout to arrange these tools in your own order — your saved order is kept.
+          Tip: use Customize Layout to arrange these tools in your own order — saved to your login only
+          {prefs.ready && prefs.source("toolsLayout") === "common"
+            ? " (you are seeing the common layout set by admin; your own arrangement will replace it for you only)"
+            : ""}
+          .
           {hiddenCount > 0 && <> {hiddenCount} tool{hiddenCount === 1 ? " is" : "s are"} hidden by Feature Permissions for your role.</>}
         </p>
       </div>

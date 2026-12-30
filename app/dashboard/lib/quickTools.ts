@@ -65,9 +65,18 @@ export const DEFAULT_QUICK_LINKS: QuickLinkItem[] = toolFeatures().map(
  * legacy migration), new tools merged in, Status appended when
  * missing, and staff-added external links from `hub_quick_links`.
  */
-export function loadQuickTools(): QuickLinkItem[] {
+export function loadQuickTools(savedOrder?: unknown[] | null): QuickLinkItem[] {
   const quickLinks = DEFAULT_QUICK_LINKS;
-  const savedQuickLinksOrder = localStorage.getItem("dashboard_quick_links_order");
+  /* Per-login layout (Area 10): the caller passes the login's saved
+     order (own override, else admin common) from /api/user-preferences.
+     Undefined = legacy behaviour (this computer's localStorage), kept
+     as the instant-paint/offline fallback. */
+  const savedQuickLinksOrder =
+    savedOrder === undefined
+      ? localStorage.getItem("dashboard_quick_links_order")
+      : savedOrder
+        ? JSON.stringify(savedOrder)
+        : null;
   let baseTools: QuickLinkItem[] = quickLinks;
   if (savedQuickLinksOrder) {
     try {

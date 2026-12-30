@@ -25,6 +25,8 @@ import {
   type Portal, type PortalMaster, type PortalService,
 } from "./portalMaster";
 import { rankServices } from "./portalSearch";
+import { useUserPreferences } from "@/app/components/useUserPreferences";
+import type { PortalFavourites } from "@/lib/user-preferences";
 
 const LS_MASTER = "portalWebsitesMaster";
 const LS_FAV = "portalWebsitesFavourites";
@@ -65,6 +67,9 @@ export default function PortalWebsitesTool({ masterOnly = false }: { masterOnly?
   const [docOpen, setDocOpen] = useState(false);
   const [extraDocs, setExtraDocs] = useState<Record<string, { en: string; ml: string }[]>>({});
   const [removedDocs, setRemovedDocs] = useState<Record<string, string[]>>({});
+  /* Favourites are per login (Area 10); recent stays per-computer. */
+  const prefs = useUserPreferences();
+  const favAppliedRef = useRef(false);
   const shareRef = useRef<HTMLDivElement>(null);
   const globalSearchRef = useRef<HTMLInputElement>(null);
   const saveTimer = useRef<number | null>(null);
@@ -230,10 +235,23 @@ export default function PortalWebsitesTool({ masterOnly = false }: { masterOnly?
     setServiceQuery("");
     rememberRecent(pid);
   }
+  /* Login's starred portals replace this PC's cache when they arrive. */
+  useEffect(() => {
+    if (!prefs.ready || favAppliedRef.current) return;
+    favAppliedRef.current = true;
+    const saved = prefs.get<PortalFavourites>("portalFavourites");
+    if (saved) {
+      setFavourites(saved.ids);
+      try { localStorage.setItem(LS_FAV, JSON.stringify(saved.ids)); } catch { /* ignore */ }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefs.ready]);
+
   function toggleFavourite(pid: string) {
     setFavourites((prev) => {
       const next = prev.includes(pid) ? prev.filter((x) => x !== pid) : [pid, ...prev];
       try { localStorage.setItem(LS_FAV, JSON.stringify(next)); } catch { /* ignore */ }
+      void prefs.save("portalFavourites", { ids: next });
       return next;
     });
   }

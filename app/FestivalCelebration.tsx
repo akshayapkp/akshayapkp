@@ -7,6 +7,7 @@ import {
   type ActiveFestival,
   type FestivalTheme,
 } from "./lib/festivals";
+import { saveUserPreference } from "./components/useUserPreferences";
 
 /**
  * Automatic festival theme layer (homepage hero + dashboard banner).
@@ -240,6 +241,16 @@ export function AnimationToggle({ state, surface = "home" }: { state: FestivalSt
     } catch {
       /* storage unavailable: event below still re-renders this view */
     }
+    /* Per-login (Area 10): when a staff login is active the choice
+       also saves to their own panel and follows them across centre
+       computers. Logged-out visitors: server refuses, per-visitor
+       localStorage behaviour is unchanged. */
+    try {
+      void saveUserPreference("themeMode", {
+        mode: localStorage.getItem("theme") === "dark" ? "dark" : "light",
+        animation: on ? "off" : "on",
+      });
+    } catch { /* ignore */ }
     window.dispatchEvent(new Event(TOGGLE_EVENT));
   };
   if (!mounted) return null;
