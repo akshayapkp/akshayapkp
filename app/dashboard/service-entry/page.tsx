@@ -1807,6 +1807,19 @@ function ServiceEntryForm() {
         .se-scanline { animation: se-scan 2.4s ease-in-out infinite; }
         .se-qr-ring { animation: se-ring 1.8s ease-out infinite; }
         .se-row { animation: se-row-in .2s ease-out; }
+        /* Screen-fit (Irfan 2026-12-30): on desktop the shell fills the
+           dashboard content height exactly — no blank area below the
+           action bar, no page scroll. Bill Items flex-grows to absorb
+           spare height; with many items its list scrolls internally
+           while header/payment/actions stay anchored. */
+        @media (min-width: 1024px) {
+          .service-entry-shell { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+          .service-entry-shell > * { flex-shrink: 0; }
+          .service-entry-shell > .se-bill-items { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+          .se-bill-items .se-items-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+          .se-bill-items .se-items-empty { flex: 1 1 auto; }
+          .se-bill-items thead th { position: sticky; top: 0; z-index: 1; background: #fff; }
+        }
       `}</style>
       {showSuccessToast && (
         <div className="se-toast fixed right-5 top-5 z-[9999] flex items-center gap-2 rounded-2xl bg-emerald-500 px-5 py-3 font-black text-white shadow-[0_15px_40px_rgba(16,185,129,0.35)]">
@@ -1827,7 +1840,7 @@ function ServiceEntryForm() {
         </div>
       )}
 
-      <div data-theme={effectiveTheme} className={`service-entry-shell luxury-portal premium-enter relative mx-auto w-full max-w-none space-y-2 px-2 py-2 transition-colors duration-300 lg:px-3 ${activeTheme.bg} ${activeTheme.text}`} ref={customerDropdownRef}>
+      <div data-theme={effectiveTheme} className={`service-entry-shell luxury-portal premium-enter relative mx-auto w-full max-w-none gap-2.5 px-2 py-2 transition-colors duration-300 lg:px-3 ${activeTheme.bg} ${activeTheme.text}`} ref={customerDropdownRef}>
         {showStaffModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-md">
             <div className="se-modal w-full max-w-sm rounded-3xl border border-slate-200/80 bg-white/95 px-5 py-4 shadow-[0_25px_70px_rgba(15,23,42,0.18)] backdrop-blur-xl">
@@ -2019,7 +2032,7 @@ function ServiceEntryForm() {
         )}
 
         {/* Service Entry header */}
-        <div className="relative z-40 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-indigo-700 via-blue-700 to-cyan-600 px-3.5 py-2.5 text-white shadow-lg shadow-indigo-500/20">
+        <div className="relative z-40 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-indigo-700 via-blue-700 to-cyan-600 px-4 py-3 text-white shadow-lg shadow-indigo-500/20">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/20">
               <ReceiptText size={19} />
@@ -2116,7 +2129,7 @@ function ServiceEntryForm() {
 
         <div className="relative z-30 grid grid-cols-1 gap-2 xl:grid-cols-12">
           {/* Customer */}
-          <div className="rounded-2xl border border-slate-200 bg-white/95 px-3.5 py-2.5 shadow-sm xl:col-span-4">
+          <div className="rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-sm xl:col-span-4">
             <div className="mb-2 flex items-center justify-between">
               <h3 className="flex items-center gap-1.5 text-[13px] font-black text-slate-800">
                 <span className="flex size-6 items-center justify-center rounded-lg bg-blue-100 text-blue-700"><User size={13} /></span>
@@ -2182,7 +2195,7 @@ function ServiceEntryForm() {
           </div>
 
           {/* Add service */}
-          <div className={`${activeTheme.cardBg} rounded-2xl border ${activeTheme.border} px-3.5 py-2.5 shadow-sm xl:col-span-8`} ref={dropdownRef}>
+          <div className={`${activeTheme.cardBg} rounded-2xl border ${activeTheme.border} px-4 py-3 shadow-sm xl:col-span-8`} ref={dropdownRef}>
             <div className="mb-2 flex items-center justify-between">
               <h3 className="flex items-center gap-1.5 text-[13px] font-black text-slate-800">
                 <span className="flex size-6 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700"><Plus size={13} /></span>
@@ -2328,8 +2341,8 @@ function ServiceEntryForm() {
         </div>
 
         {/* Bill items */}
-        <div className={`${activeTheme.cardBg} rounded-2xl border ${activeTheme.border} px-3.5 py-2.5 shadow-sm`}>
-          <div className="mb-1.5 flex items-center justify-between">
+        <div className={`se-bill-items ${activeTheme.cardBg} rounded-2xl border ${activeTheme.border} px-4 py-3 shadow-sm`}>
+          <div className="mb-2 flex shrink-0 items-center justify-between">
             <h4 className="flex items-center gap-1.5 text-[13px] font-black text-slate-800">
               <span className="flex size-6 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700"><ReceiptText size={13} /></span>
               3 · Bill Items
@@ -2340,14 +2353,14 @@ function ServiceEntryForm() {
           </div>
 
           {items.length === 0 ? (
-            <div className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white/60 text-center text-slate-500">
-              <ReceiptText className="opacity-40" size={18} />
-              <p className="text-xs font-semibold">
+            <div className="se-items-empty flex min-h-[52px] flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 bg-white/60 px-4 py-3 text-center text-slate-500">
+              <ReceiptText className="opacity-35" size={26} />
+              <p className="text-[13px] font-bold">
                 {previousBalance > 0 ? 'Settling previous credit balance' : 'No services added yet — add a service above'}
               </p>
             </div>
           ) : (
-            <div className="w-full overflow-x-auto">
+            <div className="se-items-scroll w-full overflow-x-auto">
               <table className="w-full table-fixed text-left text-[12px]">
                 <thead>
                   <tr className="border-b-2 border-slate-200 text-[10px] uppercase tracking-wider text-slate-500">
@@ -2445,7 +2458,7 @@ function ServiceEntryForm() {
 
         <div className="grid grid-cols-1 gap-2 lg:grid-cols-12">
           {/* Payment */}
-          <div className={`lg:col-span-7 ${activeTheme.cardBg} rounded-2xl border ${activeTheme.border} px-3.5 py-2.5 shadow-sm`}>
+          <div className={`lg:col-span-7 ${activeTheme.cardBg} rounded-2xl border ${activeTheme.border} px-4 py-3 shadow-sm`}>
             <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-black text-slate-800">
               <span className="flex size-6 items-center justify-center rounded-lg bg-cyan-100 text-cyan-700"><CreditCard size={13} /></span>
               4 · Payment
@@ -2534,7 +2547,7 @@ function ServiceEntryForm() {
           </div>
 
           {/* Summary */}
-          <div className={`lg:col-span-5 ${activeTheme.cardBg} rounded-2xl border ${activeTheme.border} px-3.5 py-2.5 shadow-sm`}>
+          <div className={`lg:col-span-5 ${activeTheme.cardBg} rounded-2xl border ${activeTheme.border} px-4 py-3 shadow-sm`}>
             <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-black text-slate-800">
               <span className="flex size-6 items-center justify-center rounded-lg bg-violet-100 text-violet-700"><Sparkles size={13} /></span>
               Bill Summary
@@ -2557,7 +2570,7 @@ function ServiceEntryForm() {
         </div>
 
         {/* Actions */}
-        <div className="sticky bottom-2 z-20 flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-[0_12px_35px_rgba(15,23,42,0.14)] backdrop-blur sm:flex-row sm:items-center">
+        <div className="sticky bottom-2 z-20 flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white/95 p-2.5 lg:static shadow-[0_12px_35px_rgba(15,23,42,0.14)] backdrop-blur sm:flex-row sm:items-center">
           <button
             type="button"
             onClick={handleCompleteBill}
