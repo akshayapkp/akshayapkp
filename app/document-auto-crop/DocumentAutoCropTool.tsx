@@ -822,8 +822,18 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                     ) : null;
                   })()}
 
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" onClick={() => setAdjustId(selected.id)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-3 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-violet-500">
+                      <Crop size={14} /> Free Size crop
+                    </button>
+                    <span className="text-[11px] font-semibold leading-4 text-slate-500">
+                      Drag the 4 corners anywhere — any shape. The size below is only the final print size; the document is fitted into it, never stretched.
+                    </span>
+                  </div>
+
                   <label className="block text-xs font-bold text-slate-600">
-                    Document size / type
+                    Document size / type (final print size)
                     <select value={selected.presetId}
                       onChange={(e) => patch(selected.id, { presetId: e.target.value, presetTouched: true, spreadAuto: false })}
                       className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm font-semibold">
@@ -1300,7 +1310,7 @@ function AdjustCorners({ doc, onClose, onChange, onRedetect }: {
           </button>
         </div>
         <p className="mb-2 text-xs font-medium text-slate-500">
-          Drag the blue corners to the 4 corners of the document.
+          <strong>Free Size:</strong> drag the blue corners anywhere — to the 4 corners of the document, or any shape you want.
         </p>
         <div ref={boxRef} className="relative mx-auto w-fit max-w-full touch-none select-none rounded-xl bg-slate-100"
           onPointerMove={(e) => move(e.clientX, e.clientY)}

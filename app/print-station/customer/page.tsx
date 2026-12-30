@@ -3278,6 +3278,20 @@ function PhotoEditor({
       </div>
       <div className="space-y-3 rounded-t-3xl bg-white p-4">
         <div className="flex gap-2 overflow-x-auto pb-1">
+          <button
+            type="button"
+            aria-pressed="true"
+            title={isCard ? "Free Size: drag corners anywhere. Final card print size stays exact." : "Free Size: drag corners anywhere, any shape."}
+            onClick={() => setCorners([
+              { x: 5, y: 5 },
+              { x: 95, y: 5 },
+              { x: 95, y: 95 },
+              { x: 5, y: 95 },
+            ])}
+            className={pill(true) + " shrink-0"}
+          >
+            Free Size ✓
+          </button>
           {FILTERS.map(([value, label]) => (
             <button
               key={value}

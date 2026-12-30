@@ -209,7 +209,11 @@ async function photoFromDataUrl(dataUrl: string): Promise<{ dataUrl: string; byt
   const ctx = canvas.getContext("2d")!;
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, targetW, targetH);
-  ctx.drawImage(img, 0, 0, targetW, targetH);
+  // Contain-fit (uniform scale, centred): a Free Size crop keeps its
+  // shape inside the exact certificate box — never stretched/squashed.
+  const fit = Math.min(targetW / img.naturalWidth, targetH / img.naturalHeight);
+  const dw = img.naturalWidth * fit, dh = img.naturalHeight * fit;
+  ctx.drawImage(img, (targetW - dw) / 2, (targetH - dh) / 2, dw, dh);
   const out = canvas.toDataURL("image/jpeg", 0.92);
   const bytes = Uint8Array.from(atob(out.split(",")[1]), (c) => c.charCodeAt(0));
   return { dataUrl: out, bytes };
@@ -446,7 +450,8 @@ export default function AadhaarEnrollmentTool({ onBack }: { onBack?: () => void 
     if (!file) return;
     try {
       // Staff frame the face themselves in the crop dialog (whole
-      // photo visible, box aspect locked) — no silent auto-crop.
+      // photo visible; certificate-box shape by default, Free Size
+      // available) — no silent auto-crop.
       const dataUrl = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result));
@@ -661,6 +666,7 @@ export default function AadhaarEnrollmentTool({ onBack }: { onBack?: () => void 
       <RectCropDialog
         open={Boolean(pendingPhoto)}
         image={pendingPhoto}
+        targetLabel="Certificate box"
         targetAspect={PHOTO_BOX.width / PHOTO_BOX.height}
         onCancel={() => setPendingPhoto(null)}
         onDone={(image) => void onPhotoCropped(image)}
