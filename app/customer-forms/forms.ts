@@ -1,3 +1,5 @@
+import type { SuggestionListName } from "./suggestions";
+
 export type FormType = "income-affidavit" | "police-clearance" | "ration-card-reduction" | "non-creamy-layer";
 
 export type FieldType =
@@ -12,6 +14,7 @@ export interface StepDef {
   options?: string[];
   placeholder?: string;
   translit?: boolean; // Malayalam typing suggestions
+  suggestions?: SuggestionListName; // tap-to-fill list (suggestions.ts); free text always allowed
   inputMode?: "text" | "tel" | "numeric";
   optional?: boolean; // may be left blank (prints blank/— in the exact format)
   showIf?: { key: string; equals: string | string[] }; // conditional step
@@ -74,13 +77,13 @@ export const FORMS: Record<FormType, FormDef> = {
       t("mobile", "മൊബൈൽ നമ്പർ നൽകുക", "Mobile number", { type: "tel", translit: false, inputMode: "tel", placeholder: "10 അക്ക മൊബൈൽ നമ്പർ" }),
       t("houseName", "വീട്ടുപേര് എന്താണ്?", "House name"),
       t("houseNumber", "വീട്ടു നമ്പർ നൽകുക", "House number", { translit: false, optional: true }),
-      t("place", "സ്ഥലം / പോസ്റ്റ് ഏതാണ്?", "Place / Post"),
-      t("village", "വില്ലേജ് ഏതാണ്?", "Village"),
+      t("place", "സ്ഥലം / പോസ്റ്റ് ഏതാണ്?", "Place / Post", { suggestions: "places" }),
+      t("village", "വില്ലേജ് ഏതാണ്?", "Village", { suggestions: "villages" }),
       t("yearsResiding", "ഇവിടെ എത്ര വർഷമായി താമസിക്കുന്നു?", "Years residing here", { type: "number", translit: false, inputMode: "numeric" }),
       t("rationCard", "റേഷൻ കാർഡ് നമ്പർ നൽകുക", "Ration card number", { translit: false, optional: true }),
       t("aadhaar", "ആധാർ നമ്പർ നൽകുക", "Aadhaar number", { translit: false, inputMode: "numeric", optional: true }),
       t("voterId", "വോട്ടർ ഐഡി നമ്പർ നൽകുക", "Voter ID number", { translit: false, optional: true }),
-      t("purpose", "സർട്ടിഫിക്കറ്റ് എന്ത് ആവശ്യത്തിനാണ്?", "Purpose of certificate", { placeholder: "ഉദാ: സ്കോളർഷിപ്പ്, പെൻഷൻ" }),
+      t("purpose", "സർട്ടിഫിക്കറ്റ് എന്ത് ആവശ്യത്തിനാണ്?", "Purpose of certificate", { placeholder: "ഉദാ: സ്കോളർഷിപ്പ്, പെൻഷൻ", suggestions: "purposes" }),
       t("applicationNumber", "അപേക്ഷാ നമ്പർ നൽകുക", "Application number", { translit: false, optional: true }),
       { key: "familyMembers", label: "കുടുംബാംഗങ്ങളുടെ വിവരങ്ങൾ നൽകുക", labelEn: "Family members", type: "family" },
       { key: "ownHouse", label: "സ്വന്തമായി വീടുണ്ടോ?", labelEn: "Own house?", type: "radio", options: ["ഉണ്ട്", "ഇല്ല"] },
@@ -114,7 +117,7 @@ export const FORMS: Record<FormType, FormDef> = {
     nameMl: "പോലീസ് ക്ലിയറൻസ് സർട്ടിഫിക്കറ്റ്",
     descMl: "പോലീസ് ക്ലിയറൻസ് സർട്ടിഫിക്കറ്റിനുള്ള അപേക്ഷ",
     steps: [
-      t("policeStation", "ഏത് പോലീസ് സ്റ്റേഷനിലേക്കാണ് അപേക്ഷ?", "Police station name"),
+      t("policeStation", "ഏത് പോലീസ് സ്റ്റേഷനിലേക്കാണ് അപേക്ഷ?", "Police station name", { suggestions: "policeStations" }),
       t("name", "അപേക്ഷകന്റെ പേര് എന്താണ്?", "Applicant name"),
       { key: "relation", label: "നിങ്ങൾ ആരുടെ മകൻ/മകൾ/ഭാര്യ/ഭർത്താവ് ആണ്?", labelEn: "Relation", type: "radio",
         options: ["മകൻ", "മകൾ", "ഭാര്യ", "ഭർത്താവ്"] },
@@ -122,10 +125,10 @@ export const FORMS: Record<FormType, FormDef> = {
       t("age", "നിങ്ങളുടെ വയസ്സ് എത്രയാണ്?", "Age", { type: "number", translit: false, inputMode: "numeric" }),
       t("aadhaar", "ആധാർ നമ്പർ നൽകുക", "Aadhaar number", { translit: false, inputMode: "numeric", optional: true }),
       t("houseName", "വീട്ടുപേര് എന്താണ്?", "House name"),
-      t("place", "കര / സ്ഥലം ഏതാണ്?", "Kara / Place"),
-      t("village", "വില്ലേജ് ഏതാണ്?", "Village"),
-      t("taluk", "താലൂക്ക് ഏതാണ്?", "Taluk"),
-      t("district", "ജില്ല ഏതാണ്?", "District"),
+      t("place", "കര / സ്ഥലം ഏതാണ്?", "Kara / Place", { suggestions: "places" }),
+      t("village", "വില്ലേജ് ഏതാണ്?", "Village", { suggestions: "villages" }),
+      t("taluk", "താലൂക്ക് ഏതാണ്?", "Taluk", { suggestions: "taluks" }),
+      t("district", "ജില്ല ഏതാണ്?", "District", { suggestions: "districts" }),
       t("institution", "ജോലി ആവശ്യത്തിനായി സർട്ടിഫിക്കറ്റ് എവിടെയാണ് സമർപ്പിക്കേണ്ടത്?", "Institution / office to submit to"),
       t("mobile", "ഫോൺ നമ്പർ നൽകുക", "Phone number", { type: "tel", translit: false, inputMode: "tel", placeholder: "10 അക്ക മൊബൈൽ നമ്പർ" }),
       { key: "signature", label: "ഒപ്പ് വരയ്ക്കുക", labelEn: "Signature", type: "signature", optional: true },
@@ -139,8 +142,8 @@ export const FORMS: Record<FormType, FormDef> = {
     descMl: "റേഷൻ കാർഡിൽ നിന്ന് അംഗങ്ങളെ നീക്കം ചെയ്യാനുള്ള അപേക്ഷ",
     steps: [
       t("name", "റേഷൻ കാർഡ് ഉടമയുടെ പേര് എന്താണ്?", "Ration card owner name"),
-      t("taluk", "താലൂക്ക് ഏതാണ്?", "Taluk"),
-      t("village", "വില്ലേജ് ഏതാണ്?", "Village"),
+      t("taluk", "താലൂക്ക് ഏതാണ്?", "Taluk", { suggestions: "taluks" }),
+      t("village", "വില്ലേജ് ഏതാണ്?", "Village", { suggestions: "villages" }),
       t("rationCard", "റേഷൻ കാർഡ് നമ്പർ നൽകുക", "Ration card number", { translit: false }),
       t("mobile", "മൊബൈൽ നമ്പർ നൽകുക", "Mobile number", { type: "tel", translit: false, inputMode: "tel", placeholder: "10 അക്ക മൊബൈൽ നമ്പർ" }),
       { key: "removeMembers", label: "നീക്കം ചെയ്യേണ്ട അംഗങ്ങളുടെ വിവരങ്ങൾ നൽകുക (പരമാവധി 5 പേർ)", labelEn: "Members to remove (max 5)", type: "members" },
@@ -156,11 +159,11 @@ export const FORMS: Record<FormType, FormDef> = {
     steps: [
       t("name", "സത്യവാങ്മൂലം സമർപ്പിക്കുന്ന നിങ്ങളുടെ പേര് എന്താണ്?", "Your name (declarant)"),
       t("age", "നിങ്ങളുടെ വയസ്സ് എത്രയാണ്?", "Your age", { type: "number", translit: false, inputMode: "numeric" }),
-      t("taluk", "നിങ്ങൾ താമസിക്കുന്ന താലൂക്ക് ഏതാണ്?", "Taluk"),
-      t("village", "നിങ്ങൾ താമസിക്കുന്ന വില്ലേജ് ഏതാണ്?", "Village"),
+      t("taluk", "നിങ്ങൾ താമസിക്കുന്ന താലൂക്ക് ഏതാണ്?", "Taluk", { suggestions: "taluks" }),
+      t("village", "നിങ്ങൾ താമസിക്കുന്ന വില്ലേജ് ഏതാണ്?", "Village", { suggestions: "villages" }),
       t("address", "നിങ്ങളുടെ മേൽവിലാസം നൽകുക", "Your address", { placeholder: "വീട്ടുപേര്, സ്ഥലം, പോസ്റ്റ്" }),
       t("mobile", "മൊബൈൽ നമ്പർ നൽകുക", "Mobile number", { type: "tel", translit: false, inputMode: "tel", placeholder: "10 അക്ക മൊബൈൽ നമ്പർ" }),
-      t("purpose", "സർട്ടിഫിക്കറ്റ് എന്ത് ആവശ്യത്തിനാണ്?", "Purpose of certificate", { placeholder: "ഉദാ: കേന്ദ്ര സർക്കാർ ജോലി, വിദ്യാഭ്യാസം" }),
+      t("purpose", "സർട്ടിഫിക്കറ്റ് എന്ത് ആവശ്യത്തിനാണ്?", "Purpose of certificate", { placeholder: "ഉദാ: കേന്ദ്ര സർക്കാർ ജോലി, വിദ്യാഭ്യാസം", suggestions: "purposes" }),
       t("applicantName", "സർട്ടിഫിക്കറ്റ് ആവശ്യമുള്ളയാളുടെ പേര് എന്താണ്?", "Applicant name"),
       t("applicantBornPlace", "സർട്ടിഫിക്കറ്റ് ആവശ്യമുള്ളയാൾ ജനിച്ചു വളർന്ന താലൂക്ക്, വില്ലേജ് ഏതാണ്?", "Applicant born/raised taluk, village",
         { placeholder: "ഉദാ: തിരൂരങ്ങാടി താലൂക്ക്, എടയൂർ വില്ലേജ്" }),
