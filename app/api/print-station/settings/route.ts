@@ -4,86 +4,69 @@ import { requirePrintStationAdmin } from "@/lib/print-station-drive";
 import {
   canonicalCustomerUrl,
   normalizeDriveCleanup,
-  normalizePaymentSettings,
   DEFAULT_DRIVE_CLEANUP,
-  DEFAULT_PAYMENT_SETTINGS,
 } from "@/lib/print-station-core";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const defaults = {
+  // "pricing" key kept for saved-data compatibility; it now holds only
+  // service names + minimum copies. No prices, no payment (2026-12-30).
   pricing: {
-    blackWhite: 5,
-    colour: 15,
-    a4: 5,
-    a3: 15,
-    // Null = not set by admin yet; A4 then uses the A4 service price for
-    // both B&W and Colour (no invented colour premium).
-    a4BlackWhite: null as number | null,
-    a4Colour: null as number | null,
     minimumCopies: 1,
     services: [
       {
         id: "a4",
         name: "A4",
-        price: 0.8,
         unit: "page",
         group: "PRINT DOCUMENTS",
       },
       {
         id: "a3",
         name: "A3",
-        price: 3,
         unit: "page",
         group: "PRINT DOCUMENTS",
       },
       {
         id: "legal",
         name: "Legal",
-        price: 2,
         unit: "page",
         group: "PRINT DOCUMENTS",
       },
       {
         id: "pvc",
         name: "PVC ID Card",
-        price: 50,
         unit: "card",
         group: "PHOTOS & ID",
       },
       {
         id: "laminated",
         name: "Laminated ID Card",
-        price: 30,
         unit: "card",
         group: "PHOTOS & ID",
       },
       {
         id: "mini",
         name: "Mini Print / Collage",
-        price: 15,
         unit: "sheet",
         group: "PHOTOS & ID",
       },
       {
         id: "idcopy",
         name: "ID Card Copy",
-        price: 5,
         unit: "sheet",
         group: "PHOTOS & ID",
       },
       {
         id: "passport",
         name: "Passport Photo",
-        price: 50,
         unit: "set",
         group: "PHOTOS & ID",
       },
       {
         id: "binding",
         name: "Thermal Binding",
-        price: 60,
         unit: "book",
         group: "BINDING",
       },
@@ -97,7 +80,6 @@ const defaults = {
     radiusMeters: 250,
   },
   qr: { enabled: true, customerUrl: canonicalCustomerUrl() },
-  payment: { ...DEFAULT_PAYMENT_SETTINGS },
   driveCleanup: { ...DEFAULT_DRIVE_CLEANUP },
 };
 
@@ -115,12 +97,6 @@ function db() {
   }).schema("public");
 }
 
-const rateOrNull = (v: unknown): number | null => {
-  if (v === null || v === undefined || v === "") return null;
-  const n = Number(v);
-  return Number.isFinite(n) && n >= 0 ? n : null;
-};
-
 export async function GET() {
   if (!(await requirePrintStationAdmin()))
     return NextResponse.json(
@@ -135,9 +111,16 @@ export async function GET() {
       .maybeSingle();
     if (error) throw error;
     const saved = data?.settings || {};
-    const savedServices = Array.isArray(saved.pricing?.services)
+    // Strip legacy price/payment fields from old saved settings.
+    const savedServices = (Array.isArray(saved.pricing?.services)
       ? saved.pricing.services
-      : [];
+      : []
+    ).map((x: Record<string, unknown>) => ({
+      id: String(x.id || ""),
+      name: String(x.name || ""),
+      unit: String(x.unit || "page"),
+      group: String(x.group || "PRINT DOCUMENTS"),
+    }));
     const mergedServices = [
       ...savedServices,
       ...defaults.pricing.services.filter(
@@ -146,13 +129,11 @@ export async function GET() {
     ];
     return NextResponse.json({
       settings: {
-        ...defaults,
-        ...saved,
         pricing: {
-          ...defaults.pricing,
-          ...(saved.pricing || {}),
-          a4BlackWhite: rateOrNull(saved.pricing?.a4BlackWhite),
-          a4Colour: rateOrNull(saved.pricing?.a4Colour),
+          minimumCopies: Math.max(
+            1,
+            Math.floor(Number(saved.pricing?.minimumCopies) || 1),
+          ),
           services: mergedServices,
         },
         location: { ...defaults.location, ...(saved.location || {}) },
@@ -160,7 +141,6 @@ export async function GET() {
           enabled: true,
           customerUrl: canonicalCustomerUrl(saved.qr?.customerUrl),
         },
-        payment: normalizePaymentSettings(saved.payment),
         driveCleanup: normalizeDriveCleanup(saved.driveCleanup),
       },
       updatedAt: data?.updated_at || null,
@@ -193,7 +173,6 @@ export async function PUT(request: Request) {
             name: String(x.name || "")
               .trim()
               .slice(0, 100),
-            price: Number(x.price),
             unit: String(x.unit || "page").slice(0, 20),
             group: ["PRINT DOCUMENTS", "PHOTOS & ID", "BINDING"].includes(
               String(x.group),
@@ -201,19 +180,11 @@ export async function PUT(request: Request) {
               ? String(x.group)
               : "PRINT DOCUMENTS",
           }))
-          .filter(
-            (x: { name: string; price: number }) =>
-              x.name && Number.isFinite(x.price) && x.price >= 0,
-          )
+          .filter((x: { name: string }) => x.name)
       : defaults.pricing.services;
     const safe = {
+      // Legacy payment/price fields in the payload are ignored/stripped.
       pricing: {
-        blackWhite: Math.max(0, Number(s.pricing?.blackWhite ?? 5) || 0),
-        colour: Math.max(0, Number(s.pricing?.colour ?? 15) || 0),
-        a4: Number(s.pricing?.a4 ?? 5),
-        a3: Number(s.pricing?.a3 ?? 15),
-        a4BlackWhite: rateOrNull(s.pricing?.a4BlackWhite),
-        a4Colour: rateOrNull(s.pricing?.a4Colour),
         minimumCopies: Math.max(
           1,
           Math.floor(Number(s.pricing?.minimumCopies) || 1),
@@ -240,7 +211,6 @@ export async function PUT(request: Request) {
         enabled: true,
         customerUrl: canonicalCustomerUrl(s.qr?.customerUrl),
       },
-      payment: normalizePaymentSettings(s.payment),
       driveCleanup: normalizeDriveCleanup(s.driveCleanup),
     };
     // Preserve the cleanup audit log / last-auto date written by the

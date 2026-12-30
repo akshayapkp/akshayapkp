@@ -1,14 +1,11 @@
 /* Print Station — pure shared core (no DOM), used by the customer portal,
-   the upload API and dummy tests so preview, price and stored options agree.
+   the upload API and dummy tests so preview and stored options agree.
 
-   Pricing rules (settings-driven, nothing invented):
-   - ID Card Copy sheet: pricing.blackWhite / pricing.colour per sheet
-     (defaults ₹5 / ₹15 already in settings).
-   - A4 page: pricing.a4BlackWhite / pricing.a4Colour when the admin has
-     set them; otherwise the A4 service price for both (today's behaviour).
-   - PVC: service price × quantity (1 or 2 cards).
-   - Passport: service price × pack/4 (existing 4/8 pack rule).
-   - Mini: service price × sheets (unchanged). */
+   No payment or pricing anywhere (Irfan, 2026-12-30): the customer page
+   shows no amount and no Cash/Google Pay choice, Settings has no payment
+   or price options, and jobs carry no amount. Payment is collected at
+   the counter. Old saved payment/pricing settings are stripped by the
+   settings API and never sent to customers. */
 
 export const PRINT_DPI = 300;
 export const MM_TO_PX = PRINT_DPI / 25.4;
@@ -257,54 +254,6 @@ export function miniSheetSlots(sizeKey: string, pxPerMm: number = MM_TO_PX) {
     });
   }
   return slots;
-}
-
-/* ------------------------------------------------------------------ */
-/* Payment settings (admin-configured; nothing invented)              */
-/* ------------------------------------------------------------------ */
-
-export type PaymentSettings = {
-  cashEnabled: boolean;
-  gpayEnabled: boolean;
-  gpayName: string;
-  gpayUpiId: string;
-  gpayNote: string;
-};
-
-export const DEFAULT_PAYMENT_SETTINGS: PaymentSettings = {
-  cashEnabled: true,
-  gpayEnabled: true,
-  gpayName: "",
-  gpayUpiId: "",
-  gpayNote: "",
-};
-
-export function normalizePaymentSettings(raw: unknown): PaymentSettings {
-  const input =
-    raw && typeof raw === "object" && !Array.isArray(raw)
-      ? (raw as Record<string, unknown>)
-      : {};
-  const out: PaymentSettings = {
-    cashEnabled: input.cashEnabled !== false,
-    gpayEnabled: input.gpayEnabled !== false,
-    gpayName: String(input.gpayName || "").trim().slice(0, 80),
-    // UPI ids are shown to customers only when admin entered one.
-    gpayUpiId: String(input.gpayUpiId || "").trim().slice(0, 80),
-    gpayNote: String(input.gpayNote || "").trim().slice(0, 160),
-  };
-  if (!out.cashEnabled && !out.gpayEnabled) out.cashEnabled = true;
-  return out;
-}
-
-export function paymentMethodAllowed(
-  settings: PaymentSettings,
-  method: string,
-): boolean {
-  return method === "gpay"
-    ? settings.gpayEnabled
-    : method === "hand"
-      ? settings.cashEnabled
-      : false;
 }
 
 /* ------------------------------------------------------------------ */
@@ -679,93 +628,13 @@ export function selectPages(
 }
 
 /* ------------------------------------------------------------------ */
-/* Pricing                                                             */
+/* Services (names only — no prices)                                  */
 /* ------------------------------------------------------------------ */
 
 export type PricingLike = {
-  blackWhite?: number;
-  colour?: number;
-  a4BlackWhite?: number;
-  a4Colour?: number;
   minimumCopies?: number;
-  services?: { id: string; name?: string; price?: number }[];
+  services?: { id: string; name?: string }[];
 };
-
-const num = (v: unknown, fallback: number) => {
-  if (v === null || v === undefined || v === "") return fallback;
-  const n = Number(v);
-  return Number.isFinite(n) && n >= 0 ? n : fallback;
-};
-
-export function servicePrice(pricing: PricingLike, serviceId: string): number {
-  const found = (pricing.services || []).find((s) => s.id === serviceId);
-  return num(found?.price, 0);
-}
-
-/** ID Card Copy: per-sheet B&W / Colour rate from settings. */
-export function idSheetRate(
-  pricing: PricingLike,
-  colour: "bw" | "colour",
-): number {
-  return colour === "colour"
-    ? num(pricing.colour, 15)
-    : num(pricing.blackWhite, 5);
-}
-
-/** A4: per-page rate. Admin-set a4BlackWhite/a4Colour win; otherwise the
- *  A4 service price applies to both (no invented colour premium). */
-export function a4PageRate(
-  pricing: PricingLike,
-  colour: "bw" | "colour",
-): number {
-  const base = servicePrice(pricing, "a4");
-  return colour === "colour"
-    ? num(pricing.a4Colour, base)
-    : num(pricing.a4BlackWhite, base);
-}
-
-export function a4Amount(
-  pricing: PricingLike,
-  docs: { pages: number; copies: number; colour: "bw" | "colour" }[],
-): number {
-  return docs.reduce(
-    (sum, d) =>
-      sum +
-      a4PageRate(pricing, d.colour) *
-        Math.max(0, Math.floor(d.pages) || 0) *
-        Math.max(1, Math.floor(d.copies) || 1),
-    0,
-  );
-}
-
-export function idCopyAmount(
-  pricing: PricingLike,
-  colour: "bw" | "colour",
-  sheets: number,
-): number {
-  return idSheetRate(pricing, colour) * Math.max(1, Math.floor(sheets) || 1);
-}
-
-export function pvcAmount(pricing: PricingLike, quantity: number): number {
-  return servicePrice(pricing, "pvc") * (quantity >= 2 ? 2 : 1);
-}
-
-export function passportAmount(pricing: PricingLike, pack: number): number {
-  const p = pack === 8 ? 8 : 4;
-  return (servicePrice(pricing, "passport") * p) / 4;
-}
-
-export function miniAmount(
-  pricing: PricingLike,
-  sheets: number,
-  copies = 1,
-): number {
-  return (
-    servicePrice(pricing, "mini") *
-    Math.max(1, Math.floor(sheets) || 1) *
-    Math.max(1, Math.floor(copies) || 1)
-  );
-}
 
 /* ------------------------------------------------------------------ */
 /* Stored documentOptions — bounded, whitelisted, staff-readable       */

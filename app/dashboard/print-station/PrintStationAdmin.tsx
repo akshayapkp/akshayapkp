@@ -6,9 +6,7 @@ import {
   canonicalCustomerUrl,
   describeOptions,
   normalizeDriveCleanup,
-  normalizePaymentSettings,
   type DriveCleanupSettings,
-  type PaymentSettings,
 } from "@/lib/print-station-core";
 import {
   ArrowLeft,
@@ -33,15 +31,10 @@ type S = {
     services: {
       id: string;
       name: string;
-      price: number;
       unit?: string;
       group?: string;
     }[];
     minimumCopies: number;
-    blackWhite: number;
-    colour: number;
-    a4BlackWhite: number | null;
-    a4Colour: number | null;
   };
   location: {
     name: string;
@@ -51,17 +44,12 @@ type S = {
     radiusMeters: number;
   };
   qr: { enabled: boolean; customerUrl: string };
-  payment: PaymentSettings;
   driveCleanup: DriveCleanupSettings;
 };
 const initial: S = {
   pricing: {
     services: [],
     minimumCopies: 1,
-    blackWhite: 5,
-    colour: 15,
-    a4BlackWhite: null,
-    a4Colour: null,
   },
   location: {
     name: "Akshaya Center Pookiparamba",
@@ -71,13 +59,12 @@ const initial: S = {
     radiusMeters: 250,
   },
   qr: { enabled: true, customerUrl: canonicalCustomerUrl() },
-  payment: normalizePaymentSettings(null),
   driveCleanup: normalizeDriveCleanup(null),
 };
 /* One component, two homes (2026-12-29 round 3): mode "jobs" is the
    Print Station page (Overview + Live Jobs only); mode "settings" is
-   Settings > Print Station Settings (pricing, payment, QR poster,
-   centre, Google Drive). Same APIs and save path — settings are not
+   Settings > Print Station Settings (services, QR poster, centre,
+   Google Drive). Same APIs and save path — settings are not
    duplicated, they only render in Settings now. */
 export default function PrintStationAdmin({
   mode = "jobs",
@@ -89,7 +76,7 @@ export default function PrintStationAdmin({
   const [s, setS] = useState(initial);
   const [drive, setDrive] = useState<any>({ connected: false });
   const [jobs, setJobs] = useState<any[]>([]);
-  const [tab, setTab] = useState(settingsMode ? "pricing" : "overview");
+  const [tab, setTab] = useState(settingsMode ? "services" : "overview");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -144,7 +131,6 @@ export default function PrintStationAdmin({
         pricing: { ...initial.pricing, ...(loaded.pricing || {}) },
         location: { ...initial.location, ...(loaded.location || {}) },
         qr: { ...initial.qr, ...(loaded.qr || {}) },
-        payment: normalizePaymentSettings(loaded.payment),
         driveCleanup: normalizeDriveCleanup(loaded.driveCleanup),
       });
       if (dr.ok) setDrive(dj);
@@ -277,7 +263,7 @@ export default function PrintStationAdmin({
   const customerUrl = canonicalCustomerUrl(s.qr.customerUrl);
   async function updateJob(
     job: Record<string, unknown>,
-    patch: { status?: string; payment_status?: string },
+    patch: { status?: string },
   ) {
     const r = await fetch("/api/print-station/jobs", {
       method: "PATCH",
@@ -395,8 +381,7 @@ export default function PrintStationAdmin({
         <nav className="mb-4 flex gap-2 overflow-x-auto">
           {(settingsMode
             ? [
-                ["pricing", "Pricing & Rules"],
-                ["payment", "Payment"],
+                ["services", "Services & Rules"],
                 ["qr", "QR Poster"],
                 ["location", "Centre"],
                 ["storage", "Google Drive"],
@@ -538,13 +523,6 @@ export default function PrintStationAdmin({
                         )}
                       </div>
                       <div className="text-right">
-                        <p className="text-lg font-black">
-                          ₹{Number(j.amount || 0).toFixed(2)}
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          {j.payment_method === "gpay" ? "Google Pay" : "Cash"}{" "}
-                          · {j.payment_status || "pending"}
-                        </p>
                         <span
                           className={
                             "mt-1 inline-block rounded-full px-2 py-1 text-[11px] font-black " +
@@ -583,25 +561,6 @@ export default function PrintStationAdmin({
                           Reopen
                         </button>
                       )}
-                      {j.payment_status !== "paid" ? (
-                        <button
-                          onClick={() =>
-                            updateJob(j, { payment_status: "paid" })
-                          }
-                          className="rounded-xl border border-emerald-300 px-3 py-2 text-xs font-bold text-emerald-700"
-                        >
-                          Payment received
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() =>
-                            updateJob(j, { payment_status: "pending" })
-                          }
-                          className="rounded-xl border px-3 py-2 text-xs font-bold"
-                        >
-                          Payment pending
-                        </button>
-                      )}
                     </div>
                   </article>
                 );
@@ -614,19 +573,18 @@ export default function PrintStationAdmin({
             </div>
           </section>
         )}
-        {tab === "pricing" && isAdmin && (
+        {tab === "services" && isAdmin && (
           <section className={card}>
-            <h2 className="mb-1 text-lg font-black">
-              Customer services & pricing
-            </h2>
+            <h2 className="mb-1 text-lg font-black">Customer services</h2>
             <p className="mb-4 text-sm text-slate-500">
-              Add all services and prices shown to customers.
+              Services shown to customers. No prices or payment options —
+              payment is collected at the counter.
             </p>
             <div className="space-y-2">
               {s.pricing.services.map((x, i) => (
                 <div
                   key={x.id}
-                  className="grid grid-cols-[1fr_110px_40px] gap-2"
+                  className="grid grid-cols-[1fr_40px] gap-2"
                 >
                   <input
                     className={field}
@@ -638,25 +596,6 @@ export default function PrintStationAdmin({
                           ...v.pricing,
                           services: v.pricing.services.map((z, k) =>
                             k === i ? { ...z, name: e.target.value } : z,
-                          ),
-                        },
-                      }))
-                    }
-                  />
-                  <input
-                    type="number"
-                    min="0"
-                    className={field}
-                    value={x.price}
-                    onChange={(e) =>
-                      setS((v) => ({
-                        ...v,
-                        pricing: {
-                          ...v.pricing,
-                          services: v.pricing.services.map((z, k) =>
-                            k === i
-                              ? { ...z, price: Number(e.target.value) }
-                              : z,
                           ),
                         },
                       }))
@@ -692,7 +631,6 @@ export default function PrintStationAdmin({
                       {
                         id: crypto.randomUUID(),
                         name: "New service",
-                        price: 0,
                       },
                     ],
                   },
@@ -702,88 +640,6 @@ export default function PrintStationAdmin({
             >
               <Plus size={16} /> Add service
             </button>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              <label className="block text-sm font-semibold">
-                ID Card Copy — B&W sheet rate (₹)
-                <input
-                  type="number"
-                  min="0"
-                  step="0.5"
-                  className={field}
-                  value={s.pricing.blackWhite}
-                  onChange={(e) =>
-                    setS((v) => ({
-                      ...v,
-                      pricing: {
-                        ...v.pricing,
-                        blackWhite: Number(e.target.value),
-                      },
-                    }))
-                  }
-                />
-              </label>
-              <label className="block text-sm font-semibold">
-                ID Card Copy — Colour sheet rate (₹)
-                <input
-                  type="number"
-                  min="0"
-                  step="0.5"
-                  className={field}
-                  value={s.pricing.colour}
-                  onChange={(e) =>
-                    setS((v) => ({
-                      ...v,
-                      pricing: {
-                        ...v.pricing,
-                        colour: Number(e.target.value),
-                      },
-                    }))
-                  }
-                />
-              </label>
-              <label className="block text-sm font-semibold">
-                A4 B&W page rate (₹, blank = A4 service price)
-                <input
-                  type="number"
-                  min="0"
-                  step="0.1"
-                  className={field}
-                  value={s.pricing.a4BlackWhite ?? ""}
-                  placeholder="Service price"
-                  onChange={(e) =>
-                    setS((v) => ({
-                      ...v,
-                      pricing: {
-                        ...v.pricing,
-                        a4BlackWhite:
-                          e.target.value === "" ? null : Number(e.target.value),
-                      },
-                    }))
-                  }
-                />
-              </label>
-              <label className="block text-sm font-semibold">
-                A4 Colour page rate (₹, blank = A4 service price)
-                <input
-                  type="number"
-                  min="0"
-                  step="0.1"
-                  className={field}
-                  value={s.pricing.a4Colour ?? ""}
-                  placeholder="Service price"
-                  onChange={(e) =>
-                    setS((v) => ({
-                      ...v,
-                      pricing: {
-                        ...v.pricing,
-                        a4Colour:
-                          e.target.value === "" ? null : Number(e.target.value),
-                      },
-                    }))
-                  }
-                />
-              </label>
-            </div>
             <label className="mt-4 block text-sm font-semibold">
               Minimum copies
               <input
@@ -808,106 +664,7 @@ export default function PrintStationAdmin({
               className="mt-5 inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-3 font-bold text-white"
             >
               <Save size={16} />
-              {saving ? "Saving…" : "Save pricing"}
-            </button>
-          </section>
-        )}
-        {tab === "payment" && isAdmin && (
-          <section className={card}>
-            <h2 className="mb-1 text-lg font-black">Payment options</h2>
-            <p className="mb-4 text-sm text-slate-500">
-              Customer order-ന്റെ അവസാനം ഈ payment options കാണും. Charge
-              pricing-ൽ നിന്ന് തന്നെ കാണിക്കും.
-            </p>
-            <div className="space-y-3">
-              <label className="flex items-center justify-between rounded-2xl border border-violet-100 bg-white p-4 text-sm font-bold">
-                Cash · കയ്യിൽ
-                <input
-                  type="checkbox"
-                  className="h-5 w-5 accent-violet-600"
-                  checked={s.payment.cashEnabled}
-                  onChange={(e) =>
-                    setS((v) => ({
-                      ...v,
-                      payment: { ...v.payment, cashEnabled: e.target.checked },
-                    }))
-                  }
-                />
-              </label>
-              <label className="flex items-center justify-between rounded-2xl border border-violet-100 bg-white p-4 text-sm font-bold">
-                Google Pay
-                <input
-                  type="checkbox"
-                  className="h-5 w-5 accent-violet-600"
-                  checked={s.payment.gpayEnabled}
-                  onChange={(e) =>
-                    setS((v) => ({
-                      ...v,
-                      payment: { ...v.payment, gpayEnabled: e.target.checked },
-                    }))
-                  }
-                />
-              </label>
-              {!s.payment.cashEnabled && !s.payment.gpayEnabled && (
-                <p className="rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">
-                  ഒരു payment option എങ്കിലും ON ആക്കൂ — ഇല്ലെങ്കിൽ Cash തന്നെ
-                  കാണിക്കും.
-                </p>
-              )}
-              <label className="block text-sm font-semibold">
-                Google Pay name (customer-ന് കാണിക്കും, optional)
-                <input
-                  className={field}
-                  value={s.payment.gpayName}
-                  placeholder="ഉദാ: AKSHAYA POOKIPARAMB"
-                  onChange={(e) =>
-                    setS((v) => ({
-                      ...v,
-                      payment: { ...v.payment, gpayName: e.target.value },
-                    }))
-                  }
-                />
-              </label>
-              <label className="block text-sm font-semibold">
-                Google Pay UPI ID (optional — ഇട്ടാൽ മാത്രം customer-ന് കാണിക്കും)
-                <input
-                  className={field}
-                  value={s.payment.gpayUpiId}
-                  placeholder="name@okbank"
-                  onChange={(e) =>
-                    setS((v) => ({
-                      ...v,
-                      payment: { ...v.payment, gpayUpiId: e.target.value },
-                    }))
-                  }
-                />
-              </label>
-              <label className="block text-sm font-semibold">
-                Payment note (optional)
-                <input
-                  className={field}
-                  value={s.payment.gpayNote}
-                  placeholder="ഉദാ: Payment ചെയ്ത ശേഷം counter-ൽ കാണിക്കൂ"
-                  onChange={(e) =>
-                    setS((v) => ({
-                      ...v,
-                      payment: { ...v.payment, gpayNote: e.target.value },
-                    }))
-                  }
-                />
-              </label>
-              <p className="text-xs text-slate-500">
-                UPI ID ഒഴിച്ചിട്ടാൽ customer-ന് counter-ലെ QR scan ചെയ്യാൻ
-                പറയും. Payment method Live Jobs-ൽ കാണും.
-              </p>
-            </div>
-            <button
-              onClick={save}
-              disabled={saving}
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-3 font-bold text-white"
-            >
-              <Save size={16} />
-              {saving ? "Saving…" : "Save payment"}
+              {saving ? "Saving…" : "Save services"}
             </button>
           </section>
         )}

@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { PDFDocument } from "pdf-lib";
 import {
   detectDocumentCorners,
@@ -22,27 +22,17 @@ import {
   MM_TO_PX,
   PASSPORT_SHEET_W_MM,
   PASSPORT_SHEET_H_MM,
-  a4Amount,
   idCardSizeCm,
-  idCopyAmount,
-  idSheetRate,
   idSheetSlots,
-  DEFAULT_PAYMENT_SETTINGS,
-  miniAmount,
   miniBoxLabel,
   miniPerSheet,
   miniSheetSlots,
-  normalizePaymentSettings,
-  passportAmount,
   passportSheetSlots,
   a4ImageSheetGeometry,
-  pvcAmount,
   selectPages,
   type IdLayout,
   type IdSize,
   type PageSelectionMode,
-  type PaymentSettings,
-  type PricingLike,
 } from "@/lib/print-station-core";
 import {
   ArrowLeft,
@@ -69,7 +59,6 @@ import {
 type Service = {
   id: string;
   name: string;
-  price: number;
   unit?: string;
   group?: string;
 };
@@ -96,32 +85,28 @@ type Doc = {
   cropChecked?: boolean;
 };
 const defaults: Service[] = [
-  { id: "a4", name: "A4", price: 0.8, unit: "page", group: "PRINT DOCUMENTS" },
+  { id: "a4", name: "A4", unit: "page", group: "PRINT DOCUMENTS" },
   {
     id: "passport",
     name: "Passport Photo",
-    price: 50,
     unit: "set",
     group: "PHOTOS & ID",
   },
   {
     id: "pvc",
     name: "PVC ID Card",
-    price: 50,
     unit: "card",
     group: "PHOTOS & ID",
   },
   {
     id: "idcopy",
     name: "ID Card Copy",
-    price: 5,
     unit: "sheet",
     group: "PHOTOS & ID",
   },
   {
     id: "mini",
     name: "Mini Print / Collage",
-    price: 15,
     unit: "sheet",
     group: "PHOTOS & ID",
   },
@@ -145,10 +130,7 @@ export default function CustomerPrintPortal() {
     [configState, setConfigState] = useState<"loading" | "ok" | "error">(
       "loading",
     ),
-    [pricing, setPricing] = useState<PricingLike>({ services: defaults }),
-    [paymentSettings, setPaymentSettings] = useState<PaymentSettings>(
-      DEFAULT_PAYMENT_SETTINGS,
-    ),
+    [minimumCopies, setMinimumCopies] = useState(1),
     [animOff, setAnimOff] = useState(false);
   const [step, setStep] = useState(0),
     [service, setService] = useState("a4"),
@@ -169,6 +151,7 @@ export default function CustomerPrintPortal() {
       | null
     >(null),
     [editor, setEditor] = useState<string | null>(null),
+    [miniCrop, setMiniCrop] = useState<string | null>(null),
     [passportEditorOpen, setPassportEditorOpen] = useState(false);
   const [sheetFit, setSheetFit] = useState<"fit" | "fill">("fit"),
     [cutLines, setCutLines] = useState(true),
@@ -177,8 +160,7 @@ export default function CustomerPrintPortal() {
     [sheetIndex, setSheetIndex] = useState(0),
     [swapPick, setSwapPick] = useState<string | null>(null),
     [order, setOrder] = useState<string[]>([]);
-  const [payment, setPayment] = useState("gpay"),
-    [miniCopies, setMiniCopies] = useState(1),
+  const [miniCopies, setMiniCopies] = useState(1),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [submitted, setSubmitted] = useState(false);
@@ -194,21 +176,14 @@ export default function CustomerPrintPortal() {
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.error || "config");
-        const svc = j.settings?.pricing?.services?.length
-          ? j.settings.pricing.services
+        const svc = j.settings?.services?.length
+          ? j.settings.services
           : defaults;
         setServices(svc);
-        setPricing({ ...(j.settings?.pricing || {}), services: svc });
-        setLocationName(j.settings?.location?.name || "AKSHAYA POOKIPARAMB");
-        const pay = normalizePaymentSettings(j.settings?.payment);
-        setPaymentSettings(pay);
-        setPayment((prev) =>
-          prev === "gpay" && !pay.gpayEnabled
-            ? "hand"
-            : prev === "hand" && !pay.cashEnabled
-              ? "gpay"
-              : prev,
+        setMinimumCopies(
+          Math.max(1, Math.floor(Number(j.settings?.minimumCopies) || 1)),
         );
+        setLocationName(j.settings?.location?.name || "AKSHAYA POOKIPARAMB");
         setStorage(!!j.storageConnected);
         setConfigState("ok");
       })
@@ -346,7 +321,7 @@ export default function CustomerPrintPortal() {
         selected: Array.from({ length: pages }, (_, i) => i + 1),
         colour: "bw",
         sides: "single",
-        copies: Math.max(1, Math.floor(Number(pricing.minimumCopies) || 1)),
+        copies: minimumCopies,
         fitToPage: true,
         pageMode: "all",
         pageRange: "",
@@ -409,40 +384,6 @@ export default function CustomerPrintPortal() {
   const miniSheets = isMini
     ? Math.max(1, Math.ceil(docs.length / miniPerSheet(sizeKey)))
     : 1;
-  const amount = useMemo(() => {
-    if (isIdCopy)
-      return docs.some((d) => d.cardSide === "front")
-        ? idCopyAmount(pricing, idColour, idCopies)
-        : 0;
-    if (isPvc)
-      return docs.some((d) => d.cardSide === "front")
-        ? pvcAmount(pricing, pvcQty)
-        : 0;
-    if (isPassport) return passportAmount(pricing, Number(passportPack));
-    if (isMini) return miniAmount(pricing, miniSheets, miniCopies);
-    return a4Amount(
-      pricing,
-      docs.map((d) => ({
-        pages: d.selected.length,
-        copies: d.copies,
-        colour: d.colour,
-      })),
-    );
-  }, [
-    docs,
-    pricing,
-    selectedService,
-    isIdCopy,
-    isPvc,
-    idColour,
-    idCopies,
-    pvcQty,
-    isPassport,
-    passportPack,
-    isMini,
-    miniSheets,
-    miniCopies,
-  ]);
   async function fileToCanvas(file: File): Promise<HTMLCanvasElement> {
     const url = URL.createObjectURL(file);
     try {
@@ -684,10 +625,6 @@ export default function CustomerPrintPortal() {
     setMessage("");
     try {
       const form = new FormData();
-      const minimumCopies = Math.max(
-        1,
-        Math.floor(Number(pricing.minimumCopies) || 1),
-      );
       if (isIdCopy) {
         const sheet = await composeIdSheet();
         form.append("files", sheet);
@@ -791,7 +728,6 @@ export default function CustomerPrintPortal() {
       form.set("customerName", customerName.trim() || "Walk-in customer");
       form.set("mobile", customerMobile.trim());
       form.set("service", service);
-      form.set("paymentMethod", payment);
       const r = await fetch("/api/print-station/customer/upload", {
         method: "POST",
         body: form,
@@ -799,13 +735,7 @@ export default function CustomerPrintPortal() {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || "Upload failed.");
       setSubmitted(true);
-      setMessage(
-        "ആകെ: ₹" +
-          Number(j.amount ?? amount).toFixed(2) +
-          " · " +
-          (payment === "gpay" ? "Google Pay" : "Cash") +
-          " — counter-ൽ print വാങ്ങുമ്പോൾ payment ഉറപ്പാക്കൂ.",
-      );
+      setMessage("Order അയച്ചു — counter-ൽ നിന്ന് print വാങ്ങൂ.");
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Order അയക്കാൻ കഴിഞ്ഞില്ല.");
     } finally {
@@ -922,7 +852,7 @@ export default function CustomerPrintPortal() {
                         </span>
                         <b className="text-sm">{serviceLabel(s.id, s.name)}</b>
                         <span className="mt-1 rounded-full bg-violet-50 px-2 py-1 text-[11px] font-bold text-violet-800">
-                          {servicePriceLabel(s, pricing)}
+                          {serviceUnitLabel(s.id)}
                         </span>
                       </button>
                     ))}
@@ -1071,13 +1001,13 @@ export default function CustomerPrintPortal() {
                     onClick={() => setIdColour("bw")}
                     className={pill(idColour === "bw")}
                   >
-                    Black & White · ₹{idSheetRate(pricing, "bw")}
+                    Black & White
                   </button>
                   <button
                     onClick={() => setIdColour("colour")}
                     className={pill(idColour === "colour")}
                   >
-                    Colour · ₹{idSheetRate(pricing, "colour")}
+                    Colour
                   </button>
                 </div>
               </div>
@@ -1160,7 +1090,7 @@ export default function CustomerPrintPortal() {
                 onClick={() => setStep(4)}
                 className="w-full rounded-xl bg-violet-600 p-3 font-black text-white disabled:opacity-50"
               >
-                തുടരൂ · Continue · ₹{amount.toFixed(2)}{" "}
+                തുടരൂ · Continue{" "}
                 <ArrowRight className="ml-1 inline" size={17} />
               </button>
             </div>
@@ -1186,8 +1116,7 @@ export default function CustomerPrintPortal() {
                     onClick={() => setPvcQty(q)}
                     className={pill(pvcQty === q)}
                   >
-                    {q} card{q > 1 ? "s" : ""} · ₹
-                    {pvcAmount(pricing, q).toFixed(0)}
+                    {q} card{q > 1 ? "s" : ""}
                   </button>
                 ))}
               </div>
@@ -1316,7 +1245,7 @@ export default function CustomerPrintPortal() {
                 onClick={() => setStep(4)}
                 className="w-full rounded-xl bg-violet-600 p-3 font-black text-white disabled:opacity-50"
               >
-                തുടരൂ · Continue · ₹{amount.toFixed(2)}{" "}
+                തുടരൂ · Continue{" "}
                 <ArrowRight className="ml-1 inline" size={17} />
               </button>
             </div>
@@ -1346,9 +1275,7 @@ export default function CustomerPrintPortal() {
                     className={pill(passportPack === p)}
                   >
                     Set of {p} Photos
-                    <small className="block font-normal">
-                      ₹{passportAmount(pricing, Number(p)).toFixed(2)}
-                    </small>
+                    <small className="block font-normal">6×4 sheet</small>
                   </button>
                 ))}
               </div>
@@ -1407,8 +1334,7 @@ export default function CustomerPrintPortal() {
           />
           <div className="mx-auto max-w-3xl space-y-3 px-4 pt-8">
             <p className="text-sm font-semibold text-slate-600">
-              ഒരുപാട് photo-കൾ ഒരു A4 sheet-ൽ ചെറുതായി print ചെയ്യാം · ₹
-              {Number(selectedService.price).toFixed(0)}/sheet
+              ഒരുപാട് photo-കൾ ഒരു A4 sheet-ൽ ചെറുതായി print ചെയ്യാം
             </p>
             <div className="grid grid-cols-2 gap-3">
               <Pick
@@ -1510,8 +1436,7 @@ export default function CustomerPrintPortal() {
           setMiniCopies={setMiniCopies}
           cutLines={cutLines}
           setCutLines={setCutLines}
-          amount={amount}
-          sheetPrice={Number(selectedService.price) || 0}
+          onCrop={setMiniCrop}
         />
       )}
       {step === 2 && isMini && (
@@ -1534,11 +1459,10 @@ export default function CustomerPrintPortal() {
           patch={patch}
           applyAll={applyAll}
           pageTotal={pageTotal}
-          amount={amount}
           selectedService={selectedService}
           setStep={setStep}
           setEditor={setEditor}
-          pricing={pricing}
+          minimumCopies={minimumCopies}
         />
       )}
 
@@ -1642,11 +1566,10 @@ export default function CustomerPrintPortal() {
               )}
             </section>
             <section className={card + " ps-slide p-4"}>
-              <h3 className="mb-3 font-black">Charge · എത്രയാകും?</h3>
+              <h3 className="mb-3 font-black">Order വിവരങ്ങൾ · Summary</h3>
               <div className="space-y-1.5 text-sm">
                 <div className="flex justify-between">
-                  <span>{serviceLabel(service, selectedService.name)}</span>
-                  <b>₹{amount.toFixed(2)}</b>
+                  <b>{serviceLabel(service, selectedService.name)}</b>
                 </div>
                 <p className="text-xs text-slate-500">
                   {isA4
@@ -1659,76 +1582,7 @@ export default function CustomerPrintPortal() {
                           ? `Set of ${passportPack} · 6×4 sheet`
                           : `${miniSheets} sheet(s) × ${miniCopies} set(s) · ${docs.length} photo(s) · Colour`}
                 </p>
-                <div className="flex justify-between border-t pt-2 text-lg">
-                  <b>ആകെ · Total</b>
-                  <b className="text-violet-800">₹{amount.toFixed(2)}</b>
-                </div>
               </div>
-            </section>
-            <section className={card + " ps-slide p-4"}>
-              <h3 className="mb-3 font-black">പണം എങ്ങനെ? · Payment</h3>
-              <div className="grid grid-cols-2 gap-2">
-                {paymentSettings.cashEnabled && (
-                  <button
-                    onClick={() => setPayment("hand")}
-                    className={pill(payment === "hand") + " p-4 text-base"}
-                  >
-                    Cash
-                    <span className="block text-xs font-semibold">
-                      കയ്യിൽ കൊടുക്കാം
-                    </span>
-                  </button>
-                )}
-                {paymentSettings.gpayEnabled && (
-                  <button
-                    onClick={() => setPayment("gpay")}
-                    className={pill(payment === "gpay") + " p-4 text-base"}
-                  >
-                    Google Pay
-                    <span className="block text-xs font-semibold">
-                      Phone-ൽ നിന്ന്
-                    </span>
-                  </button>
-                )}
-              </div>
-              {payment === "gpay" && paymentSettings.gpayEnabled && (
-                <div className="mt-3 rounded-xl bg-violet-50 p-3 text-sm">
-                  {paymentSettings.gpayName && (
-                    <p className="font-bold">{paymentSettings.gpayName}</p>
-                  )}
-                  {paymentSettings.gpayUpiId ? (
-                    <p className="mt-1 flex flex-wrap items-center gap-2">
-                      <span className="font-mono font-bold">
-                        {paymentSettings.gpayUpiId}
-                      </span>
-                      <button
-                        onClick={() =>
-                          navigator.clipboard?.writeText(
-                            paymentSettings.gpayUpiId,
-                          )
-                        }
-                        className="rounded-lg bg-white px-2 py-1 text-xs font-bold text-violet-800"
-                      >
-                        Copy
-                      </button>
-                    </p>
-                  ) : (
-                    <p className="text-slate-600">
-                      Counter-ലെ Google Pay QR scan ചെയ്ത് ₹
-                      {amount.toFixed(2)} അയക്കൂ.
-                    </p>
-                  )}
-                  {paymentSettings.gpayNote && (
-                    <p className="mt-1 text-xs text-slate-500">
-                      {paymentSettings.gpayNote}
-                    </p>
-                  )}
-                </div>
-              )}
-              <p className="mt-2 text-xs text-slate-500">
-                Payment തിരഞ്ഞെടുത്ത് OK അമർത്തിയാൽ order കഴിഞ്ഞു. സെന്റർ
-                ഉറപ്പാക്കുന്നതുവരെ payment pending ആയി രേഖപ്പെടും.
-              </p>
             </section>
             <section className={card + " p-4"}>
               <div className="flex items-center gap-2 text-sm font-bold">
@@ -1752,7 +1606,7 @@ export default function CustomerPrintPortal() {
                   Order submitted
                 </>
               ) : (
-                `OK · Order അയക്കൂ · ₹${amount.toFixed(2)}`
+                `OK · Order അയക്കൂ`
               )}
             </button>
             {configState === "error" && (
@@ -1829,6 +1683,18 @@ export default function CustomerPrintPortal() {
           save={(changes) => {
             patch(editor, changes);
             advanceA4Editor(editor);
+          }}
+        />
+      )}
+      {miniCrop && docs.find((d) => d.id === miniCrop) && (
+        <PhotoEditor
+          variant="mini"
+          doc={docs.find((d) => d.id === miniCrop)!}
+          close={() => setMiniCrop(null)}
+          skip={() => setMiniCrop(null)}
+          save={(changes) => {
+            patch(miniCrop, changes);
+            setMiniCrop(null);
           }}
         />
       )}
@@ -2047,11 +1913,10 @@ function A4Review({
   patch,
   applyAll,
   pageTotal,
-  amount,
   selectedService,
   setStep,
   setEditor,
-  pricing,
+  minimumCopies,
 }: {
   docs: Doc[];
   setDocs: React.Dispatch<React.SetStateAction<Doc[]>>;
@@ -2060,16 +1925,11 @@ function A4Review({
   patch: (id: string, c: Partial<Doc>) => void;
   applyAll: (c: Partial<Doc>) => void;
   pageTotal: number;
-  amount: number;
   selectedService: Service;
   setStep: (n: number) => void;
   setEditor: (id: string | null) => void;
-  pricing: PricingLike;
+  minimumCopies: number;
 }) {
-  const minimumCopies = Math.max(
-    1,
-    Math.floor(Number(pricing.minimumCopies) || 1),
-  );
   return (
     <>
       <TopBar
@@ -2257,7 +2117,7 @@ function A4Review({
             onClick={() => setStep(4)}
             className="w-full rounded-xl bg-violet-600 p-3 font-black text-white"
           >
-            Order കാണൂ · ₹{amount.toFixed(2)}{" "}
+            Order കാണൂ{" "}
             <ArrowRight className="ml-1 inline" size={17} />
           </button>
         </div>
@@ -2288,8 +2148,7 @@ function MiniSheetLayout({
   setMiniCopies,
   cutLines,
   setCutLines,
-  amount,
-  sheetPrice,
+  onCrop,
 }: {
   docs: Doc[];
   order: string[];
@@ -2312,8 +2171,7 @@ function MiniSheetLayout({
   setMiniCopies: (n: number) => void;
   cutLines: boolean;
   setCutLines: (v: boolean) => void;
-  amount: number;
-  sheetPrice: number;
+  onCrop: (id: string) => void;
 }) {
   const replaceRef = useRef<HTMLInputElement>(null);
   const [replaceId, setReplaceId] = useState<string | null>(null);
@@ -2361,6 +2219,12 @@ function MiniSheetLayout({
           {miniSheetSlots(sizeKey, 1).map((slot, i) => (
             <div
               key={i}
+              onDoubleClick={() =>
+                cells[i] &&
+                cells[i].file.type.startsWith("image/") &&
+                onCrop(cells[i].id)
+              }
+              title={cells[i] ? "Double-tap: crop" : undefined}
               className={
                 "absolute overflow-hidden rounded-sm " +
                 (cells[i]
@@ -2394,16 +2258,15 @@ function MiniSheetLayout({
           ))}
         </div>
         <p className="mb-3 text-center text-xs font-bold text-slate-600">
-          A4 sheet · {per} photo/sheet · ₹{sheetPrice.toFixed(0)}/sheet ·
-          കാണുന്നതുതന്നെ print വരും
+          A4 sheet · {per} photo/sheet · കാണുന്നതുതന്നെ print വരും
         </p>
         <div className="mb-4 rounded-2xl border border-violet-100 bg-white p-3">
           <b className="text-sm">
             Upload ചെയ്ത photo-കൾ · {ordered.length}
           </b>
           <p className="text-xs text-slate-500">
-            രണ്ട് photo തൊട്ടാൽ സ്ഥാനം മാറും (1↔2) · ഓരോന്നും വെവ്വേറെ
-            ഇടത്തോട്ടും വലത്തോട്ടും rotate ചെയ്യാം
+            രണ്ട് photo തൊട്ടാൽ സ്ഥാനം മാറും (1↔2) · Photo-യിൽ double-tap
+            ചെയ്താൽ crop ചെയ്യാം · ഓരോന്നും rotate ചെയ്യാം
           </p>
           <input
             ref={replaceRef}
@@ -2451,6 +2314,10 @@ function MiniSheetLayout({
               >
                 <button
                   onClick={() => swapClick(d.id)}
+                  onDoubleClick={() =>
+                    d.file.type.startsWith("image/") && onCrop(d.id)
+                  }
+                  title="Double-tap: crop · മുറിക്കൂ"
                   className={
                     "relative h-16 w-14 overflow-hidden rounded-lg border-2 " +
                     (swapPick === d.id
@@ -2516,6 +2383,15 @@ function MiniSheetLayout({
                     <Trash2 size={13} />
                   </button>
                 </div>
+                {d.file.type.startsWith("image/") && (
+                  <button
+                    onClick={() => onCrop(d.id)}
+                    className="flex w-full items-center justify-center gap-1 rounded-full bg-violet-600 px-2 py-1 text-[10px] font-black text-white"
+                    aria-label={`Crop photo ${i + 1}`}
+                  >
+                    <Crop size={11} /> Crop · മുറിക്കൂ
+                  </button>
+                )}
               </div>
             ))}
             <button
@@ -2649,7 +2525,7 @@ function MiniSheetLayout({
             onClick={() => setStep(4)}
             className="rounded-xl bg-violet-600 p-3 text-sm font-black text-white"
           >
-            തുടരൂ · ₹{amount.toFixed(2)} <ArrowRight className="ml-1 inline" size={16} />
+            തുടരൂ · Continue <ArrowRight className="ml-1 inline" size={16} />
           </button>
         </div>
       </div>
@@ -2917,10 +2793,15 @@ function serviceLabel(id: string, fallback: string) {
   };
   return labels[id] || fallback;
 }
-function servicePriceLabel(s: Service, pricing: PricingLike) {
-  if (s.id === "idcopy")
-    return `B&W ₹${idSheetRate(pricing, "bw")} · Colour ₹${idSheetRate(pricing, "colour")}/sheet`;
-  return `₹${Number(s.price).toFixed(Number(s.price) % 1 ? 2 : 0)}/${s.unit || "page"}`;
+function serviceUnitLabel(id: string) {
+  const labels: Record<string, string> = {
+    a4: "Document print",
+    passport: "6×4 sheet",
+    pvc: "Plastic card",
+    idcopy: "A4 sheet",
+    mini: "A4 sheet",
+  };
+  return labels[id] || "Print";
 }
 function ServiceIcon({ id }: { id: string }) {
   const cls = "text-violet-700";
@@ -3099,11 +2980,13 @@ function PhotoEditor({
   close,
   skip,
   save,
+  variant,
 }: {
   doc: Doc;
   close: () => void;
   skip: () => void;
   save: (v: Partial<Doc>) => void;
+  variant?: "mini";
 }) {
   type P = { x: number; y: number };
   const FILTERS = [
@@ -3306,9 +3189,11 @@ function PhotoEditor({
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-slate-100">
       <header className="bg-white p-4 text-center font-black">
-        {isCard
-          ? `${doc.cardSide === "front" ? "Front" : "Back"} · Crop ശരിയാക്കൂ`
-          : "Photo ശരിയാക്കൂ"}
+        {variant === "mini"
+          ? "Photo crop ചെയ്യൂ"
+          : isCard
+            ? `${doc.cardSide === "front" ? "Front" : "Back"} · Crop ശരിയാക്കൂ`
+            : "Photo ശരിയാക്കൂ"}
         <p className="mt-1 text-xs font-semibold text-slate-500">
           {detected
             ? `${isCard ? "Card" : "രേഖ"}-യുടെ അരികുകൾ automatic ആയി കണ്ടെത്തി ✓ Corner വലിച്ച് ശരിയാക്കാം`
@@ -3445,20 +3330,26 @@ function PhotoEditor({
           onClick={() => applyCrop(false)}
           className="w-full rounded-xl bg-violet-600 p-3 text-sm font-black text-white"
         >
-          {busy ? "ശരിയാക്കുന്നു…" : "ശരിയാണ് · Looks good"}
+          {busy
+            ? "ശരിയാക്കുന്നു…"
+            : variant === "mini"
+              ? "ചേർക്കൂ · Add to collage"
+              : "ശരിയാണ് · Looks good"}
         </button>
         {error && <p className="text-sm text-rose-600">{error}</p>}
-        <button
-          onClick={skip}
-          className="w-full text-center text-xs font-bold text-violet-700"
-        >
-          Skip editing · സെന്ററിൽ ശരിയാക്കും
-        </button>
+        {variant !== "mini" && (
+          <button
+            onClick={skip}
+            className="w-full text-center text-xs font-bold text-violet-700"
+          >
+            Skip editing · സെന്ററിൽ ശരിയാക്കും
+          </button>
+        )}
         <button
           onClick={close}
           className="w-full rounded-xl border p-2 text-sm font-bold"
         >
-          Cancel
+          {variant === "mini" ? "Cancel · വേണ്ട" : "Cancel"}
         </button>
       </div>
     </div>
