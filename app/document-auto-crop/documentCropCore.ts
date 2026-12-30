@@ -133,16 +133,37 @@ export type Detection = { corners: Pt[]; confidence: number; aspect: number };
  * caller should pass a downscaled copy ~640px wide for speed).
  * Returns corners in the buffer's own pixel coordinates, TL TR BR BL,
  * or null when no believable document quad exists (plain photo etc.).
+ *
+ * Multi-strategy (2026-12-30 fix): the old detector took the convex
+ * hull of ALL strong edge points, so any background clutter with
+ * strong edges — floor tiles, a keyboard, another paper, a hand, a
+ * table edge — expanded or broke the hull and detection silently
+ * failed on real centre photos (clean demo photos passed). Now
+ * candidate quads come from several independent strategies and are
+ * scored against each other:
+ *   1. hull of all edge points (original, clean-background case)
+ *   2. connected components of the edge map (document outline/text
+ *      cluster separate from background clutter clusters)
+ *   3. colour-distance-from-border-background mask components
+ *      (document differs from the surface around the frame edge)
+ *   4. Otsu luminance mask components (both polarities)
+ * Scoring: perimeter edge support + inside/outside colour contrast
+ * along the border + rectangularity + area/aspect priors. The best
+ * quad is corner-refined by local search. Shared by Document Auto
+ * Crop and the Print Station scanner, so both benefit.
  */
 export function detectDocumentCorners(
-  data: Uint8ClampedArray, width: number, height: number
+  data: Uint8ClampedArray, width: number, height: number,
+  opts?: { fast?: boolean }
 ): Detection | null {
+  // fast: live camera guide (Print Station scanner, 300ms interval) —
+  // skips Hough + edge-shift variants; full mode runs on upload/capture.
+  const fast = !!opts?.fast;
   const W = width, H = height;
   if (W < 40 || H < 40) return null;
+  const maxDim = Math.max(W, H);
 
-  // Colour gradient magnitude (max over channels), lightly blurred first
-  // via a 3x3 box blur on each channel sampled on the fly is expensive;
-  // instead blur the magnitude map once.
+  // Colour gradient magnitude (max over channels), blurred once.
   const mag = new Float32Array(W * H);
   for (let y = 1; y < H - 1; y++) {
     for (let x = 1; x < W - 1; x++) {
@@ -167,9 +188,39 @@ export function detectDocumentCorners(
     }
   }
 
+  /* Border-background colour model (also used for interior fill). */
+    const border: number[][] = [[], [], []];
+    const pushPx = (x: number, y: number) => {
+      const i = (y * W + x) * 4;
+      border[0].push(data[i]); border[1].push(data[i + 1]); border[2].push(data[i + 2]);
+    };
+    for (let x = 0; x < W; x += 2) { pushPx(x, 1); pushPx(x, H - 2); }
+    for (let y = 0; y < H; y += 2) { pushPx(1, y); pushPx(W - 2, y); }
+    const med: number[] = [], scale: number[] = [];
+    for (let ch = 0; ch < 3; ch++) {
+      const sorted = [...border[ch]].sort((a, b) => a - b);
+      const m = sorted[sorted.length >> 1] || 0;
+      const dev = border[ch].map(v => Math.abs(v - m)).sort((a, b) => a - b);
+      med.push(m);
+      scale.push(Math.max(16, 2.4 * (dev[dev.length >> 1] || 0)));
+    }
+    const distMap = new Float32Array(W * H);
+    for (let i = 0; i < W * H; i++) {
+      const j = i * 4;
+      distMap[i] = Math.hypot(
+        (data[j] - med[0]) / scale[0],
+        (data[j + 1] - med[1]) / scale[1],
+        (data[j + 2] - med[2]) / scale[2]
+      );
+    }
+
+  /* ---------- candidate scoring ---------- */
+
   const edgeSupport = (q: Pt[], thr: number): number => {
     let hit = 0, total = 0;
+    const perEdge: number[] = [];
     for (let e = 0; e < 4; e++) {
+      let eHit = 0, eTotal = 0;
       const a = q[e], b = q[(e + 1) % 4];
       const steps = Math.max(8, Math.floor(dist(a, b) / 3));
       for (let s = 0; s <= steps; s++) {
@@ -183,43 +234,490 @@ export function detectDocumentCorners(
               found = true; break;
             }
           }
-        total++; if (found) hit++;
+        total++; eTotal++; if (found) { hit++; eHit++; }
       }
+      perEdge.push(eTotal ? eHit / eTotal : 0);
     }
-    return total ? hit / total : 0;
+    if (!total) return 0;
+    // A quad borrowing one strong edge and crossing background on
+    // another must not win on mean support alone.
+    return (hit / total) * 0.62 + Math.min(...perEdge) * 0.38;
   };
 
-  let best: Detection | null = null;
-  let bestScore = 0;
-  for (const thr of [28, 45, 70, 110]) {
+  // Mean colour distance between just-inside and just-outside the
+  // border: a real document edge separates paper from surface.
+  const borderContrast = (q: Pt[]): number => {
+    const cx = q.reduce((s, p) => s + p.x, 0) / 4;
+    const cy = q.reduce((s, p) => s + p.y, 0) / 4;
+    let sum = 0, n = 0;
+    const off = Math.max(4, Math.round(maxDim * 0.012));
+    for (let e = 0; e < 4; e++) {
+      const a = q[e], b = q[(e + 1) % 4];
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      let nx = mx - cx, ny = my - cy;
+      const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+      const steps = Math.max(6, Math.floor(dist(a, b) / 14));
+      for (let s = 1; s < steps; s++) {
+        const px = a.x + ((b.x - a.x) * s) / steps;
+        const py = a.y + ((b.y - a.y) * s) / steps;
+        const ix = Math.round(px - nx * off), iy = Math.round(py - ny * off);
+        const ox = Math.round(px + nx * off), oy = Math.round(py + ny * off);
+        if (ix < 0 || iy < 0 || ix >= W || iy >= H) continue;
+        if (ox < 0 || oy < 0 || ox >= W || oy >= H) continue;
+        const ii = (iy * W + ix) * 4, oi = (oy * W + ox) * 4;
+        sum += Math.hypot(
+          data[ii] - data[oi], data[ii + 1] - data[oi + 1], data[ii + 2] - data[oi + 2]
+        );
+        n++;
+      }
+    }
+    return n ? sum / n : 0;
+  };
+
+  // A real document border has the same surface outside all 4 edges.
+  // An inner rectangle (e.g. below a coloured header) has header/paper
+  // outside one edge and table outside the others — penalise that.
+  const exteriorConsistency = (q: Pt[]): number => {
+    const cx = q.reduce((s, p) => s + p.x, 0) / 4;
+    const cy = q.reduce((s, p) => s + p.y, 0) / 4;
+    const off = Math.max(5, Math.round(maxDim * 0.016));
+    const means: number[][] = [];
+    for (let e = 0; e < 4; e++) {
+      const a = q[e], b = q[(e + 1) % 4];
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      let nx = mx - cx, ny = my - cy;
+      const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+      let sr = 0, sg = 0, sb = 0, n = 0;
+      const steps = Math.max(6, Math.floor(dist(a, b) / 12));
+      for (let s = 1; s < steps; s++) {
+        const ox = Math.round(a.x + ((b.x - a.x) * s) / steps + nx * off);
+        const oy = Math.round(a.y + ((b.y - a.y) * s) / steps + ny * off);
+        if (ox < 0 || oy < 0 || ox >= W || oy >= H) continue;
+        const oi = (oy * W + ox) * 4;
+        sr += data[oi]; sg += data[oi + 1]; sb += data[oi + 2]; n++;
+      }
+      if (n) means.push([sr / n, sg / n, sb / n]);
+    }
+    if (means.length < 3) return 0.5;
+    let sum = 0, pairs = 0;
+    for (let i = 0; i < means.length; i++)
+      for (let j = i + 1; j < means.length; j++) {
+        sum += Math.hypot(means[i][0] - means[j][0], means[i][1] - means[j][1], means[i][2] - means[j][2]);
+        pairs++;
+      }
+    return 1 - Math.min(1, (sum / pairs) / 95);
+  };
+
+  const KNOWN_ASPECTS = [85.6 / 54, 54 / 85.6, 178 / 76, 176 / 125, 210 / 297, 297 / 210, 216 / 356, 203 / 92];
+  type Scored = { q: Pt[]; score: number; support: number; aspect: number; exterior: number; fill: number };
+  const scoreQuad = (raw: Pt[]): Scored | null => {
+    if (raw.length !== 4) return null;
+    const q = orderCorners(raw);
+    const areaFrac = quadArea(q) / (W * H);
+    if (areaFrac < 0.05 || areaFrac > 0.985) return null;
+    const aspect = quadAspect(q);
+    if (aspect < 0.3 || aspect > 3.4) return null;
+    const sides = [dist(q[0], q[1]), dist(q[1], q[2]), dist(q[2], q[3]), dist(q[3], q[0])];
+    if (Math.min(...sides) < 0.1 * maxDim) return null;
+    // Interior angles: documents are rectangles (perspective-skewed).
+    let rect = 0;
+    for (let i = 0; i < 4; i++) {
+      const p = q[i], a = q[(i + 3) % 4], b = q[(i + 1) % 4];
+      const v1 = { x: a.x - p.x, y: a.y - p.y }, v2 = { x: b.x - p.x, y: b.y - p.y };
+      const cos = (v1.x * v2.x + v1.y * v2.y) /
+        ((Math.hypot(v1.x, v1.y) || 1) * (Math.hypot(v2.x, v2.y) || 1));
+      const deg = Math.acos(Math.min(1, Math.max(-1, cos))) * 180 / Math.PI;
+      if (deg < 48 || deg > 132) return null;
+      rect += 1 - Math.min(1, Math.abs(deg - 90) / 45);
+    }
+    rect /= 4;
+    const support = Math.max(edgeSupport(q, 14), edgeSupport(q, 26) * 1.04);
+    const contrast = Math.min(1, borderContrast(q) / 110);
+    const exterior = exteriorConsistency(q);
+    const areaPrior = Math.exp(-Math.pow(Math.log(areaFrac / 0.45), 2) / 1.1);
+    let aspectPrior = 0.35;
+    for (const k of KNOWN_ASPECTS) {
+      const d = Math.abs(Math.log(aspect / k));
+      aspectPrior = Math.max(aspectPrior, Math.exp(-d * d / 0.02));
+    }
+    // Corners glued to the frame edge usually mean clutter hull,
+    // unless the document really fills the frame (area ~1).
+    const touch = q.filter(p => p.x <= 3 || p.y <= 3 || p.x >= W - 4 || p.y >= H - 4).length;
+    const touchPenalty = areaFrac > 0.9 ? 0 : touch * 0.045;
+    // Interior must be mostly document, not background: a quad that
+    // swallows a pen/tile triangle or a hand has low fill.
+    let fillIn = 0, fillDoc = 0;
+    const minX = Math.max(0, Math.floor(Math.min(...q.map(p => p.x))));
+    const maxX = Math.min(W - 1, Math.ceil(Math.max(...q.map(p => p.x))));
+    const minY = Math.max(0, Math.floor(Math.min(...q.map(p => p.y))));
+    const maxY = Math.min(H - 1, Math.ceil(Math.max(...q.map(p => p.y))));
+    const sign = (a: Pt, b: Pt, x: number, y: number) =>
+      (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x);
+    for (let y = minY; y <= maxY; y += 6)
+      for (let x = minX; x <= maxX; x += 6) {
+        let inside = true;
+        for (let e = 0; e < 4; e++)
+          if (sign(q[e], q[(e + 1) % 4], x, y) < 0) { inside = false; break; }
+        if (!inside) continue;
+        fillIn++;
+        if (distMap[y * W + x] > 1.8) fillDoc++;
+      }
+    const fill = fillIn ? fillDoc / fillIn : 0;
+    // Scale by contrast: white-on-white documents have low fill
+    // legitimately (paper ~= surface), clutter-swallowing quads on a
+    // contrasting surface do not.
+    const fillPenalty = Math.max(0, 0.92 - fill) * 0.45 * Math.min(1, contrast * 1.7);
+    const score =
+      support * 0.32 + contrast * 0.17 + exterior * 0.15 + rect * 0.12 +
+      areaPrior * 0.12 + aspectPrior * 0.12 - touchPenalty - fillPenalty;
+    return { q, score, support, aspect, exterior, fill };
+  };
+
+  const rawCandidates: { q: Pt[]; cheap: boolean }[] = [];
+  const seen = new Set<string>();
+  const addCandidate = (pts: Pt[], cheap = false) => {
+    if (pts.length !== 4) return;
+    const q = orderCorners(pts);
+    const key = q.map(p => `${Math.round(p.x / 5)},${Math.round(p.y / 5)}`).join(";");
+    if (seen.has(key)) return;
+    seen.add(key);
+    rawCandidates.push({ q, cheap });
+  };
+  const quadsFromHull = (hull: Pt[]) => {
+    if (hull.length < 4) return;
+    for (const epsF of [0.006, 0.01, 0.015, 0.022, 0.032, 0.045, 0.065, 0.09]) {
+      const approx = approxRing(hull, epsF * maxDim);
+      if (approx.length === 4) addCandidate(approx);
+    }
+    // Extreme-points quad (works when approx keeps a 5th bump).
+    let tl = hull[0], tr = hull[0], br = hull[0], bl = hull[0];
+    for (const p of hull) {
+      if (p.x + p.y < tl.x + tl.y) tl = p;
+      if (p.x - p.y > tr.x - tr.y) tr = p;
+      if (p.x + p.y > br.x + br.y) br = p;
+      if (p.x - p.y < bl.x - bl.y) bl = p;
+    }
+    addCandidate([tl, tr, br, bl]);
+  };
+
+  /* ---------- strategy 1: hull of all edge points ---------- */
+  for (const thr of [16, 24, 36, 55, 85]) {
     const pts: Pt[] = [];
     for (let y = 2; y < H - 2; y += 2)
       for (let x = 2; x < W - 2; x += 2)
         if (blurred[y * W + x] > thr) pts.push({ x, y });
-    if (pts.length < 120) continue;
-    const hull = convexHull(pts);
-    if (hull.length < 4) continue;
-    for (const epsF of [0.008, 0.014, 0.02, 0.03, 0.045, 0.065]) {
-      const approx = approxRing(hull, epsF * Math.max(W, H));
-      if (approx.length !== 4) continue;
-      const q = orderCorners(approx);
-      const areaFrac = quadArea(q) / (W * H);
-      if (areaFrac < 0.08 || areaFrac > 0.97) continue;
-      const aspect = quadAspect(q);
-      if (aspect < 0.28 || aspect > 3.6) continue;
-      // Reject slivers: every side reasonably long.
-      const sides = [dist(q[0], q[1]), dist(q[1], q[2]), dist(q[2], q[3]), dist(q[3], q[0])];
-      if (Math.min(...sides) < 0.12 * Math.max(W, H)) continue;
-      const support = edgeSupport(q, Math.min(thr, 45));
-      // Prefer strong perimeter support and a substantial document area.
-      const score = support * 0.75 + Math.min(areaFrac, 0.7) * 0.35;
-      if (support >= 0.55 && score > bestScore) {
-        bestScore = score;
-        best = { corners: q, confidence: support, aspect };
+    if (pts.length >= 120) quadsFromHull(convexHull(pts));
+  }
+
+  /* ---------- connected components helper (half resolution) ---------- */
+  const HW = Math.ceil(W / 2), HH = Math.ceil(H / 2);
+  // Returns up to `top` largest components as point lists (full-res coords).
+  const topComponents = (mask: Uint8Array, top: number, minPx: number): Pt[][] => {
+    const label = new Int32Array(HW * HH).fill(-1);
+    const comps: { n: number; pts: Pt[] }[] = [];
+    const stack: number[] = [];
+    for (let start = 0; start < HW * HH; start++) {
+      if (!mask[start] || label[start] !== -1) continue;
+      const id = comps.length;
+      let n = 0;
+      const pts: Pt[] = [];
+      stack.length = 0; stack.push(start); label[start] = id;
+      while (stack.length) {
+        const cur = stack.pop() as number;
+        n++;
+        const x = cur % HW, y = (cur / HW) | 0;
+        pts.push({ x: x * 2, y: y * 2 });
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = x + dx, yy = y + dy;
+            if (xx < 0 || yy < 0 || xx >= HW || yy >= HH) continue;
+            const j = yy * HW + xx;
+            if (mask[j] && label[j] === -1) { label[j] = id; stack.push(j); }
+          }
+      }
+      comps.push({ n, pts });
+    }
+    return comps
+      .filter(c => c.n >= minPx / 4 && c.pts.length >= 40)
+      .sort((a, b) => b.n - a.n)
+      .slice(0, top)
+      .map(c => c.pts);
+  };
+  const dilate = (mask: Uint8Array): Uint8Array => {
+    const out = new Uint8Array(HW * HH);
+    for (let y = 0; y < HH; y++)
+      for (let x = 0; x < HW; x++) {
+        if (!mask[y * HW + x]) continue;
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = x + dx, yy = y + dy;
+            if (xx >= 0 && yy >= 0 && xx < HW && yy < HH) out[yy * HW + xx] = 1;
+          }
+      }
+    return out;
+  };
+
+  const erode = (mask: Uint8Array): Uint8Array => {
+    const out = new Uint8Array(HW * HH);
+    for (let y = 1; y < HH - 1; y++)
+      for (let x = 1; x < HW - 1; x++) {
+        let ok = 1;
+        for (let dy = -1; dy <= 1 && ok; dy++)
+          for (let dx = -1; dx <= 1; dx++)
+            if (!mask[(y + dy) * HW + (x + dx)]) { ok = 0; break; }
+        out[y * HW + x] = ok;
+      }
+    return out;
+  };
+  // Closing fills the coloured header/text holes inside a document
+  // without growing it into background clutter (plain dilation does).
+  const close = (mask: Uint8Array) => erode(erode(dilate(dilate(mask))));
+  // Opening removes thin clutter structures (tile grout, pen, table
+  // edge lines) that bridge the document to background components.
+  const open = (mask: Uint8Array) => dilate(dilate(erode(erode(mask))));
+
+  /* ---------- strategy 2: edge-map components ---------- */
+  for (const thr of [18, 30, 48]) {
+    let mask: Uint8Array = new Uint8Array(HW * HH);
+    for (let y = 0; y < HH; y++)
+      for (let x = 0; x < HW; x++)
+        if (blurred[(y * 2) * W + x * 2] > thr) mask[y * HW + x] = 1;
+    mask = dilate(dilate(mask)); // close small gaps in the outline
+    for (const pts of topComponents(mask, 5, 350))
+      quadsFromHull(convexHull(pts));
+  }
+
+  /* ---------- strategy 3: distance from border background ---------- */
+  {
+    for (const thr of [1.5, 2.3, 3.4]) {
+      const mask: Uint8Array = new Uint8Array(HW * HH);
+      for (let y = 0; y < HH; y++)
+        for (let x = 0; x < HW; x++)
+          if (distMap[(y * 2) * W + x * 2] > thr) mask[y * HW + x] = 1;
+      for (const pts of topComponents(open(mask), 4, W * H * 0.04))
+        quadsFromHull(convexHull(pts));
+      if (!fast)
+        for (const pts of topComponents(close(mask), 4, W * H * 0.04))
+          quadsFromHull(convexHull(pts));
+    }
+  }
+
+  /* ---------- strategy 4: Otsu luminance, both polarities ---------- */
+  if (!fast) {
+    const hist = new Uint32Array(256);
+    const lum = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) {
+      const j = i * 4;
+      const v = Math.round(0.2126 * data[j] + 0.7152 * data[j + 1] + 0.0722 * data[j + 2]);
+      lum[i] = v; hist[v]++;
+    }
+    let sumAll = 0;
+    for (let v = 0; v < 256; v++) sumAll += v * hist[v];
+    let sumB = 0, wB = 0, bestVar = -1, otsu = 128;
+    for (let v = 0; v < 256; v++) {
+      wB += hist[v]; if (!wB) continue;
+      const wF = W * H - wB; if (!wF) break;
+      sumB += v * hist[v];
+      const mB = sumB / wB, mF = (sumAll - sumB) / wF;
+      const between = wB * wF * (mB - mF) * (mB - mF);
+      if (between > bestVar) { bestVar = between; otsu = v; }
+    }
+    for (const bright of [true, false]) {
+      let mask: Uint8Array = new Uint8Array(W * H);
+      for (let i = 0; i < W * H; i++)
+        if (bright ? lum[i] > otsu : lum[i] <= otsu) mask[i] = 1;
+      for (const pts of topComponents(close(mask), 3, W * H * 0.04))
+        quadsFromHull(convexHull(pts));
+    }
+  }
+
+  /* ---------- strategy 5: Hough line quads ---------- */
+  if (!fast) {
+  // Dominant straight lines in the edge map; two roughly-parallel
+  // pairs at right angles intersect as a document quad. This finds
+  // the true border even when clutter merges every component.
+  {
+    const edgePts: Pt[] = [];
+    for (let y = 2; y < H - 2; y++)
+      for (let x = 2; x < W - 2; x++)
+        if (blurred[y * W + x] > 26) edgePts.push({ x, y });
+    const stride = Math.max(1, Math.floor(edgePts.length / 9000));
+    const THETAS = 90; // 2-degree steps, normal angle
+    const rhoMax = Math.ceil(Math.hypot(W, H));
+    const rhoBins = Math.ceil((2 * rhoMax) / 4);
+    const acc = new Int32Array(THETAS * rhoBins);
+    const cosT: number[] = [], sinT: number[] = [];
+    for (let t = 0; t < THETAS; t++) {
+      const a = (t * 2 * Math.PI) / 180;
+      cosT.push(Math.cos(a)); sinT.push(Math.sin(a));
+    }
+    for (let i = 0; i < edgePts.length; i += stride) {
+      const p = edgePts[i];
+      for (let t = 0; t < THETAS; t++) {
+        const rho = p.x * cosT[t] + p.y * sinT[t];
+        const bin = Math.floor((rho + rhoMax) / 4);
+        if (bin >= 0 && bin < rhoBins) acc[t * rhoBins + bin] += 1;
+      }
+    }
+    type Line = { theta: number; rho: number; votes: number };
+    const peaks: Line[] = [];
+    for (let t = 0; t < THETAS; t++)
+      for (let b = 0; b < rhoBins; b++) {
+        const v = acc[t * rhoBins + b];
+        if (v > maxDim * 0.16) peaks.push({ theta: t * 2, rho: b * 4 - rhoMax + 2, votes: v });
+      }
+    peaks.sort((a, b) => b.votes - a.votes);
+    const lines: Line[] = [];
+    for (const pk of peaks) {
+      const dup = lines.some(l => {
+        let dt = Math.abs(l.theta - pk.theta) % 180;
+        if (dt > 90) dt = 180 - dt;
+        return dt < 5 && Math.abs(l.rho - pk.rho) < 9;
+      });
+      if (!dup) lines.push(pk);
+      if (lines.length >= 34) break;
+    }
+    const intersect = (l1: Line, l2: Line): Pt | null => {
+      const a1 = (l1.theta * Math.PI) / 180, a2 = (l2.theta * Math.PI) / 180;
+      const c1 = Math.cos(a1), s1 = Math.sin(a1), c2 = Math.cos(a2), s2 = Math.sin(a2);
+      const det = c1 * s2 - c2 * s1;
+      if (Math.abs(det) < 0.25) return null;
+      return {
+        x: (l1.rho * s2 - l2.rho * s1) / det,
+        y: (c1 * l2.rho - c2 * l1.rho) / det,
+      };
+    };
+    const angDiff = (a: number, b: number) => {
+      let d = Math.abs(a - b) % 180;
+      return d > 90 ? 180 - d : d;
+    };
+    for (let i = 0; i < lines.length; i++)
+      for (let j = i + 1; j < lines.length; j++) {
+        if (angDiff(lines[i].theta, lines[j].theta) > 9) continue;
+        if (Math.abs(lines[i].rho - lines[j].rho) < maxDim * 0.16) continue;
+        for (let k = 0; k < lines.length; k++) {
+          const d1 = angDiff(lines[k].theta, lines[i].theta);
+          if (d1 < 68 || d1 > 112) continue;
+          for (let m = k + 1; m < lines.length; m++) {
+            if (angDiff(lines[k].theta, lines[m].theta) > 9) continue;
+            if (Math.abs(lines[k].rho - lines[m].rho) < maxDim * 0.16) continue;
+            const corners = [
+              intersect(lines[i], lines[k]), intersect(lines[i], lines[m]),
+              intersect(lines[j], lines[m]), intersect(lines[j], lines[k]),
+            ];
+            if (corners.some(c => !c)) continue;
+            const cs = corners as Pt[];
+            if (cs.some(c => c.x < -W * 0.05 || c.y < -H * 0.05 || c.x > W * 1.05 || c.y > H * 1.05))
+              continue;
+            addCandidate(cs, true);
+          }
+        }
+      }
+  }
+
+  } // end Hough (skipped in fast mode)
+
+  /* ---------- score all candidates ---------- */
+  const candidates: Scored[] = [];
+  // Hough combinations are numerous: prefilter by edge support only,
+  // full-score the best 220 plus every non-Hough candidate.
+  const cheapRanked = rawCandidates
+    .filter(c => c.cheap)
+    .map(c => ({ q: c.q, sup: edgeSupport(c.q, 18) }))
+    .sort((a, b) => b.sup - a.sup)
+    .slice(0, 220);
+  const toScore = [
+    ...rawCandidates.filter(c => !c.cheap).map(c => c.q),
+    ...cheapRanked.map(c => c.q),
+  ];
+  for (const raw of toScore) {
+    const s = scoreQuad(raw);
+    if (s) candidates.push(s);
+  }
+  if (!candidates.length) return null;
+  candidates.sort((a, b) => b.score - a.score);
+  // Edge-shift variants: the winning quad is often one edge away
+  // from the truth (inner header rectangle, or swallowing a
+  // neighbouring paper). Shift each edge in/out and rescore.
+  if (!fast) {
+    const variants: Pt[][] = [];
+    for (const c of candidates.slice(0, 15)) {
+      const q = c.q;
+      const cx = q.reduce((s2, p) => s2 + p.x, 0) / 4;
+      const cy = q.reduce((s2, p) => s2 + p.y, 0) / 4;
+      const size = Math.sqrt(quadArea(q));
+      for (let e = 0; e < 4; e++) {
+        const a = q[e], b = q[(e + 1) % 4];
+        let nx = (a.x + b.x) / 2 - cx, ny = (a.y + b.y) / 2 - cy;
+        const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+        for (const f of [-0.16, -0.11, -0.07, -0.04, 0.04, 0.07, 0.11, 0.16]) {
+          const d = f * size;
+          variants.push(q.map((p, i) =>
+            i === e || i === (e + 1) % 4
+              ? { x: p.x + nx * d, y: p.y + ny * d }
+              : p));
+        }
+      }
+    }
+    const seenV = new Set(candidates.map(c =>
+      c.q.map(p => `${Math.round(p.x / 5)},${Math.round(p.y / 5)}`).join(";")));
+    for (const v of variants) {
+      const key = orderCorners(v).map(p => `${Math.round(p.x / 5)},${Math.round(p.y / 5)}`).join(";");
+      if (seenV.has(key)) continue;
+      seenV.add(key);
+      const sc = scoreQuad(v);
+      if (sc) candidates.push(sc);
+    }
+    candidates.sort((a, b) => b.score - a.score);
+  }
+  let best = candidates[0];
+  // Containment preference: an inner rectangle (header strip, text
+  // block) can outscore the whole document. If a near-equal candidate
+  // contains the winner and is substantially larger, it is the
+  // document and the winner is a part of it.
+  {
+    const insideQuad = (q: Pt[], x: number, y: number) => {
+      for (let e = 0; e < 4; e++) {
+        const a = q[e], b = q[(e + 1) % 4];
+        if ((b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) < -0.016 * maxDim * dist(a, b)) return false;
+      }
+      return true;
+    };
+    const bestArea = quadArea(best.q);
+    let container: Scored | null = null;
+    for (const c of candidates.slice(0, 60)) {
+      if (c === best || c.support < Math.max(0.55, best.support - 0.06)) continue;
+      if (c.score < best.score - 0.17) continue;
+      if (c.exterior < 0.5) continue;
+      if (quadArea(c.q) < bestArea * 1.35) continue;
+      if (!best.q.every(p => insideQuad(c.q, p.x, p.y))) continue;
+      if (!container || quadArea(c.q) > quadArea(container.q)) container = c;
+    }
+    if (container) best = container;
+  }
+  // Believability gate: real document borders have edge support.
+  if (best.support < 0.42 || best.score < 0.5) return null;
+
+  /* ---------- corner refinement (local search) ---------- */
+  const origin = best.q.map(p => ({ ...p }));
+  for (const step of [5, 3, 1]) {
+    for (let ci = 0; ci < 4; ci++) {
+      for (const [dx, dy] of [[step, 0], [-step, 0], [0, step], [0, -step],
+                              [step, step], [step, -step], [-step, step], [-step, -step]]) {
+        const trial = best.q.map((p, i) =>
+          i === ci ? { x: p.x + dx, y: p.y + dy } : p);
+        if (Math.hypot(trial[ci].x - origin[ci].x, trial[ci].y - origin[ci].y) > 12) continue;
+        const s = scoreQuad(trial);
+        if (s && s.score > best.score + 0.001) best = s;
       }
     }
   }
-  return best;
+
+  return {
+    corners: best.q,
+    confidence: Math.min(1, best.support),
+    aspect: best.aspect,
+  };
 }
 
 /** Suggest a preset from detected aspect ratio. Never forces: UI shows a
