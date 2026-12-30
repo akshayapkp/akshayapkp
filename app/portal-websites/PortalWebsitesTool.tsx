@@ -32,7 +32,11 @@ const LS_RECENT = "portalWebsitesRecent";
 const uid = (p: string) =>
   `${p}-${typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Date.now()}`;
 
-export default function PortalWebsitesTool() {
+/* masterOnly (Settings > Portal Websites — Master): ONLY the master
+   editor — add/edit/delete portals, services and documents. No
+   document checklist, print or WhatsApp column; that customer work
+   stays in the full Portal Websites tool on the dashboard. */
+export default function PortalWebsitesTool({ masterOnly = false }: { masterOnly?: boolean }) {
   const [master, setMaster] = useState<PortalMaster>(() => seedPortalMaster());
   const [source, setSource] = useState<"seed" | "shared" | "local">("seed");
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "local-only">("idle");
@@ -47,7 +51,7 @@ export default function PortalWebsitesTool() {
   const [note, setNote] = useState("");
   const [toast, setToast] = useState("");
   const [waState, setWaState] = useState<"idle" | "copying" | "copied">("idle");
-  const [masterMode, setMasterMode] = useState(false);
+  const [masterMode, setMasterMode] = useState(masterOnly);
   const [favourites, setFavourites] = useState<string[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
   const [portalForm, setPortalForm] = useState<Portal | null>(null);
@@ -254,6 +258,7 @@ export default function PortalWebsitesTool() {
 
   function chooseService(s: PortalService) {
     setActiveServiceId(s.id);
+    if (masterOnly) return; // master editor only — no checklist draft
     setDocQuery("");
     setDocOpen(false);
     setDrafts((prev) =>
@@ -473,12 +478,12 @@ export default function PortalWebsitesTool() {
             <Globe size={22} />
           </span>
           <div className="min-w-0">
-            <h2 className="text-base font-black leading-tight sm:text-lg">Portal Websites</h2>
+            <h2 className="text-base font-black leading-tight sm:text-lg">{masterOnly ? "Portal Websites — Master Settings" : "Portal Websites"}</h2>
             <p className="text-[11px] font-semibold text-violet-200">
-              {master.portals.length} portals · {master.services.length} services · AKSHAYA POOKIPARAMB
+              {master.portals.length} portals · {master.services.length} services{masterOnly ? " · edit portals, links, services & documents here — changes sync to all centre PCs" : " · AKSHAYA POOKIPARAMB"}
             </p>
           </div>
-          <div className="relative order-3 w-full sm:order-none sm:w-auto sm:flex-1 sm:max-w-md sm:mx-auto">
+          {!masterOnly && (<div className="relative order-3 w-full sm:order-none sm:w-auto sm:flex-1 sm:max-w-md sm:mx-auto">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-violet-300" />
             <input
               ref={globalSearchRef}
@@ -499,7 +504,7 @@ export default function PortalWebsitesTool() {
                 ))}
               </div>
             )}
-          </div>
+          </div>)}
           <div className="ml-auto flex items-center gap-2">
             <span className="hidden text-[10px] font-bold text-violet-200 lg:block">
               {saveState === "saving" && "Saving…"}
@@ -511,17 +516,20 @@ export default function PortalWebsitesTool() {
               <button onClick={() => setLanguage("en")} className={`rounded-full px-3 py-1 text-[11px] font-bold ${language === "en" ? "bg-white text-violet-800" : "text-white"}`}>EN</button>
               <button onClick={() => setLanguage("ml")} className={`rounded-full px-3 py-1 text-[11px] font-bold ${language === "ml" ? "bg-white text-violet-800" : "text-white"}`}>മലയാളം</button>
             </div>
+            {masterOnly ? (
+              <span className="flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-2 text-xs font-extrabold text-slate-900 shadow"><Settings2 size={14} /> Master Settings</span>
+            ) : (
             <button
               onClick={() => setMasterMode((v) => !v)}
               className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold shadow ${masterMode ? "bg-amber-400 text-slate-900" : "bg-white text-violet-800"}`}
             >
               <Settings2 size={14} /> {masterMode ? "Master ON" : "Master / Edit"}
-            </button>
+            </button>)}
           </div>
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-3 overflow-auto p-3 sm:p-4 xl:grid-cols-[320px_minmax(0,1fr)_390px] xl:overflow-hidden">
+      <div className={`grid min-h-0 flex-1 gap-3 overflow-auto p-3 sm:p-4 xl:overflow-hidden ${masterOnly ? "xl:grid-cols-[360px_minmax(0,1fr)]" : "xl:grid-cols-[320px_minmax(0,1fr)_390px]"}`}>
         {/* Portals column */}
         <section className="flex min-h-0 flex-col rounded-[24px] border border-violet-100 bg-white shadow-sm dark:border-white/10 dark:bg-slate-900">
           <div className="shrink-0 border-b border-slate-100 p-3 dark:border-white/10">
@@ -692,8 +700,8 @@ export default function PortalWebsitesTool() {
           </div>
         </section>
 
-        {/* Document list column */}
-        <section className="flex min-h-0 flex-col rounded-[24px] border border-violet-100 bg-white shadow-sm dark:border-white/10 dark:bg-slate-900">
+        {/* Document list column — full tool only, never in Master Settings */}
+        {!masterOnly && (<section className="flex min-h-0 flex-col rounded-[24px] border border-violet-100 bg-white shadow-sm dark:border-white/10 dark:bg-slate-900">
           <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 p-3 dark:border-white/10">
             <h3 className="text-xs font-extrabold uppercase tracking-[0.13em] text-violet-600">Documents Required</h3>
             <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-extrabold text-violet-700 dark:bg-white/10">
@@ -904,7 +912,8 @@ export default function PortalWebsitesTool() {
               </>
             )}
           </div>
-        </section>
+        </section>)}
+
       </div>
 
       {/* Portal form */}

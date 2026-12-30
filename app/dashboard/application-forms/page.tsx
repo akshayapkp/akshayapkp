@@ -33,7 +33,11 @@ const loadJson = <T,>(key: string, fallback: T): T => {
   try { return JSON.parse(localStorage.getItem(key) || "") as T; } catch { return fallback; }
 };
 
-export default function ApplicationFormsPage() {
+/* masterOnly (Settings > Application Forms — Master Settings):
+   ONLY upload / connect Drive / manage (delete) forms. No search,
+   preview, print or download library — that stays on the dashboard
+   Application Forms page. Upload/connect/delete stay admin-only. */
+export function ApplicationFormsLibrary({ masterOnly = false }: { masterOnly?: boolean }) {
   const [files, setFiles] = useState<DriveFile[]>([]);
   const [loading, setLoading] = useState(true);
   const [setupNeeded, setSetupNeeded] = useState(false);
@@ -240,19 +244,20 @@ export default function ApplicationFormsPage() {
       setNotice(error instanceof Error ? error.message : "Upload ചെയ്യാൻ കഴിഞ്ഞില്ല.");
     } finally { setUploading(false); }
   };
-  const handleDelete = async () => {
-    if (!selected || !isAdmin || deleting) return;
-    if (!window.confirm(`Delete "${selected.name}" from Google Drive? This cannot be undone from this page.`)) return;
+  const handleDelete = async (target?: DriveFile) => {
+    const victim = target || selected;
+    if (!victim || !isAdmin || deleting) return;
+    if (!window.confirm(`Delete "${victim.name}" from Google Drive? This cannot be undone from this page.`)) return;
     setDeleting(true); setNotice("");
     try {
       const response = await fetch("/api/google-drive/delete", {
         method: "DELETE", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fileId: selected.id }),
+        body: JSON.stringify({ fileId: victim.id }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not delete document.");
-      saveLocal(files.filter((file) => file.id !== selected.id));
-      setSelected(null); setNotice("Document deleted from Google Drive.");
+      saveLocal(files.filter((file) => file.id !== victim.id));
+      if (selected?.id === victim.id) setSelected(null); setNotice("Document deleted from Google Drive.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not delete document.");
     } finally { setDeleting(false); }
@@ -341,9 +346,9 @@ export default function ApplicationFormsPage() {
             <div className="rounded-2xl bg-gradient-to-br from-sky-500 via-indigo-600 to-violet-600 p-2.5 text-white shadow-md"><FolderOpen size={24} /></div>
             <div>
               <h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-white sm:text-xl">
-                Application Forms <span className="ml-1 rounded-full bg-sky-100 px-2 py-0.5 align-middle text-[11px] font-extrabold text-sky-700 dark:bg-sky-950 dark:text-sky-300">{files.length} forms</span>
+                {masterOnly ? "Application Forms — Master Settings" : "Application Forms"} <span className="ml-1 rounded-full bg-sky-100 px-2 py-0.5 align-middle text-[11px] font-extrabold text-sky-700 dark:bg-sky-950 dark:text-sky-300">{files.length} forms</span>
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Blank government form PDFs — search, preview, print for customers · അപേക്ഷാ ഫോമുകൾ · AKSHAYA POOKIPARAMB</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{masterOnly ? "Master settings മാത്രം — form PDF upload, Google Drive connect, delete. Search / preview / print dashboard-ലെ Application Forms page-ൽ." : "Blank government form PDFs — search, preview, print for customers · അപേക്ഷാ ഫോമുകൾ · AKSHAYA POOKIPARAMB"}</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -352,7 +357,7 @@ export default function ApplicationFormsPage() {
               <a href="/api/google-drive/auth" className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white px-4 py-2.5 text-xs font-extrabold text-emerald-700 shadow-sm transition hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-800 dark:text-emerald-300 dark:hover:bg-emerald-950">Connect Google Drive</a>
               <button onClick={() => { setNotice(""); setUploadOpen(true); }} className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2.5 text-xs font-extrabold text-white shadow transition hover:brightness-110"><UploadCloud size={15} /> Upload Form</button>
             </>}
-            <a href="/dashboard" className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-500 to-violet-600 px-4 py-2.5 text-xs font-extrabold text-white shadow transition hover:brightness-110"><LayoutDashboard size={15} /> Dashboard</a>
+            {masterOnly ? <a href="/dashboard/settings" className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-500 to-violet-600 px-4 py-2.5 text-xs font-extrabold text-white shadow transition hover:brightness-110"><LayoutDashboard size={15} /> All Settings</a> : <a href="/dashboard" className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-500 to-violet-600 px-4 py-2.5 text-xs font-extrabold text-white shadow transition hover:brightness-110"><LayoutDashboard size={15} /> Dashboard</a>}
           </div>
         </header>
 
@@ -362,6 +367,37 @@ export default function ApplicationFormsPage() {
           </div>
         )}
 
+
+        {masterOnly && (
+          <section className="rounded-3xl border border-white/70 bg-white/85 p-4 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/85 sm:p-5">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-black">
+              <span className="rounded-full bg-sky-100 px-3 py-1.5 text-sky-700 dark:bg-sky-950 dark:text-sky-300">{files.length} forms in library</span>
+              <span className={`rounded-full px-3 py-1.5 ${setupNeeded ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200" : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"}`}>
+                {setupNeeded ? "Drive setup incomplete — Connect Google Drive / server setup വേണം" : "Google Drive connected ✓"}
+              </span>
+              {!isAdmin && <span className="rounded-full bg-rose-100 px-3 py-1.5 text-rose-700 dark:bg-rose-950 dark:text-rose-300">Admin only — upload / connect / delete admin-ന് മാത്രം</span>}
+            </div>
+            <p className="mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">
+              പുതിയ form ചേർക്കാൻ മുകളിൽ <b>Upload Form</b>, Drive account മാറ്റാൻ <b>Connect Google Drive</b>.
+              Form നീക്കാൻ താഴെ list-ൽ <b>Delete</b>. Customer-ന് form search ചെയ്ത് print എടുക്കുന്നത് dashboard-ലെ Application Forms page-ൽ നിന്നാണ് — ഇവിടെ അല്ല.
+            </p>
+            <div className="mt-4 divide-y divide-slate-100 rounded-2xl border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
+              {loading ? <p className="px-4 py-8 text-center text-sm font-bold text-slate-400">Loading forms…</p>
+              : files.length ? files.map((f) => (
+                <div key={f.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+                  <FileText size={17} className="shrink-0 text-rose-500" />
+                  <span className="min-w-0 flex-1">
+                    <b className="block truncate text-[13px] text-slate-800 dark:text-slate-100">{f.name}</b>
+                    <span className="text-[11px] text-slate-400">{departmentForForm(f)}{f.office ? ` · ${f.office}` : ""}{f.size ? ` · ${prettyFormSize(f.size)}` : ""}{prettyFormDate(f.modifiedTime) ? ` · ${prettyFormDate(f.modifiedTime)}` : ""}</span>
+                  </span>
+                  {isAdmin && <button onClick={() => void handleDelete(f)} disabled={deleting} className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-rose-50 px-3 py-2 text-[11px] font-extrabold text-rose-600 transition hover:bg-rose-100 disabled:opacity-60 dark:bg-rose-950 dark:text-rose-300"><Trash2 size={13} /> Delete</button>}
+                </div>
+              )) : <p className="px-4 py-8 text-center text-sm font-bold text-slate-400">No forms yet — Upload Form ഉപയോഗിച്ച് ആദ്യ form ചേർക്കൂ.</p>}
+            </div>
+          </section>
+        )}
+
+        {!masterOnly && (<>
         <div className="rounded-3xl border border-white/70 bg-white/85 p-3 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/85">
           <div className="flex flex-wrap items-center gap-2">
             <label className="relative min-w-[260px] flex-1">
@@ -482,6 +518,7 @@ export default function ApplicationFormsPage() {
           </section>
         </div>
         <p className="pb-1 text-center text-[11px] text-slate-400 dark:text-slate-500">Favourites &amp; Recently used are saved on this computer only · ഈ computer-ൽ മാത്രം</p>
+        </>)}
       </div>
 
       {uploadOpen && isAdmin && createPortal(
@@ -527,4 +564,8 @@ export default function ApplicationFormsPage() {
         </div>, document.body)}
     </main>
   );
+}
+
+export default function ApplicationFormsPage() {
+  return <ApplicationFormsLibrary />;
 }
