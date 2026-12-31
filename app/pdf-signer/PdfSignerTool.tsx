@@ -272,8 +272,14 @@ export default function PdfSignerTool() {
   const fitToWidth = useCallback(() => {
     const wrap = canvasWrapRef.current;
     if (!wrap || !page) return;
-    const avail = wrap.clientWidth - 48;
-    setZoom(Math.max(0.25, Math.min(1.15, avail / page.width)));
+    /* Fit the WHOLE page inside the canvas area (width AND height),
+       so at the centre 1366x768 screen the full sheet + Done button
+       are visible without scrolling; zoom-in stays available. */
+    const availW = wrap.clientWidth - 36;
+    const availH = wrap.clientHeight - 36;
+    const byWidth = availW / page.width;
+    const byHeight = availH > 80 ? availH / page.height : byWidth;
+    setZoom(Math.max(0.25, Math.min(1.15, byWidth, byHeight)));
     setFitZoom(true);
   }, [page]);
 

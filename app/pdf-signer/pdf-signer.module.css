@@ -265,6 +265,41 @@
   border-radius: 0 0 22px 22px;
 }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; flex: 1 1 auto; min-height: 0; overflow: hidden; align-content: start; }
+/* ---- Screen fit (desktop, centre 1366x768 @100%): the whole tool
+   fills the screen with no page scroll. When a PDF is loaded the
+   hero/upload/thumbnail chrome compacts so the editor canvas gets
+   the remaining height and the full page fits inside it; the side
+   panel scrolls internally only if its cards overflow. ---- */
+@media (min-width: 981px) {
+  .root { padding: 12px; }
+  .root:has(.editorGrid) { overflow: hidden; }
+  .shell { gap: 10px; flex: 1 1 auto; min-height: 0; }
+  .shell:not(:has(.editorGrid)) > .card { flex: 1 1 auto; min-height: 0; }
+  .shell:not(:has(.editorGrid)) > .card .dropzone { flex: 1 1 auto; min-height: 0; }
+  .shell:has(.editorGrid) .hero { padding: 10px 18px; }
+  .shell:has(.editorGrid) .hero p { display: none; }
+  .shell:has(.editorGrid) .card { padding: 12px 16px; }
+  .shell:has(.editorGrid) .warn, .shell:has(.editorGrid) .error { padding: 7px 12px; }
+  .shell:has(.editorGrid) .thumbs { padding-bottom: 2px; }
+  .shell:has(.editorGrid) .thumb { width: 64px; }
+  .shell:has(.editorGrid) .thumb img { height: 56px; }
+  /* Upload card + page thumbs share one compact row when loaded,
+     giving the editor canvas the height the sheet needs. */
+  .shell:has(.editorGrid) > .card { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 14px; }
+  .shell:has(.editorGrid) > .card > .rowFlex { flex: 1 1 980px; min-width: 0; }
+  .shell:has(.editorGrid) > .card > .warn { flex: 1 1 100%; }
+  .shell:has(.editorGrid) .thumbs { flex: 0 1 auto; margin-top: 0 !important; }
+  .shell:has(.editorGrid) .thumb .badge { display: none !important; }
+  .shell:has(.editorGrid) .sideCard { padding: 12px; }
+  .shell:has(.editorGrid) .tips { line-height: 1.55; }
+  .shell:has(.editorGrid) .btn, .shell:has(.editorGrid) .btnPrimary { padding: 8px 12px; }
+  .shell:has(.editorGrid) .select, .shell:has(.editorGrid) .input { padding: 8px 10px; }
+  .editorGrid { flex: 1 1 auto; min-height: 0; }
+  .editorGrid > .card { display: flex; flex-direction: column; min-height: 0; }
+  .toolbar { flex: none; margin-bottom: 8px; }
+  .canvasWrap { flex: 1 1 auto; min-height: 0; max-height: none; padding: 16px; }
+  .sidePanel { min-height: 0; overflow-y: auto; align-content: start; padding-right: 2px; }
+}
 @media (max-width: 720px) {
   /* Adjust step stays two columns on phones so previews + sliders
      fit without scrolling; slider labels sit above the range. */
