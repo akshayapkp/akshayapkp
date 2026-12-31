@@ -44,6 +44,12 @@ import {
   validateCustomAiConfig,
   type AiProviderId,
 } from "@/lib/connections-core";
+import { saveManualBalance, trackAiCall, usageSummariesFromRows } from "@/lib/ai-usage-server";
+import {
+  classifyAiError,
+  extractTokenUsage,
+  parseRateLimitHeaders,
+} from "@/lib/ai-usage-core";
 import { getDriveConnection, listDriveAccounts, removeDriveAccount, renameDriveAccount, switchDriveAccount } from "@/lib/print-station-drive";
 
 export const runtime = "nodejs";
@@ -154,6 +160,14 @@ async function statusPayload() {
       changeAccountPath: DRIVE_LEGACY_CHANGE_ACCOUNT_PATH,
     },
     tools: await toolAiStatuses(rows),
+    usage: usageSummariesFromRows(rows, {
+      gemini: aiStatus(rows, "gemini").connected,
+      openai: aiStatus(rows, "openai").connected,
+      claude: aiStatus(rows, "claude").connected,
+      groq: aiStatus(rows, "groq").connected,
+      nvidia: aiStatus(rows, "nvidia").connected,
+      custom: aiStatus(rows, "custom").connected,
+    }),
     instinct: {
       configured:
         !!process.env.NOTICES_UPDATE_TOKEN &&
@@ -177,6 +191,32 @@ export async function GET() {
 
 const isProvider = (v: unknown): v is AiProviderId =>
   v === "gemini" || v === "openai" || v === "claude" || v === "groq" || v === "nvidia" || v === "custom";
+
+/** A Test press refreshes that provider's usage status + rate-limit
+ *  snapshot (and counts as one request — NVIDIA's test really spends
+ *  quota). Fire-and-forget; never changes the test answer. */
+function recordTestResult(
+  provider: AiProviderId,
+  apiKey: string,
+  model: string,
+  result: Awaited<ReturnType<typeof testAiConnection>>,
+) {
+  trackAiCall({
+    provider,
+    tool: "connection-test",
+    model,
+    apiKey,
+    ok: result.ok,
+    errorKind: result.ok
+      ? null
+      : result.reason === "quota" || result.reason === "rejected" || result.reason === "network"
+        ? result.reason
+        : classifyAiError(result.status, result.message),
+    tokens: extractTokenUsage(provider, result.usageData),
+    rateLimit: parseRateLimitHeaders(provider, result.rateLimitHeaders),
+    isTest: true,
+  });
+}
 
 export async function POST(request: Request) {
   const session = await requireConnectionsAdmin();
@@ -241,7 +281,9 @@ export async function POST(request: Request) {
                 : await nvidiaTextModel())
             : undefined;
         const result = await testAiConnection(provider, key, undefined, customConfig, { model: nvidiaModel });
-        return NextResponse.json(result, noStore);
+        recordTestResult(provider, key, nvidiaModel ?? customConfig?.model ?? "", result);
+        const { rateLimitHeaders: _rh, usageData: _ud, ...publicResult } = result;
+        return NextResponse.json({ ...publicResult, status: await statusPayload() }, noStore);
       }
       if (provider === "custom" && provided) {
         if (!customConfig)
@@ -454,12 +496,13 @@ export async function POST(request: Request) {
           const guard = await assertPublicCustomHost(testCustom);
           if (!guard.ok) return NextResponse.json({ ok: false, message: guard.message }, noStore);
         }
-        return NextResponse.json(
-          await testAiConnection(testProvider, key, undefined, testCustom, {
-            model: testProvider === "nvidia" ? await nvidiaTextModel() : undefined,
-          }),
-          noStore,
-        );
+        const toolTestModel = testProvider === "nvidia" ? await nvidiaTextModel() : undefined;
+        const toolResult = await testAiConnection(testProvider, key, undefined, testCustom, {
+          model: toolTestModel,
+        });
+        recordTestResult(testProvider, key, toolTestModel ?? testCustom?.model ?? "", toolResult);
+        const { rateLimitHeaders: _rh2, usageData: _ud2, ...publicToolResult } = toolResult;
+        return NextResponse.json({ ...publicToolResult, status: await statusPayload() }, noStore);
       }
       if (!provided)
         return NextResponse.json({ error: "Paste the new API key first." }, { status: 400, ...noStore });
@@ -502,11 +545,61 @@ export async function POST(request: Request) {
       if (!result.ok) return NextResponse.json({ error: result.message }, { status: result.status, ...noStore });
       return NextResponse.json({ success: true, message: "Saved key selected for this tool — no need to paste again. · ഈ tool-ന് saved key select ചെയ്തു ✅", status: await statusPayload() }, noStore);
     }
+    if (action === "set-usage-balance") {
+      if (!isProvider(body?.provider))
+        return NextResponse.json({ error: "Unknown provider." }, { status: 400, ...noStore });
+      const provider: AiProviderId = body.provider;
+      if (body?.balance === null) {
+        const cleared = await saveManualBalance(provider, null, session.username);
+        if (!cleared.ok) return NextResponse.json({ error: cleared.message }, { status: cleared.status, ...noStore });
+        return NextResponse.json({ success: true, message: "Balance / limit cleared. · Balance clear ചെയ്തു.", status: await statusPayload() }, noStore);
+      }
+      const kind = body?.balance?.kind;
+      const amount = Number(body?.balance?.amount);
+      const date = typeof body?.balance?.date === "string" ? body.balance.date : "";
+      const costRaw = body?.balance?.costPer1kTokens;
+      const costPer1kTokens = costRaw === null || costRaw === undefined || costRaw === "" ? null : Number(costRaw);
+      if (
+        !["usd", "requests", "tokens"].includes(kind) ||
+        !Number.isFinite(amount) || amount <= 0 || amount > 1e9 ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        (costPer1kTokens !== null && (!Number.isFinite(costPer1kTokens) || costPer1kTokens <= 0))
+      )
+        return NextResponse.json({ error: "Fill amount and date correctly. · Amount-ഉം date-ഉം ശരിയായി fill ചെയ്യൂ." }, { status: 400, ...noStore });
+      const saved = await saveManualBalance(provider, { kind, amount, date, costPer1kTokens }, session.username);
+      if (!saved.ok) return NextResponse.json({ error: saved.message }, { status: saved.status, ...noStore });
+      return NextResponse.json({ success: true, message: "Balance / limit saved. Remaining shown is an estimate from website use only. · Save ചെയ്തു ✅ ബാക്കി ഏകദേശ കണക്കാണ്.", status: await statusPayload() }, noStore);
+    }
     if (action === "drive-switch" || action === "drive-rename" || action === "drive-remove-account") {
       const rowId = typeof body?.rowId === "string" ? body.rowId : "";
       if (!rowId) return NextResponse.json({ error: "Unknown Drive account." }, { status: 400, ...noStore });
       try {
-        if (action === "drive-switch") await switchDriveAccount(rowId);
+        if (action === "set-usage-balance") {
+      if (!isProvider(body?.provider))
+        return NextResponse.json({ error: "Unknown provider." }, { status: 400, ...noStore });
+      const provider: AiProviderId = body.provider;
+      if (body?.balance === null) {
+        const cleared = await saveManualBalance(provider, null, session.username);
+        if (!cleared.ok) return NextResponse.json({ error: cleared.message }, { status: cleared.status, ...noStore });
+        return NextResponse.json({ success: true, message: "Balance / limit cleared. · Balance clear ചെയ്തു.", status: await statusPayload() }, noStore);
+      }
+      const kind = body?.balance?.kind;
+      const amount = Number(body?.balance?.amount);
+      const date = typeof body?.balance?.date === "string" ? body.balance.date : "";
+      const costRaw = body?.balance?.costPer1kTokens;
+      const costPer1kTokens = costRaw === null || costRaw === undefined || costRaw === "" ? null : Number(costRaw);
+      if (
+        !["usd", "requests", "tokens"].includes(kind) ||
+        !Number.isFinite(amount) || amount <= 0 || amount > 1e9 ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        (costPer1kTokens !== null && (!Number.isFinite(costPer1kTokens) || costPer1kTokens <= 0))
+      )
+        return NextResponse.json({ error: "Fill amount and date correctly. · Amount-ഉം date-ഉം ശരിയായി fill ചെയ്യൂ." }, { status: 400, ...noStore });
+      const saved = await saveManualBalance(provider, { kind, amount, date, costPer1kTokens }, session.username);
+      if (!saved.ok) return NextResponse.json({ error: saved.message }, { status: saved.status, ...noStore });
+      return NextResponse.json({ success: true, message: "Balance / limit saved. Remaining shown is an estimate from website use only. · Save ചെയ്തു ✅ ബാക്കി ഏകദേശ കണക്കാണ്.", status: await statusPayload() }, noStore);
+    }
+    if (action === "drive-switch") await switchDriveAccount(rowId);
         else if (action === "drive-rename") await renameDriveAccount(rowId, typeof body?.name === "string" ? body.name : "");
         else await removeDriveAccount(rowId);
       } catch (e) {
