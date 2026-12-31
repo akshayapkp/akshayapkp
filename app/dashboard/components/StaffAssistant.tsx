@@ -24,6 +24,16 @@ import {
 import { useRouter } from "next/navigation";
 import { useFeatureAccess } from "@/app/components/FeatureGate";
 import { currentStaffName } from "@/app/dashboard/lib/pettyService";
+import {
+  CHAT_GREETED_SESSION_KEY,
+  CHAT_STORAGE_KEY,
+  GREETING_ID,
+  appendMessage,
+  clearedMessages,
+  messagesOnOpen,
+  parseSavedMessages,
+  persistedMessages,
+} from "@/lib/staff-assistant/chat-state";
 
 type Source = { name: string; ml: string; portalName: string; portalUrl: string; toolHref: string };
 type Msg = {
@@ -38,17 +48,6 @@ type Msg = {
   choices?: { label: string; command: string }[];
 };
 
-const STORAGE_KEY = "staff_assistant_chat_v1";
-const QUICK_CHIPS = [
-  "PDF Editor open ആക്കൂ",
-  "Service Entry open ആക്കൂ",
-  "ഇന്നത്തെ service charge എത്ര?",
-  "Credit balance എത്ര?",
-  "ഇന്ന് എത്ര PAN card ചെയ്തു?",
-  "ഇന്നത്തെ report",
-  "Ration card പുതുക്കാൻ documents എന്തൊക്കെ?",
-  "PAN card fee എത്ര?",
-];
 
 const subscribeToLogin = (onChange: () => void) => {
   window.addEventListener("storage", onChange);
@@ -56,7 +55,7 @@ const subscribeToLogin = (onChange: () => void) => {
 };
 
 const GREETING: Msg = {
-  id: "greeting",
+  id: GREETING_ID,
   role: "assistant",
   text: "നമസ്കാരം! ഞാൻ AKSHAYA assistant ആണ്. Tool തുറക്കാനും പറയാം — ഉദാ: \"PDF Editor open ആക്കൂ\", \"Service Entry open ആക്കൂ\", \"Aadhaar Gazette tool open ആക്കൂ\". Service സംശയങ്ങളും report-ഉം ചോദിക്കാം — ഉദാ: \"ഇന്നത്തെ service charge എത്ര?\", \"Credit balance എത്ര?\"\n\nനിങ്ങളുടെ login-ലെ data മാത്രമേ കാണിക്കൂ. Customer-ന്റെ Aadhaar / mobile / password ഇവിടെ type ചെയ്യരുത്.",
 };
@@ -83,35 +82,64 @@ export default function StaffAssistant() {
   const staffName = useSyncExternalStore(subscribeToLogin, currentStaffName, () => "");
   const featureAccess = useFeatureAccess("Staff AI Chatbot"); // Feature Permissions toggle
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState<Msg[]>([GREETING]);
+  const [messages, setMessages] = useState<Msg[]>([]);
+  const [hydrated, setHydrated] = useState(false);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [copiedId, setCopiedId] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const loadedRef = useRef(false);
+  const askGenRef = useRef(0);
+  const idCounterRef = useRef(0);
+  const nextId = (prefix: string) => `${prefix}-${Date.now()}-${++idCounterRef.current}`;
 
   useEffect(() => {
     if (loadedRef.current) return;
     loadedRef.current = true;
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const saved = JSON.parse(raw) as Msg[];
-        if (Array.isArray(saved) && saved.length) setMessages(saved.slice(-40));
-      }
+      setMessages(parseSavedMessages<Msg>(localStorage.getItem(CHAT_STORAGE_KEY)));
     } catch {
       /* fresh chat */
     }
+    setHydrated(true);
   }, []);
 
+  // Greeting only on the first panel open of this browser session and
+  // only when there is no history. Clear Chat sets the same session
+  // flag, so the greeting never comes back after a clear/reopen/reload
+  // in this session; a brand-new session with empty history greets once.
   useEffect(() => {
+    if (!open || !hydrated) return;
+    let greeted = false;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-40)));
+      greeted = sessionStorage.getItem(CHAT_GREETED_SESSION_KEY) === "1";
+      sessionStorage.setItem(CHAT_GREETED_SESSION_KEY, "1");
+    } catch {
+      /* session storage blocked — greeting once per mount at most */
+    }
+    setMessages((prev) => messagesOnOpen(prev, greeted, GREETING));
+  }, [open, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      const toSave = persistedMessages(messages);
+      if (toSave.length) localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(toSave));
+      else localStorage.removeItem(CHAT_STORAGE_KEY);
     } catch {
       /* storage full/blocked — chat still works in session */
     }
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages, hydrated]);
+
+  // Normal chat order: chronological, newest at the bottom, kept in view.
+  useEffect(() => {
+    if (!open) return;
+    const raf = window.requestAnimationFrame(() => {
+      const el = scrollRef.current;
+      if (el) el.scrollTop = el.scrollHeight;
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, [messages, busy, open]);
 
   useEffect(() => {
@@ -132,12 +160,13 @@ export default function StaffAssistant() {
   const ask = async (raw: string) => {
     const question = raw.trim();
     if (!question || busy) return;
-    const userMsg: Msg = { id: `u-${Date.now()}`, role: "user", text: question };
+    const gen = askGenRef.current;
+    const userMsg: Msg = { id: nextId("u"), role: "user", text: question };
     const history = messages
-      .filter((m) => m.id !== "greeting")
+      .filter((m) => m.id !== GREETING_ID)
       .slice(-6)
       .map((m) => ({ role: m.role, text: m.text }));
-    setMessages((prev) => [...prev, userMsg]);
+    setMessages((prev) => appendMessage(prev, userMsg));
     setInput("");
     setBusy(true);
     try {
@@ -152,18 +181,18 @@ export default function StaffAssistant() {
         data.action && typeof data.action.href === "string" && data.action.href.startsWith("/")
           ? { href: data.action.href, label: String(data.action.label || "") }
           : undefined;
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
+      if (gen !== askGenRef.current) return; // cleared while waiting
+      setMessages((prev) =>
+        appendMessage(prev, {
+          id: nextId("a"),
           role: "assistant",
           text: String(data.answer || ""),
           sources: Array.isArray(data.sources) ? data.sources : [],
           mode: data.mode,
           action,
           choices: Array.isArray(data.choices) ? data.choices : undefined,
-        },
-      ]);
+        }),
+      );
       if (action) {
         // Confirm bubble first ("PDF Editor തുറക്കുന്നു…"), then open
         // the tool full-page and close the panel.
@@ -173,26 +202,32 @@ export default function StaffAssistant() {
         }, 800);
       }
     } catch (err) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
+      if (gen !== askGenRef.current) return; // cleared while waiting
+      setMessages((prev) =>
+        appendMessage(prev, {
+          id: nextId("a"),
           role: "assistant",
           text:
             err instanceof Error
               ? err.message
               : "ഇപ്പോൾ ഉത്തരം കിട്ടിയില്ല. വീണ്ടും ശ്രമിക്കൂ, അല്ലെങ്കിൽ Portal Websites tool-ൽ search ചെയ്യൂ.",
-        },
-      ]);
+        }),
+      );
     } finally {
       setBusy(false);
     }
   };
 
   const clearChat = () => {
-    setMessages([GREETING]);
+    // Entire history gone — messages, greeting, persisted copy — and
+    // any in-flight answer is discarded. Panel is left fully empty.
+    askGenRef.current++;
+    setBusy(false);
+    setInput("");
+    setMessages(clearedMessages<Msg>());
     try {
-      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(CHAT_STORAGE_KEY);
+      sessionStorage.setItem(CHAT_GREETED_SESSION_KEY, "1");
     } catch {
       /* ignore */
     }
@@ -272,6 +307,8 @@ export default function StaffAssistant() {
           </div>
 
           <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto bg-violet-50/60 px-3 py-3 dark:bg-white/[0.03]">
+            <div className="flex min-h-full flex-col">
+              <div className="flex-1" aria-hidden="true" />
             {messages.map((msg) => (
               <div key={msg.id} className={`mb-3 flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
                 <div
@@ -310,7 +347,7 @@ export default function StaffAssistant() {
                       ))}
                     </div>
                   )}
-                  {msg.role === "assistant" && msg.id !== "greeting" && (
+                  {msg.role === "assistant" && msg.id !== GREETING_ID && (
                     <button
                       type="button"
                       onClick={() => void copyMsg(msg)}
@@ -335,19 +372,6 @@ export default function StaffAssistant() {
                 </div>
               </div>
             )}
-
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              {QUICK_CHIPS.map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void ask(chip)}
-                  className="cursor-pointer rounded-full border border-violet-300 bg-white px-3 py-1.5 text-[12px] font-bold text-violet-800 shadow-sm transition hover:bg-violet-100 disabled:opacity-50 dark:border-violet-400/40 dark:bg-white/[0.06] dark:text-violet-100 dark:hover:bg-white/10"
-                >
-                  {chip}
-                </button>
-              ))}
             </div>
           </div>
 
