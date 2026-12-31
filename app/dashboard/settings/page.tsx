@@ -106,6 +106,12 @@ export default function SettingsPage() {
   const [authChecked, setAuthChecked] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [tab, setTab] = useState<"overview"|"home"|"services"|"posters"|"forms"|"appearance">("overview");
+  // Chatbot tool-control deep link: /dashboard/settings?tab=appearance
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("tab");
+    if (wanted === "home" || wanted === "services" || wanted === "posters" || wanted === "forms" || wanted === "appearance")
+      setTab(wanted);
+  }, []);
   const [visibilitySearch, setVisibilitySearch] = useState("");
   const [visibilityCategory, setVisibilityCategory] = useState("");
   const [visibilityStatus, setVisibilityStatus] = useState<"all"|"on"|"off">("all");

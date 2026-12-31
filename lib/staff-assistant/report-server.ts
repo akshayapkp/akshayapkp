@@ -99,3 +99,30 @@ export async function loadReportContext(session: {
     return { actor, chatbotAllowed: true, dataAvailable: false, data: EMPTY };
   }
 }
+
+/** Light permissions-only load for chatbot tool-control: the feature
+ *  toggles + whether the chatbot itself is allowed for this role.
+ *  Unreadable DB -> registry defaults (client gate already applied). */
+export async function loadChatbotPermissions(session: {
+  username: string;
+  role: string;
+}): Promise<{ permissions: ReturnType<typeof mergePermissions>; chatbotAllowed: boolean }> {
+  const client = db();
+  if (!client) return { permissions: mergePermissions(null), chatbotAllowed: true };
+  try {
+    const { data, error } = await client
+      .from("feature_permissions")
+      .select("permissions")
+      .eq("id", 1)
+      .maybeSingle();
+    if (error) throw error;
+    const permissions = mergePermissions(data?.permissions);
+    return {
+      permissions,
+      chatbotAllowed: hasFeatureAccess(permissions, "Staff AI Chatbot", session.role),
+    };
+  } catch (error) {
+    console.error("Chatbot permissions load failed", error);
+    return { permissions: mergePermissions(null), chatbotAllowed: true };
+  }
+}

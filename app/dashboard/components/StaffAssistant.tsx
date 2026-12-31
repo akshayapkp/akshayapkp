@@ -21,14 +21,27 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useFeatureAccess } from "@/app/components/FeatureGate";
 import { currentStaffName } from "@/app/dashboard/lib/pettyService";
 
 type Source = { name: string; ml: string; portalName: string; portalUrl: string; toolHref: string };
-type Msg = { id: string; role: "user" | "assistant"; text: string; sources?: Source[]; mode?: string };
+type Msg = {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  sources?: Source[];
+  mode?: string;
+  /** Tool-control: navigate here after showing the confirm bubble. */
+  action?: { href: string; label: string };
+  /** Tool-control ambiguous: tappable choices, each re-asks its command. */
+  choices?: { label: string; command: string }[];
+};
 
 const STORAGE_KEY = "staff_assistant_chat_v1";
 const QUICK_CHIPS = [
+  "PDF Editor open ആക്കൂ",
+  "Service Entry open ആക്കൂ",
   "ഇന്നത്തെ service charge എത്ര?",
   "Credit balance എത്ര?",
   "ഇന്ന് എത്ര PAN card ചെയ്തു?",
@@ -45,7 +58,7 @@ const subscribeToLogin = (onChange: () => void) => {
 const GREETING: Msg = {
   id: "greeting",
   role: "assistant",
-  text: "നമസ്കാരം! ഞാൻ AKSHAYA assistant ആണ്. Service സംശയങ്ങളും report-ഉം ചോദിക്കാം — ഉദാ: \"ഇന്നത്തെ service charge എത്ര?\", \"Credit balance എത്ര?\", \"ഇന്ന് എത്ര PAN card ചെയ്തു?\"\n\nനിങ്ങളുടെ login-ലെ data മാത്രമേ കാണിക്കൂ. Customer-ന്റെ Aadhaar / mobile / password ഇവിടെ type ചെയ്യരുത്.",
+  text: "നമസ്കാരം! ഞാൻ AKSHAYA assistant ആണ്. Tool തുറക്കാനും പറയാം — ഉദാ: \"PDF Editor open ആക്കൂ\", \"Service Entry open ആക്കൂ\", \"Aadhaar Gazette tool open ആക്കൂ\". Service സംശയങ്ങളും report-ഉം ചോദിക്കാം — ഉദാ: \"ഇന്നത്തെ service charge എത്ര?\", \"Credit balance എത്ര?\"\n\nനിങ്ങളുടെ login-ലെ data മാത്രമേ കാണിക്കൂ. Customer-ന്റെ Aadhaar / mobile / password ഇവിടെ type ചെയ്യരുത്.",
 };
 
 function renderText(text: string) {
@@ -66,6 +79,7 @@ function renderText(text: string) {
 }
 
 export default function StaffAssistant() {
+  const router = useRouter();
   const staffName = useSyncExternalStore(subscribeToLogin, currentStaffName, () => "");
   const featureAccess = useFeatureAccess("Staff AI Chatbot"); // Feature Permissions toggle
   const [open, setOpen] = useState(false);
@@ -134,6 +148,10 @@ export default function StaffAssistant() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || "Assistant unavailable");
+      const action =
+        data.action && typeof data.action.href === "string" && data.action.href.startsWith("/")
+          ? { href: data.action.href, label: String(data.action.label || "") }
+          : undefined;
       setMessages((prev) => [
         ...prev,
         {
@@ -142,8 +160,18 @@ export default function StaffAssistant() {
           text: String(data.answer || ""),
           sources: Array.isArray(data.sources) ? data.sources : [],
           mode: data.mode,
+          action,
+          choices: Array.isArray(data.choices) ? data.choices : undefined,
         },
       ]);
+      if (action) {
+        // Confirm bubble first ("PDF Editor തുറക്കുന്നു…"), then open
+        // the tool full-page and close the panel.
+        window.setTimeout(() => {
+          setOpen(false);
+          router.push(action.href);
+        }, 800);
+      }
     } catch (err) {
       setMessages((prev) => [
         ...prev,
@@ -264,6 +292,21 @@ export default function StaffAssistant() {
                         >
                           {s.name} <ExternalLink size={10} />
                         </a>
+                      ))}
+                    </div>
+                  )}
+                  {msg.role === "assistant" && msg.choices && msg.choices.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5 border-t border-violet-100 pt-2 dark:border-white/10">
+                      {msg.choices.map((choice) => (
+                        <button
+                          key={choice.command}
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void ask(choice.command)}
+                          className="cursor-pointer rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-1.5 text-[12px] font-bold text-white shadow-sm transition hover:scale-[1.03] active:scale-95 disabled:opacity-50 motion-reduce:transition-none"
+                        >
+                          {choice.label}
+                        </button>
                       ))}
                     </div>
                   )}
