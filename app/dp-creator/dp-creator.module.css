@@ -12,7 +12,8 @@
     radial-gradient(800px 480px at 95% 0%, color-mix(in srgb, var(--staff-accent, #c026d3) 12%, transparent), transparent 60%),
     var(--staff-background, #f7f3ff);
   color: var(--staff-ink, #241a45);
-  padding: 18px;
+  padding: 14px;
+  overflow: hidden;
 }
 
 :global(.dark) .root {
@@ -26,12 +27,15 @@
 
 .layout {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr) 350px;
-  gap: 18px;
-  max-width: 1560px;
+  /* Screen-fit: panes fill the stage height and scroll
+     internally; the page itself no longer scrolls at 1366x768. */
+  grid-template-columns: 290px minmax(0, 1fr) 340px;
+  gap: 14px;
+  max-width: 1500px;
+  min-height: 0;
   margin: 0 auto;
   width: 100%;
-  flex: 1 0 auto;
+  flex: 1 1 auto;
   align-items: stretch;
 }
 
@@ -40,13 +44,15 @@
 .controls {
   background: var(--staff-card, #ffffff);
   border: 1px solid var(--staff-border, #e4d9fb);
-  border-radius: 22px;
-  padding: 18px;
+  border-radius: 18px;
+  padding: 15px;
+  min-height: 0;
+  overflow-y: auto;
   box-shadow: 0 18px 44px rgba(42, 20, 88, 0.10);
   animation: rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.previewPane { animation-delay: 0.06s; position: sticky; top: 0; }
+.previewPane { animation-delay: 0.06s; display: flex; flex-direction: column; overflow: hidden; }
 .controls { animation-delay: 0.12s; }
 
 @keyframes rise {
@@ -58,13 +64,13 @@
   font-size: 15px;
   font-weight: 900;
   letter-spacing: -0.01em;
-  margin: 0 0 14px;
+  margin: 0 0 11px;
 }
 
 .galleryGrid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  gap: 10px;
 }
 
 .templateCard {
@@ -149,8 +155,9 @@
 
 .canvasWrap {
   position: relative;
-  width: min(100%, 560px);
-  margin: 4px auto 10px;
+  /* Cap by height too so preview + download actions fit 768px. */
+  width: min(100%, 540px, calc((100dvh - 275px) / var(--screen-fit, 1)));
+  margin: 2px auto 8px;
   border-radius: 26px;
   overflow: hidden;
   box-shadow: 0 24px 54px rgba(42, 20, 88, 0.28);
@@ -233,7 +240,7 @@
 
 .actionBtn:hover { transform: translateY(-1px); }
 
-.field { margin-bottom: 16px; }
+.field { margin-bottom: 13px; }
 
 .field > label,
 .fieldHead label {
@@ -266,9 +273,9 @@
   border-radius: 13px;
   background: var(--staff-surface, #f3efff);
   color: var(--staff-ink, #241a45);
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 700;
-  padding: 11px 14px;
+  padding: 10px 12px;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -379,7 +386,9 @@
 }
 
 @media (max-width: 1180px) {
+  .root { overflow-y: auto; }
   .layout { grid-template-columns: 260px minmax(0, 1fr); }
+  .gallery, .previewPane, .controls { overflow: visible; }
   .controls { grid-column: 1 / -1; }
   .previewPane { position: static; }
 }

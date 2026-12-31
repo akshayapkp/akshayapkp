@@ -102,7 +102,7 @@ body {
 /* ── APP LAYOUT ── */
 .app-container { display: flex; flex: 1; min-height: 0; width: 100vw; }
 .editor-panel {
-    width: 55%;
+    width: 52%;
     background: var(--glass-bg);
     backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
     display: flex; flex-direction: column;
@@ -125,7 +125,7 @@ body {
 .template-picker select { min-width: 245px; font-weight: 700; color: #1e293b; }
 
 .editor-controls {
-    padding: 0.75rem 1.25rem; border-bottom: 1px solid var(--glass-border);
+    padding: 0.6rem 1rem; border-bottom: 1px solid var(--glass-border);
     display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;
     background: rgba(255,255,255,0.4);
     flex-wrap: wrap;
@@ -140,9 +140,9 @@ body {
     display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
 }
 
-#bioDataForm { padding: 1.5rem; overflow-y: auto; flex-grow: 1; }
+#bioDataForm { padding: 1rem 1.25rem; overflow-y: auto; flex-grow: 1; }
 .form-section {
-    margin-bottom: 1.5rem; padding: 1.25rem;
+    margin-bottom: 1rem; padding: 1rem 1.1rem;
     background: rgba(255,255,255,0.45);
     border: 1px solid var(--glass-border);
     border-radius: 16px;
@@ -233,7 +233,7 @@ body {
 
 /* Right Panel: Live Preview */
 .preview-panel {
-    width: 45%;
+    width: 48%;
     background: radial-gradient(circle at 30% 20%, #64748b 0%, #475569 60%, #334155 100%);
     overflow-y: auto; display: flex; justify-content: center; align-items: flex-start; padding: 2rem 0;
 }

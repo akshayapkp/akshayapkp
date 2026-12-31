@@ -136,7 +136,11 @@
         currentZoom = value;
         if (value === 'fit') {
           const avail = Math.max(320, panel.clientWidth - 40);
-          applyZoom(Math.min(1, avail / A4_W));
+          // Screen-fit: Fit shows the whole A4 CV (width AND
+          // height) at 1366x768; 60/75/100% still zoom larger.
+          const availH = Math.max(320, panel.clientHeight - 84);
+          const pageH = preview.offsetHeight || A4_H;
+          applyZoom(Math.min(1, avail / A4_W, availH / pageH));
           bar.querySelector('[data-zoom="fit"]').classList.add('active');
         } else applyZoom(parseFloat(value));
       };

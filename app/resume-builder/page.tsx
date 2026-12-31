@@ -3,7 +3,24 @@
 import { isSessionFromToday } from "@/lib/session-date";
 import { useEffect } from "react";
 import Link from "next/link";
+import type { SyntheticEvent } from "react";
 import { NoAccessScreen, usePathGate } from "@/app/components/FeatureGate";
+
+/* Shell header already shows Back to Tools + title; the editor's
+   own blue header is title/badge/info only (no actions), so hide
+   it same-origin to give the editor + CV preview the full height
+   (same pattern as Application/Affidavit Writer). */
+function hideDuplicateHeader(event: SyntheticEvent<HTMLIFrameElement>) {
+  try {
+    const doc = event.currentTarget.contentDocument;
+    if (!doc) return;
+    const style = doc.createElement("style");
+    style.textContent = ".header{display:none!important}";
+    doc.head.appendChild(style);
+  } catch {
+    /* editor still works with its own header */
+  }
+}
 
 export default function ResumeBuilderStandalonePage() {
   const gate = usePathGate(); // Feature Permissions direct-URL gate
@@ -40,6 +57,7 @@ export default function ResumeBuilderStandalonePage() {
       </header>
       <iframe
         src="/api/resume-builder/app"
+        onLoad={hideDuplicateHeader}
         title="Resume Builder"
         className="min-h-0 w-full flex-1 border-0 bg-white"
       />
