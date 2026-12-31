@@ -29,7 +29,7 @@ const inputClass =
 
 /**
  * PSC Photo — separate full-page tool (reference psc_photo layout,
- * neat small preview): photo + name/date board, 150×200 under 30 KB,
+ * neat small preview): photo + name/date board, 150×200 under 29 KB,
  * plus PSC Signature tab 150×100. Background removal, lighting and
  * AI face fit included. English-only; upload only, nothing saved.
  */
@@ -109,7 +109,7 @@ export default function PSCPhotoTool({
               PSC Photo <Sparkles size={16} className="text-amber-200" />
             </h3>
             <p className="text-xs font-medium text-indigo-50/90">
-              Photo with name and date, 150×200 px under 30 KB
+              Photo with name and date, 150×200 px under 29 KB
             </p>
           </div>
           {!standalone && (
@@ -145,7 +145,7 @@ export default function PSCPhotoTool({
                 if (file) psc.loadFile(file);
               }}
             >
-              {/* Preview — neat small card, black border */}
+              {/* Preview — neat small card, borderless like the download */}
               <section className="flex flex-col items-center lg:col-span-5">
                 <div className="flex w-full flex-col items-center rounded-3xl border border-slate-200/80 bg-slate-50/80 px-4 py-6 shadow-sm">
                   <span className="self-start text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">
@@ -157,7 +157,7 @@ export default function PSCPhotoTool({
                     style={{
                       width: PSC_PREVIEW.width,
                       height: PSC_PREVIEW.height,
-                      border: "2px solid #000",
+                      /* borderless: preview matches download */
                     }}
                     onWheel={(e) => {
                       psc.setZoom((v) =>
@@ -218,6 +218,15 @@ export default function PSCPhotoTool({
                           />
                         </div>
                       )}
+                      {psc.photo && psc.faceCentre && (
+                        <div
+                          className={`pointer-events-none absolute bottom-2 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-black text-white ${
+                            psc.faceCentre.ok ? "bg-emerald-600/90" : "bg-amber-600/90"
+                          }`}
+                        >
+                          {psc.faceCentre.hint}
+                        </div>
+                      )}
                       {psc.bg.isProcessing && (
                         <div className="absolute bottom-2 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-slate-900/85 px-3 py-1.5 text-[11px] font-black text-white">
                           Removing background{psc.bg.progress !== null ? ` ${psc.bg.progress}%` : "…"}
@@ -260,7 +269,7 @@ export default function PSCPhotoTool({
 
                     {/* Date board */}
                     <div
-                      className="relative flex items-center justify-center overflow-hidden whitespace-nowrap bg-white px-1.5 text-black"
+                      className="relative flex items-center justify-center overflow-hidden whitespace-nowrap bg-white px-1.5 font-bold text-black"
                       style={{
                         height: PSC_PREVIEW.dateHeight,
                         fontSize: psc.fittedDateFontSize,
@@ -307,7 +316,7 @@ export default function PSCPhotoTool({
                   </label>
                   <p className="mt-3 text-center text-[11px] font-medium leading-4 text-slate-400">
                     Drag photo to move • Mouse wheel to zoom • Click name/date on
-                    the card to edit • Output 150 × 200 px, under 30 KB
+                    the card to edit • Output 150 × 200 px, under 29 KB
                   </p>
                 </div>
 
@@ -525,7 +534,7 @@ export default function PSCPhotoTool({
                   <p
                     role="status"
                     className={`rounded-2xl px-4 py-3 text-sm font-black ${
-                      psc.result.includes("under 30 KB")
+                      psc.result.includes("under 29 KB")
                         ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
                         : "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
                     }`}

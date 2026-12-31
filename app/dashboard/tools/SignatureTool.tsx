@@ -8,7 +8,7 @@ const labelClass = "text-[10px] font-black uppercase tracking-[0.14em] text-slat
 
 /**
  * PSC Signature tab (reference psc_sign layout, improved):
- * neat landscape preview left, controls right, 150×100 under 30 KB,
+ * neat landscape preview left, controls right, 150×100 under 29 KB,
  * signature background removal + blue-ink-to-black / original ink.
  */
 export default function SignatureTool() {
@@ -37,7 +37,7 @@ export default function SignatureTool() {
             style={{
               width: PSC_SIGN_PREVIEW.width,
               height: PSC_SIGN_PREVIEW.height,
-              border: "2px solid #000",
+              /* borderless: preview matches download */
             }}
             onWheel={(e) => {
               signature.setZoom((v) =>
@@ -98,7 +98,7 @@ export default function SignatureTool() {
             </span>
           </label>
           <p className="mt-3 text-center text-[11px] font-medium text-slate-400">
-            Drag to move • Mouse wheel to zoom • Output 150 × 100 px, under 30 KB
+            Drag to move • Mouse wheel to zoom • Output 150 × 100 px, under 29 KB
           </p>
         </div>
 
@@ -115,7 +115,7 @@ export default function SignatureTool() {
             Create PSC Signature
           </h4>
           <p className="text-xs font-medium text-slate-500">
-            Photo with signature only — 150×100 px under 30 KB.
+            Photo with signature only — 150×100 px under 29 KB.
           </p>
 
           <label className="mt-4 block cursor-pointer">
@@ -141,11 +141,12 @@ export default function SignatureTool() {
 
           <div className="mt-4">
             <span className={labelClass}>Ink colour</span>
-            <div className="mt-1 grid grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1">
+            <div className="mt-1 grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1">
               {(
                 [
-                  ["original", "Original ink"],
+                  ["original", "Original"],
                   ["black", "Black ink"],
+                  ["blue", "Blue ink"],
                 ] as Array<[InkMode, string]>
               ).map(([value, label]) => (
                 <button
@@ -164,7 +165,7 @@ export default function SignatureTool() {
               ))}
             </div>
             <p className="mt-1.5 text-[11px] font-medium text-slate-400">
-              Black ink converts a blue-pen signature to clean black. Original
+              Black / Blue ink re-colours the signature cleanly. Original
               keeps the ink exactly as scanned.
             </p>
           </div>
@@ -211,7 +212,7 @@ export default function SignatureTool() {
           <p
             role="status"
             className={`rounded-2xl px-4 py-3 text-sm font-black ${
-              signature.result.includes("under 30 KB")
+              signature.result.includes("under 29 KB")
                 ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
                 : "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
             }`}

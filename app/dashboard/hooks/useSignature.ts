@@ -15,7 +15,8 @@ type Position = { x: number; y: number };
 
 /** Preview card (px) — download is 150x100, exactly half. */
 export const PSC_SIGN_PREVIEW = { width: 300, height: 200 };
-export const PSC_SIGN_OUTPUT = { width: 150, height: 100, maxKb: 30 };
+/** maxKb 28.9: same under-29 KB rule as the PSC photo. */
+export const PSC_SIGN_OUTPUT = { width: 150, height: 100, maxKb: 28.9 };
 
 /**
  * PSC Signature (reference: akshayaapp psc_sign, improved with signature
@@ -148,7 +149,7 @@ export function useSignature() {
       downloadBlob(encoded.blob, "psc-signature.jpg");
       setResult(
         `Downloaded psc-signature.jpg — 150×100px, ${formatKb(encoded.sizeKb)} KB` +
-          (encoded.withinRange ? " (under 30 KB) ✓" : " — above 30 KB, please retry.")
+          (encoded.withinRange ? " (under 29 KB) ✓" : " — above 29 KB, please retry.")
       );
     } catch {
       setResult("Download failed — please try again.");

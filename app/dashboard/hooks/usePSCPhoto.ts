@@ -20,7 +20,8 @@ type Position = { x: number; y: number };
 
 /** Preview card geometry (px) — download is 150x200, same proportions. */
 export const PSC_PREVIEW = { width: 225, height: 300, photoHeight: 247, nameHeight: 27, dateHeight: 26 };
-export const PSC_OUTPUT = { width: 150, height: 200, photoHeight: 165, maxKb: 30 };
+/** maxKb 28.9: PSC limit is 29 KB — export must land in the 28.x range, never 29+. */
+export const PSC_OUTPUT = { width: 150, height: 200, photoHeight: 165, maxKb: 28.9 };
 
 let measureCtx: CanvasRenderingContext2D | null = null;
 /** Largest font size (<= baseSize) at which `text` fits `maxWidth`. Never overflows. */
@@ -72,13 +73,14 @@ export function usePSCPhoto() {
   const [position, setPosition] = useState<Position>({ x: 0, y: 0 });
   const [lighting, setLighting] = useState<Lighting>(NO_LIGHTING);
   const [faceStatus, setFaceStatus] = useState("");
+  const [faceInfo, setFaceInfo] = useState<{ box: FaceBox; imgW: number; imgH: number } | null>(null);
   const [result, setResult] = useState("");
   const [downloading, setDownloading] = useState(false);
   const bg = useBackgroundRemoval(photo);
 
   // Auto-fit: slider is the maximum; long names shrink to stay inside the box.
   const fittedNameFontSize = fitFontSize((applicantName || "NAME").toUpperCase(), PSC_PREVIEW.width - 12, nameFontSize, true);
-  const fittedDateFontSize = fitFontSize(photoDate || "DD-MM-YYYY", PSC_PREVIEW.width - 12, dateFontSize, false);
+  const fittedDateFontSize = fitFontSize(photoDate || "DD-MM-YYYY", PSC_PREVIEW.width - 12, dateFontSize, true);
 
   // Lighting-adjusted preview (same pixel curve as the download).
   const [litPhoto, setLitPhoto] = useState<string | null>(null);
@@ -99,6 +101,34 @@ export function usePSCPhoto() {
 
   const previewImage = litPhoto ?? bg.effectiveImage;
 
+  // Live face-centre check (Thulasi-style guidance): where is the detected
+  // face centre right now vs the PSC target (card centre x, 40% of photo
+  // height, face height ~52% of photo area)? Updates as staff drag/zoom.
+  const faceCentre = (() => {
+    if (!faceInfo) return null;
+    const { width: W, photoHeight: PH } = PSC_PREVIEW;
+    const { box, imgW, imgH } = faceInfo;
+    const dispH = (W * imgH) / imgW;
+    const s = zoom / 100;
+    const px = (box.x + box.width / 2) * (W / imgW);
+    const py = (box.y + box.height / 2) * (W / imgW) + (PH / 2 - dispH / 2);
+    const shownX = W / 2 + s * (px - W / 2) + position.x;
+    const shownY = PH / 2 + s * (py - PH / 2) + position.y;
+    const faceH = box.height * (W / imgW) * s;
+    const dx = shownX - W / 2;
+    const dy = shownY - PH * 0.4;
+    const centred = Math.abs(dx) <= W * 0.06 && Math.abs(dy) <= PH * 0.06;
+    const sizeOk = faceH >= PH * 0.38 && faceH <= PH * 0.72;
+    const hint = centred
+      ? sizeOk
+        ? "✓ Face is centred"
+        : faceH < PH * 0.38
+          ? "Face centred — zoom in a little (face is small)"
+          : "Face centred — zoom out a little (face is big)"
+      : `Face not centred — move photo ${dx > 0 ? "left" : "right"}${Math.abs(dy) > PH * 0.06 ? ` and ${dy > 0 ? "up" : "down"}` : ""}, or tap Fit face`;
+    return { centred, sizeOk, ok: centred && sizeOk, hint };
+  })();
+
   /** In-browser AI face centring. Photo never leaves the computer. */
   const autoCentreFace = async (src?: string) => {
     const source = src ?? photo;
@@ -106,7 +136,8 @@ export function usePSCPhoto() {
     try {
       setFaceStatus("Detecting face…");
       const found = await detectFaceBox(source);
-      if (!found) { setFaceStatus("Face not found — use the guide oval and drag/zoom to set it manually."); return; }
+      if (!found) { setFaceInfo(null); setFaceStatus("Face not found — use the guide oval and drag/zoom to set it manually."); return; }
+      setFaceInfo(found);
       const fit = computeFaceFit(found.box, found.imgW, found.imgH);
       setRotation(0);
       setZoom(fit.zoom); setPosition(fit.position);
@@ -133,6 +164,7 @@ export function usePSCPhoto() {
     setDateFontSize(12);
     setLighting(NO_LIGHTING);
     setFaceStatus("");
+    setFaceInfo(null);
     setResult("");
     resetPosition();
     bg.reset();
@@ -219,10 +251,7 @@ export function usePSCPhoto() {
       applyLightingToCanvas(layer, lighting);
       context.drawImage(layer, 0, 0);
 
-      // Black border around the whole card (reference layout).
-      context.strokeStyle = "#000000";
-      context.lineWidth = 2;
-      context.strokeRect(1, 1, width - 2, height - 2);
+      // Borderless export (Irfan 2026-12-31): no frame/border around the card.
 
       context.textAlign = "center";
       context.textBaseline = "middle";
@@ -232,7 +261,7 @@ export function usePSCPhoto() {
       context.fillText(nameText, width / 2, photoHeight + 9, width - 10);
 
       const dateText = photoDate || "DD-MM-YYYY";
-      context.font = `${fitFontSize(dateText, width - 10, dateFontSize * positionScale, false, 4)}px Arial`;
+      context.font = `bold ${fitFontSize(dateText, width - 10, dateFontSize * positionScale, true, 4)}px Arial`;
       context.fillText(dateText, width / 2, photoHeight + 25, width - 10);
 
       const encoded = await encodeJpegInRange(canvas, { minKb: 0, maxKb, dpi: 300 });
@@ -246,7 +275,7 @@ export function usePSCPhoto() {
       downloadBlob(encoded.blob, `psc-photo-${slug}.jpg`);
       setResult(
         `Downloaded psc-photo-${slug}.jpg — 150×200px, ${formatKb(encoded.sizeKb)} KB` +
-          (encoded.withinRange ? " (under 30 KB) ✓" : " — above 30 KB, please retry.")
+          (encoded.withinRange ? " (under 29 KB) ✓" : " — above 29 KB, please retry.")
       );
     } catch {
       setResult("Download failed — please try again.");
@@ -276,6 +305,7 @@ export function usePSCPhoto() {
     fittedNameFontSize,
     fittedDateFontSize,
     faceStatus,
+    faceCentre,
     autoCentreFace,
     position,
     uploadPhoto,
