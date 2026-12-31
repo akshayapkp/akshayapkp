@@ -42,7 +42,7 @@ check("questions are not commands", () => {
 check("ambiguous -> choices, unknown -> unknown", () => {
   const pdf = matchToolCommand("PDF open ആക്കൂ");
   assert.equal(pdf.type, "ambiguous");
-  assert.deepEqual(pdf.choices.map((c) => c.label).sort(), ["PDF Editor", "PDF Signer"]);
+  assert.deepEqual(pdf.choices.map((c) => c.label).sort(), ["PDF Editor", "PDF Signer", "PDF Tools"]);
   const aadhaar = matchToolCommand("Aadhaar open ആക്കൂ");
   assert.equal(aadhaar.type, "ambiguous");
   assert.ok(aadhaar.choices.length >= 2);
