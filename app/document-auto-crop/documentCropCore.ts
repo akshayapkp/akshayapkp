@@ -1212,3 +1212,63 @@ export function invertLevelsRgb(points: LevelsPoints, c: Rgb): Rgb {
     b: inv(luts.b, clampN(c.b, 0, 255)),
   };
 }
+
+/* ---- Free Size page (preview canvas) ----------------------------------
+   Page choices: A4 portrait, A4 landscape, or Free Size (any custom
+   width x height in mm). Pure maths so it is unit-testable: clamping
+   the page, rotated-item bounds, and Fit-to-content. Items are never
+   resized by a page change — only clamped inside / shifted. */
+
+export type PageDims = { w: number; h: number };
+export type PagePlacement = { x: number; y: number; w: number; h: number; rot?: number };
+
+export const FREE_PAGE_MIN_MM = 20;
+export const FREE_PAGE_MAX_MM = 600;
+
+/** Clamp a staff-typed free page size to a sane printable range. */
+export function clampFreePageDims(w: number, h: number): PageDims {
+  const c = (v: number, fallback: number) =>
+    Number.isFinite(v) && v > 0
+      ? Math.min(FREE_PAGE_MAX_MM, Math.max(FREE_PAGE_MIN_MM, Math.round(v * 10) / 10))
+      : fallback;
+  return { w: c(w, 210), h: c(h, 297) };
+}
+
+/** Axis-aligned bounds of placements, rotation included. */
+export function placementBounds(items: PagePlacement[]):
+  { minX: number; minY: number; maxX: number; maxY: number } | null {
+  if (!items.length) return null;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const p of items) {
+    const cx = p.x + p.w / 2, cy = p.y + p.h / 2;
+    const rad = ((p.rot || 0) * Math.PI) / 180;
+    const cos = Math.cos(rad), sin = Math.sin(rad);
+    for (const [dx, dy] of [[-p.w / 2, -p.h / 2], [p.w / 2, -p.h / 2], [p.w / 2, p.h / 2], [-p.w / 2, p.h / 2]] as const) {
+      const x = cx + dx * cos - dy * sin;
+      const y = cy + dx * sin + dy * cos;
+      minX = Math.min(minX, x); minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+    }
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+/** Fit-to-content: page = content bounds + padding on every side.
+ *  dx/dy shift items so content sits inside the new page. */
+export function fitPageToContent(items: PagePlacement[], padMm: number):
+  { dims: PageDims; dx: number; dy: number } | null {
+  const b = placementBounds(items);
+  if (!b) return null;
+  const pad = Math.max(0, padMm);
+  const dims = clampFreePageDims(b.maxX - b.minX + pad * 2, b.maxY - b.minY + pad * 2);
+  return { dims, dx: pad - b.minX, dy: pad - b.minY };
+}
+
+/** Minimal move so an item's top-left stays on the page (size/rot kept). */
+export function clampPlacementToPage<T extends PagePlacement>(p: T, dims: PageDims): T {
+  return {
+    ...p,
+    x: Math.min(Math.max(0, p.x), Math.max(0, dims.w - p.w)),
+    y: Math.min(Math.max(0, p.y), Math.max(0, dims.h - p.h)),
+  };
+}
