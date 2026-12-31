@@ -3,7 +3,7 @@
 /* Admin Settings → Mascot Buddy (3D അക്ഷയ ചേച്ചി), 2026-12-30;
  * 3D-only library 2026-12-31 (old SVG characters removed, saved
  * selections migrate in the sanitizer).
- * Character mode (3D Chechi default / Mixed / fixed), per-area
+ * Character mode (Mixed default / 3D Chechi only / fixed), per-area
  * Customer + Staff choice (incl. Mixed), centre open/close times,
  * master on/off, size, frequency, staff water interval.
  * Common settings save via /api/mascot-settings (admin-only PUT,
@@ -53,8 +53,8 @@ const AREA_OPTIONS: Array<{ value: MascotAreaChoice; label: string }> = [
 ];
 
 const MODE_OPTIONS: Array<{ value: MascotCharacterMode; title: string; desc: string }> = [
-  { value: "chechi3d", title: "✨ 3D ചേച്ചി മാത്രം", desc: "എല്ലായിടത്തും 3D ചേച്ചി തന്നെ (default)" },
-  { value: "mixed", title: "🎭 Mixed", desc: "Customer notes-ന്റെ വിഷയം അനുസരിച്ച് character മാറും" },
+  { value: "mixed", title: "🎭 Mixed (default)", desc: "Character മാറിക്കൊണ്ടിരിക്കും — customer notes വിഷയം അനുസരിച്ച്, staff rotation ആയി" },
+  { value: "chechi3d", title: "✨ 3D ചേച്ചി മാത്രം", desc: "എല്ലായിടത്തും 3D ചേച്ചി തന്നെ, സ്ഥിരമായി" },
   { value: "fixed", title: "📌 സ്ഥിരം character", desc: "താഴെ ഓരോ area-യ്ക്കും തിരഞ്ഞെടുക്കുന്ന ആൾ സ്ഥിരമായി" },
 ];
 
@@ -310,7 +310,7 @@ export default function MascotBuddySettingsPage() {
           Mixed-ൽ: ആധാർ note → <b>3D ആധാർ കുട്ടി</b> · പോലീസ് ക്ലിയറൻസ് → <b>3D പോലീസ് സാർ</b> ·
           ആരോഗ്യ ഇൻഷുറൻസ് → <b>3D ഡോക്ടർ</b> · KSEB bill → <b>3D KSEB സാർ</b> ·
           കർഷക സഹായം → <b>3D കർഷകൻ</b> · scholarship → <b>3D വിദ്യാർത്ഥിനി</b> · passport/തപാൽ → <b>3D പോസ്റ്റ്മാൻ</b> · fire സുരക്ഷ → <b>3D ഫയർഫോഴ്സ് സാർ</b> · ഇൻഷുറൻസ് → <b>3D നഴ്സ് ചേച്ചി</b> · നാടൻ fun → <b>3D നാടൻ ചേട്ടൻ</b> · ബാക്കി എല്ലാം → <b>തിരഞ്ഞെടുത്ത main character</b>.
-          Staff ഓർമ്മകൾ (വെള്ളം/ഭക്ഷണം/ചായ) തിരഞ്ഞെടുത്ത staff character തന്നെ പറയും.
+          Staff character Mixed ആണെങ്കിൽ ഓർമ്മകൾ പറയുമ്പോൾ ഓരോ തവണയും വേറെ character വരും; സ്ഥിരം character തിരഞ്ഞെടുത്താൽ അവർ തന്നെ പറയും. ഓരോ staff-നും visitor-നും mascot-ന്റെ ⚙️ panel-ൽ സ്വന്തം character തിരഞ്ഞെടുക്കാം (അവർക്ക് മാത്രം).
         </p>
       </section>
 

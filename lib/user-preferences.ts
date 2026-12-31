@@ -276,6 +276,12 @@ export function sanitizePreference(key: PrefKey, value: unknown): unknown {
       if (["small", "normal", "large"].includes(String(r.size))) out.size = r.size;
       if (["low", "normal", "high"].includes(String(r.frequency))) out.frequency = r.frequency;
       if ([0, 30, 60].includes(r.waterInterval as number)) out.waterInterval = r.waterInterval;
+      if (typeof r.smartComments === "boolean") out.smartComments = r.smartComments;
+      const character = String(r.character ?? "");
+      if (
+        character === "mixed" ||
+        ["chechi3d","aadhaar3d","akku3d","police3d","doctor3d","kseb3d","farmer3d","student3d","postman3d","firefighter3d","nurse3d","naadan3d"].includes(character)
+      ) out.character = character;
       return Object.keys(out).length ? out : null;
     }
     case "appearanceStaff": {

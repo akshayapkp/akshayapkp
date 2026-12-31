@@ -27,8 +27,10 @@ import { usePathname } from "next/navigation";
 import {
   CUSTOMER_NOTES,
   DEFAULT_MASCOT_SETTINGS,
+  MASCOT_CHARACTERS,
+  MASCOT_CHARACTER_IDS,
   MASCOT_LINES,
-  characterForNote,
+  characterForNotePersonal,
   clickRunTarget,
   clockLineKey,
   effectiveMascotOptions,
@@ -39,16 +41,18 @@ import {
   loginTiming,
   logoutTiming,
   mascotModeForPath,
+  nextRotationCharacter,
   pickIdleAction,
   pickRandom,
   randomSide,
   randomStopSpot,
   randomWanderTarget,
-  resolveAreaCharacter,
+  resolvePersonalCharacter,
   sanitizeMascotPersonalPref,
   sanitizeMascotSettings,
   shuffled,
   sizeScale,
+  type MascotAreaChoice,
   type MascotCharacterId,
   type MascotFace,
   type MascotState,
@@ -151,7 +155,7 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
   const [personal, setPersonal] = useState<MascotPersonalPref | null>(() =>
     mode === "staff" ? null : readVisitorPersonal()
   );
-  const [character, setCharacter] = useState<MascotCharacterId>("chechi3d");
+  const [character, setCharacter] = useState<MascotCharacterId>(() => nextRotationCharacter());
   const [state, setState] = useState<MascotState>("idle");
   const [face, setFace] = useState<MascotFace>("normal");
   const [bubbleText, setBubbleText] = useState("");
@@ -180,6 +184,7 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
   const pressTimer = useRef<number | null>(null);
   const enteredFor = useRef<string>("");
   const settingsRef = useRef(settings);
+  const personalRef = useRef(personal);
   const modeRef = useRef(mode);
   const characterRef = useRef(character);
   const motionOffRef = useRef(motionOff);
@@ -192,6 +197,7 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
      refs, never stale closures). */
   useEffect(() => {
     settingsRef.current = settings;
+    personalRef.current = personal;
     modeRef.current = mode;
     characterRef.current = character;
     motionOffRef.current = motionOff;
@@ -321,15 +327,22 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
     []
   );
 
-  const baseCharacter = useCallback((): MascotCharacterId => {
-    const area = resolveAreaCharacter(
+  /** Effective choice: personal ⚙️ pick wins over admin common. */
+  const effectiveChoice = useCallback((): MascotAreaChoice => {
+    return resolvePersonalCharacter(
       settingsRef.current,
+      personalRef.current,
       modeRef.current === "customer" ? "customer" : "staff"
     );
-    if (area !== "mixed") return area;
-    const chosen = settingsRef.current.customerCharacter;
-    return chosen !== "mixed" ? chosen : "chechi3d";
   }, []);
+
+  const baseCharacter = useCallback((): MascotCharacterId => {
+    const choice = effectiveChoice();
+    // Mixed = visibly change: next rotation character, never the
+    // same one twice in a row.
+    if (choice === "mixed") return nextRotationCharacter(characterRef.current);
+    return choice;
+  }, [effectiveChoice]);
 
   const spawnHearts = useCallback((n = 7) => {
     const icons = ["❤️", "💖", "✨", "💛"];
@@ -395,6 +408,9 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
       // Sometimes she leaves one side and returns from a fresh random side.
       await exitTo(randomSide(), calm ? 520 : 600);
       if (my !== actRef.current) return;
+      if (effectiveChoice() === "mixed") {
+        applyCharacter(nextRotationCharacter(characterRef.current));
+      }
       await wait(350 + Math.random() * 650);
       await enterFrom(randomSide(), calm ? 560 : 640);
       if (my !== actRef.current) return;
@@ -434,7 +450,7 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
     setPose("idle", "normal");
     busyRef.current = false;
     schedule();
-  }, [enterFrom, exitTo, greetPose, maxX, moveTo, say, schedule, setPose, spawnHearts, spawnZzz]);
+  }, [applyCharacter, effectiveChoice, enterFrom, exitTo, greetPose, maxX, moveTo, say, schedule, setPose, spawnHearts, spawnZzz]);
   useEffect(() => {
     wanderRef.current = wander;
   }, [wander]);
@@ -455,7 +471,7 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
     const my = ++actRef.current;
     if (timers.current.wander) window.clearTimeout(timers.current.wander);
     const note = nextNote();
-    const cid = characterForNote(settingsRef.current, note);
+    const cid = characterForNotePersonal(settingsRef.current, personalRef.current, note, Math.random, characterRef.current);
     // Bubble shows ONLY the comment — never the character name (Irfan, 2026-12-30).
     const text = note.text;
     if (motionOffRef.current) {
@@ -771,9 +787,10 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
      later change) must swap her live — entrance may have run with
      defaults/cache before the fetch landed. */
   useEffect(() => {
-    applyCharacter(baseCharacter(), true);
+    const choice = effectiveChoice();
+    if (choice !== "mixed") applyCharacter(choice, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settings.characterMode, settings.customerCharacter, settings.staffCharacter, mode]);
+  }, [settings.characterMode, settings.customerCharacter, settings.staffCharacter, personal?.character, mode]);
 
   useEffect(() => {
     if (mode !== "staff") return;
@@ -1184,8 +1201,11 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
 
   /* ---------------- personal options panel ---------------- */
   const savePersonal = useCallback(
-    (next: MascotPersonalPref) => {
-      const merged = { ...(personal ?? {}), ...next };
+    (next: Omit<MascotPersonalPref, "character"> & { character?: MascotAreaChoice | null }) => {
+      const { character, ...rest } = next;
+      const merged: MascotPersonalPref = { ...(personal ?? {}), ...rest };
+      if (character === null) delete merged.character;
+      else if (character !== undefined) merged.character = character;
       setPersonal(merged);
       if (modeRef.current === "staff") {
         void saveUserPreference("mascotBuddy", merged, "own");
@@ -1348,6 +1368,43 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
                 <option value="high">കൂടുതൽ</option>
               </select>
             </div>
+            <div className={styles.panelRow}>
+              <span>🎭 Character</span>
+              <select
+                aria-label="Character തിരഞ്ഞെടുക്കൂ"
+                value={personal?.character ?? ""}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  if (!value) {
+                    savePersonal({ character: null });
+                    const choice = resolvePersonalCharacter(
+                      settings,
+                      { ...(personal ?? {}), character: undefined },
+                      mode === "customer" ? "customer" : "staff"
+                    );
+                    applyCharacter(
+                      choice === "mixed" ? nextRotationCharacter(characterRef.current) : choice,
+                      true
+                    );
+                    return;
+                  }
+                  const choice = value as MascotAreaChoice;
+                  savePersonal({ character: choice });
+                  applyCharacter(
+                    choice === "mixed" ? nextRotationCharacter(characterRef.current) : choice,
+                    true
+                  );
+                }}
+              >
+                <option value="">Admin default</option>
+                <option value="mixed">🔀 Mixed / Auto (മാറിക്കൊണ്ടിരിക്കും)</option>
+                {MASCOT_CHARACTER_IDS.map((id) => (
+                  <option key={id} value={id}>
+                    {MASCOT_CHARACTERS[id].label}
+                  </option>
+                ))}
+              </select>
+            </div>
             {mode === "staff" ? (
               <div className={styles.panelRow}>
                 <span>🧠 Smart comments</span>
@@ -1388,7 +1445,7 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
             </button>
             <p className={styles.panelNote}>
               {mode === "staff"
-                ? "ഈ മാറ്റങ്ങൾ നിങ്ങളുടെ login-ന് മാത്രം. Character admin Settings-ൽ മാറ്റാം."
+                ? "ഈ മാറ്റങ്ങൾ നിങ്ങളുടെ login-ന് മാത്രം."
                 : "ഈ മാറ്റങ്ങൾ ഈ phone/computer-ന് മാത്രം."}
             </p>
           </div>

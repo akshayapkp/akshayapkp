@@ -13,6 +13,8 @@ import {
   MASCOT_CHARACTER_IDS,
   TOPIC_CHARACTER,
   characterForNote,
+  characterForNotePersonal,
+  nextRotationCharacter,
   clickRunTarget,
   clockLineKey,
   effectiveMascotOptions,
@@ -29,6 +31,7 @@ import {
   randomSide,
   randomStopSpot,
   resolveAreaCharacter,
+  resolvePersonalCharacter,
   sanitizeMascotPersonalPref,
   sanitizeMascotSettings,
   shuffled,
@@ -148,30 +151,40 @@ check("note-topic mapping: aadhaar/police/health/kseb→3D avatars, else Chechi"
   assert.equal(TOPIC_CHARACTER.general, "chechi3d");
   const mixed = { ...DEFAULT_MASCOT_SETTINGS, characterMode: "mixed" };
   for (const note of CUSTOMER_NOTES) {
-    assert.equal(characterForNote(mixed, note), TOPIC_CHARACTER[note.topic], note.text);
+    if (note.topic === "general") {
+      const got = characterForNote(mixed, note, () => 0, "chechi3d");
+      assert.notEqual(got, "chechi3d", "general note rotates away from previous");
+      assert.ok(MASCOT_CHARACTER_IDS.includes(got));
+    } else {
+      assert.equal(characterForNote(mixed, note), TOPIC_CHARACTER[note.topic], note.text);
+    }
   }
   const aadhaarNotes = CUSTOMER_NOTES.filter((n) => n.topic === "aadhaar");
   assert.equal(aadhaarNotes.length, 2, "aadhaar update + aadhaar photo");
   assert.ok(aadhaarNotes.every((n) => n.text.includes("ആധാർ")));
 });
 
-check("character resolution: 3D Chechi default / mixed / fixed per area", () => {
+check("character resolution: Mixed default / chechi-only / fixed per area", () => {
   const d = DEFAULT_MASCOT_SETTINGS;
-  assert.equal(d.characterMode, "chechi3d");
-  assert.equal(d.customerCharacter, "chechi3d");
-  assert.equal(d.staffCharacter, "chechi3d");
-  assert.equal(resolveAreaCharacter(d, "customer"), "chechi3d");
-  assert.equal(resolveAreaCharacter(d, "staff"), "chechi3d");
+  assert.equal(d.characterMode, "mixed", "Mixed is the out-of-box default");
+  assert.equal(d.customerCharacter, "mixed");
+  assert.equal(d.staffCharacter, "mixed");
+  assert.equal(resolveAreaCharacter(d, "customer"), "mixed");
+  assert.equal(resolveAreaCharacter(d, "staff"), "mixed", "staff rotates too, not Chechi-fixed");
   const mixed = { ...d, characterMode: "mixed", staffCharacter: "akku3d" };
   assert.equal(resolveAreaCharacter(mixed, "customer"), "mixed");
   assert.equal(resolveAreaCharacter(mixed, "staff"), "akku3d");
   const mixedStaffMixed = { ...d, characterMode: "mixed", staffCharacter: "mixed" };
-  assert.equal(resolveAreaCharacter(mixedStaffMixed, "staff"), "chechi3d");
+  assert.equal(resolveAreaCharacter(mixedStaffMixed, "staff"), "mixed");
   const fixed = { ...d, characterMode: "fixed", customerCharacter: "doctor3d", staffCharacter: "police3d" };
   assert.equal(resolveAreaCharacter(fixed, "customer"), "doctor3d");
   assert.equal(resolveAreaCharacter(fixed, "staff"), "police3d");
-  // Default 3D Chechi ignores a stray note topic.
-  assert.equal(characterForNote(d, CUSTOMER_NOTES.find((n) => n.topic === "police")), "chechi3d");
+  // Admin-chosen Chechi-only ignores a stray note topic.
+  const chechiOnly = { ...d, characterMode: "chechi3d" };
+  assert.equal(characterForNote(chechiOnly, CUSTOMER_NOTES.find((n) => n.topic === "police")), "chechi3d");
+  // Default Mixed: police note brings Police, Aadhaar brings the kid.
+  assert.equal(characterForNote(d, CUSTOMER_NOTES.find((n) => n.topic === "police")), "police3d");
+  assert.equal(characterForNote(d, CUSTOMER_NOTES.find((n) => n.topic === "aadhaar")), "aadhaar3d");
   // Mixed: general notes use the selected main character (incl. 3D Chechi),
   // Aadhaar notes always bring the 3D Aadhaar kid.
   const mixed3d = { ...d, characterMode: "mixed", customerCharacter: "chechi3d" };
@@ -201,11 +214,11 @@ check("library: exactly the 12 true-3D avatars, no old SVG characters", () => {
   for (const old of ["chechi", "akku", "udai", "police", "doctor"])
     assert.ok(!MASCOT_CHARACTER_IDS.includes(old), `${old} removed`);
   assert.ok(MASCOT_CHARACTER_IDS.every((id) => is3DCharacter(id)));
-  // Settings page offers only the 8 + Mixed; mode default is 3D Chechi.
+  // Settings page offers the 12 + Mixed; mode default is Mixed.
   const page = readFileSync("app/dashboard/settings/mascot-buddy/page.tsx", "utf8");
   for (const old of ['value: "chechi"', 'value: "akku"', 'value: "udai"', 'value: "police"', 'value: "doctor"'])
     assert.ok(!page.includes(old), `settings has no ${old}`);
-  assert.ok(page.includes('value: "chechi3d", title: "✨ 3D ചേച്ചി മാത്രം"'), "default mode named 3D Chechi");
+  assert.ok(page.includes('value: "mixed", title: "🎭 Mixed (default)"'), "Mixed named as default");
   // SVG rig code is gone; game/settings thumbnails are the 3D stills.
   const rig = readFileSync("app/components/mascot/MascotCharacter.tsx", "utf8");
   assert.ok(!/<svg|function Chechi|function Akku|function Udai/.test(rig), "no SVG rigs left");
@@ -328,7 +341,7 @@ check("settings sanitizer: defaults + invalid values rejected", () => {
   assert.equal(clean.enabled, false);
   assert.equal(clean.characterMode, "mixed");
   assert.equal(clean.customerCharacter, "mixed");
-  assert.equal(clean.staffCharacter, "chechi3d");
+  assert.equal(clean.staffCharacter, "mixed");
   assert.equal(clean.openTime, "10:00");
   assert.equal(clean.closeTime, "18:00");
   assert.equal(clean.size, "normal");
@@ -396,6 +409,57 @@ check("bubble shows only the comment — no name label anywhere", () => {
   assert.ok(buddy.includes("const text = note.text;"), "bubble text is the note alone");
   const lib = readFileSync(new URL("../lib/mascot-buddy.ts", import.meta.url), "utf8");
   assert.ok(!lib.includes("ഞാൻ അക്ഷയ ചേച്ചി"), "greetings do not announce a name");
+});
+
+
+check("rotation: whole library incl Akku, never same twice in a row", () => {
+  const seen = new Set();
+  let prev = null;
+  for (let i = 0; i < 600; i++) {
+    const next = nextRotationCharacter(prev);
+    assert.notEqual(next, prev);
+    seen.add(next);
+    prev = next;
+  }
+  assert.deepEqual([...seen].sort(), [...MASCOT_CHARACTER_IDS].sort());
+});
+
+check("legacy triple-Chechi default migrates to Mixed; re-chosen Chechi kept", () => {
+  const legacy = sanitizeMascotSettings({
+    characterMode: "chechi3d", customerCharacter: "chechi3d", staffCharacter: "chechi3d",
+  });
+  assert.equal(legacy.characterMode, "mixed");
+  assert.equal(legacy.customerCharacter, "mixed");
+  assert.equal(legacy.staffCharacter, "mixed");
+  assert.equal(legacy.mixedDefaultV2, true);
+  const rechosen = sanitizeMascotSettings({
+    characterMode: "chechi3d", customerCharacter: "chechi3d", staffCharacter: "chechi3d",
+    mixedDefaultV2: true,
+  });
+  assert.equal(rechosen.characterMode, "chechi3d", "admin re-choice respected");
+  const fresh = sanitizeMascotSettings({});
+  assert.equal(fresh.characterMode, "mixed");
+  assert.equal(resolveAreaCharacter(fresh, "customer"), "mixed");
+});
+
+check("personal character choice: fixed wins, mixed forces change, persists", () => {
+  const d = DEFAULT_MASCOT_SETTINGS;
+  assert.equal(resolvePersonalCharacter(d, { character: "doctor3d" }, "customer"), "doctor3d");
+  assert.equal(resolvePersonalCharacter(d, { character: "mixed" }, "staff"), "mixed");
+  assert.equal(resolvePersonalCharacter(d, null, "customer"), "mixed");
+  const chechiOnly = { ...d, characterMode: "chechi3d" };
+  assert.equal(resolvePersonalCharacter(chechiOnly, { character: "akku3d" }, "staff"), "akku3d");
+  const police = CUSTOMER_NOTES.find((n) => n.topic === "police");
+  assert.equal(characterForNotePersonal(d, { character: "nurse3d" }, police), "nurse3d");
+  assert.equal(characterForNotePersonal(chechiOnly, { character: "mixed" }, police), "police3d");
+  assert.equal(sanitizeMascotPersonalPref({ character: "akku3d" }).character, "akku3d");
+  assert.equal(sanitizeMascotPersonalPref({ character: "mixed" }).character, "mixed");
+  assert.equal(sanitizeMascotPersonalPref({ character: "akku" }).character, "akku3d", "legacy id migrates");
+  assert.equal(sanitizeMascotPersonalPref({ character: "bogus" }), null);
+  // Panel offers the character select; game select unchanged.
+  const buddy = readFileSync("app/components/mascot/MascotBuddy.tsx", "utf8");
+  assert.ok(buddy.includes("Character തിരഞ്ഞെടുക്കൂ"), "panel character select");
+  assert.ok(buddy.includes("Mixed / Auto"), "panel Mixed/Auto option");
 });
 
 console.log(`\n${passed} checks passed`);

@@ -58,13 +58,23 @@ export interface MascotSettings {
   /** Staff smart comments (credit / notifications / evening bonus).
    *  Admin common switch; staff-only, never customer homepage. */
   smartComments: boolean;
+  /** Set once the Mixed-by-default migration has run (2026-12-31).
+   *  Without it, a saved triple-"chechi3d" is the OLD untouched
+   *  default (Irfan: character never changed, only Chechi seen) and
+   *  migrates to Mixed; with it, an admin re-choosing Chechi-only
+   *  in Settings is respected forever. */
+  mixedDefaultV2?: boolean;
 }
 
 export const DEFAULT_MASCOT_SETTINGS: MascotSettings = {
   enabled: true,
-  characterMode: "chechi3d",
-  customerCharacter: "chechi3d",
-  staffCharacter: "chechi3d",
+  // Mixed out of the box (Irfan, 2026-12-31): characters visibly
+  // change by note topic + rotation without digging in Settings.
+  // Admin can still fix one character in Settings -> Mascot Buddy.
+  characterMode: "mixed",
+  customerCharacter: "mixed",
+  staffCharacter: "mixed",
+  mixedDefaultV2: true,
   openTime: "10:00",
   closeTime: "17:30",
   size: "normal",
@@ -81,6 +91,11 @@ export interface MascotPersonalPref {
   waterInterval?: MascotWaterInterval;
   /** Own-panel smart comments on/off (under the admin common switch). */
   smartComments?: boolean;
+  /** Own character choice from the mascot ⚙️ panel: a fixed 3D
+   *  character, or "mixed" to keep changing. Undefined = admin
+   *  common choice. Visitor (localStorage) and staff login
+   *  (user-preference) are separate stores, never cross-applying. */
+  character?: MascotAreaChoice;
 }
 
 export const MASCOT_CHARACTERS: Record<
@@ -348,11 +363,11 @@ export function mascotModeForPath(pathname: string, loggedIn: boolean): MascotMo
 
 /**
  * The character for an area. "chechi3d" mode = 3D Chechi everywhere
- * (default). "mixed" = customer swaps by note topic (staff keeps
- * their chosen character; staff reminders stay Chechi-voiced unless a
- * fixed staff character is chosen). "fixed" = per-area choice, where
- * "mixed" as an area choice still swaps by topic on customer side.
- * Returns "mixed" when the caller must swap per note topic.
+ * (admin-chosen only; no longer the default). "mixed" (default) =
+ * customer swaps by note topic, staff rotates through the library;
+ * a fixed per-area choice inside Mixed still wins for that area.
+ * "fixed" = per-area choice, where "mixed" as an area choice still
+ * swaps/rotates. Returns "mixed" when the caller must swap.
  */
 export function resolveAreaCharacter(
   settings: MascotSettings,
@@ -361,25 +376,75 @@ export function resolveAreaCharacter(
   if (settings.characterMode === "chechi3d") return "chechi3d";
   const choice = area === "customer" ? settings.customerCharacter : settings.staffCharacter;
   if (settings.characterMode === "mixed") {
+    // Customer always topic-swaps in Mixed (customerCharacter is
+    // only the main character for general notes); staff fixed
+    // choice wins, staff "mixed" rotates.
     if (area === "customer") return "mixed";
-    return choice === "mixed" ? "chechi3d" : choice;
+    return choice === "mixed" ? "mixed" : choice;
   }
   return choice;
 }
 
-/** Concrete character to draw right now (mixed → topic character). */
+/**
+ * Next character in the Mixed rotation: a fresh random pick from
+ * the whole 12-character library, never the same one twice in a
+ * row (so the change is always visible). Includes Akku, who has
+ * no note topic of his own.
+ */
+export function nextRotationCharacter(
+  previous?: MascotCharacterId | null,
+  rng: Rng = Math.random
+): MascotCharacterId {
+  const pool = MASCOT_CHARACTER_IDS.filter((id) => id !== previous);
+  return pickRandom(pool, rng);
+}
+
+/**
+ * Effective area choice with the personal ⚙️-panel override on top:
+ * personal fixed character wins, personal "mixed" forces changing,
+ * undefined follows the admin common settings.
+ */
+export function resolvePersonalCharacter(
+  settings: MascotSettings,
+  personal: MascotPersonalPref | null | undefined,
+  area: "customer" | "staff"
+): MascotAreaChoice {
+  if (personal?.character) return personal.character;
+  return resolveAreaCharacter(settings, area);
+}
+
+/** Concrete character to draw right now (mixed → topic character;
+ *  general notes rotate through the whole library). */
 export function characterForNote(
   settings: MascotSettings,
-  note: MascotNote
+  note: MascotNote,
+  rng: Rng = Math.random,
+  previous?: MascotCharacterId | null
 ): MascotCharacterId {
   const area = resolveAreaCharacter(settings, "customer");
   if (area === "mixed") {
-    if (note.topic === "general" && settings.customerCharacter !== "mixed") {
-      return settings.customerCharacter;
+    if (note.topic === "general") {
+      return settings.customerCharacter !== "mixed"
+        ? settings.customerCharacter
+        : nextRotationCharacter(previous, rng);
     }
     return TOPIC_CHARACTER[note.topic];
   }
   return area;
+}
+
+/** characterForNote with the personal ⚙️ choice applied. */
+export function characterForNotePersonal(
+  settings: MascotSettings,
+  personal: MascotPersonalPref | null | undefined,
+  note: MascotNote,
+  rng: Rng = Math.random,
+  previous?: MascotCharacterId | null
+): MascotCharacterId {
+  const choice = resolvePersonalCharacter(settings, personal, "customer");
+  if (choice !== "mixed") return choice;
+  if (note.topic === "general") return nextRotationCharacter(previous, rng);
+  return TOPIC_CHARACTER[note.topic];
 }
 
 /* ------------------------------------------------------------------ */
@@ -526,13 +591,31 @@ export function sanitizeMascotSettings(value: unknown): MascotSettings {
     ? value
     : {}) as Record<string, unknown>;
   const d = DEFAULT_MASCOT_SETTINGS;
+  const rawMode =
+    r.characterMode === "mixed" || r.characterMode === "fixed" || r.characterMode === "chechi3d"
+      ? r.characterMode
+      : r.characterMode === "chechi"
+        ? "chechi3d" // old saved SVG-Chechi-only mode
+        : "mixed"; // absent/unknown = fresh install = Mixed default
+  const rawCustomer = cleanAreaChoice(r.customerCharacter, d.customerCharacter);
+  const rawStaff = cleanAreaChoice(r.staffCharacter, d.staffCharacter);
+  // Legacy untouched default (mode + both areas Chechi, saved before
+  // Mixed became the default) migrates to Mixed so characters
+  // actually change; mixedDefaultV2 marks it done so a later admin
+  // choice of Chechi-only is kept. Missing fields (fresh install)
+  // already land on the Mixed defaults via cleanAreaChoice fallback
+  // only when the mode is absent too — treat that as migrated.
+  const legacyDefault =
+    r.mixedDefaultV2 !== true &&
+    rawMode === "chechi3d" &&
+    rawCustomer === "chechi3d" &&
+    rawStaff === "chechi3d";
   return {
     enabled: r.enabled !== false,
-    // Old saved mode "chechi" (SVG Chechi only) → "chechi3d".
-    characterMode:
-      r.characterMode === "mixed" || r.characterMode === "fixed" ? r.characterMode : "chechi3d",
-    customerCharacter: cleanAreaChoice(r.customerCharacter, d.customerCharacter),
-    staffCharacter: cleanAreaChoice(r.staffCharacter, d.staffCharacter),
+    characterMode: legacyDefault ? "mixed" : rawMode,
+    customerCharacter: legacyDefault ? "mixed" : rawCustomer,
+    staffCharacter: legacyDefault ? "mixed" : rawStaff,
+    mixedDefaultV2: true,
     openTime: cleanTime(r.openTime, d.openTime),
     closeTime: cleanTime(r.closeTime, d.closeTime),
     size: cleanSize(r.size) ?? d.size,
@@ -555,6 +638,11 @@ export function sanitizeMascotPersonalPref(value: unknown): MascotPersonalPref |
   const water = cleanWater(r.waterInterval);
   if (water !== undefined) out.waterInterval = water;
   if (typeof r.smartComments === "boolean") out.smartComments = r.smartComments;
+  if (r.character === "mixed") out.character = "mixed";
+  else {
+    const character = migrateMascotCharacterId(r.character);
+    if (character) out.character = character;
+  }
   return Object.keys(out).length ? out : null;
 }
 
