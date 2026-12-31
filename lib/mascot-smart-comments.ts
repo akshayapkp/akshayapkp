@@ -35,8 +35,22 @@ export interface SmartCommentNumbers {
   todayServiceCharge: number;
   todayBonus: number;
   todayBills: number;
+  /** Yesterday's (IST) service charge total, same scope. */
+  yesterdayServiceCharge: number;
+  yesterdayBills: number;
+  /** today − yesterday, rounded to paise (can be negative). */
+  serviceChargeDiff: number;
   /** Dashboard bell total (active notices + unread announcements). */
   unreadNotifications: number;
+}
+
+/** IST yesterday key (yyyy-mm-dd) for an IST today key. Pure date
+ *  arithmetic on the key itself — no timezone conversion involved. */
+export function yesterdayKey(todayKey: string): string {
+  const [y, m, d] = todayKey.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  dt.setUTCDate(dt.getUTCDate() - 1);
+  return dt.toISOString().slice(0, 10);
 }
 
 /**
@@ -61,6 +75,16 @@ export function smartCommentNumbers(
   const todayServiceCharge = rows.reduce((s, r) => s + Number(r.serviceCharge || 0), 0);
   const todayBills = rows.reduce((s, r) => s + Number(r.bills || 0), 0);
 
+  const yKey = yesterdayKey(todayKey);
+  const yRows = staffTotals(data.performanceRecords, yKey, yKey).filter(
+    (r) => inScope(r.staffName),
+  );
+  const yesterdayServiceCharge = yRows.reduce(
+    (s, r) => s + Number(r.serviceCharge || 0),
+    0,
+  );
+  const yesterdayBills = yRows.reduce((s, r) => s + Number(r.bills || 0), 0);
+
   const bills = data.creditBills.filter(
     (b) =>
       creditStaffValues(b).some((v) => inScope(v)) ||
@@ -75,6 +99,10 @@ export function smartCommentNumbers(
     todayServiceCharge,
     todayBonus: bonusFor(todayServiceCharge),
     todayBills,
+    yesterdayServiceCharge,
+    yesterdayBills,
+    serviceChargeDiff:
+      Math.round((todayServiceCharge - yesterdayServiceCharge) * 100) / 100,
     unreadNotifications: Math.max(0, Math.floor(Number(unreadNotifications) || 0)),
   };
 }
@@ -102,11 +130,37 @@ export function loginSmartLines(n: SmartCommentNumbers): string[] {
   );
 }
 
-/** Evening (~16:30 tea / 17:00): today's charge + bonus, credit again. */
+/**
+ * Today vs yesterday service-charge comparison (Irfan, 2026-12-31):
+ * praise when today is higher, gentle encouragement when lower,
+ * kind words for equal / zero days. Same scope as the totals —
+ * staff hear only their own yesterday, admin the all-staff total.
+ */
+export function comparisonLine(n: SmartCommentNumbers): string {
+  const today = n.todayServiceCharge;
+  const yesterday = n.yesterdayServiceCharge;
+  if (today > yesterday && yesterday > 0) {
+    return `ഇന്നലത്തേക്കാൾ ${fmtRs(n.serviceChargeDiff)} കൂടുതൽ! ഇന്നലെ ${fmtRs(yesterday)}, ഇന്ന് ${fmtRs(today)} — നല്ല work നടന്നു! 🎉`;
+  }
+  if (today > 0 && yesterday <= 0) {
+    return `ഇന്നലെ service charge ഒന്നും ഇല്ലായിരുന്നു, ഇന്ന് ${fmtRs(today)} — നല്ല തുടക്കം! 🎉`;
+  }
+  if (today < yesterday) {
+    return `ഇന്നലെ ${fmtRs(yesterday)} ഉണ്ടായിരുന്നു, ഇന്ന് ${fmtRs(today)} — സാരമില്ല, നാളെ നന്നായി നടക്കും! 💪`;
+  }
+  if (today > 0) {
+    return `ഇന്നലെ ${fmtRs(yesterday)}, ഇന്ന് ${fmtRs(today)} തന്നെ — സ്ഥിരത നല്ലതാണ്! 👍`;
+  }
+  return "ഇന്നലെയും ഇന്നും service charge ഇല്ല — സാരമില്ല, നാളെ നന്നായി നടക്കും! 💪";
+}
+
+/** Evening (~16:30 tea / 17:00): today's charge + bonus, yesterday
+ *  comparison, credit again. */
 export function eveningSmartLines(n: SmartCommentNumbers): string[] {
   const who = n.scopeAll ? "ഇന്ന് എല്ലാ staff-ഉം കൂടി" : "ഇന്ന് നിങ്ങളുടെ";
   const lines = [
     `${who} service charge ${fmtRs(n.todayServiceCharge)}, bonus ${fmtRs(n.todayBonus)} കിട്ടും! ⭐`,
+    comparisonLine(n),
   ];
   const credit = creditLine(n);
   if (credit) lines.push(credit);

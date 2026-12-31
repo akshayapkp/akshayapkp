@@ -8,11 +8,13 @@ import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import {
   aiPhrasingAccepted,
+  comparisonLine,
   eveningSmartLines,
   isEveningSmartTime,
   loginSmartLines,
   shouldAnnounceNotifications,
   smartCommentNumbers,
+  yesterdayKey,
 } from "../lib/mascot-smart-comments.ts";
 import {
   DEFAULT_MASCOT_SETTINGS,
@@ -39,6 +41,7 @@ const data = {
     perf("B2", "31/12/2026", "DEMO ASHA", 150),
     perf("B3", "31/12/2026", "DEMO RAVI", 900),
     perf("B4", "30/12/2026", "DEMO ASHA", 200),
+    perf("B5", "30/12/2026", "DEMO RAVI", 1200),
     perf("B1", "31/12/2026", "DEMO ASHA", 300), // duplicate bill, deduped
   ],
   creditBills: [
@@ -72,6 +75,7 @@ check("privacy: staff A never hears staff B numbers", () => {
   assert.ok(lines.includes("₹350"), lines);
   assert.ok(lines.includes("₹450"), lines);
   assert.ok(!lines.includes("1,000") && !lines.includes("₹900"), lines);
+  assert.ok(!lines.includes("1,200"), "Ravi yesterday must not leak: " + lines);
   const r = smartCommentNumbers(ravi, data, TODAY, 0);
   assert.equal(r.pendingCredit, 1000);
   assert.equal(r.todayServiceCharge, 900);
@@ -96,13 +100,76 @@ check("templates: exact Malayalam voice, credit/notification/evening", () => {
   ]);
   assert.deepEqual(eveningSmartLines(n), [
     "ഇന്ന് നിങ്ങളുടെ service charge ₹450, bonus ₹22.50 കിട്ടും! ⭐",
+    "ഇന്നലത്തേക്കാൾ ₹250 കൂടുതൽ! ഇന്നലെ ₹200, ഇന്ന് ₹450 — നല്ല work നടന്നു! 🎉",
     "₹350 credit ബാക്കിയുണ്ട്, പൈസ വാങ്ങിയോ? 💰",
   ]);
   // Nothing pending / no notifications = silence at login.
   const clean = smartCommentNumbers(
     { username: "DEMO NOBODY", role: "staff" }, data, TODAY, 0);
   assert.deepEqual(loginSmartLines(clean), []);
-  assert.equal(eveningSmartLines(clean).length, 1, "evening totals still spoken");
+  assert.equal(eveningSmartLines(clean).length, 2, "evening totals + comparison still spoken");
+});
+
+check("comparison: yesterday IST key incl month/year boundaries", () => {
+  assert.equal(yesterdayKey("2026-12-31"), "2026-12-30");
+  assert.equal(yesterdayKey("2027-01-01"), "2026-12-31");
+  assert.equal(yesterdayKey("2026-03-01"), "2026-02-28");
+});
+
+check("comparison: higher = praise with diff, lower = encouragement", () => {
+  const a = smartCommentNumbers(asha, data, TODAY, 0);
+  assert.equal(a.yesterdayServiceCharge, 200);
+  assert.equal(a.serviceChargeDiff, 250);
+  assert.equal(
+    comparisonLine(a),
+    "ഇന്നലത്തേക്കാൾ ₹250 കൂടുതൽ! ഇന്നലെ ₹200, ഇന്ന് ₹450 — നല്ല work നടന്നു! 🎉",
+  );
+  const r = smartCommentNumbers(ravi, data, TODAY, 0);
+  assert.equal(r.yesterdayServiceCharge, 1200);
+  assert.equal(r.serviceChargeDiff, -300);
+  assert.equal(
+    comparisonLine(r),
+    "ഇന്നലെ ₹1,200 ഉണ്ടായിരുന്നു, ഇന്ന് ₹900 — സാരമില്ല, നാളെ നന്നായി നടക്കും! 💪",
+  );
+});
+
+check("comparison: admin all-staff totals compare", () => {
+  const n = smartCommentNumbers(admin, data, TODAY, 0);
+  assert.equal(n.yesterdayServiceCharge, 1400);
+  assert.equal(n.todayServiceCharge, 1350);
+  assert.equal(n.serviceChargeDiff, -50);
+  assert.ok(eveningSmartLines(n)[1].includes("ഇന്നലെ ₹1,400"));
+  assert.ok(eveningSmartLines(n)[1].includes("ഇന്ന് ₹1,350"));
+});
+
+check("comparison: equal / zero days handled kindly", () => {
+  const mk = (records) =>
+    smartCommentNumbers(asha, { performanceRecords: records, creditBills: [] }, TODAY, 0);
+  const equal = mk([
+    perf("E1", "31/12/2026", "DEMO ASHA", 300),
+    perf("E2", "30/12/2026", "DEMO ASHA", 300),
+  ]);
+  assert.equal(comparisonLine(equal),
+    "ഇന്നലെ ₹300, ഇന്ന് ₹300 തന്നെ — സ്ഥിരത നല്ലതാണ്! 👍");
+  const freshStart = mk([perf("E3", "31/12/2026", "DEMO ASHA", 300)]);
+  assert.equal(comparisonLine(freshStart),
+    "ഇന്നലെ service charge ഒന്നും ഇല്ലായിരുന്നു, ഇന്ന് ₹300 — നല്ല തുടക്കം! 🎉");
+  const zeroToday = mk([perf("E4", "30/12/2026", "DEMO ASHA", 300)]);
+  assert.equal(comparisonLine(zeroToday),
+    "ഇന്നലെ ₹300 ഉണ്ടായിരുന്നു, ഇന്ന് ₹0 — സാരമില്ല, നാളെ നന്നായി നടക്കും! 💪");
+  const bothZero = mk([]);
+  assert.equal(comparisonLine(bothZero),
+    "ഇന്നലെയും ഇന്നും service charge ഇല്ല — സാരമില്ല, നാളെ നന്നായി നടക്കും! 💪");
+});
+
+check("comparison: AI guard keeps diff/yesterday/today numbers exact", () => {
+  const t = comparisonLine(smartCommentNumbers(asha, data, TODAY, 0));
+  assert.equal(aiPhrasingAccepted(t,
+    "ഇന്നലെ ₹200, ഇന്ന് ₹450 — ₹250 കൂടുതൽ, നല്ല work നടന്നു! 🎉"), true);
+  assert.equal(aiPhrasingAccepted(t,
+    "ഇന്നലെ ₹200, ഇന്ന് ₹450 — ₹251 കൂടുതൽ! 🎉"), false, "diff changed");
+  assert.equal(aiPhrasingAccepted(t,
+    "ഇന്ന് ₹450 — ഇന്നലത്തേക്കാൾ കൂടുതൽ! 🎉"), false, "numbers dropped");
 });
 
 check("notification rule: only on count increase", () => {
