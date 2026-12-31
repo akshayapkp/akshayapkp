@@ -22,6 +22,11 @@ import {
   quadAspect, ratioMismatch, sampleAverageRgba, suggestPreset,
   type ColourStrength, type LevelsPoints, type Preset, type Pt, type Rgb,
 } from "./documentCropCore";
+import {
+  copyPlacementToSheet, deleteSheet, movePlacementToSheet, normalizeSheets,
+  resizeFromCorner, type Corner,
+} from "./sheetOps";
+import { confirmPopup } from "@/lib/components/AppPopup";
 
 type EnhanceMode = "none" | "auto" | "xerox";
 
@@ -365,6 +370,11 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
   const [free, setFree] = useState<FreePlacement[] | null>(null);
   const [freeOrient, setFreeOrient] = useState<SheetOrientation[]>([]);
   const [zoom, setZoom] = useState(1);
+  // Undo snapshot for Delete Sheet (one level, shown as an Undo bar).
+  const [undoDelete, setUndoDelete] = useState<{
+    docs: DocItem[]; free: FreePlacement[] | null;
+    freeOrient: SheetOrientation[]; selectedId: string | null; sheetIdx: number;
+  } | null>(null);
 
   const selected = docs.find((d) => d.id === selectedId) || docs[0] || null;
   // One orientation per sheet (Auto): A4 page = own full sheet (landscape
@@ -771,18 +781,134 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     setFree((prev) => (prev ? prev.filter((f) => f.docId !== selected.id) : prev));
   };
 
+  /** Which sheet the selected image sits on (auto or free layout). */
+  const selectedSheetIdx = selected
+    ? Math.max(0, sheets.findIndex((s) => s.placements.some((p) => p.doc.id === selected.id)))
+    : 0;
+
+  /** Move / copy the selected image to another sheet (or a new one).
+   *  Size, rotation and crop are kept; the image is clamped inside
+   *  the target sheet. Works even when the target sheet is off-screen. */
+  const moveSelectedToSheet = (target: number, copy: boolean) => {
+    if (!selected) return;
+    const base = snapshotFree();
+    const orientations = sheets.map((s) => s.orientation);
+    const isNewSheet = target >= sheets.length;
+    const targetOrientation = isNewSheet
+      ? orientations[selectedSheetIdx] || "portrait"
+      : orientations[target];
+    const targetDims = dimsOf(targetOrientation);
+    if (copy) {
+      const slot = Math.max(0, ...docs.map((d) => (d.slot ?? 0) + 1));
+      const docCopy: DocItem = { ...selected, id: nextId(), slot, label: labelFor(slot) };
+      setDocs((prev) => [...prev, docCopy]);
+      setFree(copyPlacementToSheet(base, selected.id, docCopy.id, target, targetDims));
+      if (isNewSheet) setFreeOrient([...orientations, targetOrientation]);
+      setSelectedId(docCopy.id);
+      setSheetIdx(target);
+      setMessage(`Copied to Sheet ${target + 1} ✅`);
+      return;
+    }
+    const moved = movePlacementToSheet(base, selected.id, target, targetDims);
+    const nextOrient = isNewSheet ? [...orientations, targetOrientation] : orientations;
+    // Source sheet may now be empty: compact indices + orientations.
+    const norm = normalizeSheets(moved, nextOrient);
+    setFree(norm.placements);
+    setFreeOrient(norm.orientations);
+    const landed = norm.placements.find((f) => f.docId === selected.id);
+    setSheetIdx(landed ? landed.sheet : target);
+    setMessage(`Moved to Sheet ${(landed ? landed.sheet : target) + 1} ✅`);
+  };
+
+  /** Delete a whole sheet/page (e.g. one page of a 2-page PDF).
+   *  Animated in-site confirm + one-level Undo. Remaining sheets
+   *  keep their images, order and orientation; print/PDF follow. */
+  const deleteSheetAt = async (si: number) => {
+    const sheet = sheets[si];
+    if (!sheet) return;
+    const count = sheet.placements.length;
+    const ok = await confirmPopup(
+      sheets.length > 1
+        ? `Sheet ${si + 1} delete ചെയ്യട്ടെ? അതിലെ ${count} page/image പോകും. ബാക്കി sheets അതുപോലെ ഇരിക്കും.`
+        : `ഈ sheet-ലെ ${count} page/image delete ചെയ്യട്ടെ?`,
+      { danger: true, confirmLabel: "Delete Sheet", cancelLabel: "Cancel" }
+    );
+    if (!ok) return;
+    setUndoDelete({ docs, free, freeOrient, selectedId, sheetIdx });
+    const base = snapshotFree();
+    const result = deleteSheet(base, sheets.map((s) => s.orientation), si);
+    const remaining = docs.filter((d) => !result.removedDocIds.includes(d.id));
+    setDocs(applySpreadAuto(remaining));
+    if (!remaining.length) {
+      setFree(null);
+      setFreeOrient([]);
+      setSelectedId(null);
+      setSheetIdx(0);
+    } else {
+      setFree(result.placements);
+      setFreeOrient(result.orientations);
+      if (selected && result.removedDocIds.includes(selected.id)) {
+        setSelectedId(remaining[0].id);
+      }
+      setSheetIdx(Math.min(si, Math.max(0, result.orientations.length - 1)));
+    }
+    setMessage(`Sheet ${si + 1} deleted — Undo വേണമെങ്കിൽ താഴെ കാണും`);
+  };
+
+  /** Delete one page/image (e.g. one page of a 2-page PDF) from its
+   *  thumbnail, with confirm + Undo. Other pages stay intact. */
+  const deleteDocPage = async (doc: DocItem) => {
+    const ok = await confirmPopup(
+      `${doc.label} delete ചെയ്യട്ടെ? ബാക്കി pages അതുപോലെ ഇരിക്കും.`,
+      { danger: true, confirmLabel: "Delete Page", cancelLabel: "Cancel" }
+    );
+    if (!ok) return;
+    setUndoDelete({ docs, free, freeOrient, selectedId, sheetIdx });
+    setDocs((prev) => applySpreadAuto(prev.filter((d) => d.id !== doc.id)));
+    if (free) {
+      const kept = free.filter((f) => f.docId !== doc.id);
+      if (kept.length) {
+        const norm = normalizeSheets(kept, sheets.map((s) => s.orientation));
+        setFree(norm.placements);
+        setFreeOrient(norm.orientations);
+      } else {
+        setFree(null);
+        setFreeOrient([]);
+      }
+    }
+    if (selectedId === doc.id) {
+      const rest = docs.filter((d) => d.id !== doc.id);
+      setSelectedId(rest[0]?.id ?? null);
+    }
+    setMessage(`${doc.label} deleted — Undo താഴെ കാണും`);
+  };
+
+  const undoDeleteSheet = () => {
+    if (!undoDelete) return;
+    setDocs(undoDelete.docs);
+    setFree(undoDelete.free);
+    setFreeOrient(undoDelete.freeOrient);
+    setSelectedId(undoDelete.selectedId);
+    setSheetIdx(undoDelete.sheetIdx);
+    setUndoDelete(null);
+    setMessage("Sheet തിരിച്ചു വന്നു ✅");
+  };
+
   // Free-canvas pointer drag: move / corner resize (free size; hold
   // Shift to keep shape) / rotate handle. mm math from the sheet rect,
   // so zoom and screen-fit never skew it.
   const dragRef = useRef<{
-    id: string; mode: "move" | "resize" | "rotate";
+    id: string; mode: "move" | "resize" | "rotate"; corner: Corner;
     startX: number; startY: number; orig: FreePlacement;
     rect: DOMRect; dims: { w: number; h: number };
+    grabDX: number; grabDY: number;
+    base: FreePlacement[]; orientations: SheetOrientation[];
+    last: FreePlacement;
   } | null>(null);
 
   const startDrag = (
     e: React.PointerEvent, p: Placement, si: number,
-    mode: "move" | "resize" | "rotate"
+    mode: "move" | "resize" | "rotate", corner: Corner = "se"
   ) => {
     e.preventDefault(); e.stopPropagation();
     setSelectedId(p.doc.id); setSheetIdx(si);
@@ -792,10 +918,15 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     const orig = base.find((f) => f.docId === p.doc.id) || {
       docId: p.doc.id, sheet: si, x: p.x, y: p.y, w: p.w, h: p.h, rot: p.rot || 0,
     };
+    const rect = sheetEl.getBoundingClientRect();
+    const dims = dimsOf(sheets[si].orientation);
     dragRef.current = {
-      id: p.doc.id, mode, startX: e.clientX, startY: e.clientY,
-      orig: { ...orig }, rect: sheetEl.getBoundingClientRect(),
-      dims: dimsOf(sheets[si].orientation),
+      id: p.doc.id, mode, corner, startX: e.clientX, startY: e.clientY,
+      orig: { ...orig }, rect, dims,
+      grabDX: ((e.clientX - rect.left) / rect.width) * dims.w - orig.x,
+      grabDY: ((e.clientY - rect.top) / rect.height) * dims.h - orig.y,
+      base, orientations: sheets.map((s) => s.orientation),
+      last: { ...orig },
     };
     const move = (ev: PointerEvent) => {
       const d = dragRef.current;
@@ -803,26 +934,59 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
       const mmX = ((ev.clientX - d.startX) / d.rect.width) * d.dims.w;
       const mmY = ((ev.clientY - d.startY) / d.rect.height) * d.dims.h;
       if (d.mode === "move") {
-        updateFree(d.id, {
-          x: Math.min(d.dims.w - 10, Math.max(-d.orig.w + 10, d.orig.x + mmX)),
-          y: Math.min(d.dims.h - 10, Math.max(-d.orig.h + 10, d.orig.y + mmY)),
+        // Dragging over another visible sheet moves the image onto
+        // that sheet (Sheet 1 -> Sheet 2 and back).
+        let target = d.orig.sheet;
+        let tRect = d.rect;
+        let tDims = d.dims;
+        sheetRefs.current.forEach((fig, ti) => {
+          const el = fig?.querySelector("[data-sheet]") as HTMLElement | null;
+          if (!el) return;
+          const r = el.getBoundingClientRect();
+          if (ev.clientX >= r.left && ev.clientX <= r.right &&
+              ev.clientY >= r.top && ev.clientY <= r.bottom) {
+            target = ti; tRect = r;
+            tDims = dimsOf(d.orientations[ti] || "portrait");
+          }
         });
+        const px = ((ev.clientX - tRect.left) / tRect.width) * tDims.w;
+        const py = ((ev.clientY - tRect.top) / tRect.height) * tDims.h;
+        d.last = {
+          ...d.orig, sheet: target,
+          x: Math.min(tDims.w - 10, Math.max(-d.orig.w + 10, px - d.grabDX)),
+          y: Math.min(tDims.h - 10, Math.max(-d.orig.h + 10, py - d.grabDY)),
+        };
+        updateFree(d.id, { sheet: d.last.sheet, x: d.last.x, y: d.last.y });
       } else if (d.mode === "resize") {
-        let w = Math.max(10, d.orig.w + mmX);
-        let h = Math.max(10, d.orig.h + mmY);
-        if (ev.shiftKey) h = w / (d.orig.w / d.orig.h);
-        updateFree(d.id, { w, h });
+        const r = resizeFromCorner(d.orig, d.corner, mmX, mmY, ev.shiftKey);
+        d.last = r;
+        updateFree(d.id, { x: r.x, y: r.y, w: r.w, h: r.h });
       } else {
         const cx = d.rect.left + ((d.orig.x + d.orig.w / 2) / d.dims.w) * d.rect.width;
         const cy = d.rect.top + ((d.orig.y + d.orig.h / 2) / d.dims.h) * d.rect.height;
         const ang = (Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180) / Math.PI + 90;
-        updateFree(d.id, { rot: Math.round(ang * 10) / 10 });
+        d.last = { ...d.orig, rot: Math.round(ang * 10) / 10 };
+        updateFree(d.id, { rot: d.last.rot });
       }
     };
     const up = () => {
+      const d = dragRef.current;
       dragRef.current = null;
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      // Landed on another sheet: compact indices if the source
+      // sheet is now empty, and follow the image to its sheet.
+      if (d && d.mode === "move" && d.last.sheet !== d.orig.sheet) {
+        const list = d.base.map((f) => (f.docId === d.id ? d.last : f));
+        const norm = normalizeSheets(list, d.orientations);
+        setFree(norm.placements);
+        setFreeOrient(norm.orientations);
+        const landed = norm.placements.find((f) => f.docId === d.id);
+        if (landed) {
+          setSheetIdx(landed.sheet);
+          setMessage(`Moved to Sheet ${landed.sheet + 1} ✅`);
+        }
+      }
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -887,9 +1051,10 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
       )}
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 lg:grid-cols-[380px_1fr] lg:overflow-hidden">
-        {/* Left: two big upload boxes + one Adjust section. Nothing else. */}
-        <section className="flex min-h-0 flex-col gap-3 lg:overflow-y-auto lg:pr-1">
-          <div className="grid flex-1 grid-cols-2 gap-3">
+        {/* Left: two small neat upload boxes + one Adjust section.
+            Boxes are fixed-height (never flex-stretched tall). */}
+        <section className="flex min-h-0 flex-col gap-3 pb-6 lg:overflow-y-auto lg:pr-1">
+          <div className="grid shrink-0 grid-cols-2 gap-3">
             {[0, 1].map((index) => {
               const doc = slotDoc(index);
               return (
@@ -902,7 +1067,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                     const f = e.dataTransfer.files?.[0];
                     if (f) void handleSlotFile(index, f);
                   }}
-                  className={`relative flex min-h-[190px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-3 text-center transition ${
+                  className={`relative flex h-[190px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed p-3 text-center transition ${
                     doc
                       ? selected?.id === doc.id
                         ? "border-violet-500 bg-white ring-2 ring-violet-200"
@@ -928,9 +1093,9 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                             onPointerLeave={() => setCompareId(null)} />
                         : <Loader2 className="mt-3 animate-spin text-violet-600" size={26} />}
                       <DocChips doc={doc} onFix={() => { setSelectedId(doc.id); setAdjustId(doc.id); }} />
-                      <button title="Remove" aria-label={`Remove ${doc.label}`}
-                        className="absolute right-2 top-2 rounded-lg bg-white/90 p-1.5 text-red-600 shadow-sm ring-1 ring-slate-200 hover:bg-red-50"
-                        onClick={(e) => { e.stopPropagation(); setDocs((prev) => applySpreadAuto(prev.filter((d) => d.id !== doc.id))); setFree((prev) => prev ? prev.filter((f) => f.docId !== doc.id) : prev); }}>
+                      <button title={`Delete ${doc.label}`} aria-label={`Delete ${doc.label}`}
+                        className="absolute right-2 top-2 rounded-lg bg-red-600 p-2 text-white shadow ring-1 ring-red-700 hover:bg-red-500"
+                        onClick={(e) => { e.stopPropagation(); void deleteDocPage(doc); }}>
                         <Trash2 size={16} />
                       </button>
                     </>
@@ -990,9 +1155,9 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                         className="mt-2 max-h-[84px] w-full rounded-lg border object-contain bg-slate-50" />
                     : <Loader2 className="mt-3 animate-spin text-violet-600" size={24} />}
                   <DocChips doc={doc} onFix={() => { setSelectedId(doc.id); setAdjustId(doc.id); }} />
-                  <button title="Remove" aria-label={`Remove ${doc.label}`}
-                    className="absolute right-2 top-2 rounded-lg bg-white/90 p-1.5 text-red-600 shadow-sm ring-1 ring-slate-200 hover:bg-red-50"
-                    onClick={(e) => { e.stopPropagation(); setDocs((prev) => applySpreadAuto(prev.filter((d) => d.id !== doc.id))); setFree((prev) => prev ? prev.filter((f) => f.docId !== doc.id) : prev); }}>
+                  <button title={`Delete ${doc.label}`} aria-label={`Delete ${doc.label}`}
+                    className="absolute right-2 top-2 rounded-lg bg-red-600 p-2 text-white shadow ring-1 ring-red-700 hover:bg-red-500"
+                    onClick={(e) => { e.stopPropagation(); void deleteDocPage(doc); }}>
                     <Trash2 size={16} />
                   </button>
                 </div>
@@ -1227,6 +1392,34 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                 className="inline-flex items-center gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-xs font-extrabold text-red-700 ring-1 ring-red-200 transition hover:bg-red-100 disabled:opacity-40">
                 <Trash2 size={15} /> Delete
               </button>
+              <button onClick={() => selected && setAdjustId(selected.id)} disabled={!selected}
+                title="Drag the 4 blue corner points to the document corners"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-2 text-xs font-extrabold text-blue-800 ring-1 ring-blue-200 transition hover:bg-blue-100 disabled:opacity-40">
+                <Crop size={15} /> Fix corners (4 points)
+              </button>
+              {selected && sheets.map((_, si) => si !== selectedSheetIdx && (
+                <span key={si} className="inline-flex items-center gap-1">
+                  <button onClick={() => moveSelectedToSheet(si, false)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-2 text-xs font-extrabold text-emerald-800 ring-1 ring-emerald-200 transition hover:bg-emerald-100">
+                    Move to Sheet {si + 1}
+                  </button>
+                  <button onClick={() => moveSelectedToSheet(si, true)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-2 text-xs font-extrabold text-emerald-800 ring-1 ring-emerald-200 transition hover:bg-emerald-50">
+                    Copy to Sheet {si + 1}
+                  </button>
+                </span>
+              ))}
+              {selected && (
+                <button onClick={() => moveSelectedToSheet(sheets.length, false)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-2 text-xs font-extrabold text-white transition hover:bg-emerald-500">
+                  <Plus size={14} /> Move to New Sheet
+                </button>
+              )}
+              <button onClick={() => void deleteSheetAt(currentSheetIdx)}
+                title="Delete this whole sheet/page"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 text-xs font-extrabold text-white transition hover:bg-red-500">
+                <Trash2 size={15} /> Delete Sheet {currentSheetIdx + 1}
+              </button>
               {free && (
                 <button onClick={() => setFree(null)}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3 py-2 text-xs font-extrabold text-white transition hover:bg-teal-500">
@@ -1259,17 +1452,37 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                 </button>
               </span>
               <p className="w-full text-[11px] font-semibold text-slate-500">
-                Drag image to move · corner to resize (Shift = keep shape) · top handle to rotate · Ctrl + mouse wheel = zoom · Portrait/Landscape changes page only, image stays
+                Drag image to move (drag onto another sheet to move it there) · drag any of the 4 blue corners to make smaller/bigger (Shift = keep shape) · double-click image = Fix corners · top handle to rotate · Ctrl + mouse wheel = zoom · Portrait/Landscape changes page only, image stays
               </p>
             </div>
           )}
 
+          {undoDelete && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl bg-slate-800 px-4 py-2.5 text-sm font-bold text-white shadow">
+              <span className="mr-auto">Sheet deleted.</span>
+              <button onClick={undoDeleteSheet}
+                className="rounded-lg bg-white px-3 py-1.5 text-xs font-extrabold text-slate-800 transition hover:bg-violet-100">
+                Undo — sheet തിരിച്ചു കൊണ്ടുവരൂ
+              </button>
+              <button aria-label="Dismiss undo" onClick={() => setUndoDelete(null)}
+                className="rounded-lg bg-white/15 p-1.5 transition hover:bg-white/25">
+                <X size={14} />
+              </button>
+            </div>
+          )}
+
           {docs.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-violet-300 bg-white/70 p-8 text-center">
-              <Camera size={48} className="text-violet-400" />
-              <p className="mt-3 text-lg font-extrabold text-slate-700">Add First Page photo</p>
-              <p className="mt-1 text-sm font-extrabold text-violet-800 dark:text-violet-300">ID Card · Passport · Ration Card · A4 Page — all automatic</p>
-              <p className="mt-1 text-sm font-semibold text-slate-500">Auto Crop ✓ &nbsp;·&nbsp; Auto Colour ✓ &nbsp;·&nbsp; Print ready</p>
+            <div className="flex min-h-0 flex-1 items-center justify-center pb-6">
+              {/* Balanced A4 sheet preview, centred — not a full-height
+                  empty box, and clear of the corner floats. */}
+              <div className="flex max-h-full flex-col items-center justify-center rounded-md bg-white p-8 text-center shadow-xl ring-1 ring-slate-300"
+                style={{ aspectRatio: "210 / 297", height: "min(540px, 100%)", maxWidth: "92%" }}>
+                <Camera size={48} className="text-violet-400" />
+                <p className="mt-3 text-lg font-extrabold text-slate-700">Add First Page photo</p>
+                <p className="mt-1 text-sm font-extrabold text-violet-800">ID Card · Passport · Ration Card · A4 Page — all automatic</p>
+                <p className="mt-1 text-sm font-semibold text-slate-500">Auto Crop ✓ &nbsp;·&nbsp; Auto Colour ✓ &nbsp;·&nbsp; Print ready</p>
+                <p className="mt-3 text-xs font-semibold text-slate-400">Drop photo / PDF anywhere · Paste with Ctrl+V</p>
+              </div>
             </div>
           ) : (
             <div className="flex flex-wrap items-start justify-center gap-4 pb-4">
@@ -1281,7 +1494,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                   ref={(el) => { sheetRefs.current[si] = el; }}
                   className="scroll-mt-2 shrink-0"
                   style={{ width: zoom <= 1 ? `min(${(sheet.orientation === "landscape" ? 760 : 520) * zoom}px, 100%, calc((100dvh - 235px) * ${dims.w / dims.h}))` : `${(sheet.orientation === "landscape" ? 760 : 520) * zoom}px` }}>
-                  <div data-sheet className="relative w-full overflow-hidden rounded-md bg-white shadow-xl ring-1 ring-slate-300"
+                  <div data-sheet className="relative w-full overflow-visible rounded-md bg-white shadow-xl ring-1 ring-slate-300"
                     style={{ aspectRatio: `${dims.w} / ${dims.h}` }}
                     onWheel={(e) => {
                       if (!e.ctrlKey) return;
@@ -1298,7 +1511,8 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                           width: `${(p.w / dims.w) * 100}%`, height: `${(p.h / dims.h) * 100}%`,
                           transform: p.rot ? `rotate(${p.rot}deg)` : undefined,
                         }}
-                        onPointerDown={(e) => startDrag(e, p, si, "move")}>
+                        onPointerDown={(e) => startDrag(e, p, si, "move")}
+                        onDoubleClick={() => setAdjustId(p.doc.id)}>
                         <img src={p.doc.warped} alt={p.doc.label} draggable={false}
                           className={`h-full w-full cursor-move ${isSel ? "outline outline-2 outline-blue-600" : "outline outline-1 outline-violet-200 hover:outline-violet-500"}`} />
                         {isSel && (
@@ -1310,18 +1524,20 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                               <RotateCw size={13} />
                             </button>
                             {(["nw", "ne", "sw", "se"] as const).map((c) => (
-                              <span key={c} aria-hidden
-                                className="absolute h-3 w-3 border-2 border-blue-600 bg-white"
+                              <button key={c} type="button"
+                                aria-label={`Resize from ${c} corner`}
+                                title="Drag corner to make smaller / bigger (Shift = keep shape)"
+                                className={`absolute z-30 h-7 w-7 touch-none rounded-full border-[3px] border-white bg-blue-600 shadow-md ring-1 ring-blue-800/40 transition hover:scale-110 hover:bg-blue-500 ${
+                                  c === "nw" || c === "se" ? "cursor-nwse-resize" : "cursor-nesw-resize"
+                                }`}
                                 style={{
-                                  left: c.includes("w") ? -6 : undefined,
-                                  right: c.includes("e") ? -6 : undefined,
-                                  top: c.includes("n") ? -6 : undefined,
-                                  bottom: c.includes("s") ? -6 : undefined,
-                                }} />
+                                  left: c.includes("w") ? -14 : undefined,
+                                  right: c.includes("e") ? -14 : undefined,
+                                  top: c.includes("n") ? -14 : undefined,
+                                  bottom: c.includes("s") ? -14 : undefined,
+                                }}
+                                onPointerDown={(e) => startDrag(e, p, si, "resize", c)} />
                             ))}
-                            <button aria-label="Resize" title="Drag to resize (Shift = keep shape)"
-                              className="absolute -bottom-2 -right-2 h-5 w-5 cursor-nwse-resize rounded-full border-2 border-white bg-blue-600 shadow"
-                              onPointerDown={(e) => startDrag(e, p, si, "resize")} />
                             <span className="absolute left-1 top-1 whitespace-nowrap rounded bg-blue-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
                               {Math.round(p.w)} × {Math.round(p.h)} mm{p.rot ? ` · ${Math.round(p.rot)}°` : ""}
                             </span>
@@ -1331,8 +1547,15 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                       );
                     })}
                   </div>
-                  <figcaption className="mt-1.5 text-center text-xs font-semibold text-slate-500">
-                    {sheets.length > 1 ? `Sheet ${si + 1} / ${sheets.length} · ` : ""}A4 {sheet.orientation === "landscape" ? "Landscape" : "Portrait"}
+                  <figcaption className="mt-1.5 flex items-center justify-center gap-2 text-center text-xs font-semibold text-slate-500">
+                    <span>
+                      {sheets.length > 1 ? `Sheet ${si + 1} / ${sheets.length} · ` : ""}A4 {sheet.orientation === "landscape" ? "Landscape" : "Portrait"}
+                    </span>
+                    <button type="button" onClick={() => void deleteSheetAt(si)}
+                      title={`Delete Sheet ${si + 1} (whole page)`}
+                      className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2 py-1 text-[11px] font-extrabold text-red-700 ring-1 ring-red-200 transition hover:bg-red-100">
+                      <Trash2 size={12} /> Delete Sheet
+                    </button>
                   </figcaption>
                 </figure>
                 );
