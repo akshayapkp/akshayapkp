@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CloudSun, Coins, Landmark } from "lucide-react";
+import { CloudSun, Coins } from "lucide-react";
 import {
   formatInr,
   formatRateDate,
@@ -9,7 +9,9 @@ import {
 } from "@/lib/homepage-rates-core";
 import styles from "./HomeRates.module.css";
 
-/* Customer-homepage-only Gold / Currency / Weather strip (2026-12-31).
+/* Customer-homepage-only Gold / Currency / Weather — COMPACT strip
+ * (2026-12-31, Irfan: not big, must not spoil the homepage design).
+ * One slim row of chips; scrolls sideways on small screens.
  * Data: /api/homepage-rates (free key-less sources, server-cached).
  * Renders nothing while loading, when admin turned it off, or when
  * every source is down — the homepage never breaks over rates. */
@@ -37,56 +39,41 @@ export default function HomeRates({ previewRates }: { previewRates?: HomepageRat
   return (
     <section className={styles.section} aria-label="ഇന്നത്തെ നിരക്കുകൾ">
       <div className={styles.container}>
-        <div className={styles.heading}>
-          <span>ഇന്നത്തെ നിരക്കുകൾ</span>
-          <h2>സ്വർണം · കറൻസി · കാലാവസ്ഥ</h2>
-        </div>
-        <div className={styles.grid}>
+        <div className={styles.strip}>
           {gold && (
-            <article className={`${styles.card} ${styles.goldCard}`}>
-              <header><Coins size={20} /><h3>സ്വർണം (22 കാരറ്റ്)</h3></header>
-              <div className={styles.bigRow}>
-                <div><small>1 ഗ്രാം</small><strong>{formatInr(gold.perGram22k)}</strong></div>
-                <div><small>1 പവൻ (8 ഗ്രാം)</small><strong>{formatInr(gold.perPavan22k)}</strong></div>
-              </div>
-              <p className={styles.note}>
-                {gold.kind === "board"
-                  ? `കേരള ബോർഡ് നിരക്ക്${gold.date ? " · " + formatRateDate(gold.date) : ""}`
-                  : `ഏകദേശ നിരക്ക് (അന്താരാഷ്ട്ര വില അടിസ്ഥാനമാക്കി)${gold.date ? " · " + formatRateDate(gold.date) : ""} — കടയിലെ ബോർഡ് നിരക്കിൽ ചെറിയ വ്യത്യാസം ഉണ്ടാകാം`}
-              </p>
-            </article>
+            <span
+              className={`${styles.chip} ${styles.goldChip}`}
+              title={`സ്വർണം (22 കാരറ്റ്) — ${gold.kind === "board"
+                ? `കേരള ബോർഡ് നിരക്ക്${gold.date ? " · " + formatRateDate(gold.date) : ""}`
+                : `ഏകദേശ നിരക്ക് (അന്താരാഷ്ട്ര വില അടിസ്ഥാനമാക്കി)${gold.date ? " · " + formatRateDate(gold.date) : ""} — കടയിലെ ബോർഡ് നിരക്കിൽ ചെറിയ വ്യത്യാസം ഉണ്ടാകാം`}`}
+            >
+              <Coins size={14} aria-hidden />
+              <span className={styles.label}>സ്വർണം</span>
+              <strong>{formatInr(gold.perGram22k)}/ഗ്രാം</strong>
+              <span className={styles.sep}>·</span>
+              <strong>പവൻ {formatInr(gold.perPavan22k)}</strong>
+              <em>22K · {gold.kind === "board" ? "ബോർഡ് നിരക്ക്" : "ഏകദേശം"}</em>
+            </span>
           )}
-          {currency && (
-            <article className={styles.card}>
-              <header><Landmark size={20} /><h3>കറൻസി നിരക്ക്</h3></header>
-              <ul className={styles.currencyList}>
-                {currency.rates.map((r) => (
-                  <li key={r.code}>
-                    <span>{r.labelMl} <em>{r.code}</em></span>
-                    <strong>{formatInr(r.inr, 2)}</strong>
-                  </li>
-                ))}
-              </ul>
-              <p className={styles.note}>
-                1 യൂണിറ്റിന് രൂപയിൽ{currency.date ? " · " + formatRateDate(currency.date) : ""} · ബാങ്ക്/എക്സ്ചേഞ്ച് നിരക്കിൽ ചെറിയ വ്യത്യാസം ഉണ്ടാകാം
-              </p>
-            </article>
-          )}
+          {currency && currency.rates.map((r) => (
+            <span
+              key={r.code}
+              className={styles.chip}
+              title={`${r.labelMl} 1 = ${formatInr(r.inr, 2)}${currency.date ? " · " + formatRateDate(currency.date) : ""} · ബാങ്ക്/എക്സ്ചേഞ്ച് നിരക്കിൽ ചെറിയ വ്യത്യാസം ഉണ്ടാകാം`}
+            >
+              <span className={styles.label}>{r.code}</span>
+              <strong>{formatInr(r.inr, 2)}</strong>
+            </span>
+          ))}
           {weather && (
-            <article className={styles.card}>
-              <header><CloudSun size={20} /><h3>കാലാവസ്ഥ · പൂക്കിപ്പറമ്പ്</h3></header>
-              <div className={styles.bigRow}>
-                <div><small>താപനില</small><strong>{weather.tempC}°C</strong></div>
-                <div><small>ഇന്ന്</small><strong className={styles.condition}>{weather.conditionMl}</strong></div>
-              </div>
+            <span className={styles.chip} title="കാലാവസ്ഥ · പൂക്കിപ്പറമ്പ് (Open-Meteo)">
+              <CloudSun size={14} aria-hidden />
+              <strong>{weather.tempC}°C</strong>
+              <span>{weather.conditionMl}</span>
               {weather.rainChance !== null && (
-                <p className={styles.rain}>
-                  🌧️ ഇന്ന് മഴയ്ക്ക് സാധ്യത: <strong>{weather.rainChance}%</strong>
-                  {weather.rainChance >= 70 ? " — കുട കരുതുക!" : ""}
-                </p>
+                <span>· മഴ {weather.rainChance}%{weather.rainChance >= 70 ? " ☂️" : ""}</span>
               )}
-              <p className={styles.note}>Open-Meteo കാലാവസ്ഥാ വിവരം</p>
-            </article>
+            </span>
           )}
         </div>
       </div>
