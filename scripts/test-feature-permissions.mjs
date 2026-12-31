@@ -120,11 +120,12 @@ const TOOL_NAMES = ["SSLC Percentage","Photo Studio","Passport Size","Translator
   "Converter Tool","Image To Text","Resume Builder","Customer Forms",
   "Affidavit & Form Writer","Application Writer","Aadhaar Enrollment",
   "Portal Websites","Aadhaar Name Check","PDF Editor","Document Auto Crop",
-  "Status Center","DP Creator","AI Poster","PDF Signer","Customer Screen Share"];
+  "Status Center","DP Creator","AI Poster","PDF Signer","Customer Screen Share",
+  "PDF Tools","JPG Tool","PSC Photo","Couple Photo","Name Slip","Break"];
 
-check("round2: all 20 tools + extras in catalog, defaults preserve access", () => {
+check("round2: all 26 tools + extras in catalog, defaults preserve access", () => {
   const merged = mergePermissions(oldSaved); // round-1 saved rows only
-  assert.equal(merged.length, 59); // + Homepage Rates (2026-12-31)
+  assert.equal(merged.length, 65); // jan1 59 + 6 reference tools (merged 2026-12-31)
   for (const name of TOOL_NAMES) {
     const item = merged.find((i) => i.featureName === name);
     assert.ok(item, name);
@@ -193,7 +194,7 @@ check("future-proof: registering a dummy new tool auto-creates its toggle", () =
   assert.ok(toggle, "toggle auto-created from registry entry");
   assert.deepEqual([toggle.accountantAccess, toggle.staffAccess, toggle.onlineStaffAccess],
     [true, true, true]);
-  assert.equal(toolFeatures([...FEATURE_REGISTRY, dummy]).length, 21);
+  assert.equal(toolFeatures([...FEATURE_REGISTRY, dummy]).length, 27);
 });
 
 check("future-proof guard: every staff route is registered or public", () => {
@@ -211,8 +212,8 @@ check("future-proof guard: every staff route is registered or public", () => {
   for (const item of [...sidebarFeatures(), ...settingsCardFeatures()])
     assert.ok(PERMISSION_CATALOG.some((c) => c.featureName === item.permissionName), item.permissionName);
   assert.equal(sidebarFeatures().length, 16);
-  assert.equal(settingsCardFeatures().length, 19); // round 3 settings + Connections + Homepage Services + Status Custom Links + Mascot Buddy cards
-  assert.equal(toolFeatures().length, 20);
+  assert.equal(settingsCardFeatures().length, 20); // jan1 19 + Form Builder card (merged 2026-12-31)
+  assert.equal(toolFeatures().length, 26);
 });
 
 console.log(`\n${passed} checks passed (round 2 included)`);
@@ -223,7 +224,7 @@ import { readFileSync } from "node:fs";
 
 check("round3: all settings have an icon card in Settings, grouped", () => {
   const cards = settingsCardFeatures();
-  assert.equal(cards.length, 19);
+  assert.equal(cards.length, 20);
   const titles = cards.map((c) => c.settingsCard.title);
   for (const t of ["Customer Homepage", "Posters & Notices", "Service Forms",
     "Appearance", "Staff Management", "Feature Permissions",
@@ -231,7 +232,7 @@ check("round3: all settings have an icon card in Settings, grouped", () => {
     "TV Management", "Portal Websites — Master", "Smart Contacts Import",
     "Quick Hub & Announcements", "Application Forms — Master", "Connections",
     "Status Center — Custom Links", "Mascot Buddy — 3D അക്ഷയ ചേച്ചി",
-    "Homepage Rates — Gold · Currency · Weather"])
+    "Homepage Rates — Gold · Currency · Weather", "Form Builder"])
     assert.ok(titles.includes(t), t);
   for (const c of cards) {
     assert.ok(c.settingsCard.group, c.settingsCard.title);
@@ -240,7 +241,7 @@ check("round3: all settings have an icon card in Settings, grouped", () => {
   const groups = [...new Set(cards.map((c) => c.settingsCard.group))];
   assert.deepEqual(groups, ["Website", "Staff & Access", "Services & Print"]);
   // Catalog grew only by Connections (admin-only default OFF).
-  assert.equal(PERMISSION_CATALOG.length, 59);
+  assert.equal(PERMISSION_CATALOG.length, 65);
   const merged = mergePermissions(oldSaved);
   for (const n of ["Attendance QR", "Print Station", "Service Management"])
     assert.deepEqual(

@@ -1,551 +1,420 @@
 "use client";
 
-import { ChangeEvent, useEffect, useRef, useState } from "react";
+import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { detectFaceBox } from "../lib/faceCentre";
 import { useBackgroundRemoval } from "./useBackgroundRemoval";
+import {
+  PHOTO_PRESETS,
+  downloadBlob,
+  encodeJpegInRange,
+  formatKb,
+  loadImage,
+  presetById,
+  processSignatureImage,
+  type InkMode,
+  type PhotoKind,
+} from "@/lib/photo-presets";
 
-type Position = {
-  x: number;
+/**
+ * Photo Studio (reference: akshayaapp resize_image, improved).
+ * Upload only — no Library, no server save, no history. The crop box is
+ * ratio-locked to Width/Height; export searches JPEG quality to land
+ * between Min KB and Max KB at the chosen DPI.
+ *
+ * Geometry: the (possibly rotated) image bounding box is the stage.
+ * Crop state = centre (fractions of the box) + zoom (100 = largest
+ * ratio-locked box that fits). The crop rectangle is derived, so it can
+ * never break the W/H ratio.
+ */
+
+export interface CropRect {
+  x: number; // fractions of the rotated-image bounding box
   y: number;
-};
+  w: number;
+  h: number;
+}
 
-// Physical units are converted at 300 DPI.
-// Pixel input remains exact pixels.
-const DPI = 300;
-const PX_PER_INCH = DPI;
-const PX_PER_CM = DPI / 2.54;
-const PX_PER_MM = DPI / 25.4;
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
 export function useCropResize() {
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  const [pendingUpload, setPendingUpload] = useState<{ dataUrl: string; name: string } | null>(null);
+  const [mode, setModeState] = useState<PhotoKind>("photo");
+  const [presetId, setPresetId] = useState("custom");
+  const [width, setWidth] = useState("800");
+  const [height, setHeight] = useState("600");
+  const [minKb, setMinKb] = useState("20");
+  const [maxKb, setMaxKb] = useState("200");
+  const [dpi, setDpi] = useState("300");
+
+  const [image, setImage] = useState<string | null>(null);
   const [imageName, setImageName] = useState("");
+  const [naturalSize, setNaturalSize] = useState({ width: 4, height: 3 });
 
-  const [targetWidth, setTargetWidth] = useState("150");
-  const [targetHeight, setTargetHeight] = useState("200");
-  const [selectedUnit, setSelectedUnit] = useState("px");
+  const [rotation, setRotation] = useState(0);
+  const [zoom, setZoomState] = useState(100);
+  const [center, setCenter] = useState({ x: 0.5, y: 0.5 });
+  const [brightness, setBrightness] = useState(0);
+  const [contrast, setContrast] = useState(0);
 
-  const [minKb, setMinKb] = useState("15");
-  const [maxKb, setMaxKb] = useState("300");
+  // Photo background removal (in-browser @imgly model, undo = toggle off).
+  const bg = useBackgroundRemoval(mode === "photo" ? image : null);
 
-  const [zoomLevel, setZoomLevel] = useState(100);
-  const [fineRotation, setFineRotation] = useState(0);
+  // Signature cleanup (paper removal + blue ink -> black), in-browser canvas.
+  const [sigRemoveBg, setSigRemoveBg] = useState(false);
+  const [sigInk, setSigInk] = useState<InkMode>("original");
+  const [processedSignature, setProcessedSignature] = useState<string | null>(null);
+  const [sigProcessing, setSigProcessing] = useState(false);
 
-  const bg = useBackgroundRemoval(selectedImage);
-  const removeBackground = bg.enabled;
-  const backgroundColor = bg.backgroundColor;
-  const processedImage = bg.processedImage;
-  const isProcessingBackground = bg.isProcessing;
   const [faceStatus, setFaceStatus] = useState("");
+  const [result, setResult] = useState("");
+  const [downloading, setDownloading] = useState(false);
 
-  const [imagePosition, setImagePosition] = useState<Position>({
-    x: 0,
-    y: 0,
-  });
+  const outW = Math.max(1, Math.round(parseFloat(width) || 800));
+  const outH = Math.max(1, Math.round(parseFloat(height) || 600));
+  const ratio = outW / outH;
 
-  const isDraggingImageRef = useRef(false);
-  const dragStartRef = useRef<Position>({ x: 0, y: 0 });
-  const dragOriginRef = useRef<Position>({ x: 0, y: 0 });
-  const dragScaleRef = useRef(1);
+  /** Aspect (w/h) of the rotated image bounding box. */
+  const bboxAspect = useMemo(() => {
+    const rad = (Math.abs(rotation) * Math.PI) / 180;
+    const cos = Math.cos(rad), sin = Math.sin(rad);
+    const w = naturalSize.width * cos + naturalSize.height * sin;
+    const h = naturalSize.width * sin + naturalSize.height * cos;
+    return w / h;
+  }, [naturalSize, rotation]);
 
-  const getComputedDimensions = () => {
-    const rawW = parseFloat(targetWidth) || 150;
-    const rawH = parseFloat(targetHeight) || 200;
+  const maxCropW = Math.min(1, ratio / bboxAspect); // fraction of box width at zoom 100
+  const cropW = maxCropW * (100 / zoom);
+  const cropH = (cropW * bboxAspect) / ratio;
 
-    switch (selectedUnit) {
-      case "cm":
-        return {
-          width: Math.max(1, Math.round(rawW * PX_PER_CM)),
-          height: Math.max(1, Math.round(rawH * PX_PER_CM)),
-        };
-      case "mm":
-        return {
-          width: Math.max(1, Math.round(rawW * PX_PER_MM)),
-          height: Math.max(1, Math.round(rawH * PX_PER_MM)),
-        };
-      case "inch":
-        return {
-          width: Math.max(1, Math.round(rawW * PX_PER_INCH)),
-          height: Math.max(1, Math.round(rawH * PX_PER_INCH)),
-        };
-      default:
-        return {
-          width: Math.max(1, Math.round(rawW)),
-          height: Math.max(1, Math.round(rawH)),
-        };
-    }
-  };
+  const crop: CropRect = useMemo(() => {
+    const x = clamp(center.x - cropW / 2, 0, 1 - cropW);
+    const y = clamp(center.y - cropH / 2, 0, 1 - cropH);
+    return { x, y, w: cropW, h: cropH };
+  }, [center, cropW, cropH]);
+
+  const setZoom = useCallback((next: number) => {
+    setZoomState(clamp(Math.round(next), 100, 400));
+  }, []);
+
+  /** Move crop centre (fractions); clamped so the box stays on the image. */
+  const moveCropTo = useCallback(
+    (cx: number, cy: number) => {
+      setCenter({
+        x: clamp(cx, cropW / 2, 1 - cropW / 2),
+        y: clamp(cy, cropH / 2, 1 - cropH / 2),
+      });
+    },
+    [cropW, cropH]
+  );
+
+  /**
+   * Resize from a handle drag: `anchor` is the fixed opposite corner/edge
+   * in box fractions, `point` the dragged position. Ratio stays locked;
+   * zoom + centre are derived from the resulting rectangle.
+   */
+  const resizeCrop = useCallback(
+    (anchor: { x: number; y: number }, point: { x: number; y: number }, lockX: boolean, lockY: boolean) => {
+      let w = lockX ? cropW : Math.abs(point.x - anchor.x);
+      let h = lockY ? cropH : Math.abs(point.y - anchor.y);
+      // Convert both to width-fraction via the locked ratio, take the
+      // dimension the user is actually pulling (larger change wins on corners).
+      const wFromH = (h * ratio) / bboxAspect;
+      if (!lockX && !lockY) w = Math.max(w, wFromH);
+      else if (lockX) w = wFromH;
+      w = clamp(w, maxCropW / 4, maxCropW);
+      h = (w * bboxAspect) / ratio;
+      const cx = lockX ? center.x : anchor.x + (point.x >= anchor.x ? w / 2 : -w / 2);
+      const cy = lockY ? center.y : anchor.y + (point.y >= anchor.y ? h / 2 : -h / 2);
+      setZoomState(clamp(Math.round((maxCropW / w) * 100), 100, 400));
+      setCenter({
+        x: clamp(cx, w / 2, 1 - w / 2),
+        y: clamp(cy, h / 2, 1 - h / 2),
+      });
+    },
+    [bboxAspect, center.x, center.y, cropH, cropW, maxCropW, ratio]
+  );
+
+  const resetAdjustments = useCallback(() => {
+    setRotation(0);
+    setZoomState(100);
+    setCenter({ x: 0.5, y: 0.5 });
+    setBrightness(0);
+    setContrast(0);
+    setFaceStatus("");
+    setResult("");
+  }, []);
+
+  const loadDataUrl = useCallback(
+    (dataUrl: string, name: string) => {
+      if (!dataUrl.startsWith("data:image/")) return;
+      setImage(dataUrl);
+      setImageName(name);
+      resetAdjustments();
+      bg.reset();
+      setProcessedSignature(null);
+    },
+    // bg.reset is stable enough for this reset-on-upload use.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [resetAdjustments]
+  );
+
+  const loadFile = useCallback(
+    (file: File) => {
+      if (!file.type.startsWith("image/")) return;
+      const reader = new FileReader();
+      reader.onload = () => loadDataUrl(String(reader.result || ""), file.name);
+      reader.readAsDataURL(file);
+    },
+    [loadDataUrl]
+  );
 
   const uploadImage = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !file.type.startsWith("image/")) return;
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = String(reader.result || "");
-      if (dataUrl.startsWith("data:image/")) setPendingUpload({ dataUrl, name: file.name });
-    };
-    reader.onerror = () => setPendingUpload(null);
-    reader.readAsDataURL(file);
-    // Permit reselecting the same file to open the crop dialog again.
-    e.target.value = "";
+    if (file) loadFile(file);
+    e.target.value = ""; // allow re-selecting the same file
   };
-
-  const acceptUploadedImage = (dataUrl: string, name?: string) => {
-    if (!dataUrl.startsWith("data:image/")) return;
-    setSelectedImage(dataUrl);
-    setImageName(name || pendingUpload?.name || "photo.jpg");
-    setPendingUpload(null);
-    setZoomLevel(100);
-    setFineRotation(0);
-    setImagePosition({ x: 0, y: 0 });
-  };
-
-  const cancelUploadedImage = () => setPendingUpload(null);
-
-  // imagePosition is in source-photo pixels, but the mouse moves in
-  // physical screen pixels. `scale` (physical px per source px, incl.
-  // screen-fit zoom) converts between them so drag tracks the cursor 1:1
-  // at any photo/output size instead of crawling for large photos.
-  const startDrag = (x: number, y: number, scale = 1) => {
-    isDraggingImageRef.current = true;
-    dragStartRef.current = { x, y };
-    dragOriginRef.current = { ...imagePosition };
-    dragScaleRef.current = scale > 0 ? scale : 1;
-  };
-
-  const moveDrag = (x: number, y: number) => {
-    if (!isDraggingImageRef.current) return;
-    setImagePosition({
-      x: dragOriginRef.current.x + (x - dragStartRef.current.x) / dragScaleRef.current,
-      y: dragOriginRef.current.y + (y - dragStartRef.current.y) / dragScaleRef.current,
-    });
-  };
-
-  const stopDrag = () => {
-    isDraggingImageRef.current = false;
-  };
-
-  const imageUrlToBlob = async (url: string): Promise<Blob> => {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error("Could not read image.");
-    return response.blob();
-  };
-
-  const configureContext = (ctx: CanvasRenderingContext2D) => {
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-  };
-
-  const drawImageToCanvas = (
-    img: HTMLImageElement,
-    width: number,
-    height: number,
-    fillColor: string
-  ) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
-
-    configureContext(ctx);
-
-    ctx.fillStyle = fillColor;
-    ctx.fillRect(0, 0, width, height);
-
-    ctx.save();
-    ctx.translate(width / 2, height / 2);
-    ctx.rotate((fineRotation * Math.PI) / 180);
-
-    const scale =
-      Math.max(width / img.naturalWidth, height / img.naturalHeight) *
-      (zoomLevel / 100);
-
-    ctx.scale(scale, scale);
-    ctx.translate(imagePosition.x, imagePosition.y);
-
-    ctx.drawImage(
-      img,
-      -img.naturalWidth / 2,
-      -img.naturalHeight / 2,
-      img.naturalWidth,
-      img.naturalHeight
-    );
-
-    ctx.restore();
-
-    return canvas;
-  };
-
-  const renderNormalCanvas = async (): Promise<HTMLCanvasElement | null> => {
-    if (!selectedImage) return null;
-
-    return new Promise((resolve) => {
-      const img = new Image();
-
-      img.onload = () => {
-        const { width, height } = getComputedDimensions();
-        resolve(drawImageToCanvas(img, width, height, "#ffffff"));
-      };
-
-      img.onerror = () => resolve(null);
-      img.src = selectedImage;
-    });
-  };
-
-  const renderProcessedCanvas = async (
-    transparentUrl: string
-  ): Promise<HTMLCanvasElement | null> => {
-    const img = new Image();
-
-    await new Promise<void>((resolve, reject) => {
-      img.onload = () => resolve();
-      img.onerror = () =>
-        reject(new Error("Could not load processed image."));
-      img.src = transparentUrl;
-    });
-
-    const { width, height } = getComputedDimensions();
-    return drawImageToCanvas(img, width, height, backgroundColor);
-  };
-
-  const renderCanvas = async (): Promise<HTMLCanvasElement | null> => {
-    if (removeBackground && processedImage) {
-      return renderProcessedCanvas(processedImage);
-    }
-
-    return renderNormalCanvas();
-  };
-
-  const [displayImage, setDisplayImage] = useState<string | null>(null);
-
 
   useEffect(() => {
+    if (!image) return;
     let cancelled = false;
+    loadImage(image)
+      .then((img) => {
+        if (!cancelled && img.naturalWidth > 0) {
+          setNaturalSize({ width: img.naturalWidth, height: img.naturalHeight });
+        }
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [image]);
 
-    if (!selectedImage) {
-      setDisplayImage(null);
+  // Signature processing (debounced by the async work itself; latest wins).
+  const sigRequestRef = useRef(0);
+  useEffect(() => {
+    if (mode !== "signature" || !image || (!sigRemoveBg && sigInk === "original")) {
+      setProcessedSignature(null);
+      setSigProcessing(false);
       return;
     }
+    const requestId = ++sigRequestRef.current;
+    setSigProcessing(true);
+    processSignatureImage(image, { removeBackground: sigRemoveBg, ink: sigInk })
+      .then((url) => {
+        if (sigRequestRef.current === requestId) setProcessedSignature(url);
+      })
+      .catch(() => {
+        if (sigRequestRef.current === requestId) setProcessedSignature(null);
+      })
+      .finally(() => {
+        if (sigRequestRef.current === requestId) setSigProcessing(false);
+      });
+  }, [mode, image, sigRemoveBg, sigInk]);
 
-    if (!removeBackground || !processedImage) {
-      // Original stays visible while AI works / on error — never blank.
-      setDisplayImage(selectedImage);
-      return;
-    }
+  /** What the stage shows / export draws. */
+  const effectiveImage =
+    mode === "photo" ? bg.effectiveImage : processedSignature ?? image;
+  const backgroundFill =
+    mode === "photo" && bg.ready
+      ? bg.backgroundColor
+      : mode === "signature" && sigRemoveBg && processedSignature
+        ? "#ffffff"
+        : null;
 
-    renderProcessedCanvas(processedImage).then((canvas) => {
-      if (!cancelled && canvas) {
-        setDisplayImage(canvas.toDataURL("image/jpeg", 0.98));
-      }
-    });
+  const applyPreset = (id: string) => {
+    const preset = presetById(id);
+    setPresetId(id);
+    setWidth(String(preset.width));
+    setHeight(String(preset.height));
+    setMinKb(String(preset.minKb));
+    setMaxKb(String(preset.maxKb));
+    setDpi(String(preset.dpi));
+    if (preset.kind !== "custom") setModeState(preset.kind);
+    setZoomState(100);
+    setCenter({ x: 0.5, y: 0.5 });
+    setResult("");
+  };
 
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    selectedImage,
-    processedImage,
-    removeBackground,
-    backgroundColor,
-    zoomLevel,
-    fineRotation,
-    imagePosition.x,
-    imagePosition.y,
-    targetWidth,
-    targetHeight,
-    selectedUnit,
-  ]);
+  /** Manual Photo/Signature toggle: keep fields, switch the working mode. */
+  const setMode = (next: PhotoKind) => {
+    setModeState(next);
+    setResult("");
+  };
 
-  /** AI face centre for exam/scholarship uploads (PSC/UPSC/SSC framing). */
+  /** Editing a field after a preset keeps the preset name but frees values. */
+  const editField = (setter: (v: string) => void) => (value: string) => {
+    setter(value.replace(/[^0-9.]/g, ""));
+    setResult("");
+  };
+
+  /** AI face centre: frame the crop box around the detected face. */
   const autoCentreFace = async () => {
-    if (!selectedImage) return;
+    if (!image) return;
     try {
       setFaceStatus("Detecting face…");
-      const found = await detectFaceBox(selectedImage);
-      if (!found) { setFaceStatus("Face not found — use the guide oval and drag/zoom to set it manually."); return; }
+      const found = await detectFaceBox(image);
+      if (!found) {
+        setFaceStatus("Face not found — drag the crop box and zoom to set it manually.");
+        return;
+      }
       const { box, imgW, imgH } = found;
-      const { width, height } = getComputedDimensions();
-      const cover = Math.max(width / imgW, height / imgH);
-      const zoom = Math.min(400, Math.max(20, Math.round((100 * 0.52 * height) / (box.height * cover))));
-      const scale = cover * (zoom / 100);
-      setFineRotation(0);
-      setZoomLevel(zoom);
-      setImagePosition({
-        x: imgW / 2 - (box.x + box.width / 2),
-        y: (0.4 * height - height / 2) / scale + imgH / 2 - (box.y + box.height / 2),
+      setRotation(0);
+      // Face height = 52% of crop height, face centre at 40% from crop top.
+      const targetCropH = clamp(box.height / 0.52 / imgH, 0.05, 1);
+      const targetCropW = (targetCropH * ratio) / (imgW / imgH);
+      const maxW = Math.min(1, ratio / (imgW / imgH));
+      const nextZoom = clamp(Math.round((maxW / Math.max(targetCropW, 0.01)) * 100), 100, 400);
+      const w = maxW * (100 / nextZoom);
+      const h = (w * (imgW / imgH)) / ratio;
+      setZoomState(nextZoom);
+      setCenter({
+        x: clamp((box.x + box.width / 2) / imgW, w / 2, 1 - w / 2),
+        y: clamp((box.y + box.height / 2) / imgH + 0.1 * h, h / 2, 1 - h / 2),
       });
       setFaceStatus("✓ Face centred with AI. Drag or zoom to adjust if needed.");
-    } catch { setFaceStatus("AI face centre could not run — check internet for the first model download, or set it manually with the guide."); }
+    } catch {
+      setFaceStatus("AI face centre could not run — check internet for the first model download, or set it manually.");
+    }
   };
 
-  const canvasToBlob = (
-    canvas: HTMLCanvasElement,
-    quality: number
-  ): Promise<Blob | null> =>
-    new Promise((resolve) => {
-      canvas.toBlob(
-        (blob) => resolve(blob),
-        "image/jpeg",
-        quality
+  const download = async () => {
+    if (!effectiveImage || downloading) return;
+    setDownloading(true);
+    setResult("");
+    try {
+      const img = await loadImage(effectiveImage);
+      const rad = (rotation * Math.PI) / 180;
+      const cos = Math.abs(Math.cos(rad)), sin = Math.abs(Math.sin(rad));
+      let bboxW = img.naturalWidth * cos + img.naturalHeight * sin;
+      let bboxH = img.naturalWidth * sin + img.naturalHeight * cos;
+      const cap = Math.min(1, 2600 / Math.max(bboxW, bboxH));
+      bboxW = Math.max(1, Math.round(bboxW * cap));
+      bboxH = Math.max(1, Math.round(bboxH * cap));
+
+      const stage = document.createElement("canvas");
+      stage.width = bboxW;
+      stage.height = bboxH;
+      const sctx = stage.getContext("2d");
+      if (!sctx) return;
+      sctx.imageSmoothingEnabled = true;
+      sctx.imageSmoothingQuality = "high";
+      sctx.fillStyle = backgroundFill ?? "#ffffff";
+      sctx.fillRect(0, 0, bboxW, bboxH);
+      sctx.save();
+      sctx.translate(bboxW / 2, bboxH / 2);
+      sctx.rotate(rad);
+      sctx.filter = `brightness(${100 + brightness}%) contrast(${100 + contrast}%)`;
+      sctx.drawImage(
+        img,
+        (-img.naturalWidth * cap) / 2,
+        (-img.naturalHeight * cap) / 2,
+        img.naturalWidth * cap,
+        img.naturalHeight * cap
       );
-    });
+      sctx.restore();
 
-  /**
-   * Browser canvas exports JPEGs with pixel dimensions, but normally does not
-   * write the requested print DPI. Photoshop can therefore interpret a
-   * 413x531 image as 145.7x187.3 mm at 72 DPI.
-   *
-   * This function writes real JFIF density metadata:
-   * - units = 1 (pixels per inch)
-   * - X density = 300
-   * - Y density = 300
-   *
-   * The pixel dimensions are never changed.
-   */
-  const applyJpegDpi = async (
-    blob: Blob,
-    dpi = DPI
-  ): Promise<Blob> => {
-    const input = new Uint8Array(await blob.arrayBuffer());
+      const out = document.createElement("canvas");
+      out.width = outW;
+      out.height = outH;
+      const octx = out.getContext("2d");
+      if (!octx) return;
+      octx.imageSmoothingEnabled = true;
+      octx.imageSmoothingQuality = "high";
+      octx.fillStyle = backgroundFill ?? "#ffffff";
+      octx.fillRect(0, 0, outW, outH);
+      octx.drawImage(
+        stage,
+        crop.x * bboxW,
+        crop.y * bboxH,
+        crop.w * bboxW,
+        crop.h * bboxH,
+        0,
+        0,
+        outW,
+        outH
+      );
 
-    // A JPEG must start with SOI.
-    if (input.length < 2 || input[0] !== 0xff || input[1] !== 0xd8) {
-      return blob;
+      const dpiValue = clamp(Math.round(parseFloat(dpi) || 300), 72, 1200);
+      const encoded = await encodeJpegInRange(out, {
+        minKb: Math.max(0, parseFloat(minKb) || 0),
+        maxKb: Math.max(0, parseFloat(maxKb) || 0),
+        dpi: dpiValue,
+      });
+      if (!encoded) {
+        setResult("Download failed — please try again.");
+        return;
+      }
+      downloadBlob(encoded.blob, `${mode}-${outW}x${outH}.jpg`);
+      setResult(
+        `Downloaded at ${outW}×${outH}px, ${dpiValue} DPI, ${formatKb(encoded.sizeKb)} KB` +
+          (encoded.withinRange
+            ? " (within target range) ✓"
+            : ` — outside the ${minKb}–${maxKb} KB range; try a larger Max KB.`)
+      );
+    } catch {
+      setResult("Download failed — please try again.");
+    } finally {
+      setDownloading(false);
     }
-
-    // Find an existing JFIF APP0 segment and update its density.
-    let offset = 2;
-
-    while (offset + 4 <= input.length) {
-      if (input[offset] !== 0xff) {
-        offset += 1;
-        continue;
-      }
-
-      const marker = input[offset + 1];
-
-      // EOI / SOS: JFIF APP0 must be before these.
-      if (marker === 0xda || marker === 0xd9) break;
-
-      // Standalone markers do not have a segment length.
-      if (
-        marker === 0xd8 ||
-        marker === 0xd9 ||
-        (marker >= 0xd0 && marker <= 0xd7)
-      ) {
-        offset += 2;
-        continue;
-      }
-
-      if (offset + 4 > input.length) break;
-
-      const segmentLength = (input[offset + 2] << 8) | input[offset + 3];
-
-      if (
-        marker === 0xe0 &&
-        segmentLength >= 16 &&
-        offset + 4 + segmentLength - 2 <= input.length
-      ) {
-        const idStart = offset + 4;
-
-        if (
-          input[idStart] === 0x4a && // J
-          input[idStart + 1] === 0x46 && // F
-          input[idStart + 2] === 0x49 && // I
-          input[idStart + 3] === 0x46 && // F
-          input[idStart + 4] === 0x00
-        ) {
-          const result = new Uint8Array(input);
-
-          // JFIF density fields:
-          // offset + 11 = units (1 = pixels/inch)
-          // offset + 12..13 = Xdensity
-          // offset + 14..15 = Ydensity
-          //
-          // The previous code started one byte too late, which caused
-          // Photoshop/Windows to read the exported JPEG as 96 DPI even
-          // though the canvas pixel dimensions were correct.
-          result[offset + 11] = 1;
-          result[offset + 12] = (dpi >> 8) & 0xff;
-          result[offset + 13] = dpi & 0xff;
-          result[offset + 14] = (dpi >> 8) & 0xff;
-          result[offset + 15] = dpi & 0xff;
-
-          return new Blob([result], { type: "image/jpeg" });
-        }
-      }
-
-      // Protect against malformed JPEG segments.
-      if (segmentLength < 2) break;
-
-      offset += 2 + segmentLength;
-    }
-
-    // No JFIF APP0 was found. Insert one immediately after SOI.
-    const app0 = new Uint8Array([
-      0xff, 0xe0,             // APP0
-      0x00, 0x10,             // segment length = 16
-      0x4a, 0x46, 0x49, 0x46, 0x00, // JFIF\0
-      0x01, 0x02,             // version 1.02
-      0x01,                   // units: pixels/inch
-      (dpi >> 8) & 0xff, dpi & 0xff, // X density
-      (dpi >> 8) & 0xff, dpi & 0xff, // Y density
-      0x00, 0x00              // no thumbnail
-    ]);
-
-    const result = new Uint8Array(input.length + app0.length);
-    result.set(input.subarray(0, 2), 0);
-    result.set(app0, 2);
-    result.set(input.subarray(2), 2 + app0.length);
-
-    return new Blob([result], { type: "image/jpeg" });
-  };
-
-  const canvasToDpiJpeg = async (
-    canvas: HTMLCanvasElement,
-    quality: number
-  ): Promise<Blob | null> => {
-    const rawBlob = await canvasToBlob(canvas, quality);
-    if (!rawBlob) return null;
-
-    return applyJpegDpi(rawBlob, DPI);
-  };
-
-  const handleProcessAndDownloadImage = async () => {
-    const canvas = await renderCanvas();
-    if (!canvas) return;
-
-    const requestedMinKb = Math.max(0, parseFloat(minKb) || 0);
-    const requestedMaxKb = Math.max(0, parseFloat(maxKb) || 0);
-
-    // Quality-first export. DPI metadata is applied before the size check so
-    // the final downloaded file is the same file being size-tested.
-    const qualitySteps = [
-      0.98,
-      0.96,
-      0.94,
-      0.92,
-      0.90,
-      0.88,
-      0.85,
-      0.82,
-      0.78,
-      0.74,
-      0.70,
-    ];
-
-    let bestBlob: Blob | null = null;
-
-    for (const quality of qualitySteps) {
-      const blob = await canvasToDpiJpeg(canvas, quality);
-      if (!blob) continue;
-
-      bestBlob = blob;
-
-      if (!requestedMaxKb || blob.size <= requestedMaxKb * 1024) {
-        break;
-      }
-    }
-
-    if (!bestBlob) return;
-
-    const minBytes = requestedMinKb * 1024;
-
-    if (bestBlob.size < minBytes) {
-      const highQualityBlob = await canvasToDpiJpeg(canvas, 1);
-
-      if (highQualityBlob && highQualityBlob.size >= bestBlob.size) {
-        bestBlob = highQualityBlob;
-      }
-    }
-
-    const url = URL.createObjectURL(bestBlob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download =
-      imageName.replace(/\.[^/.]+$/, "") + "-processed.jpg";
-
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const reset = () => {
-    setSelectedImage(null);
+    setImage(null);
     setImageName("");
-
-    setTargetWidth("150");
-    setTargetHeight("200");
-    setSelectedUnit("px");
-
-    setMinKb("15");
-    setMaxKb("300");
-
-    setZoomLevel(100);
-    setFineRotation(0);
-
+    resetAdjustments();
     bg.reset();
-    setFaceStatus("");
-
-    setImagePosition({ x: 0, y: 0 });
+    setSigRemoveBg(false);
+    setSigInk("original");
+    setProcessedSignature(null);
   };
 
   return {
-    selectedImage,
-    imageName,
-    pendingUpload,
-    acceptUploadedImage,
-    cancelUploadedImage,
-
-    targetWidth,
-    setTargetWidth,
-
-    targetHeight,
-    setTargetHeight,
-
-    selectedUnit,
-    setSelectedUnit,
-
+    mode,
+    setMode,
+    presets: PHOTO_PRESETS,
+    presetId,
+    applyPreset,
+    width,
+    height,
     minKb,
-    setMinKb,
-
     maxKb,
-    setMaxKb,
-
-    zoomLevel,
-    setZoomLevel,
-
-    fineRotation,
-    setFineRotation,
-
-    removeBackground,
-    setRemoveBackground: bg.setEnabled,
-
-    backgroundColor,
-    setBackgroundColor: bg.setBackgroundColor,
-
-    processedImage,
-    displayImage,
-    isProcessingBackground,
+    dpi,
+    setWidth: editField(setWidth),
+    setHeight: editField(setHeight),
+    setMinKb: editField(setMinKb),
+    setMaxKb: editField(setMaxKb),
+    setDpi: editField(setDpi),
+    outW,
+    outH,
+    ratio,
+    image,
+    imageName,
+    naturalSize,
+    effectiveImage,
+    backgroundFill,
+    uploadImage,
+    loadFile,
+    rotation,
+    setRotation,
+    zoom,
+    setZoom,
+    crop,
+    bboxAspect,
+    moveCropTo,
+    resizeCrop,
+    brightness,
+    setBrightness,
+    contrast,
+    setContrast,
     bg,
+    sigRemoveBg,
+    setSigRemoveBg,
+    sigInk,
+    setSigInk,
+    sigProcessing,
     faceStatus,
     autoCentreFace,
-
-    imagePosition,
-
-    uploadImage,
-    startDrag,
-    moveDrag,
-    stopDrag,
-
+    result,
+    downloading,
+    download,
     reset,
-    getComputedDimensions,
-    handleProcessAndDownloadImage,
+    resetAdjustments,
   };
 }

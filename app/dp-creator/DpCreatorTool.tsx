@@ -4,7 +4,7 @@
    Original templates drawn on canvas (dpTemplates.ts), fully
    in-browser: pick a template, edit only the fields that template
    shows, drag text to reposition, download JPG/PNG 1600x1600,
-   copy or share. Staff full-page tool; English UI, Malayalam name
+   or copy image. Staff full-page tool; English UI, Malayalam name
    supported with proper Unicode in the box and in the output. */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -16,7 +16,6 @@ import {
   ImageDown,
   Move,
   RotateCcw,
-  Share2,
   Square,
 } from "lucide-react";
 import styles from "./dp-creator.module.css";
@@ -366,24 +365,6 @@ export default function DpCreatorTool() {
     }
   };
 
-  const share = async () => {
-    try {
-      const blob = await toBlob(renderExport(), "image/jpeg", 0.94);
-      if (!blob) throw new Error("render");
-      const file = new File([blob], "akshaya-dp.jpg", { type: "image/jpeg" });
-      const nav = navigator as Navigator & {
-        canShare?: (data: { files: File[] }) => boolean;
-      };
-      if (nav.canShare && nav.canShare({ files: [file] }) && navigator.share) {
-        await navigator.share({ files: [file], title: "AKSHAYA POOKIPARAMB DP" });
-        return;
-      }
-      throw new Error("unsupported");
-    } catch (err) {
-      if ((err as Error)?.name === "AbortError") return;
-      showToast("Sharing is not supported here — download the DP and set it in WhatsApp");
-    }
-  };
 
   return (
     <div className={styles.root}>
@@ -461,9 +442,6 @@ export default function DpCreatorTool() {
             </button>
             <button type="button" className={styles.actionBtn} onClick={copyImage}>
               <Copy size={17} /> Copy image
-            </button>
-            <button type="button" className={styles.actionBtn} onClick={share}>
-              <Share2 size={17} /> Share
             </button>
           </div>
           <p className={styles.hint}>Output size 1600×1600 — sharp on WhatsApp and Facebook.</p>

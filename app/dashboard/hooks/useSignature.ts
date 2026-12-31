@@ -1,53 +1,89 @@
 "use client";
 
-import { ChangeEvent, useRef, useState } from "react";
+import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { screenFitZoom } from "@/lib/screen-fit";
+import {
+  downloadBlob,
+  encodeJpegInRange,
+  formatKb,
+  loadImage,
+  processSignatureImage,
+  type InkMode,
+} from "@/lib/photo-presets";
 
-type Position = {
-  x: number;
-  y: number;
-};
+type Position = { x: number; y: number };
 
+/** Preview card (px) — download is 150x100, exactly half. */
+export const PSC_SIGN_PREVIEW = { width: 300, height: 200 };
+export const PSC_SIGN_OUTPUT = { width: 150, height: 100, maxKb: 30 };
+
+/**
+ * PSC Signature (reference: akshayaapp psc_sign, improved with signature
+ * background removal + blue-ink-to-black). Upload only, in-browser.
+ */
 export function useSignature() {
   const [image, setImage] = useState<string | null>(null);
   const [fileName, setFileName] = useState("");
   const [zoom, setZoom] = useState(100);
   const [rotation, setRotation] = useState(0);
-  const [position, setPosition] = useState<Position>({
-    x: 0,
-    y: 0,
-  });
+  const [position, setPosition] = useState<Position>({ x: 0, y: 0 });
+  const [removeBg, setRemoveBg] = useState(false);
+  const [ink, setInk] = useState<InkMode>("original");
+  const [processed, setProcessed] = useState<string | null>(null);
+  const [processing, setProcessing] = useState(false);
+  const [result, setResult] = useState("");
+  const [downloading, setDownloading] = useState(false);
 
   const dragging = useRef(false);
+  const dragStart = useRef<Position>({ x: 0, y: 0 });
+  const dragOrigin = useRef<Position>({ x: 0, y: 0 });
 
-  const dragStart = useRef<Position>({
-    x: 0,
-    y: 0,
-  });
+  useEffect(() => {
+    if (!image || (!removeBg && ink === "original")) {
+      setProcessed(null);
+      setProcessing(false);
+      return;
+    }
+    let cancelled = false;
+    setProcessing(true);
+    processSignatureImage(image, { removeBackground: removeBg, ink })
+      .then((url) => { if (!cancelled) setProcessed(url); })
+      .catch(() => { if (!cancelled) setProcessed(null); })
+      .finally(() => { if (!cancelled) setProcessing(false); });
+    return () => { cancelled = true; };
+  }, [image, removeBg, ink]);
 
-  const upload = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+  const effectiveImage = processed ?? image;
 
-    if (!file) return;
+  const resetPosition = () => {
+    setZoom(100);
+    setRotation(0);
+    setPosition({ x: 0, y: 0 });
+  };
 
+  const loadFile = (file: File) => {
+    if (!file.type.startsWith("image/")) return;
     setFileName(file.name);
-
     const reader = new FileReader();
-
     reader.onload = () => {
-      setImage(reader.result as string);
-      setZoom(100);
-      setRotation(0);
-      setPosition({
-        x: 0,
-        y: 0,
-      });
+      const result = String(reader.result || "");
+      if (!result.startsWith("data:image/")) return;
+      setImage(result);
+      setProcessed(null);
+      setResult("");
+      resetPosition();
     };
-
     reader.readAsDataURL(file);
   };
 
-  const dragOrigin = useRef<Position>({ x: 0, y: 0 });
+  const upload = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) loadFile(file);
+  };
+
+  // position is in preview layout px; mouse deltas are physical px,
+  // scaled by the screen-fit zoom — divide so drag tracks the cursor.
   const startDrag = (x: number, y: number) => {
     dragging.current = true;
     dragStart.current = { x, y };
@@ -70,107 +106,80 @@ export function useSignature() {
   const reset = () => {
     setImage(null);
     setFileName("");
-    setZoom(100);
-    setRotation(0);
-    setPosition({
-      x: 0,
-      y: 0,
-    });
+    setRemoveBg(false);
+    setInk("original");
+    setProcessed(null);
+    setResult("");
+    resetPosition();
   };
 
-  const download = () => {
-    if (!image) return;
-
-    const img = new Image();
-
-    img.src = image;
-
-    img.onload = () => {
+  const download = async () => {
+    if (!effectiveImage || downloading) return;
+    setDownloading(true);
+    setResult("");
+    try {
+      const img = await loadImage(effectiveImage);
+      const { width, height, maxKb } = PSC_SIGN_OUTPUT;
       const canvas = document.createElement("canvas");
-
-      canvas.width = 150;
-      canvas.height = 100;
-
+      canvas.width = width;
+      canvas.height = height;
       const ctx = canvas.getContext("2d");
-
       if (!ctx) return;
-
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, 150, 100);
-
+      ctx.fillRect(0, 0, width, height);
+      const positionScale = width / PSC_SIGN_PREVIEW.width;
+      const scale = (width / img.naturalWidth) * (zoom / 100);
       ctx.save();
-
       ctx.beginPath();
-      ctx.rect(0, 0, 150, 100);
+      ctx.rect(0, 0, width, height);
       ctx.clip();
-
-      ctx.translate(75, 50);
-
-      ctx.rotate((rotation * Math.PI) / 180);
-
-      const scale = (150 / img.width) * (zoom / 100);
-
+      ctx.translate(width / 2, height / 2);
+      ctx.translate(position.x * positionScale, position.y * positionScale);
       ctx.scale(scale, scale);
-
-      ctx.translate(position.x, position.y);
-
-      ctx.drawImage(
-        img,
-        -img.width / 2,
-        -img.height / 2
-      );
-
+      ctx.rotate((rotation * Math.PI) / 180);
+      ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
       ctx.restore();
 
-      let quality = 0.9;
-
-      const save = () => {
-        canvas.toBlob(
-          (blob) => {
-            if (!blob) return;
-
-            if (
-              blob.size > 30 * 1024 &&
-              quality > 0.1
-            ) {
-              quality -= 0.05;
-              save();
-              return;
-            }
-
-            const url = URL.createObjectURL(blob);
-
-            const link =
-              document.createElement("a");
-
-            link.href = url;
-            link.download = "psc_signature.jpg";
-            link.click();
-
-            URL.revokeObjectURL(url);
-          },
-          "image/jpeg",
-          quality
-        );
-      };
-
-      save();
-    };
+      const encoded = await encodeJpegInRange(canvas, { minKb: 0, maxKb, dpi: 300 });
+      if (!encoded) {
+        setResult("Download failed — please try again.");
+        return;
+      }
+      downloadBlob(encoded.blob, "psc-signature.jpg");
+      setResult(
+        `Downloaded psc-signature.jpg — 150×100px, ${formatKb(encoded.sizeKb)} KB` +
+          (encoded.withinRange ? " (under 30 KB) ✓" : " — above 30 KB, please retry.")
+      );
+    } catch {
+      setResult("Download failed — please try again.");
+    } finally {
+      setDownloading(false);
+    }
   };
 
   return {
     image,
-fileName,
-upload,
-zoom,
-setZoom,
-rotation,
-setRotation,
-position,
-startDrag,
-moveDrag,
-stopDrag,
-reset,
-download,
+    effectiveImage,
+    fileName,
+    upload,
+    loadFile,
+    zoom,
+    setZoom,
+    rotation,
+    setRotation,
+    position,
+    startDrag,
+    moveDrag,
+    stopDrag,
+    removeBg,
+    setRemoveBg,
+    ink,
+    setInk,
+    processing,
+    reset,
+    resetPosition,
+    download,
+    downloading,
+    result,
   };
 }
