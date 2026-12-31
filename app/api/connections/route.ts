@@ -7,6 +7,7 @@ import {
   connectionsEncryptionSecret,
   geminiTextModel,
   groqTextModel,
+  nvidiaTextModel,
   loadStoredConnections,
   openaiTextModel,
   removeConnectionKey,
@@ -36,6 +37,7 @@ import {
   CUSTOM_USED_IN,
   GEMINI_USED_IN,
   GROQ_USED_IN,
+  NVIDIA_USED_IN,
   OPENAI_USED_IN,
   testAiConnection,
   validateApiKeyFormat,
@@ -124,6 +126,11 @@ async function statusPayload() {
       model: await groqTextModel(),
       usedIn: GROQ_USED_IN,
     },
+    nvidia: {
+      ...aiStatus(rows, "nvidia"),
+      model: await nvidiaTextModel(),
+      usedIn: NVIDIA_USED_IN,
+    },
     custom: {
       ...aiStatus(rows, "custom"),
       model: storedCustomConfig(rows)?.model || "",
@@ -169,7 +176,7 @@ export async function GET() {
 }
 
 const isProvider = (v: unknown): v is AiProviderId =>
-  v === "gemini" || v === "openai" || v === "claude" || v === "groq" || v === "custom";
+  v === "gemini" || v === "openai" || v === "claude" || v === "groq" || v === "nvidia" || v === "custom";
 
 export async function POST(request: Request) {
   const session = await requireConnectionsAdmin();
@@ -227,7 +234,13 @@ export async function POST(request: Request) {
           const guard = await assertPublicCustomHost(customConfig);
           if (!guard.ok) return NextResponse.json({ ok: false, message: guard.message }, noStore);
         }
-        const result = await testAiConnection(provider, key, undefined, customConfig);
+        const nvidiaModel =
+          provider === "nvidia"
+            ? (typeof body?.model === "string" && /^[A-Za-z0-9._\/-]+$/.test(body.model.trim())
+                ? body.model.trim().slice(0, 120)
+                : await nvidiaTextModel())
+            : undefined;
+        const result = await testAiConnection(provider, key, undefined, customConfig, { model: nvidiaModel });
         return NextResponse.json(result, noStore);
       }
       if (provider === "custom" && provided) {
@@ -274,10 +287,12 @@ export async function POST(request: Request) {
         {
           success: true,
           message:
-            AI_PROVIDER_LABEL[provider] +
-            " key saved (" +
-            saved.maskedHint +
-            ") and set as the main key. Other saved keys stay saved — switch any time above.",
+            provider === "nvidia"
+              ? "NVIDIA (Testing) key saved (" + saved.maskedHint + "). It is NOT main AI — Test it, then give it to one text tool below if OK. · Testing key save ചെയ്തു; main AI മാറിയിട്ടില്ല."
+              : AI_PROVIDER_LABEL[provider] +
+                " key saved (" +
+                saved.maskedHint +
+                ") and set as the main key. Other saved keys stay saved — switch any time above.",
           status: await statusPayload(),
         },
         noStore,
@@ -296,7 +311,7 @@ export async function POST(request: Request) {
           message:
             "Saved " +
             AI_PROVIDER_LABEL[body.provider as AiProviderId] +
-            " key removed. The server key (if any) is used again.",
+            " key removed." + (body.provider === "nvidia" ? " NVIDIA testing is off; main AI is unchanged." : " The server key (if any) is used again."),
           status: await statusPayload(),
         },
         noStore,
@@ -304,6 +319,8 @@ export async function POST(request: Request) {
     }
 
     if (action === "set-provider") {
+      if (body?.provider === "nvidia")
+        return NextResponse.json({ error: "NVIDIA is testing-only and cannot be main AI. Give it to one text tool below instead. · NVIDIA main AI ആക്കാൻ പറ്റില്ല." }, { status: 400, ...noStore });
       if (!isProvider(body?.provider))
         return NextResponse.json({ error: "Unknown provider." }, { status: 400, ...noStore });
       const saved = await saveConnectionConfig(
@@ -330,14 +347,17 @@ export async function POST(request: Request) {
     if (
       action === "set-openai-model" ||
       action === "set-claude-model" ||
-      action === "set-groq-model"
+      action === "set-groq-model" ||
+      action === "set-nvidia-model"
     ) {
       const modelProvider =
         action === "set-claude-model"
           ? "claude"
           : action === "set-groq-model"
             ? "groq"
-            : "openai";
+            : action === "set-nvidia-model"
+              ? "nvidia"
+              : "openai";
       const model =
         typeof body?.model === "string" ? body.model.trim().slice(0, 120) : "";
       if (model && !/^[A-Za-z0-9._\/-]+$/.test(model))
@@ -395,7 +415,7 @@ export async function POST(request: Request) {
         );
       }
       if (!isProvider(body?.provider))
-        return NextResponse.json({ error: "Choose an AI first (Gemini, ChatGPT, Claude, Groq or Custom AI)." }, { status: 400, ...noStore });
+        return NextResponse.json({ error: "Choose an AI first (Gemini, ChatGPT, Claude, Groq, NVIDIA (Testing) or Custom AI)." }, { status: 400, ...noStore });
       const provider: AiProviderId = body.provider;
       const provided = validateApiKeyFormat(provider, body?.apiKey);
       if (body?.apiKey && !provided) {
@@ -435,7 +455,9 @@ export async function POST(request: Request) {
           if (!guard.ok) return NextResponse.json({ ok: false, message: guard.message }, noStore);
         }
         return NextResponse.json(
-          await testAiConnection(testProvider, key, undefined, testCustom),
+          await testAiConnection(testProvider, key, undefined, testCustom, {
+            model: testProvider === "nvidia" ? await nvidiaTextModel() : undefined,
+          }),
           noStore,
         );
       }
@@ -471,7 +493,7 @@ export async function POST(request: Request) {
           ? await renameConnectionKey(body.provider, keyId, typeof body?.name === "string" ? body.name : "", session.username)
           : await removeNamedConnectionKey(body.provider, keyId, session.username);
       if (!result.ok) return NextResponse.json({ error: result.message }, { status: result.status, ...noStore });
-      return NextResponse.json({ success: true, message: action === "set-active-key" ? "Main key changed. · Main key മാറ്റി ✅" : action === "rename-key" ? "Name saved." : "Saved key removed.", status: await statusPayload() }, noStore);
+      return NextResponse.json({ success: true, message: action === "set-active-key" ? (body.provider === "nvidia" ? "NVIDIA testing key selected. · Testing key select ചെയ്തു ✅" : "Main key changed. · Main key മാറ്റി ✅") : action === "rename-key" ? "Name saved." : "Saved key removed.", status: await statusPayload() }, noStore);
     }
     if (action === "set-tool-saved-key") {
       if (!isProvider(body?.provider)) return NextResponse.json({ error: "Choose an AI first." }, { status: 400, ...noStore });

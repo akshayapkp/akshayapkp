@@ -34,6 +34,7 @@ const DUMMY_GEMINI = "AIzaDummyKeyForTestsOnly1234567890abcd";
 const DUMMY_OPENAI = "sk-dummykeyfortestsonly1234567890";
 const DUMMY_CLAUDE = "sk-ant-DummyClaudeKeyForTestsOnly1234567890";
 const DUMMY_GROQ = "gsk_DummyGroqKeyForTestsOnly1234567890";
+const DUMMY_NVIDIA = "nvapi-DummyNvidiaKeyForTestsOnly1234567890";
 const DUMMY_CUSTOM = "dummy-custom-key-for-tests-1234567890";
 const DUMMY_CUSTOM_CONFIG = {
   name: "Company AI (dummy)",
@@ -55,6 +56,8 @@ check("key format validation", () => {
   assert.equal(validateApiKeyFormat("claude", DUMMY_GEMINI), null);
   assert.equal(validateApiKeyFormat("groq", DUMMY_GROQ), DUMMY_GROQ);
   assert.equal(validateApiKeyFormat("groq", DUMMY_OPENAI), null);
+  assert.equal(validateApiKeyFormat("nvidia", DUMMY_NVIDIA), DUMMY_NVIDIA);
+  assert.equal(validateApiKeyFormat("nvidia", DUMMY_OPENAI), null);
   assert.equal(validateApiKeyFormat("custom", DUMMY_CUSTOM), DUMMY_CUSTOM);
   assert.equal(validateApiKeyFormat("custom", "short"), null);
   assert.equal(validateApiKeyFormat("custom", "has spaces in key"), null);
@@ -291,7 +294,7 @@ check("guard: every AI call site tool id is registered with a Connections row", 
   const ids = rows.map((r) => r.toolId);
   assert.deepEqual(ids.sort(), [
     "ai-poster-image", "ai-poster-text", "application-writer",
-    "resume-builder", "staff-chatbot", "translator",
+    "mascot-buddy", "resume-builder", "staff-chatbot", "translator",
   ]);
   for (const row of rows) {
     assert.ok(row.label && row.help, row.toolId);
@@ -305,11 +308,12 @@ check("guard: every AI call site tool id is registered with a Connections row", 
     "app/api/application-writer/generate/route.ts",
     "app/api/staff-assistant/route.ts",
     "lib/ai-poster-server.ts",
+    "app/api/mascot-smart-comments/route.ts",
   ];
   const used = new Set();
   for (const file of files) {
     const src = readFileSync(file, "utf8");
-    for (const m of src.matchAll(/generateTextAi\("([a-z0-9-]+)"/g)) used.add(m[1]);
+    for (const m of src.matchAll(/generateTextAi\(\s*"([a-z0-9-]+)"/g)) used.add(m[1]);
     for (const m of src.matchAll(/"(ai-poster-(?:text|image))"/g)) used.add(m[1]);
     assert.ok(!src.includes("process.env.GEMINI_API_KEY"), file);
     assert.ok(!src.includes("process.env.OPENAI_API_KEY"), file);
@@ -363,7 +367,7 @@ check("groq + custom per-tool resolution; poster picture rejects them", () => {
   const poster = readFileSync("lib/ai-poster-server.ts", "utf8");
   assert.match(poster, /provider !== "gemini" && provider !== "openai"/);
   const page = readFileSync("app/dashboard/settings/connections/page.tsx", "utf8");
-  assert.match(page, /Claude, Groq and Custom AI cannot draw pictures/);
+  assert.match(page, /Claude, Groq, NVIDIA and Custom AI cannot draw pictures/);
   assert.match(page, /console\.groq\.com\/keys/);
   assert.match(page, /100 requests a day per model/);
   assert.match(page, /Custom AI — other company/);
@@ -464,6 +468,69 @@ check("accordion + saved-key select UI present", () => {
   assert.match(page, /set-tool-saved-key/);
   assert.match(page, /Saved Drive accounts/);
   assert.match(page, /mode=add/);
+});
+
+check("nvidia testing: never main/default, per-tool only", () => {
+  const main = { provider: "gemini", apiKey: "main-g", source: "stored" };
+  // Even if preference somehow says nvidia + a key exists: Gemini main.
+  assert.deepEqual(
+    resolveTextAi({ preference: "nvidia", geminiServer: "server-g", nvidiaStored: "stored-nv" }),
+    { provider: "gemini", apiKey: "server-g", source: "server" });
+  // No Gemini either: NVIDIA still never becomes the fallback/default.
+  assert.equal(resolveTextAi({ preference: "nvidia", nvidiaStored: "stored-nv" }), null);
+  assert.equal(resolveTextAi({ preference: "gemini", nvidiaStored: "stored-nv" }), null);
+  // Per-tool own NVIDIA key works for that one text tool only.
+  assert.deepEqual(
+    resolveToolAi({ toolMode: "own", toolProvider: "nvidia", toolKey: "tool-nv", main }),
+    { provider: "nvidia", apiKey: "tool-nv", source: "tool" });
+  assert.deepEqual(resolveToolAi({ toolMode: "main", toolProvider: "nvidia", toolKey: "tool-nv", main }), main);
+  // Named-key rows parse for nvidia (save/remove/replace another key).
+  assert.deepEqual(parseSavedKeyRowId(savedKeyRowId("nvidia", "abc123-def456")), { provider: "nvidia", keyId: "abc123-def456" });
+  // Server/UI guards: not main, image rejects, fixed endpoint, no env fallback.
+  const server = readFileSync("lib/connections-server.ts", "utf8");
+  assert.match(server, /provider === "custom" \|\| provider === "nvidia"/);
+  assert.match(server, /nvidiaTextModel/);
+  assert.match(server, /meta\/llama-3\.3-70b-instruct|NVIDIA_DEFAULT_MODEL/);
+  const route = readFileSync("app/api/connections/route.ts", "utf8");
+  assert.match(route, /NVIDIA is testing-only and cannot be main AI/);
+  assert.match(route, /set-nvidia-model/);
+  const text = readFileSync("lib/ai-text-server.ts", "utf8");
+  assert.match(text, /integrate\.api\.nvidia\.com\/v1\/chat\/completions/);
+  const page = readFileSync("app/dashboard/settings/connections/page.tsx", "utf8");
+  assert.match(page, /NVIDIA \(Testing\)/);
+  assert.match(page, /https:\/\/build\.nvidia\.com\/settings\/api-keys/);
+  assert.match(page, /never main AI|NOT the main AI/);
+  assert.match(page, /NVIDIA \(testing\)/);
+  // Main-AI chooser must NOT offer nvidia.
+  const mainChooser = page.slice(page.indexOf("Main AI for text tools"), page.indexOf("Each tool separately"));
+  assert.ok(!mainChooser.includes('"nvidia"'), "nvidia must not be a main-AI choice");
+});
+
+await check("nvidia test connection (mock): tiny chat completion + plain errors", async () => {
+  const seen = [];
+  const mockOk = async (url, init) => { seen.push({ url, init }); return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: "OK" } }] }) }; };
+  const ok = await testAiConnection("nvidia", DUMMY_NVIDIA, mockOk, null, { model: "meta/llama-3.3-70b-instruct" });
+  assert.equal(ok.ok, true); assert.equal(ok.reason, "ok");
+  assert.equal(seen[0].url, "https://integrate.api.nvidia.com/v1/chat/completions");
+  assert.equal(seen[0].init.method, "POST");
+  assert.equal(seen[0].init.headers.Authorization, "Bearer " + DUMMY_NVIDIA);
+  assert.equal(seen[0].init.redirect, "error");
+  const body = JSON.parse(seen[0].init.body);
+  assert.equal(body.model, "meta/llama-3.3-70b-instruct");
+  assert.ok(body.max_tokens <= 5);
+  assert.ok(!JSON.stringify(ok).includes(DUMMY_NVIDIA));
+  const mock = (status, b) => async () => ({ ok: false, status, json: async () => b });
+  const rejected = await testAiConnection("nvidia", DUMMY_NVIDIA, mock(401, {}));
+  assert.equal(rejected.reason, "rejected"); assert.ok(!rejected.message.includes("401"));
+  const quota = await testAiConnection("nvidia", DUMMY_NVIDIA, mock(429, {}));
+  assert.equal(quota.reason, "quota");
+  const model = await testAiConnection("nvidia", DUMMY_NVIDIA, mock(404, { error: { message: "model not found" } }));
+  assert.equal(model.reason, "model"); assert.match(model.message, /build\.nvidia\.com/);
+  const model400 = await testAiConnection("nvidia", DUMMY_NVIDIA, mock(400, { error: { message: "unknown model" } }));
+  assert.equal(model400.reason, "model");
+  const network = await testAiConnection("nvidia", DUMMY_NVIDIA, async () => { throw new Error("down"); });
+  assert.equal(network.reason, "network");
+  for (const r of [rejected, quota, model, network]) assert.ok(!JSON.stringify(r).includes(DUMMY_NVIDIA));
 });
 
 console.log(`\n${passed} checks passed`);
