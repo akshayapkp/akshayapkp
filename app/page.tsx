@@ -19,6 +19,7 @@ import { AnimationToggle, FestivalBadge, FestivalCardDecor, FestivalConfetti, Fe
 import InteractiveFestivalParticles from "./InteractiveFestivalParticles";
 import HomeNotices from "./components/HomeNotices";
 import HomeRates from "./components/HomeRates";
+import VisitorsCounter from "./components/VisitorsCounter";
 import { toPng } from "html-to-image";
 import { Printer } from "lucide-react";
 
@@ -1283,6 +1284,9 @@ export default function HomePage() {
       <div className={styles.container + " " + styles.footerInner}>
         <p>© {new Date().getFullYear()} അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ് · <a href={callLink}>{contact.mobile}</a> · WhatsApp <a href={whatsappLink} target="_blank" rel="noopener noreferrer">{contact.whatsapp}</a></p>
         <div className={styles.footerLinks}><a href="#services">സേവനങ്ങൾ</a><a href="/print-station/customer">മൊബൈലിൽ നിന്ന് പ്രിന്റ്</a><a href="/smart-contacts">Smart Contacts</a><a href="#status">അപേക്ഷാ സ്റ്റാറ്റസ്</a><a href={maps.directions} target="_blank" rel="noopener noreferrer">Location</a></div>
+      </div>
+      <div className={styles.container}>
+        <VisitorsCounter />
       </div>
     </footer>
 

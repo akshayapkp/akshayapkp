@@ -45,6 +45,7 @@ import styles from "./dashboard-home.module.css";
 import HairlineLines from "./components/HairlineLines";
 import MalayalamCalendar from "./components/MalayalamCalendar";
 import DraggableEmblem3D from "./components/DraggableEmblem3D";
+import VisitorsCard from "./components/VisitorsCard";
 import { FestivalConfetti, FestivalGarland, FestivalDismissButton, FestivalThemeToggle, useFestivalState } from "../FestivalCelebration";
 import InteractiveFestivalParticles from "../InteractiveFestivalParticles";
 import {
@@ -1669,6 +1670,11 @@ if (loadedServices.length > 0) {
             <p className="text-xs font-bold">{displayRoleTitle}</p>
           </div>
         </div>
+
+        {/* Visitors Count card (2026-12-31): today + now online,
+            opens the full Visitors page. Feature-Permissions gated
+            inside the component. */}
+        <VisitorsCard />
 
         {/* Quick boxes — favourite tools/pages + outside links.
             Extras wrap to rows below, above the stats. Arrange mode:

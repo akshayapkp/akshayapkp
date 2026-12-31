@@ -125,7 +125,7 @@ const TOOL_NAMES = ["SSLC Percentage","Photo Studio","Passport Size","Translator
 
 check("round2: all 27 tools + extras in catalog, defaults preserve access", () => {
   const merged = mergePermissions(oldSaved); // round-1 saved rows only
-  assert.equal(merged.length, 66); // jan1 59 + 6 reference tools + Lamination & PVC (2026-12-31)
+  assert.equal(merged.length, 67); // jan1 59 + 6 reference tools + Lamination & PVC + Visitors Count (2026-12-31)
   for (const name of TOOL_NAMES) {
     const item = merged.find((i) => i.featureName === name);
     assert.ok(item, name);
@@ -212,7 +212,7 @@ check("future-proof guard: every staff route is registered or public", () => {
   for (const item of [...sidebarFeatures(), ...settingsCardFeatures()])
     assert.ok(PERMISSION_CATALOG.some((c) => c.featureName === item.permissionName), item.permissionName);
   assert.equal(sidebarFeatures().length, 16);
-  assert.equal(settingsCardFeatures().length, 20); // jan1 19 + Form Builder card (merged 2026-12-31)
+  assert.equal(settingsCardFeatures().length, 21); // + Visitors Count card (2026-12-31)
   assert.equal(toolFeatures().length, 27); // + Lamination & PVC (2026-12-31)
 });
 
@@ -224,7 +224,7 @@ import { readFileSync } from "node:fs";
 
 check("round3: all settings have an icon card in Settings, grouped", () => {
   const cards = settingsCardFeatures();
-  assert.equal(cards.length, 20);
+  assert.equal(cards.length, 21);
   const titles = cards.map((c) => c.settingsCard.title);
   for (const t of ["Customer Homepage", "Posters & Notices", "Service Forms",
     "Appearance", "Staff Management", "Feature Permissions",
@@ -241,7 +241,7 @@ check("round3: all settings have an icon card in Settings, grouped", () => {
   const groups = [...new Set(cards.map((c) => c.settingsCard.group))];
   assert.deepEqual(groups, ["Website", "Staff & Access", "Services & Print"]);
   // Catalog grew only by Connections (admin-only default OFF).
-  assert.equal(PERMISSION_CATALOG.length, 66); // + Lamination & PVC (2026-12-31)
+  assert.equal(PERMISSION_CATALOG.length, 67); // + Visitors Count (2026-12-31)
   const merged = mergePermissions(oldSaved);
   for (const n of ["Attendance QR", "Print Station", "Service Management"])
     assert.deepEqual(
