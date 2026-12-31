@@ -47,6 +47,8 @@ export default function CropEditor({
   const [rotations, setRotations] = useState<number[]>(initialRotations);
   const [page, setPage] = useState(0);
   const [zoom, setZoom] = useState(0.97);
+  const [stageSize, setStageSize] = useState<{ w: number; h: number } | null>(null);
+  const zoomTouchedRef = useRef(false);
   const [panMode, setPanMode] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -201,8 +203,37 @@ export default function CropEditor({
   };
 
   const baseW = 780;
+  const aspect = aspects[page] || 0.707;
+  /* Fit zoom from the real stage size (width AND height), so the
+     whole page is visible at the centre 1366x768 screen instead of
+     the old fixed 97% that overflowed the stage height. Manual
+     zoom (buttons / Ctrl+wheel / Width) sticks until Fit/Reset. */
+  const fitZoom = stageSize
+    ? clamp(Math.min((stageSize.w - 48) / baseW, ((stageSize.h - 48) * aspect) / baseW), 0.3, 3)
+    : 0.97;
+  const widthZoom = stageSize ? clamp((stageSize.w - 48) / baseW, 0.3, 3) : 1.45;
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() =>
+      setStageSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    setStageSize({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!zoomTouchedRef.current) setZoom(fitZoom);
+  }, [fitZoom]);
+  const manualZoom = (next: number | ((z: number) => number)) => {
+    zoomTouchedRef.current = true;
+    setZoom(next);
+  };
+  const fitPage = () => {
+    zoomTouchedRef.current = false;
+    setZoom(fitZoom);
+  };
   const displayW = Math.round(baseW * zoom);
-  const displayH = Math.round(displayW / (aspects[page] || 0.707));
+  const displayH = Math.round(displayW / aspect);
 
   const btn =
     "flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/20 disabled:opacity-40";
@@ -222,14 +253,14 @@ export default function CropEditor({
           </button>
         </div>
         <div className="flex items-center gap-1">
-          <button type="button" className={btn} onClick={() => setZoom((z) => clamp(z - 0.15, 0.3, 3))} aria-label="Zoom out"><Minus size={14} /></button>
+          <button type="button" className={btn} onClick={() => manualZoom((z) => clamp(z - 0.15, 0.3, 3))} aria-label="Zoom out"><Minus size={14} /></button>
           <span className="w-12 text-center text-xs font-bold">{Math.round(zoom * 100)}%</span>
-          <button type="button" className={btn} onClick={() => setZoom((z) => clamp(z + 0.15, 0.3, 3))} aria-label="Zoom in"><Plus size={14} /></button>
-          <button type="button" className={btn} onClick={() => setZoom(0.97)}><Maximize size={13} /> Fit</button>
-          <button type="button" className={btn} onClick={() => setZoom(1.45)}><MoveHorizontal size={13} /> Width</button>
+          <button type="button" className={btn} onClick={() => manualZoom((z) => clamp(z + 0.15, 0.3, 3))} aria-label="Zoom in"><Plus size={14} /></button>
+          <button type="button" className={btn} onClick={fitPage}><Maximize size={13} /> Fit</button>
+          <button type="button" className={btn} onClick={() => manualZoom(widthZoom)}><MoveHorizontal size={13} /> Width</button>
         </div>
         <div className="flex items-center gap-1">
-          <button type="button" className={btn} onClick={() => { setBox(null); setZoom(0.97); }}>Reset</button>
+          <button type="button" className={btn} onClick={() => { setBox(null); fitPage(); }}>Reset</button>
           <button
             type="button"
             className={`${btn} ${panMode ? "!bg-sky-500" : ""}`}
@@ -269,11 +300,11 @@ export default function CropEditor({
         onWheel={(e) => {
           if (e.ctrlKey || e.metaKey) {
             e.preventDefault();
-            setZoom((z) => clamp(z - Math.sign(e.deltaY) * 0.1, 0.3, 3));
+            manualZoom((z) => clamp(z - Math.sign(e.deltaY) * 0.1, 0.3, 3));
           }
         }}
       >
-        <div className="flex min-h-full items-start justify-center p-6">
+        <div className="flex min-h-full items-center justify-center p-6">
           {loading ? (
             <p className="mt-24 text-sm font-bold text-slate-300">Opening pages…</p>
           ) : error ? (
