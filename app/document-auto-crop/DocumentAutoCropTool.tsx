@@ -19,8 +19,10 @@ import {
 import {
   PRESETS, applyLevelsEyedropperRgba, autoColourRgba, detectDocumentCorners,
   enhanceRgba, fitInsideBox, hasLevelsPoints, isSpreadAspect, orderCorners,
+  clampFreePageDims, clampPlacementToPage, fitPageToContent,
   quadAspect, ratioMismatch, sampleAverageRgba, suggestPreset,
-  type ColourStrength, type LevelsPoints, type Preset, type Pt, type Rgb,
+  type ColourStrength, type LevelsPoints, type PageDims, type Preset,
+  type Pt, type Rgb,
 } from "./documentCropCore";
 
 type EnhanceMode = "none" | "auto" | "xerox";
@@ -181,7 +183,13 @@ type Placement = { doc: DocItem; x: number; y: number; w: number; h: number; rot
 /** Free-canvas placement (Photoshop-style): staff dragged / resized /
  *  rotated this image on the sheet. mm from sheet top-left, rot degrees. */
 type FreePlacement = { docId: string; sheet: number; x: number; y: number; w: number; h: number; rot: number };
-export type Sheet = { orientation: SheetOrientation; placements: Placement[] };
+export type Sheet = {
+  orientation: SheetOrientation;
+  /** Actual page size in mm: A4, or the staff-chosen Free Size. */
+  dims: PageDims;
+  freeSize?: boolean;
+  placements: Placement[];
+};
 const dimsOf = (o: SheetOrientation) => (o === "landscape" ? A4_LANDSCAPE : A4_PORTRAIT);
 
 /** Layout documents on A4 sheets (mm), one orientation per sheet.
@@ -205,7 +213,7 @@ function layoutSheets(
   };
   const ensure = (o: SheetOrientation): Sheet => {
     if (cur && cur.orientation !== o) close();
-    if (!cur) { cur = { orientation: o, placements: [] }; cx = margin; cy = margin; rowH = 0; }
+    if (!cur) { cur = { orientation: o, dims: dimsOf(o), placements: [] }; cx = margin; cy = margin; rowH = 0; }
     return cur;
   };
 
@@ -224,7 +232,7 @@ function layoutSheets(
       let h = w / doc.aspect;
       if (h > innerH) { h = innerH; w = h * doc.aspect; }
       sheets.push({
-        orientation: o,
+        orientation: o, dims,
         placements: [{ doc, x: (dims.w - w) / 2, y: (dims.h - h) / 2, w, h }],
       });
       continue;
@@ -276,16 +284,16 @@ function layoutSheets(
   close();
   return sheets.length
     ? sheets
-    : [{ orientation: forced ?? "portrait", placements: [] }];
+    : [{ orientation: forced ?? "portrait", dims: dimsOf(forced ?? "portrait"), placements: [] }];
 }
 
 async function renderSheetCanvas(
-  placements: Placement[], orientation: SheetOrientation = "portrait"
+  placements: Placement[], dims: PageDims = A4_PORTRAIT
 ): Promise<HTMLCanvasElement> {
   const DPI = 300, mm = DPI / 25.4;
   const canvas = document.createElement("canvas");
-  if (orientation === "landscape") { canvas.width = 3508; canvas.height = 2480; }
-  else { canvas.width = 2480; canvas.height = 3508; } // A4 @300dpi
+  canvas.width = Math.round(dims.w * mm); // page size @300dpi (A4 or Free Size)
+  canvas.height = Math.round(dims.h * mm);
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
   ctx.fillStyle = "#ffffff";
@@ -364,6 +372,10 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
   // freely. "Auto arrange" returns to automatic.
   const [free, setFree] = useState<FreePlacement[] | null>(null);
   const [freeOrient, setFreeOrient] = useState<SheetOrientation[]>([]);
+  // Free Size page per sheet (null = A4). Staff-chosen custom width x
+  // height; preview, print, PDF and JPG all follow it exactly.
+  const [freePageDims, setFreePageDims] = useState<(PageDims | null)[]>([]);
+  const [pageUnit, setPageUnit] = useState<"mm" | "cm">("mm");
   const [zoom, setZoom] = useState(1);
 
   const selected = docs.find((d) => d.id === selectedId) || docs[0] || null;
@@ -376,16 +388,26 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     [docs, margin, gap, stacked, orientationMode]
   );
   const sheets: Sheet[] = useMemo(() => {
-    if (!free) return autoSheets;
-    const byId = new Map(docs.map((d) => [d.id, d]));
-    const count = Math.max(1, freeOrient.length, ...free.map((f) => f.sheet + 1));
-    return Array.from({ length: count }, (_, si) => ({
-      orientation: freeOrient[si] || "portrait",
-      placements: free
-        .filter((f) => f.sheet === si && byId.has(f.docId))
-        .map((f) => ({ doc: byId.get(f.docId) as DocItem, x: f.x, y: f.y, w: f.w, h: f.h, rot: f.rot })),
-    })).filter((s, si) => s.placements.length || si === 0);
-  }, [free, freeOrient, docs, autoSheets]);
+    const base: Sheet[] = !free ? autoSheets : (() => {
+      const byId = new Map(docs.map((d) => [d.id, d]));
+      const count = Math.max(1, freeOrient.length, ...free.map((f) => f.sheet + 1));
+      return Array.from({ length: count }, (_, si) => ({
+        orientation: freeOrient[si] || "portrait",
+        dims: dimsOf(freeOrient[si] || "portrait"),
+        placements: free
+          .filter((f) => f.sheet === si && byId.has(f.docId))
+          .map((f) => ({ doc: byId.get(f.docId) as DocItem, x: f.x, y: f.y, w: f.w, h: f.h, rot: f.rot })),
+      })).filter((s, si) => s.placements.length || si === 0);
+    })();
+    // Free Size page override per sheet: only the page changes,
+    // items keep size / position / rotation.
+    return base.map((sheet, si) => {
+      const dims = freePageDims[si];
+      return dims
+        ? { ...sheet, dims, freeSize: true, orientation: (dims.w >= dims.h ? "landscape" : "portrait") as SheetOrientation }
+        : sheet;
+    });
+  }, [free, freeOrient, freePageDims, docs, autoSheets]);
 
   const snapshotFree = useCallback((): FreePlacement[] => {
     if (free) return free;
@@ -408,6 +430,8 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
   const [sheetIdx, setSheetIdx] = useState(0);
   const currentSheetIdx = Math.min(sheetIdx, Math.max(0, sheets.length - 1));
   const currentOrientation = sheets[currentSheetIdx]?.orientation || "portrait";
+  const currentDims = sheets[currentSheetIdx]?.dims || A4_PORTRAIT;
+  const currentFreeSize = !!sheets[currentSheetIdx]?.freeSize;
   /** Portrait/Landscape page toggle: ONLY the page changes. Images
    *  keep exact size/position/rotation — x/y are clamped into the
    *  new page only if they would fall outside it (minimal move).
@@ -416,7 +440,8 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
   const chooseOrientation = useCallback((o: SheetOrientation) => {
     setOrientationMode(o);
     const si = Math.min(sheetIdx, Math.max(0, sheets.length - 1));
-    if ((sheets[si]?.orientation || "portrait") === o) return;
+    setFreePageDims((prev) => prev.map((d, i) => (i === si ? null : d)));
+    if (!sheets[si]?.freeSize && (sheets[si]?.orientation || "portrait") === o) return;
     const base = snapshotFree();
     const dims = dimsOf(o);
     setFreeOrient((prev) => {
@@ -430,6 +455,37 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
       y: Math.min(Math.max(0, f.y), Math.max(0, dims.h - f.h)),
     })));
   }, [sheetIdx, sheets, snapshotFree]);
+  /** Free Size page: custom width x height for the current sheet.
+   *  Items keep exact size/rotation; only clamped inside the page. */
+  const chooseFreeSize = useCallback((wMm: number, hMm: number) => {
+    const si = Math.min(sheetIdx, Math.max(0, sheets.length - 1));
+    const dims = clampFreePageDims(wMm, hMm);
+    const base = snapshotFree();
+    setFreePageDims((prev) => {
+      const next = sheets.map((_, i) => prev[i] || null);
+      next[si] = dims;
+      return next;
+    });
+    setFree(base.map((f) => (f.sheet === si ? clampPlacementToPage(f, dims) : f)));
+  }, [sheetIdx, sheets, snapshotFree]);
+
+  /** Fit page to content: page shrinks/grows around the arranged
+   *  items (two ID cards etc.) with a small padding. */
+  const fitPageToItems = useCallback(() => {
+    const si = Math.min(sheetIdx, Math.max(0, sheets.length - 1));
+    const base = snapshotFree();
+    const items = base.filter((f) => f.sheet === si);
+    const fit = fitPageToContent(items, Math.min(Math.max(margin, 2), 10));
+    if (!fit) return;
+    setFreePageDims((prev) => {
+      const next = sheets.map((_, i) => prev[i] || null);
+      next[si] = fit.dims;
+      return next;
+    });
+    setFree(base.map((f) => (f.sheet === si ? { ...f, x: f.x + fit.dx, y: f.y + fit.dy } : f)));
+    setMessage(`Free Size page: ${Math.round(fit.dims.w)} × ${Math.round(fit.dims.h)} mm ✅`);
+  }, [sheetIdx, sheets, snapshotFree, margin]);
+
   const goSheet = (i: number) => {
     const next = Math.min(sheets.length - 1, Math.max(0, i));
     setSheetIdx(next);
@@ -568,7 +624,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
         if (free) {
           // Free canvas: new image lands on the current sheet, ready
           // to drag anywhere (Photoshop-style + Add Image).
-          const dims = dimsOf(freeOrient[sheetIdx] || "portrait");
+          const dims = sheets[sheetIdx]?.dims || dimsOf(freeOrient[sheetIdx] || "portrait");
           setFree((prev) => [
             ...(prev || []),
             ...newDocs.map((d, i) => {
@@ -600,7 +656,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     } finally {
       setBusy("");
     }
-  }, [docs, free, freeOrient, sheetIdx]);
+  }, [docs, free, freeOrient, sheetIdx, sheets]);
 
   const addFiles = useCallback(
     (files: FileList | File[]) => importFiles(files),
@@ -681,23 +737,24 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
 
   const exportPdf = async () => {
     if (!docs.length) return;
-    setBusy("Creating A4 PDF…");
+    setBusy("Creating PDF…");
     try {
       const { jsPDF } = await import("jspdf");
       const pdf = new jsPDF({
-        unit: "mm", format: "a4", orientation: sheets[0].orientation,
+        unit: "mm",
+        format: [sheets[0].dims.w, sheets[0].dims.h],
+        orientation: sheets[0].orientation,
       });
       for (let i = 0; i < sheets.length; i++) {
         const sheet = sheets[i];
-        if (i > 0) pdf.addPage("a4", sheet.orientation);
-        const canvas = await renderSheetCanvas(sheet.placements, sheet.orientation);
-        const dims = dimsOf(sheet.orientation);
-        pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, dims.w, dims.h);
+        if (i > 0) pdf.addPage([sheet.dims.w, sheet.dims.h], sheet.orientation);
+        const canvas = await renderSheetCanvas(sheet.placements, sheet.dims);
+        pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, sheet.dims.w, sheet.dims.h);
       }
-      pdf.save("AKSHAYA-Document-Auto-Crop-A4.pdf");
+      pdf.save("AKSHAYA-Document-Auto-Crop.pdf");
       setMessage(sheets.length > 1
-        ? `A4 PDF downloaded ✅ (${sheets.length} Sheets)`
-        : "A4 PDF downloaded ✅");
+        ? `PDF downloaded ✅ (${sheets.length} Sheets)`
+        : `PDF downloaded ✅ (${Math.round(sheets[0].dims.w)} × ${Math.round(sheets[0].dims.h)} mm)`);
     } finally { setBusy(""); }
   };
 
@@ -706,15 +763,13 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     setBusy("Creating JPG…");
     try {
       for (let i = 0; i < sheets.length; i++) {
-        const canvas = await renderSheetCanvas(sheets[i].placements, sheets[i].orientation);
+        const canvas = await renderSheetCanvas(sheets[i].placements, sheets[i].dims);
         download(canvas.toDataURL("image/jpeg", 0.92),
           `AKSHAYA-Document-Sheet${i + 1}.jpg`);
       }
       setMessage(sheets.length > 1
         ? `JPG downloaded ✅ (${sheets.length} Sheets, 300 DPI)`
-        : sheets[0].orientation === "landscape"
-          ? "JPG downloaded ✅ (3508 × 2480, Landscape, 300 DPI)"
-          : "JPG downloaded ✅ (2480 × 3508, 300 DPI)");
+        : `JPG downloaded ✅ (${Math.round(sheets[0].dims.w * 300 / 25.4)} × ${Math.round(sheets[0].dims.h * 300 / 25.4)}, ${Math.round(sheets[0].dims.w)} × ${Math.round(sheets[0].dims.h)} mm, 300 DPI)`);
     } finally { setBusy(""); }
   };
 
@@ -722,13 +777,10 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     if (!docs.length) return;
     setBusy("Preparing print…");
     try {
-      const pages: { src: string; orientation: SheetOrientation }[] = [];
+      const pages: { src: string; dims: PageDims }[] = [];
       for (const sheet of sheets) {
-        const canvas = await renderSheetCanvas(sheet.placements, sheet.orientation);
-        pages.push({
-          src: canvas.toDataURL("image/jpeg", 0.92),
-          orientation: sheet.orientation,
-        });
+        const canvas = await renderSheetCanvas(sheet.placements, sheet.dims);
+        pages.push({ src: canvas.toDataURL("image/jpeg", 0.92), dims: sheet.dims });
       }
       const iframe = document.createElement("iframe");
       iframe.style.position = "fixed";
@@ -739,7 +791,10 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
       const doc = iframe.contentDocument;
       if (!doc) return;
       doc.open();
-      doc.write(`<html><head><style>@page portrait{size:A4 portrait;margin:0}@page landscape{size:A4 landscape;margin:0}html,body{margin:0;padding:0}img{display:block;page-break-after:always}.p{page:portrait;width:210mm;height:297mm}.l{page:landscape;width:297mm;height:210mm}</style></head><body>${pages.map((pg) => `<img class="${pg.orientation === "landscape" ? "l" : "p"}" src="${pg.src}">`).join("")}</body></html>`);
+      const pageCss = pages.map((pg, i) =>
+        `@page pg${i}{size:${pg.dims.w}mm ${pg.dims.h}mm;margin:0}.pg${i}{page:pg${i};width:${pg.dims.w}mm;height:${pg.dims.h}mm}`
+      ).join("");
+      doc.write(`<html><head><style>${pageCss}html,body{margin:0;padding:0}img{display:block;page-break-after:always}</style></head><body>${pages.map((pg, i) => `<img class="pg${i}" src="${pg.src}">`).join("")}</body></html>`);
       doc.close();
       iframe.onload = () => {
         iframe.contentWindow?.focus();
@@ -795,7 +850,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     dragRef.current = {
       id: p.doc.id, mode, startX: e.clientX, startY: e.clientY,
       orig: { ...orig }, rect: sheetEl.getBoundingClientRect(),
-      dims: dimsOf(sheets[si].orientation),
+      dims: sheets[si].dims,
     };
     const move = (ev: PointerEvent) => {
       const d = dragRef.current;
@@ -1137,18 +1192,27 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                         Stacked
                       </button>
                     </div>
-                    <div className="mt-2 grid grid-cols-3 gap-2">
+                    <div className="mt-2 grid grid-cols-4 gap-2">
                       {([
                         ["auto", "Auto"],
-                        ["portrait", "Portrait"],
-                        ["landscape", "Landscape"],
+                        ["portrait", "A4 Portrait"],
+                        ["landscape", "A4 Landscape"],
                       ] as const).map(([mode, label]) => (
-                        <button key={mode} onClick={() => (mode === "auto" ? setOrientationMode("auto") : chooseOrientation(mode))}
-                          className={`rounded-lg px-2 py-2 text-xs font-bold ring-1 transition ${orientationMode === mode ? "bg-teal-600 text-white ring-teal-600" : "bg-white ring-slate-300 hover:bg-teal-50"}`}>
+                        <button key={mode} onClick={() => (mode === "auto" ? (setOrientationMode("auto"), setFreePageDims([])) : chooseOrientation(mode))}
+                          className={`rounded-lg px-2 py-2 text-xs font-bold ring-1 transition ${!currentFreeSize && orientationMode === mode ? "bg-teal-600 text-white ring-teal-600" : "bg-white ring-slate-300 hover:bg-teal-50"}`}>
                           {label}
                         </button>
                       ))}
+                      <button onClick={() => chooseFreeSize(currentDims.w, currentDims.h)}
+                        className={`rounded-lg px-2 py-2 text-xs font-bold ring-1 transition ${currentFreeSize ? "bg-teal-600 text-white ring-teal-600" : "bg-white ring-slate-300 hover:bg-teal-50"}`}>
+                        Free Size
+                      </button>
                     </div>
+                    {currentFreeSize && (
+                      <p className="mt-1.5 text-[11px] font-semibold text-slate-500">
+                        Free Size page: {Math.round(currentDims.w)} × {Math.round(currentDims.h)} mm — width / height preview toolbar-ൽ മാറ്റാം, അല്ലെങ്കിൽ Fit to content.
+                      </p>
+                    )}
                     <label className="mt-3 block text-xs font-bold text-slate-600">
                       Sheet margin: {margin} mm
                       <input type="range" min={0} max={25} value={margin}
@@ -1170,7 +1234,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
         <section className="flex min-h-0 flex-col lg:overflow-y-auto">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <p className="mr-auto flex flex-wrap items-center gap-2 text-base font-extrabold text-slate-700">
-              A4 Sheet
+              Page Preview
               {docs.length > 0 && (
                 <span className="rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-extrabold text-violet-800 ring-1 ring-violet-200">
                   {docs.length} {docs.length === 1 ? "Page" : "Pages"}
@@ -1228,25 +1292,66 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                 <Trash2 size={15} /> Delete
               </button>
               {free && (
-                <button onClick={() => setFree(null)}
+                <button onClick={() => { setFree(null); setFreePageDims([]); }}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3 py-2 text-xs font-extrabold text-white transition hover:bg-teal-500">
                   <Wand2 size={15} /> Auto arrange
                 </button>
               )}
               <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1 ring-1 ring-slate-300"
-                role="group" aria-label="Page orientation" title="Page only changes — image stays as it is">
+                role="group" aria-label="Page size" title="Page only changes — image stays as it is">
                 {([
-                  ["portrait", "Portrait"],
-                  ["landscape", "Landscape"],
+                  ["portrait", "A4 Portrait"],
+                  ["landscape", "A4 Landscape"],
                 ] as const).map(([o, label]) => (
-                  <button key={o} data-orientation={o} aria-pressed={currentOrientation === o}
+                  <button key={o} data-orientation={o} aria-pressed={!currentFreeSize && currentOrientation === o}
                     onClick={() => chooseOrientation(o)}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-extrabold transition ${currentOrientation === o ? "bg-teal-600 text-white shadow" : "text-slate-600 hover:bg-white"}`}>
-                    <span aria-hidden className={`block rounded-[2px] border-2 ${currentOrientation === o ? "border-white" : "border-slate-400"} ${o === "portrait" ? "h-3.5 w-2.5" : "h-2.5 w-3.5"}`} />
+                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-extrabold transition ${!currentFreeSize && currentOrientation === o ? "bg-teal-600 text-white shadow" : "text-slate-600 hover:bg-white"}`}>
+                    <span aria-hidden className={`block rounded-[2px] border-2 ${!currentFreeSize && currentOrientation === o ? "border-white" : "border-slate-400"} ${o === "portrait" ? "h-3.5 w-2.5" : "h-2.5 w-3.5"}`} />
                     {label}
                   </button>
                 ))}
+                <button data-orientation="free" aria-pressed={currentFreeSize}
+                  onClick={() => chooseFreeSize(currentDims.w, currentDims.h)}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-extrabold transition ${currentFreeSize ? "bg-teal-600 text-white shadow" : "text-slate-600 hover:bg-white"}`}>
+                  <span aria-hidden className={`block h-3 w-3.5 rounded-[2px] border-2 border-dashed ${currentFreeSize ? "border-white" : "border-slate-400"}`} />
+                  Free Size
+                </button>
               </span>
+              {currentFreeSize && (
+                <span className="inline-flex flex-wrap items-center gap-1.5 rounded-lg bg-teal-50 p-1.5 ring-1 ring-teal-200">
+                  <label className="inline-flex items-center gap-1 text-xs font-extrabold text-teal-900">
+                    W
+                    <input key={`w-${currentSheetIdx}-${currentDims.w}-${pageUnit}`}
+                      type="number" min={pageUnit === "cm" ? 2 : 20} max={pageUnit === "cm" ? 60 : 600} step={pageUnit === "cm" ? 0.1 : 1}
+                      defaultValue={pageUnit === "cm" ? Math.round(currentDims.w) / 10 : Math.round(currentDims.w)}
+                      aria-label="Free page width"
+                      className="w-16 rounded-md border border-teal-300 bg-white px-1.5 py-1 text-xs font-bold"
+                      onBlur={(e) => chooseFreeSize(Number(e.target.value) * (pageUnit === "cm" ? 10 : 1), currentDims.h)}
+                      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+                  </label>
+                  <span className="text-xs font-extrabold text-teal-700">×</span>
+                  <label className="inline-flex items-center gap-1 text-xs font-extrabold text-teal-900">
+                    H
+                    <input key={`h-${currentSheetIdx}-${currentDims.h}-${pageUnit}`}
+                      type="number" min={pageUnit === "cm" ? 2 : 20} max={pageUnit === "cm" ? 60 : 600} step={pageUnit === "cm" ? 0.1 : 1}
+                      defaultValue={pageUnit === "cm" ? Math.round(currentDims.h) / 10 : Math.round(currentDims.h)}
+                      aria-label="Free page height"
+                      className="w-16 rounded-md border border-teal-300 bg-white px-1.5 py-1 text-xs font-bold"
+                      onBlur={(e) => chooseFreeSize(currentDims.w, Number(e.target.value) * (pageUnit === "cm" ? 10 : 1))}
+                      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+                  </label>
+                  <select value={pageUnit} aria-label="Page size unit"
+                    onChange={(e) => setPageUnit(e.target.value as "mm" | "cm")}
+                    className="rounded-md border border-teal-300 bg-white px-1 py-1 text-xs font-bold">
+                    <option value="mm">mm</option>
+                    <option value="cm">cm</option>
+                  </select>
+                  <button onClick={fitPageToItems}
+                    className="rounded-md bg-teal-600 px-2.5 py-1.5 text-xs font-extrabold text-white transition hover:bg-teal-500">
+                    Fit to content
+                  </button>
+                </span>
+              )}
               <span className="ml-auto inline-flex items-center gap-1 text-xs font-extrabold text-slate-600">
                 <button aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.5, Math.round((z - 0.1) * 10) / 10))}
                   className="rounded-lg bg-white p-1.5 ring-1 ring-slate-300 hover:bg-violet-50"><Minus size={15} /></button>
@@ -1259,7 +1364,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                 </button>
               </span>
               <p className="w-full text-[11px] font-semibold text-slate-500">
-                Drag image to move · corner to resize (Shift = keep shape) · top handle to rotate · Ctrl + mouse wheel = zoom · Portrait/Landscape changes page only, image stays
+                Drag image to move · corner to resize (Shift = keep shape) · top handle to rotate · Ctrl + mouse wheel = zoom · A4 Portrait / A4 Landscape / Free Size changes page only, image stays · Print / PDF / JPG = same page size
               </p>
             </div>
           )}
@@ -1274,13 +1379,13 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
           ) : (
             <div className="flex flex-wrap items-start justify-center gap-4 pb-4">
               {sheets.map((sheet, si) => {
-                const dims = dimsOf(sheet.orientation);
+                const dims = sheet.dims;
                 return (
                 <figure key={si}
                   onPointerDown={() => setSheetIdx(si)}
                   ref={(el) => { sheetRefs.current[si] = el; }}
                   className="scroll-mt-2 shrink-0"
-                  style={{ width: zoom <= 1 ? `min(${(sheet.orientation === "landscape" ? 760 : 520) * zoom}px, 100%, calc((100dvh - 235px) * ${dims.w / dims.h}))` : `${(sheet.orientation === "landscape" ? 760 : 520) * zoom}px` }}>
+                  style={{ width: zoom <= 1 ? `min(${(dims.w >= dims.h ? 760 : 520) * zoom}px, 100%, calc((100dvh - 235px) * ${dims.w / dims.h}))` : `${(dims.w >= dims.h ? 760 : 520) * zoom}px` }}>
                   <div data-sheet className="relative w-full overflow-hidden rounded-md bg-white shadow-xl ring-1 ring-slate-300"
                     style={{ aspectRatio: `${dims.w} / ${dims.h}` }}
                     onWheel={(e) => {
@@ -1332,7 +1437,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                     })}
                   </div>
                   <figcaption className="mt-1.5 text-center text-xs font-semibold text-slate-500">
-                    {sheets.length > 1 ? `Sheet ${si + 1} / ${sheets.length} · ` : ""}A4 {sheet.orientation === "landscape" ? "Landscape" : "Portrait"}
+                    {sheets.length > 1 ? `Sheet ${si + 1} / ${sheets.length} · ` : ""}{sheet.freeSize ? `Free Size ${Math.round(dims.w)} × ${Math.round(dims.h)} mm` : `A4 ${sheet.orientation === "landscape" ? "Landscape" : "Portrait"}`}
                   </figcaption>
                 </figure>
                 );
