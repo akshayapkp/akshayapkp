@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ml">
+<head>
+<meta charset="utf-8" />
+<style>
+  body { font-family: system-ui, sans-serif; width: 300px; margin: 0; padding: 16px; color: #0f172a; }
+  h1 { font-size: 16px; margin: 0 0 6px; }
+  p { font-size: 13px; line-height: 1.55; margin: 6px 0; }
+  .warn { background: #fff1f2; border: 1px solid #fda4af; border-radius: 10px; padding: 10px; font-weight: 700; }
+  .status { background: #ecfdf5; border: 1px solid #6ee7b7; border-radius: 10px; padding: 10px; font-weight: 700; display: none; }
+  button { width: 100%; border: 0; border-radius: 12px; padding: 12px; font-weight: 900; cursor: pointer; margin-top: 10px; }
+  #open { background: linear-gradient(135deg, #0284c7, #7c3aed); color: #fff; }
+  #stop { background: #e11d48; color: #fff; display: none; }
+</style>
+</head>
+<body>
+  <h1>AKSHAYA Tab Share</h1>
+  <p>Customer Screen Share-ൽ <b>ഒരു tab മാത്രം</b> share ചെയ്യാനുള്ള extension.
+     മറ്റ് tab-കളും window-കളും customer കാണില്ല.</p>
+  <p class="warn">⚠️ OTP / password / payment page ഒരിക്കലും share ചെയ്യരുത്.</p>
+  <p class="status" id="status"></p>
+  <button id="open" type="button">Customer Screen Share തുറക്കൂ</button>
+  <button id="stop" type="button">■ Share നിർത്തൂ (Stop)</button>
+  <p>Recording ഇല്ല. Server-ൽ ഒന്നും save ആകില്ല. Stop അമർത്തിയാൽ capture ഉടനെ നിൽക്കും.</p>
+  <script src="popup.js"></script>
+</body>
+</html>

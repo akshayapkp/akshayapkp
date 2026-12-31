@@ -22,6 +22,11 @@ import {
   createSignalTransport, iceServers, signalingConfigured,
   type SignalMessage, type SignalTransport,
 } from "@/lib/screen-share-signaling";
+import {
+  TAB_SHARE_PAGE_SOURCE, TAB_SHARE_PROTOCOL,
+  createTabShareRequestId, parseTabShareEvent, sanitizeShareableTabs,
+  type ShareableTab,
+} from "@/lib/tab-share-bridge";
 import styles from "./screen-share.module.css";
 
 type Phase = "idle" | "starting" | "sharing" | "ended";
@@ -47,6 +52,10 @@ export default function ScreenShareTool() {
   const [isFirefox] = useState(
     () => typeof navigator !== "undefined" && /firefox/i.test(navigator.userAgent)
   );
+  const [extDetected, setExtDetected] = useState(false);
+  const [extTabs, setExtTabs] = useState<ShareableTab[]>([]);
+  const [extTabId, setExtTabId] = useState<number | null>(null);
+  const [extLoading, setExtLoading] = useState(false);
   const [mobile, setMobile] = useState("");
   const [mobileError, setMobileError] = useState("");
   const [copied, setCopied] = useState(false);
@@ -62,15 +71,32 @@ export default function ScreenShareTool() {
   const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
   const lastOfferAtRef = useRef(0);
   const phaseRef = useRef<Phase>("idle");
+  const extCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const extRequestRef = useRef<string>("");
+  const extFrameImgRef = useRef<HTMLImageElement | null>(null);
   useEffect(() => { phaseRef.current = phase; }, [phase]);
 
+  const stopExtensionCapture = useCallback(() => {
+    if (extRequestRef.current) {
+      window.postMessage(
+        {
+          source: TAB_SHARE_PAGE_SOURCE, protocol: TAB_SHARE_PROTOCOL,
+          type: "stop-capture", requestId: extRequestRef.current,
+        },
+        window.location.origin
+      );
+      extRequestRef.current = "";
+    }
+  }, []);
+
   const cleanupMedia = useCallback(() => {
+    stopExtensionCapture();
     pcRef.current?.close();
     pcRef.current = null;
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     if (previewRef.current) previewRef.current.srcObject = null;
-  }, []);
+  }, [stopExtensionCapture]);
 
   const endSession = useCallback(
     (reason: EndReason, notifyViewer = true) => {
@@ -239,6 +265,37 @@ export default function ScreenShareTool() {
     [endSession, makeOffer]
   );
 
+  /* Shared session start for both capture sources: browser window/tab
+   * picker (getDisplayMedia) and the Firefox extension one-tab canvas
+   * stream. Signaling, time options and statuses are identical. */
+  const beginSession = useCallback(async (stream: MediaStream) => {
+    const token = createShareToken();
+    const session = new HostSession(Date.now(), durationMs(duration));
+    sessionRef.current = session;
+    streamRef.current = stream;
+    lastHeartbeatRef.current = Date.now();
+    setLink(shareLinkFor(window.location.origin, token));
+    setViewerStatus("waiting");
+    setRemaining(session.remainingMs(Date.now()));
+    setElapsed(0);
+    setSignalError(false);
+    const channelName = await channelNameForToken(token);
+    const transport = createSignalTransport(channelName);
+    transportRef.current = transport;
+    transport.onMessage(handleSignal);
+    transport.onStatus((status) => setSignalError(status === "error"));
+    stream.getVideoTracks()[0]?.addEventListener("ended", () => {
+      if (phaseRef.current === "sharing") endSession("capture-ended");
+    });
+    setPhase("sharing");
+    requestAnimationFrame(() => {
+      if (previewRef.current) {
+        previewRef.current.srcObject = stream;
+        void previewRef.current.play().catch(() => {});
+      }
+    });
+  }, [duration, endSession, handleSignal]);
+
   const startShare = useCallback(async () => {
     setWarning("");
     setResponse(null);
@@ -253,8 +310,6 @@ export default function ScreenShareTool() {
       stream = await navigator.mediaDevices.getDisplayMedia({
         video: {
           frameRate: { ideal: 15, max: 30 },
-          // Chrome/Edge: open picker on the single-tab list. Firefox
-          // ignores this (window/screen only) — guidance covers it.
           displaySurface: "browser",
         } as MediaTrackConstraints,
         audio: false,
@@ -274,41 +329,119 @@ export default function ScreenShareTool() {
       );
       return;
     }
-
-    const surfaceKind = classifySurface(surface);
-    if (surfaceKind === "unknown") {
+    if (classifySurface(surface) === "unknown") {
       setWarning(
         "Browser ഏത് window ആണ് share ചെയ്യുന്നതെന്ന് പറഞ്ഞില്ല — താഴെ preview-യിൽ service window മാത്രമാണെന്ന് ഉറപ്പാക്കൂ. മറ്റെന്തെങ്കിലും കാണുന്നെങ്കിൽ Stop ചെയ്ത് വീണ്ടും തുടങ്ങൂ."
       );
     }
-    const token = createShareToken();
-    const session = new HostSession(Date.now(), durationMs(duration));
-    sessionRef.current = session;
-    streamRef.current = stream;
-    lastHeartbeatRef.current = Date.now();
-    setLink(shareLinkFor(window.location.origin, token));
-    setViewerStatus("waiting");
-    setRemaining(session.remainingMs(Date.now()));
-    setElapsed(0);
-    setSignalError(false);
+    await beginSession(stream);
+  }, [beginSession]);
 
-    const channelName = await channelNameForToken(token);
-    const transport = createSignalTransport(channelName);
-    transportRef.current = transport;
-    transport.onMessage(handleSignal);
-    transport.onStatus((status) => setSignalError(status === "error"));
+  /* ---- Firefox extension one-tab share ---- */
+  const extRequest = useCallback((type: string, extra: Record<string, unknown> = {}) => {
+    const requestId = createTabShareRequestId();
+    window.postMessage(
+      {
+        source: TAB_SHARE_PAGE_SOURCE, protocol: TAB_SHARE_PROTOCOL,
+        type, requestId, ...extra,
+      },
+      window.location.origin
+    );
+    return requestId;
+  }, []);
 
-    track?.addEventListener("ended", () => {
-      if (phaseRef.current === "sharing") endSession("capture-ended");
-    });
-    setPhase("sharing");
-    requestAnimationFrame(() => {
-      if (previewRef.current) {
-        previewRef.current.srcObject = stream;
-        void previewRef.current.play().catch(() => {});
+  const refreshExtTabs = useCallback(() => {
+    setExtLoading(true);
+    extRequest("list-tabs");
+    window.setTimeout(() => setExtLoading(false), 2500);
+  }, [extRequest]);
+
+  const startTabShare = useCallback(async () => {
+    if (extTabId === null) {
+      setWarning("ആദ്യം share ചെയ്യേണ്ട tab select ചെയ്യൂ.");
+      return;
+    }
+    setWarning("");
+    setResponse(null);
+    setCopied(false);
+    setPhase("starting");
+    // Canvas the extension frames draw into; its stream feeds the
+    // same WebRTC flow as a window share.
+    const canvas = document.createElement("canvas");
+    canvas.width = 1280;
+    canvas.height = 720;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 36px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("AKSHAYA POOKIPARAMB", canvas.width / 2, canvas.height / 2);
+    }
+    extCanvasRef.current = canvas;
+    const stream = canvas.captureStream(10);
+    extRequestRef.current = extRequest("start-capture", { tabId: extTabId });
+    await beginSession(stream);
+  }, [beginSession, extRequest, extTabId]);
+
+  /* Extension bridge events: presence, tab list, frames, stop/error. */
+  useEffect(() => {
+    if (!isFirefox) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== window || event.origin !== window.location.origin) return;
+      const msg = parseTabShareEvent(event.data);
+      if (!msg) return;
+      if (msg.type === "pong") {
+        setExtDetected((was) => {
+          if (!was) window.setTimeout(() => refreshExtTabs(), 50);
+          return true;
+        });
+      } else if (msg.type === "tabs") {
+        setExtLoading(false);
+        const tabs = sanitizeShareableTabs(msg.tabs);
+        setExtTabs(tabs);
+        setExtTabId((current) =>
+          current !== null && tabs.some((t) => t.id === current)
+            ? current
+            : tabs[0]?.id ?? null
+        );
+      } else if (msg.type === "frame") {
+        if (msg.requestId !== extRequestRef.current) return;
+        const canvas = extCanvasRef.current;
+        if (!canvas) return;
+        const img = extFrameImgRef.current ?? new Image();
+        extFrameImgRef.current = img;
+        img.onload = () => {
+          if (canvas.width !== img.naturalWidth || canvas.height !== img.naturalHeight) {
+            canvas.width = img.naturalWidth;
+            canvas.height = img.naturalHeight;
+          }
+          canvas.getContext("2d")?.drawImage(img, 0, 0);
+        };
+        img.src = msg.dataUrl as string;
+      } else if (msg.type === "capture-stopped") {
+        if (msg.requestId !== extRequestRef.current) return;
+        extRequestRef.current = "";
+        if (phaseRef.current === "sharing") endSession("capture-ended");
+      } else if (msg.type === "capture-error") {
+        if (phaseRef.current === "sharing" || phaseRef.current === "starting") {
+          setWarning(
+            "ആ tab capture ചെയ്യാൻ പറ്റിയില്ല — tab അടച്ചോ എന്ന് നോക്കി, tab list refresh ചെയ്ത് വീണ്ടും ശ്രമിക്കൂ."
+          );
+          if (phaseRef.current === "sharing") endSession("capture-ended");
+          else setPhase("idle");
+        }
       }
-    });
-  }, [duration, endSession, handleSignal]);
+    };
+    window.addEventListener("message", onMessage);
+    extRequest("ping");
+    const retry = window.setTimeout(() => extRequest("ping"), 1200);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      window.clearTimeout(retry);
+    };
+  }, [isFirefox, extRequest, refreshExtTabs, endSession]);
 
   /* Countdown + expiry + heartbeat watchdog. */
   useEffect(() => {
@@ -341,10 +474,11 @@ export default function ScreenShareTool() {
         transportRef.current?.send({ v: 1, type: "ended", reason: "staff-stopped" });
         transportRef.current?.close();
       }
+      stopExtensionCapture();
       pcRef.current?.close();
       streamRef.current?.getTracks().forEach((t) => t.stop());
     };
-  }, []);
+  }, [stopExtensionCapture]);
 
   const copyLink = async () => {
     try {
@@ -458,6 +592,69 @@ export default function ScreenShareTool() {
                   <small>കാണാൻ മാത്രം</small>
                 </div>
               </div>
+              {isFirefox && (
+                <div className={styles.extPanel}>
+                  <h4>ഒരു Tab മാത്രം Share ചെയ്യൂ (Extension)</h4>
+                  {extDetected ? (
+                    <>
+                      <p>
+                        Extension കണ്ടെത്തി ✅ കുറേ tab open ആയാലും താഴെ
+                        select ചെയ്യുന്ന <b>ഒരു tab മാത്രം</b> customer കാണും.
+                        Tab മാറ്റിയാലും മറ്റ് tab leak ആവില്ല.
+                      </p>
+                      <div className={styles.extTabList} role="radiogroup" aria-label="Share ചെയ്യേണ്ട tab">
+                        {extTabs.length === 0 && (
+                          <p className={styles.note}>
+                            {extLoading ? "Tab list എടുക്കുന്നു…" : "Share ചെയ്യാവുന്ന tab ഇല്ല — service page ഒരു tab-ൽ തുറന്ന് Refresh അമർത്തൂ."}
+                          </p>
+                        )}
+                        {extTabs.map((tab) => (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={extTabId === tab.id}
+                            className={`${styles.extTab} ${extTabId === tab.id ? styles.extTabOn : ""}`}
+                            onClick={() => setExtTabId(tab.id)}
+                          >
+                            {tab.favIconUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={tab.favIconUrl} alt="" width={18} height={18} />
+                            ) : (
+                              <Eye size={18} />
+                            )}
+                            <span>
+                              <b>{tab.title}</b>
+                              <small>{tab.domain}{tab.active ? " • ഇപ്പോൾ തുറന്നിരിക്കുന്നു" : ""}</small>
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                      <div className={styles.extBtnRow}>
+                        <button type="button" className={styles.copyBtn} onClick={refreshExtTabs} disabled={extLoading}>
+                          {extLoading ? "എടുക്കുന്നു…" : "↻ Tab list Refresh"}
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.startBtn}
+                          onClick={startTabShare}
+                          disabled={phase === "starting" || extTabId === null}
+                        >
+                          <MonitorUp size={20} /> ഈ ഒരു Tab Share ചെയ്യൂ
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <p>
+                      Extension install ചെയ്തിട്ടില്ല. <b>AKSHAYA Tab Share</b> extension
+                      install ചെയ്താൽ കുറേ tab open ആയാലും ഒരു tab മാത്രം share
+                      ചെയ്യാം. Install steps extension file-നൊപ്പമുള്ള README-യിൽ ഉണ്ട്.
+                      അതുവരെ താഴത്തെ രീതി ഉപയോഗിക്കൂ: service tab പ്രത്യേക
+                      window ആക്കി ആ window share ചെയ്യൂ.
+                    </p>
+                  )}
+                </div>
+              )}
               <label className={styles.label}>
                 <Clock3 size={15} /> സമയം തിരഞ്ഞെടുക്കൂ — link ഉണ്ടാക്കുന്ന സമയം മുതൽ
                 ആകെ സമയം (കാത്തിരിപ്പും കാണുന്നതും ചേർത്ത്)
