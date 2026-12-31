@@ -1,11 +1,9 @@
 import {
   POOKIPARAMB,
-  goldEstimate,
+  freshGold,
+  parseAkgsmaRate,
   parseFrankfurter,
-  parseGoldSpotUsdOz,
   parseOpenMeteo,
-  resolveGold,
-  usdInrFromFrankfurter,
   type CurrencyData,
   type GoldData,
   type HomepageRates,
@@ -14,18 +12,20 @@ import {
 } from "./homepage-rates-core";
 
 /* Server-side fetch + in-memory cache for homepage rates.
- * Weather ~30 min, currency/gold ~3 h. On upstream failure the last
- * good value is served stale (with its date); if there is none, that
- * card is simply omitted — the homepage never breaks or waits long. */
+ * Weather ~30 min, currency ~3 h, AKGSMA gold board rate ~1 h
+ * (morning rate + possible afternoon revision). Gold is shown only
+ * while its board date is today/yesterday IST; stale or unavailable
+ * hides the gold chip — never an estimate, never manual entry. */
 
 const WEATHER_TTL = 30 * 60 * 1000;
 const RATES_TTL = 3 * 60 * 60 * 1000;
+const GOLD_TTL = 60 * 60 * 1000;
 
 interface Slot<T> { value: T | null; at: number }
-const cache: { weather: Slot<WeatherData>; currency: Slot<CurrencyData>; goldEstimate: Slot<GoldData> } = {
+const cache: { weather: Slot<WeatherData>; currency: Slot<CurrencyData>; gold: Slot<GoldData> } = {
   weather: { value: null, at: 0 },
   currency: { value: null, at: 0 },
-  goldEstimate: { value: null, at: 0 },
+  gold: { value: null, at: 0 },
 };
 
 async function fetchJson(url: string, revalidateSec: number): Promise<unknown> {
@@ -58,22 +58,28 @@ const frankfurterUrl =
 const weatherUrl =
   `https://api.open-meteo.com/v1/forecast?latitude=${POOKIPARAMB.latitude}&longitude=${POOKIPARAMB.longitude}` +
   "&current=temperature_2m,weather_code&daily=precipitation_probability_max&timezone=Asia%2FKolkata&forecast_days=1";
-const goldUrl = "https://xaus.com/api/v1/spot";
+const goldUrl = "https://akgsma.com/index.php";
 
-export async function getHomepageRates(settings: HomepageRatesSettings): Promise<HomepageRates> {
-  const [currency, weather, estimate] = await Promise.all([
+async function fetchAkgsma(): Promise<GoldData | null> {
+  const res = await fetch(goldUrl, {
+    headers: {
+      Accept: "text/html",
+      "User-Agent": "AkshayaPookiparamb-HomepageRates/1.0 (+https://akshayapkp.vercel.app)",
+    },
+    signal: AbortSignal.timeout(6000),
+    next: { revalidate: GOLD_TTL / 1000 },
+  });
+  if (!res.ok) throw new Error(`upstream ${res.status}`);
+  return parseAkgsmaRate(await res.text());
+}
+
+export async function getHomepageRates(_settings: HomepageRatesSettings): Promise<HomepageRates> {
+  const [currency, weather, gold] = await Promise.all([
     cached(cache.currency, RATES_TTL, async () =>
       parseFrankfurter(await fetchJson(frankfurterUrl, RATES_TTL / 1000))),
     cached(cache.weather, WEATHER_TTL, async () =>
       parseOpenMeteo(await fetchJson(weatherUrl, WEATHER_TTL / 1000))),
-    cached(cache.goldEstimate, RATES_TTL, async () => {
-      const [spotPayload, fxPayload] = await Promise.all([
-        fetchJson(goldUrl, RATES_TTL / 1000),
-        fetchJson(frankfurterUrl, RATES_TTL / 1000),
-      ]);
-      const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-      return goldEstimate(parseGoldSpotUsdOz(spotPayload), usdInrFromFrankfurter(fxPayload), today);
-    }),
+    cached(cache.gold, GOLD_TTL, fetchAkgsma),
   ]);
-  return { gold: resolveGold(settings, estimate), currency, weather };
+  return { gold: freshGold(gold), currency, weather };
 }

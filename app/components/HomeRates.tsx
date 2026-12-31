@@ -22,15 +22,20 @@ export default function HomeRates({ previewRates }: { previewRates?: HomepageRat
   useEffect(() => {
     if (previewRates) return;
     let cancelled = false;
-    fetch("/api/homepage-rates")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!cancelled && data?.settings?.enabled !== false && data?.rates) {
-          setRates(data.rates as HomepageRates);
-        }
-      })
-      .catch(() => { /* hide gracefully */ });
-    return () => { cancelled = true; };
+    const load = () => {
+      fetch("/api/homepage-rates")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!cancelled && data?.settings?.enabled !== false && data?.rates) {
+            setRates(data.rates as HomepageRates);
+          }
+        })
+        .catch(() => { /* keep last shown rates */ });
+    };
+    load();
+    /* Keep an open homepage fresh: weather cache is 30 min server-side. */
+    const timer = setInterval(load, 30 * 60 * 1000);
+    return () => { cancelled = true; clearInterval(timer); };
   }, [previewRates]);
 
   if (!rates || (!rates.gold && !rates.currency && !rates.weather)) return null;
@@ -43,16 +48,14 @@ export default function HomeRates({ previewRates }: { previewRates?: HomepageRat
           {gold && (
             <span
               className={`${styles.chip} ${styles.goldChip}`}
-              title={`സ്വർണം (22 കാരറ്റ്) — ${gold.kind === "board"
-                ? `കേരള ബോർഡ് നിരക്ക്${gold.date ? " · " + formatRateDate(gold.date) : ""}`
-                : `ഏകദേശ നിരക്ക് (അന്താരാഷ്ട്ര വില അടിസ്ഥാനമാക്കി)${gold.date ? " · " + formatRateDate(gold.date) : ""} — കടയിലെ ബോർഡ് നിരക്കിൽ ചെറിയ വ്യത്യാസം ഉണ്ടാകാം`}`}
+              title={`സ്വർണം (22 കാരറ്റ്) — കേരള ബോർഡ് നിരക്ക് (AKGSMA)${gold.date ? " · " + formatRateDate(gold.date) : ""}`}
             >
               <Coins size={14} aria-hidden />
               <span className={styles.label}>സ്വർണം</span>
               <strong>{formatInr(gold.perGram22k)}/ഗ്രാം</strong>
               <span className={styles.sep}>·</span>
               <strong>പവൻ {formatInr(gold.perPavan22k)}</strong>
-              <em>22K · {gold.kind === "board" ? "ബോർഡ് നിരക്ക്" : "ഏകദേശം"}</em>
+              <em>22K · ബോർഡ് നിരക്ക്</em>
             </span>
           )}
           {currency && currency.rates.map((r) => (

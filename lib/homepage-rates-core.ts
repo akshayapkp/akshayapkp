@@ -2,10 +2,10 @@
  * Irfan directed 2026-12-31: current rates on the customer homepage
  * only, no converters, no dashboard. Sources are free, key-less:
  *  - Currency: Frankfurter (central-bank daily reference rates)
- *  - Gold estimate: XAUS spot XAU/USD + Frankfurter USD/INR.
- *    There is NO free official Kerala board-rate API, so the derived
- *    figure is labelled "ഏകദേശ നിരക്ക്" (approximate) and admin can
- *    type today's Kerala board rate in Settings, which overrides it.
+ *  - Gold: AKGSMA (All Kerala Gold & Silver Merchants Association)
+ *    official daily Kerala board rate, akgsma.com — 22K ₹/gram.
+ *    Irfan 2026-12-31: Kerala current rate automatic daily, nobody
+ *    updates manually, no estimate; stale/unavailable = chip hidden.
  *  - Weather: Open-Meteo for Pookiparamb (11.0077, 75.9563 —
  *    Open-Meteo geocoding has no Pookiparamb entry; coords are the
  *    town location, Tirurangadi taluk, Malappuram). */
@@ -27,7 +27,7 @@ export interface CurrencyData { rates: CurrencyRate[]; date: string; source: str
 export interface GoldData {
   perGram22k: number;
   perPavan22k: number;
-  kind: "board" | "estimate";
+  kind: "board";
   date: string;
   source: string;
 }
@@ -46,34 +46,14 @@ export interface HomepageRates {
 
 export interface HomepageRatesSettings {
   enabled: boolean;
-  /** Admin-typed Kerala board rate, ₹ per gram of 22K. 0 = not set. */
-  manualGoldPerGram: number;
-  /** Admin-typed Kerala board rate, ₹ per pavan (8g) of 22K. 0 = not set. */
-  manualGoldPerPavan: number;
-  manualGoldDate: string;
 }
 export const DEFAULT_RATES_SETTINGS: HomepageRatesSettings = {
   enabled: true,
-  manualGoldPerGram: 0,
-  manualGoldPerPavan: 0,
-  manualGoldDate: "",
-};
-
-const num = (v: unknown, max = 10_000_000): number => {
-  const n = Number(v);
-  return Number.isFinite(n) && n > 0 && n <= max ? n : 0;
 };
 
 export function sanitizeRatesSettings(raw: unknown): HomepageRatesSettings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  return {
-    enabled: r.enabled !== false,
-    manualGoldPerGram: num(r.manualGoldPerGram, 100_000),
-    manualGoldPerPavan: num(r.manualGoldPerPavan, 1_000_000),
-    manualGoldDate: /^\d{4}-\d{2}-\d{2}$/.test(String(r.manualGoldDate || ""))
-      ? String(r.manualGoldDate)
-      : "",
-  };
+  return { enabled: r.enabled !== false };
 }
 
 /** Frankfurter v2: [{date, base:"INR", quote:"SAR", rate:0.040097}]
@@ -107,58 +87,49 @@ export function parseFrankfurter(payload: unknown): CurrencyData | null {
   return { rates, date, source: "Frankfurter (central bank reference)" };
 }
 
-/** USD→INR from the same Frankfurter payload (for the gold estimate). */
-export function usdInrFromFrankfurter(payload: unknown): number {
-  const parsed = parseFrankfurter(payload);
-  return parsed?.rates.find((r) => r.code === "USD")?.inr || 0;
-}
-
-/** XAUS spot payload: { spot_usd_oz: 3569.37, ... } (24K, USD/troy oz). */
-export function parseGoldSpotUsdOz(payload: unknown): number {
-  const p = (payload && typeof payload === "object" ? payload : {}) as Record<string, unknown>;
-  const direct = Number(p.spot_usd_oz);
-  if (Number.isFinite(direct) && direct > 0) return direct;
-  const xau = (p.xau || {}) as Record<string, unknown>;
-  const price = Number(xau.price);
-  return Number.isFinite(price) && price > 0 && String(xau.currency || "USD") === "USD" && String(xau.unit || "oz") === "oz"
-    ? price
-    : 0;
-}
-
-export const GRAMS_PER_TROY_OZ = 31.1034768;
-export const KARAT_22 = 22 / 24;
-
-/** 22K ₹/gram + ₹/pavan (8g) estimate from spot + USD/INR.
- *  Note: Kerala board rate also carries import duty/GST/local premium,
- *  so this estimate runs below the board rate — hence the label and
- *  the admin override. */
-export function goldEstimate(spotUsdOz: number, usdInr: number, date: string): GoldData | null {
-  if (!(spotUsdOz > 0) || !(usdInr > 0)) return null;
-  const perGram24k = (spotUsdOz / GRAMS_PER_TROY_OZ) * usdInr;
-  const perGram22k = Math.round(perGram24k * KARAT_22);
+/** AKGSMA official Kerala board rate page (akgsma.com/index.php):
+ *  "Today's Rate (31/12/2026) 22K916 (1gm) - ₹ 11550 ...".
+ *  Returns null on any parse/sanity failure — homepage then hides
+ *  the gold chip instead of showing a wrong or estimated rate. */
+export function parseAkgsmaRate(html: unknown): GoldData | null {
+  if (typeof html !== "string" || !html) return null;
+  const text = html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/\s+/g, " ");
+  const dateMatch = text.match(/Today'?s Rate\s*\((\d{2})\/(\d{2})\/(\d{4})\)/i);
+  const rateMatch = text.match(/22K\s*916\s*\(1\s*gm\)\s*-?\s*(?:₹|Rs\.?)?\s*([\d,]+)/i);
+  if (!dateMatch || !rateMatch) return null;
+  const [, dd, mm, yyyy] = dateMatch;
+  const date = `${yyyy}-${mm}-${dd}`;
+  const parsed = new Date(`${date}T00:00:00+05:30`);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const perGram22k = Number(rateMatch[1].replace(/,/g, ""));
+  if (!Number.isFinite(perGram22k) || perGram22k < 3000 || perGram22k > 30000) return null;
   return {
-    perGram22k,
-    perPavan22k: perGram22k * 8,
-    kind: "estimate",
+    perGram22k: Math.round(perGram22k),
+    perPavan22k: Math.round(perGram22k) * 8,
+    kind: "board",
     date,
-    source: "XAUS spot + USD/INR",
+    source: "AKGSMA Kerala board rate",
   };
 }
 
-/** Admin board rate wins over the estimate, always. */
-export function resolveGold(settings: HomepageRatesSettings, estimate: GoldData | null): GoldData | null {
-  const perGram = settings.manualGoldPerGram;
-  const perPavan = settings.manualGoldPerPavan;
-  if (perGram > 0 || perPavan > 0) {
-    return {
-      perGram22k: perGram > 0 ? Math.round(perGram) : Math.round(perPavan / 8),
-      perPavan22k: perPavan > 0 ? Math.round(perPavan) : Math.round(perGram * 8),
-      kind: "board",
-      date: settings.manualGoldDate,
-      source: "Kerala board rate (admin)",
-    };
-  }
-  return estimate;
+/** Show gold only while the board date is today or yesterday (IST):
+ *  before AKGSMA posts the morning rate, yesterday's is still the
+ *  latest board rate and is date-labelled in the tooltip. Older
+ *  than that (fetch failing / source stale) hides the chip. */
+export function freshGold(
+  gold: GoldData | null,
+  today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })
+): GoldData | null {
+  if (!gold) return null;
+  const ageDays = Math.round(
+    (Date.parse(`${today}T00:00:00+05:30`) - Date.parse(`${gold.date}T00:00:00+05:30`)) / 86400000
+  );
+  return ageDays >= 0 && ageDays <= 1 ? gold : null;
 }
 
 const WEATHER_ML: [number[], string][] = [
