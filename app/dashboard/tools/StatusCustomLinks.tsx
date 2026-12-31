@@ -115,7 +115,7 @@ export function CustomStatusLinkCards() {
           href={link.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="group min-h-[104px] rounded-2xl border border-dashed border-amber-300 bg-gradient-to-br from-amber-50 to-white p-3.5 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-md dark:border-amber-700 dark:bg-slate-900 dark:bg-none"
+          className="group min-h-[92px] rounded-2xl border border-dashed border-amber-300 bg-gradient-to-br from-amber-50 to-white p-3.5 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-md dark:border-amber-700 dark:bg-slate-900 dark:bg-none"
         >
           <div className="flex items-start justify-between gap-2">
             <div

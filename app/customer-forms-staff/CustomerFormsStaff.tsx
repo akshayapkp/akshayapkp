@@ -181,7 +181,7 @@ export default function CustomerFormsStaff() {
   }, [submissions, search, dateFilter]);
 
   return (
-    <main className="staff-fill flex h-full min-h-0 w-full flex-col overflow-y-auto bg-[var(--staff-background,#f7f3ff)] px-4 py-5 dark:bg-slate-950 sm:px-6">
+    <main className="staff-fill flex h-full min-h-0 w-full flex-col overflow-y-auto bg-[var(--staff-background,#f7f3ff)] px-4 py-4 dark:bg-slate-950 sm:px-6">
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">Customer Forms</h1>

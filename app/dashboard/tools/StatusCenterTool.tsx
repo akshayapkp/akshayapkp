@@ -2230,7 +2230,7 @@ export default function StatusCenterTool() {
   if (view !== "center") {
     return (
       <div className="h-full overflow-y-auto bg-[var(--staff-background,#f7f3ff)] dark:bg-slate-950">
-        <div className="flex min-h-full w-full flex-col px-4 py-4 sm:px-6">
+        <div className="flex min-h-full w-full flex-col px-4 py-3 sm:px-6">
           <button
             type="button"
             onClick={() => setView("center")}
@@ -2267,21 +2267,21 @@ export default function StatusCenterTool() {
   return (
     <CustomStatusLinksProvider>
     <div className="h-full overflow-y-auto bg-[var(--staff-background,#f7f3ff)] dark:bg-slate-950">
-      <div className="flex min-h-full w-full flex-col px-4 py-4 sm:px-6">
+      <div className="flex min-h-full w-full flex-col px-4 py-3 sm:px-6">
         <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-blue-600">
           Available Services
         </p>
-        <h2 className="mt-1 text-xl font-black tracking-tight text-slate-800 dark:text-slate-100">
+        <h2 className="mt-0.5 text-lg font-black tracking-tight text-slate-800 dark:text-slate-100">
           Check application status
         </h2>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Government application status &amp; certificate services
         </p>
-        <div className="mt-4 grid min-h-0 flex-1 grid-cols-2 gap-2.5 [grid-auto-rows:1fr] sm:grid-cols-3 lg:grid-cols-4">
+        <div className="mt-3 grid min-h-0 flex-1 grid-cols-2 gap-2 [grid-auto-rows:minmax(0,1fr)] sm:grid-cols-3 lg:grid-cols-4">
           <button
             type="button"
             onClick={() => setView("edistrict")}
-            className="group min-h-[104px] rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-white dark:border-slate-700 dark:bg-slate-900 dark:bg-none p-3.5 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
+            className="group min-h-[92px] rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-white dark:border-slate-700 dark:bg-slate-900 dark:bg-none p-3.5 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
@@ -2297,7 +2297,7 @@ export default function StatusCenterTool() {
           <button
             type="button"
             onClick={() => setView("gazette")}
-            className="group min-h-[104px] rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50 to-white dark:border-slate-700 dark:bg-slate-900 dark:bg-none p-3.5 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md"
+            className="group min-h-[92px] rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50 to-white dark:border-slate-700 dark:bg-slate-900 dark:bg-none p-3.5 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-600 text-white shadow-sm">
@@ -2379,7 +2379,7 @@ export default function StatusCenterTool() {
               key={card.view}
               type="button"
               onClick={() => setView(card.view)}
-              className={`group min-h-[104px] rounded-2xl border bg-gradient-to-br p-3.5 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700 dark:bg-slate-900 dark:bg-none ${card.ring} ${card.bg}`}
+              className={`group min-h-[92px] rounded-2xl border bg-gradient-to-br p-3.5 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700 dark:bg-slate-900 dark:bg-none ${card.ring} ${card.bg}`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className={`flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-sm ${card.chip}`}>
