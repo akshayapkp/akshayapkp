@@ -67,4 +67,62 @@ ok(psc.includes("faceCentre") && psc.includes("Face is centred"),
   "live face-centre check in hook");
 ok(pscTool.includes("psc.faceCentre.hint"), "face-centre badge shown in preview");
 
+// 6. Headroom-aware auto-fit (Irfan preview 2026-12-31: head/hijab top cut
+// off while badge was green). Old fit face 52% @ centre 40% must be gone.
+ok(psc.includes("PSC_FACE_FIT") && psc.includes("faceHeightRatio: 0.46"),
+  "face height target reduced 52% -> 46% of photo area");
+ok(psc.includes("headAboveFaceRatio: 0.4") && psc.includes("headTopMarginRatio: 0.04"),
+  "head top estimated 40% of face height above face box, anchored at 4% margin");
+ok(!psc.includes("PH * 0.52") && !psc.includes("PH * 0.4 -"),
+  "old head-cutting fit constants removed");
+ok(psc.includes("Head is cut — zoom out or move photo down"),
+  "badge warns instead of green when head would be cut");
+ok(psc.includes("headOk") && psc.includes("centred && sizeOk && headOk"),
+  "green badge requires head inside frame");
+ok(pscTool.includes("PSC_FACE_FIT.headTopMarginRatio"),
+  "preview shows headroom guide line");
+
+// Solver simulation mirroring computeFaceFit + badge geometry.
+const W = 225, PH = 247;
+const FIT = { face: 0.46, above: 0.4, margin: 0.04, centreY: 0.454 };
+function fit(face, imgW, imgH) {
+  const dispH = (W * imgH) / imgW;
+  const coverZoom = Math.max(100, (PH / dispH) * 100);
+  const zoom = Math.min(400, Math.max(coverZoom, ((PH * FIT.face) / ((face.height * W) / imgW)) * 100));
+  const s = zoom / 100, cx = W / 2, cy = PH / 2;
+  const px = (face.x + face.width / 2) * (W / imgW);
+  const estHeadSrcY = face.y - FIT.above * face.height;
+  const anchorY = Math.max(0, estHeadSrcY) * (W / imgW) + (cy - dispH / 2);
+  const pos = { x: -s * (px - cx), y: PH * FIT.margin - cy - s * (anchorY - cy) };
+  const shownX = cx + s * (px - cx) + pos.x;
+  const py = (face.y + face.height / 2) * (W / imgW) + (cy - dispH / 2);
+  const shownY = cy + s * (py - cy) + pos.y;
+  const faceH = face.height * (W / imgW) * s;
+  const headTopY = shownY - faceH / 2 - FIT.above * faceH;
+  return { zoom, shownX, shownY, faceH, headTopY, chinY: shownY + faceH / 2,
+    sourceCut: estHeadSrcY < -0.2 * face.height };
+}
+for (const [name, face, imgW, imgH] of [
+  // Hijab portrait like Irfan's screenshot: face box well below hijab top.
+  ["hijab portrait", { x: 218, y: 210, width: 300, height: 360 }, 736, 988],
+  ["long hair", { x: 250, y: 260, width: 260, height: 330 }, 760, 1000],
+  ["short hair, face low in frame", { x: 300, y: 420, width: 240, height: 300 }, 840, 1100],
+  ["small face, wide photo", { x: 520, y: 300, width: 160, height: 200 }, 1200, 900],
+  ["face off-centre left", { x: 90, y: 240, width: 280, height: 340 }, 736, 988],
+]) {
+  const r = fit(face, imgW, imgH);
+  ok(Math.abs(r.shownX - W / 2) < 1, `${name}: face centred horizontally`);
+  ok(r.headTopY >= PH * 0.03,
+    `${name}: estimated head top at ${(r.headTopY / PH * 100).toFixed(1)}% of photo area (margin, not cut)`);
+  ok(r.faceH / PH >= 0.38 && r.faceH / PH <= 0.55,
+    `${name}: face height ${(r.faceH / PH * 100).toFixed(0)}% within spec range`);
+  ok(r.chinY <= PH * 0.92, `${name}: chin inside frame`);
+  ok(!r.sourceCut, `${name}: source not flagged head-cut`);
+}
+// Source itself cuts the head: face box starts almost at image top.
+const cut = fit({ x: 218, y: 30, width: 300, height: 360 }, 736, 988);
+ok(cut.sourceCut, "tight-cropped source flagged: head may be cut in original");
+// Old fit would have cut the hijab case: face top 14% - 0.4*52% < 0.
+ok(0.4 - 0.52 / 2 - FIT.above * 0.52 < 0, "old 52%@40% fit indeed cut head top (regression guard)");
+
 console.log(`\nPSC photo tests: ${n}/${n} passed`);

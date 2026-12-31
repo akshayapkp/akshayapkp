@@ -39,18 +39,60 @@ export function fitFontSize(text: string, maxWidth: number, baseSize: number, bo
   return minSize;
 }
 
-/** Zoom/position so the face is centred (PSC framing: face centre x = card centre,
- *  face centre y = 40% of photo area, face height = 52% of photo area). */
+/**
+ * PSC face-fit framing (Irfan preview 2026-12-31: old fit — face height
+ * 52% of photo area, centre at 40% — cut the top of the head/hijab off,
+ * because hair/head covering extends well above the detected face box).
+ *
+ * New fit is headroom-aware: the estimated head top (face-box top minus
+ * 40% of face height, covering hair/hijab above the forehead) is anchored
+ * at a 4% margin below the top edge, and the face height target is 46%
+ * of the photo area. That puts the face centre at ~45.4% and the chin at
+ * ~68.4% of the photo area — face still well inside the Thulasi size /
+ * centre specification, full head visible.
+ */
+export const PSC_FACE_FIT = {
+  faceHeightRatio: 0.46,
+  headAboveFaceRatio: 0.4,
+  headTopMarginRatio: 0.04,
+  /** Derived: margin + faceHeight * (headAbove + 0.5). */
+  centreYRatio: 0.454,
+  minFaceHeightRatio: 0.38,
+  maxFaceHeightRatio: 0.55,
+} as const;
+
+/** Zoom/position so the face is centred AND the full head (hair/hijab
+ *  above the detected face box) stays inside the frame with margin. */
 export function computeFaceFit(face: FaceBox, imgW: number, imgH: number) {
   const { width: W, photoHeight: PH } = PSC_PREVIEW;
   const dispH = (W * imgH) / imgW;
-  const targetFaceH = PH * 0.52;
-  const zoom = Math.min(400, Math.max(40, (targetFaceH / ((face.height * W) / imgW)) * 100));
+  const targetFaceH = PH * PSC_FACE_FIT.faceHeightRatio;
+  // Never zoom out so far that the photo stops covering the frame.
+  const coverZoom = Math.max(100, (PH / dispH) * 100);
+  const zoom = Math.min(
+    400,
+    Math.max(coverZoom, (targetFaceH / ((face.height * W) / imgW)) * 100)
+  );
   const s = zoom / 100;
   const cx = W / 2, cy = PH / 2;
   const px = (face.x + face.width / 2) * (W / imgW);
-  const py = (face.y + face.height / 2) * (W / imgW) + (cy - dispH / 2);
-  return { zoom: Math.round(zoom), position: { x: Math.round(cx - cx - s * (px - cx)), y: Math.round(PH * 0.4 - cy - s * (py - cy)) } };
+  // Anchor = estimated head top in display coordinates. If the estimate
+  // falls above the source image itself, the original photo may already
+  // cut the head — anchor on the source top edge instead (show all of
+  // the source, zoomed to target) and flag it for the status message.
+  const estHeadTopSrcY = face.y - PSC_FACE_FIT.headAboveFaceRatio * face.height;
+  const sourceHeadMayBeCut = estHeadTopSrcY < -0.2 * face.height;
+  const anchorSrcY = Math.max(0, estHeadTopSrcY);
+  const anchorY = anchorSrcY * (W / imgW) + (cy - dispH / 2);
+  const desiredAnchorY = PH * PSC_FACE_FIT.headTopMarginRatio;
+  return {
+    zoom: Math.round(zoom),
+    position: {
+      x: Math.round(-s * (px - cx)),
+      y: Math.round(desiredAnchorY - cy - s * (anchorY - cy)),
+    },
+    sourceHeadMayBeCut,
+  };
 }
 
 /** Auto-format typed digits as dd-mm-yyyy. */
@@ -102,8 +144,10 @@ export function usePSCPhoto() {
   const previewImage = litPhoto ?? bg.effectiveImage;
 
   // Live face-centre check (Thulasi-style guidance): where is the detected
-  // face centre right now vs the PSC target (card centre x, 40% of photo
-  // height, face height ~52% of photo area)? Updates as staff drag/zoom.
+  // face right now vs the PSC target (card centre x, centre ~45.4% of
+  // photo height, face height ~46% of photo area, estimated head top —
+  // hair/hijab above the face box — inside the frame with margin)?
+  // Updates as staff drag/zoom. A cut head is never shown green.
   const faceCentre = (() => {
     if (!faceInfo) return null;
     const { width: W, photoHeight: PH } = PSC_PREVIEW;
@@ -116,17 +160,30 @@ export function usePSCPhoto() {
     const shownY = PH / 2 + s * (py - PH / 2) + position.y;
     const faceH = box.height * (W / imgW) * s;
     const dx = shownX - W / 2;
-    const dy = shownY - PH * 0.4;
+    const dy = shownY - PH * PSC_FACE_FIT.centreYRatio;
     const centred = Math.abs(dx) <= W * 0.06 && Math.abs(dy) <= PH * 0.06;
-    const sizeOk = faceH >= PH * 0.38 && faceH <= PH * 0.72;
-    const hint = centred
-      ? sizeOk
-        ? "✓ Face is centred"
-        : faceH < PH * 0.38
-          ? "Face centred — zoom in a little (face is small)"
-          : "Face centred — zoom out a little (face is big)"
-      : `Face not centred — move photo ${dx > 0 ? "left" : "right"}${Math.abs(dy) > PH * 0.06 ? ` and ${dy > 0 ? "up" : "down"}` : ""}, or tap Fit face`;
-    return { centred, sizeOk, ok: centred && sizeOk, hint };
+    const sizeOk =
+      faceH >= PH * PSC_FACE_FIT.minFaceHeightRatio &&
+      faceH <= PH * PSC_FACE_FIT.maxFaceHeightRatio;
+    // Estimated head top (hair/hijab) and chin in shown coordinates.
+    const headTopY = shownY - faceH / 2 - PSC_FACE_FIT.headAboveFaceRatio * faceH;
+    const chinY = shownY + faceH / 2;
+    const sourceHeadMayBeCut =
+      box.y - PSC_FACE_FIT.headAboveFaceRatio * box.height < -0.2 * box.height;
+    const headOk = headTopY >= PH * 0.015 && chinY <= PH * 0.92 && !sourceHeadMayBeCut;
+    const hint =
+      headTopY < PH * 0.015
+        ? "Head is cut — zoom out or move photo down"
+        : sourceHeadMayBeCut
+          ? "Head may be cut in original photo — use a photo with space above the head"
+          : !centred
+            ? `Face not centred — move photo ${dx > 0 ? "left" : "right"}${Math.abs(dy) > PH * 0.06 ? ` and ${dy > 0 ? "up" : "down"}` : ""}, or tap Fit face`
+            : !sizeOk
+              ? faceH < PH * PSC_FACE_FIT.minFaceHeightRatio
+                ? "Face centred — zoom in a little (face is small)"
+                : "Face centred — zoom out a little (face is big)"
+              : "✓ Face is centred";
+    return { centred, sizeOk, headOk, headTopY, ok: centred && sizeOk && headOk, hint };
   })();
 
   /** In-browser AI face centring. Photo never leaves the computer. */
@@ -141,7 +198,11 @@ export function usePSCPhoto() {
       const fit = computeFaceFit(found.box, found.imgW, found.imgH);
       setRotation(0);
       setZoom(fit.zoom); setPosition(fit.position);
-      setFaceStatus("✓ Face centred with AI. Drag or zoom to adjust if needed.");
+      setFaceStatus(
+        fit.sourceHeadMayBeCut
+          ? "Face fitted, but the head may be cut in the original photo — use a photo with space above the head if possible."
+          : "✓ Face centred with AI, full head inside the frame. Drag or zoom to adjust if needed."
+      );
     } catch { setFaceStatus("AI face centre could not run — check internet for the first model download, or set it manually with the guide."); }
   };
 
