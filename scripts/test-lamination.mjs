@@ -2,10 +2,12 @@
    Run: node scripts/test-lamination.mjs */
 import assert from "node:assert";
 import {
-  CARD_PRESETS, clampRect, detectCardType, extractRects, fileNameStem,
+  CARD_PRESETS, cardBoxes, clampOffsetMm, clampRect, cutMarkSegments,
+  detectCardType, extractRects, fileNameStem, foldLines,
   isPdfPasswordError, layoutSheets, matchCustomPreset, miscSideHeightMm,
   openWithPasswordFlow, parseCustomPresets, presetById, pvcDrawRect,
-  removeCustomPreset, serializeCustomPresets, sizeLabel, trimToContent,
+  removeCustomPreset, serializeCustomPresets, sizeLabel, snapOffsetMm,
+  trimToContent,
   upsertCustomPreset,
 } from "../app/lamination/laminationCore.ts";
 
@@ -222,6 +224,65 @@ await acheck("corrupt file error is not treated as password", async () => {
     isPasswordError: isPdfPasswordError,
     askPassword: async () => "x",
   }), /Invalid PDF/);
+});
+
+/* ---- mouse positioning, fold line, cut marks ---- */
+check("drag offset moves front+back together, join stays fitted", () => {
+  const { placements } = layoutSheets([
+    card("a", "dl", { offsetMm: { x: 5, y: 12 } })]);
+  assert.deepEqual([placements[0].xMm, placements[0].yMm], [20, 22]);
+  assert.equal(placements[1].xMm, placements[0].xMm + placements[0].wMm);
+  assert.equal(placements[0].hMm, placements[1].hMm);
+});
+check("snapOffsetMm snaps near auto position, leaves real moves", () => {
+  assert.deepEqual(snapOffsetMm({ x: 1.2, y: -1.5 }), { x: 0, y: 0 });
+  assert.deepEqual(snapOffsetMm({ x: 4, y: 0.4 }), { x: 4, y: 0 });
+});
+check("clampOffsetMm keeps the pair on the A4 sheet", () => {
+  const base = { xMm: 15, yMm: 10, wMm: 180, hMm: 57.1 };
+  assert.deepEqual(clampOffsetMm({ x: 100, y: 500 }, base),
+    { x: 15, y: 297 - 10 - 57.1 });
+  assert.deepEqual(clampOffsetMm({ x: -100, y: -50 }, base), { x: -15, y: -10 });
+});
+check("fold line: single centre line at front/back join", () => {
+  const { placements } = layoutSheets([card("a", "dl")]);
+  const lines = foldLines(placements);
+  assert.equal(lines.length, 1);
+  assert.deepEqual([lines[0].xMm, lines[0].yMm, lines[0].lengthMm], [105, 10, 57.1]);
+});
+check("fold line follows a dragged pair", () => {
+  const { placements } = layoutSheets([
+    card("a", "dl", { offsetMm: { x: -5, y: 20 } })]);
+  assert.deepEqual([foldLines(placements)[0].xMm, foldLines(placements)[0].yMm],
+    [100, 30]);
+});
+check("fold line: eAadhaar strip centre, none for UHID/front-only", () => {
+  const strip = layoutSheets([card("a", "aadhaar", { hasBack: false })]).placements;
+  assert.equal(foldLines(strip)[0].xMm, 105);
+  const uhid = layoutSheets([card("u", "uhid", { hasBack: false })]).placements;
+  assert.equal(foldLines(uhid).length, 0);
+  const frontOnly = layoutSheets([card("r", "rc", { hasBack: false })]).placements;
+  assert.equal(foldLines(frontOnly).length, 0);
+});
+check("cardBoxes: pair is one box (single border rectangle)", () => {
+  const { placements } = layoutSheets([card("a", "dl")]);
+  const boxes = cardBoxes(placements);
+  assert.equal(boxes.length, 1);
+  assert.deepEqual([boxes[0].xMm, boxes[0].wMm, boxes[0].sides],
+    [15, 180, ["front", "back"]]);
+});
+check("cut marks: 8 light ticks outside pair corners, clipped to sheet", () => {
+  const { placements } = layoutSheets([card("a", "dl")]);
+  const segs = cutMarkSegments(placements);
+  assert.equal(segs.length, 8);
+  // top-left horizontal tick sits left of the box, on the top edge line
+  assert.deepEqual([segs[0].x1Mm, segs[0].y1Mm, segs[0].x2Mm], [9.5, 10, 13.5]);
+  assert.ok(segs.every((g) =>
+    g.x1Mm >= 0 && g.x2Mm <= 210 && g.y1Mm >= 0 && g.y2Mm <= 297));
+  // no segment crosses into the card box interior
+  assert.ok(segs.every((g) =>
+    Math.max(g.x1Mm, g.x2Mm) <= 15 || Math.min(g.x1Mm, g.x2Mm) >= 195 ||
+    Math.max(g.y1Mm, g.y2Mm) <= 10 || Math.min(g.y1Mm, g.y2Mm) >= 67.1));
 });
 
 console.log(`\n${passed} lamination tests passed`);

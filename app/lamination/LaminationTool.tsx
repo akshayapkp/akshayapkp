@@ -16,15 +16,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeftRight, Check, Crop, Download, FileUp, KeyRound, Layers,
-  Loader2, Plus, Printer, RotateCw, Save, ScanLine, Sparkles, Trash2,
-  Wand2, X,
+  Loader2, Move, Plus, Printer, RotateCw, Save, ScanLine, Scissors,
+  Sparkles, Trash2, Wand2, X,
 } from "lucide-react";
 import {
-  A4, CARD_PRESETS, CUSTOM_PRESET_KEY, PVC, clampRect, detectCardType,
-  extractRects, isPdfPasswordError, layoutSheets, matchCustomPreset,
+  A4, CARD_PRESETS, CUSTOM_PRESET_KEY, PVC, cardBoxes, clampOffsetMm,
+  clampRect, cutMarkSegments, detectCardType, extractRects, foldLines,
+  isPdfPasswordError, layoutSheets, matchCustomPreset,
   openWithPasswordFlow, parseCustomPresets, presetById, pvcDrawRect,
   removeCustomPreset, serializeCustomPresets, sideHeightMm, sizeLabel,
-  trimToContent, upsertCustomPreset,
+  snapOffsetMm, trimToContent, upsertCustomPreset,
   type CardTypeId, type CustomPreset, type Placement, type Rect,
 } from "./laminationCore";
 
@@ -45,6 +46,8 @@ interface Card {
   orientation: "horizontal" | "vertical";
   mirrorBack: boolean;
   blankBack: boolean;
+  /** Drag offset on the A4 sheet, mm (front+back move as one pair). */
+  offsetMm: { x: number; y: number };
   text: string;
 }
 
@@ -195,6 +198,15 @@ export default function LaminationTool() {
   const backFileRef = useRef<HTMLInputElement>(null);
   const backTargetRef = useRef<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [cutMarks, setCutMarks] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const sheetDragRef = useRef<{
+    cardId: string; startX: number; startY: number;
+    offset: { x: number; y: number };
+    base: { xMm: number; yMm: number; wMm: number; hMm: number };
+  } | null>(null);
 
   const persistPresets = (list: CustomPreset[]) => {
     setPresets(list);
@@ -214,6 +226,7 @@ export default function LaminationTool() {
       hasBack: preset.layout === "strip" &&
         (c.backPage !== null || c.mirrorBack || c.blankBack),
       orientation: c.orientation,
+      offsetMm: c.offsetMm,
     };
   })), [cards]);
 
@@ -333,7 +346,7 @@ export default function LaminationTool() {
       border: custom ? custom.border : true,
       orientation: custom ? custom.orientation : "horizontal",
       mirrorBack: backPage === null && preset.mirrorSinglePage && pages.length === 1,
-      blankBack: false, text,
+      blankBack: false, offsetMm: { x: 0, y: 0 }, text,
     };
   }, [presets]);
 
@@ -477,13 +490,41 @@ export default function LaminationTool() {
         }
         ctx.restore();
       }
-      if (card.border) {
-        ctx.strokeStyle = "#111"; ctx.lineWidth = 2;
-        ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    }
+    const sheetPlacementsAll = layout.placements.filter((p) => p.sheet === sheet);
+    const yPx = (mm: number) => (mm / A4.hMm) * H;
+    // One border rectangle around each fitted front+back pair.
+    for (const box of cardBoxes(sheetPlacementsAll)) {
+      const card = cards.find((c) => c.id === box.cardId);
+      if (!card?.border) continue;
+      ctx.strokeStyle = "#111"; ctx.lineWidth = 2;
+      ctx.strokeRect(px(box.xMm) + 1, yPx(box.yMm) + 1,
+        px(box.wMm) - 2, yPx(box.hMm) - 2);
+    }
+    // Single light centre fold line between front and back.
+    ctx.strokeStyle = "rgba(71,85,105,0.8)";
+    ctx.lineWidth = Math.max(2, px(0.25));
+    ctx.setLineDash([px(1.4), px(1.1)]);
+    for (const line of foldLines(sheetPlacementsAll)) {
+      ctx.beginPath();
+      ctx.moveTo(px(line.xMm), yPx(line.yMm));
+      ctx.lineTo(px(line.xMm), yPx(line.yMm + line.lengthMm));
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    // Optional light cutting marks at the pair corners.
+    if (cutMarks) {
+      ctx.strokeStyle = "rgba(148,163,184,0.85)";
+      ctx.lineWidth = Math.max(2, px(0.2));
+      for (const seg of cutMarkSegments(sheetPlacementsAll)) {
+        ctx.beginPath();
+        ctx.moveTo(px(seg.x1Mm), yPx(seg.y1Mm));
+        ctx.lineTo(px(seg.x2Mm), yPx(seg.y2Mm));
+        ctx.stroke();
       }
     }
     return canvas.toDataURL("image/jpeg", 0.9);
-  }, [cards, layout]);
+  }, [cards, layout, cutMarks]);
 
   const downloadPdf = async () => {
     if (!cards.length) return;
@@ -526,6 +567,64 @@ export default function LaminationTool() {
     ctx.drawImage(src, r.dx, r.dy, r.dw, r.dh);
     download(canvas.toDataURL("image/jpeg", 0.92),
       `${presetById(card.typeId).label.replace(/\s+/g, "-").toLowerCase()}-${side}-86x54mm.jpg`);
+  };
+
+  /* ---------- sheet mouse positioning (Photoshop-style drag) ---------- */
+
+  const startSheetDrag = (cardId: string) => (e: React.PointerEvent) => {
+    const card = cards.find((c) => c.id === cardId);
+    const box = cardBoxes(layout.placements).find((b) => b.cardId === cardId);
+    if (!card || !box) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    setSelectedId(cardId);
+    setDraggingId(cardId);
+    sheetDragRef.current = {
+      cardId, startX: e.clientX, startY: e.clientY,
+      offset: { ...card.offsetMm },
+      base: { xMm: box.xMm - card.offsetMm.x, yMm: box.yMm - card.offsetMm.y,
+        wMm: box.wMm, hMm: box.hMm },
+    };
+  };
+
+  const moveSheetDrag = (e: React.PointerEvent) => {
+    const drag = sheetDragRef.current;
+    const sheetEl = sheetRef.current;
+    if (!drag || !sheetEl) return;
+    const bounds = sheetEl.getBoundingClientRect();
+    const mmPerPxX = A4.wMm / bounds.width;
+    const mmPerPxY = A4.hMm / bounds.height;
+    const raw = {
+      x: drag.offset.x + (e.clientX - drag.startX) * mmPerPxX,
+      y: drag.offset.y + (e.clientY - drag.startY) * mmPerPxY,
+    };
+    const next = clampOffsetMm(snapOffsetMm(raw), drag.base);
+    patchCard(drag.cardId, {
+      offsetMm: { x: Math.round(next.x * 10) / 10, y: Math.round(next.y * 10) / 10 },
+    });
+  };
+
+  const endSheetDrag = () => {
+    sheetDragRef.current = null;
+    setDraggingId(null);
+  };
+
+  const nudgeSelected = (cardId: string) => (e: React.KeyboardEvent) => {
+    const step = e.shiftKey ? 0.1 : 0.5;
+    const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0],
+      ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    if (!delta) return;
+    e.preventDefault();
+    const card = cards.find((c) => c.id === cardId);
+    const box = cardBoxes(layout.placements).find((b) => b.cardId === cardId);
+    if (!card || !box) return;
+    const base = { xMm: box.xMm - card.offsetMm.x, yMm: box.yMm - card.offsetMm.y,
+      wMm: box.wMm, hMm: box.hMm };
+    const next = clampOffsetMm(
+      { x: card.offsetMm.x + delta[0], y: card.offsetMm.y + delta[1] }, base);
+    patchCard(cardId, {
+      offsetMm: { x: Math.round(next.x * 10) / 10, y: Math.round(next.y * 10) / 10 },
+    });
   };
 
   /* ---------- render ---------- */
@@ -705,6 +804,13 @@ export default function LaminationTool() {
                 <SmallButton onClick={() => setCropOpenId(cropOpenId === card.id ? null : card.id)}>
                   <ScanLine size={13} /> Adjust crop
                 </SmallButton>
+                {(card.offsetMm.x !== 0 || card.offsetMm.y !== 0) && (
+                  <SmallButton onClick={() => patchCard(card.id, { offsetMm: { x: 0, y: 0 } })}>
+                    <Move size={13} /> Reset position
+                    ({card.offsetMm.x > 0 ? "+" : ""}{card.offsetMm.x},
+                    {card.offsetMm.y > 0 ? "+" : ""}{card.offsetMm.y} mm)
+                  </SmallButton>
+                )}
                 <SmallButton onClick={() => setSaveForm({
                   cardId: card.id,
                   name: card.customName || "",
@@ -803,6 +909,13 @@ export default function LaminationTool() {
               ))}
             </div>
           )}
+          <button type="button" onClick={() => setCutMarks(!cutMarks)} aria-pressed={cutMarks}
+            title="Light cutting marks at the card corners, in preview and print"
+            className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold transition ${
+              cutMarks ? "bg-indigo-600 text-white"
+                : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-indigo-50 dark:bg-white/10 dark:text-slate-200 dark:ring-white/15"}`}>
+            <Scissors size={13} /> Cut marks {cutMarks ? "ON" : "OFF"}
+          </button>
           <div className="flex overflow-hidden rounded-xl ring-1 ring-slate-200 dark:ring-white/15">
             {(["stretch", "fit"] as const).map((mode) => (
               <button key={mode} type="button" onClick={() => setPvcMode(mode)}
@@ -816,8 +929,12 @@ export default function LaminationTool() {
         </div>
 
         <div className="flex min-h-0 flex-1 items-center justify-center">
-          <div className="relative aspect-[210/297] h-full max-h-full w-auto max-w-full overflow-hidden rounded-md bg-white shadow-xl ring-1 ring-slate-300 dark:ring-white/20"
-            style={{ maxWidth: "min(100%, calc((100dvh - 260px) * 210 / 297))" }}>
+          <div ref={sheetRef}
+            className="relative aspect-[210/297] h-full max-h-full w-auto max-w-full overflow-hidden rounded-md bg-white shadow-xl ring-1 ring-slate-300 dark:ring-white/20"
+            style={{ maxWidth: "min(100%, calc((100dvh - 260px) * 210 / 297))" }}
+            onPointerMove={moveSheetDrag}
+            onPointerUp={endSheetDrag}
+            onPointerCancel={endSheetDrag}>
             {cards.length === 0 && (
               <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
                 <Layers className="text-slate-300 dark:text-slate-600" size={44} />
@@ -829,12 +946,52 @@ export default function LaminationTool() {
             {sheetPlacements.map((pl, i) => (
               <SheetPlacement key={`${pl.cardId}-${pl.side}-${i}`} pl={pl}
                 card={cards.find((c) => c.id === pl.cardId)}
-                url={sideUrls[`${pl.cardId}:${pl.side}`]} />
+                url={sideUrls[`${pl.cardId}:${pl.side}`]}
+                selected={selectedId === pl.cardId}
+                dragging={draggingId === pl.cardId}
+                onPointerDown={startSheetDrag(pl.cardId)}
+                onKeyDown={nudgeSelected(pl.cardId)}
+                onFocus={() => setSelectedId(pl.cardId)} />
             ))}
+            {/* Pair borders, single centre fold line, light cut marks */}
+            <svg className="pointer-events-none absolute inset-0 h-full w-full"
+              viewBox={`0 0 ${A4.wMm} ${A4.hMm}`} preserveAspectRatio="none" aria-hidden>
+              {cardBoxes(sheetPlacements).map((box) => {
+                const card = cards.find((c) => c.id === box.cardId);
+                return card?.border ? (
+                  <rect key={`b-${box.cardId}`} x={box.xMm} y={box.yMm}
+                    width={box.wMm} height={box.hMm} fill="none"
+                    stroke="#111827" strokeWidth={0.35} />
+                ) : null;
+              })}
+              {foldLines(sheetPlacements).map((line) => (
+                <line key={`f-${line.cardId}`}
+                  x1={line.xMm} y1={line.yMm}
+                  x2={line.xMm} y2={line.yMm + line.lengthMm}
+                  stroke="rgba(71,85,105,0.8)" strokeWidth={0.35}
+                  strokeDasharray="1.4 1.1" />
+              ))}
+              {cutMarks && cutMarkSegments(sheetPlacements).map((seg, i) => (
+                <line key={`c-${i}`}
+                  x1={seg.x1Mm} y1={seg.y1Mm} x2={seg.x2Mm} y2={seg.y2Mm}
+                  stroke="rgba(148,163,184,0.9)" strokeWidth={0.25} />
+              ))}
+              {draggingId && (
+                <>
+                  <line x1={A4.wMm / 2} y1={0} x2={A4.wMm / 2} y2={A4.hMm}
+                    stroke="rgba(99,102,241,0.35)" strokeWidth={0.25}
+                    strokeDasharray="2 2" />
+                  <line x1={0} y1={A4.hMm / 2} x2={A4.wMm} y2={A4.hMm / 2}
+                    stroke="rgba(99,102,241,0.2)" strokeWidth={0.25}
+                    strokeDasharray="2 2" />
+                </>
+              )}
+            </svg>
           </div>
         </div>
 
         <p className="rounded-2xl bg-indigo-50 px-3 py-2 text-center text-xs font-bold text-indigo-800 ring-1 ring-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-200 dark:ring-indigo-500/30">
+          Drag front/back on the sheet to position (pair stays fitted, centre line = fold).
           Print at <strong>100% / Actual size</strong> — never “Fit to page”, or the card size will change.
         </p>
 
@@ -875,8 +1032,12 @@ function SmallButton({ children, onClick }: { children: React.ReactNode; onClick
   );
 }
 
-function SheetPlacement({ pl, card, url }: {
+function SheetPlacement({ pl, card, url, selected, dragging, onPointerDown, onKeyDown, onFocus }: {
   pl: Placement; card?: Card; url?: string;
+  selected?: boolean; dragging?: boolean;
+  onPointerDown?: (e: React.PointerEvent) => void;
+  onKeyDown?: (e: React.KeyboardEvent) => void;
+  onFocus?: () => void;
 }) {
   if (!card) return null;
   const style: React.CSSProperties = {
@@ -886,7 +1047,21 @@ function SheetPlacement({ pl, card, url }: {
     height: `${(pl.hMm / A4.hMm) * 100}%`,
   };
   return (
-    <div className="absolute overflow-hidden bg-white" style={style}>
+    <div role="button" tabIndex={0}
+      aria-label={`${pl.side} of ${card.fileName} — drag to move, arrow keys nudge`}
+      title="Drag to move · arrow keys nudge (Shift = fine)"
+      className={`group absolute touch-none select-none overflow-hidden bg-white outline-none ${
+        dragging ? "cursor-grabbing" : "cursor-grab"}`}
+      style={{
+        ...style,
+        boxShadow: selected
+          ? "0 0 0 2px rgba(99,102,241,0.9), 0 10px 24px rgba(15,23,42,0.18)"
+          : undefined,
+        zIndex: dragging ? 5 : undefined,
+      }}
+      onPointerDown={onPointerDown}
+      onKeyDown={onKeyDown}
+      onFocus={onFocus}>
       {card.blankBack && pl.side === "back" ? (
         <div className="flex h-full items-center justify-center text-[10px] font-bold text-slate-300">
           blank back
@@ -901,7 +1076,10 @@ function SheetPlacement({ pl, card, url }: {
           <Loader2 size={16} className="animate-spin text-slate-300" />
         </div>
       )}
-      {card.border && <div className="pointer-events-none absolute inset-0 border border-slate-800" />}
+      <span className={`pointer-events-none absolute left-1 top-1 rounded-full bg-indigo-600/90 px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-white transition ${
+        selected ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}>
+        {pl.side === "strip" ? "Front + Back" : pl.side} · drag
+      </span>
     </div>
   );
 }
@@ -945,11 +1123,16 @@ function CropEditor({ card, onChange, onClose }: {
     setRect(r);
   };
 
+  // Photoshop-style handles: 4 corners + 4 edge midpoints.
   const corners: { mode: string; style: React.CSSProperties }[] = [
     { mode: "nw", style: { left: 0, top: 0, cursor: "nwse-resize" } },
-    { mode: "ne", style: { right: 0, top: 0, cursor: "nesw-resize" } },
-    { mode: "sw", style: { left: 0, bottom: 0, cursor: "nesw-resize" } },
-    { mode: "se", style: { right: 0, bottom: 0, cursor: "nwse-resize" } },
+    { mode: "n", style: { left: "50%", top: 0, cursor: "ns-resize" } },
+    { mode: "ne", style: { left: "100%", top: 0, cursor: "nesw-resize" } },
+    { mode: "e", style: { left: "100%", top: "50%", cursor: "ew-resize" } },
+    { mode: "se", style: { left: "100%", top: "100%", cursor: "nwse-resize" } },
+    { mode: "s", style: { left: "50%", top: "100%", cursor: "ns-resize" } },
+    { mode: "sw", style: { left: 0, top: "100%", cursor: "nesw-resize" } },
+    { mode: "w", style: { left: 0, top: "50%", cursor: "ew-resize" } },
   ];
 
   return (
@@ -985,12 +1168,23 @@ function CropEditor({ card, onChange, onClose }: {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={page.src} alt={`${side} page`} draggable={false}
           className="max-h-[46dvh] w-auto max-w-full object-contain" />
-        <div className="absolute cursor-move border-2 border-indigo-500 bg-indigo-500/10"
+        <div className="absolute cursor-move border-2 border-indigo-500"
           style={{
             left: `${rect.x * 100}%`, top: `${rect.y * 100}%`,
             width: `${rect.w * 100}%`, height: `${rect.h * 100}%`,
+            // Dim everything outside the crop, Photoshop style.
+            boxShadow: "0 0 0 9999px rgba(15,23,42,0.45)",
           }}
           onPointerDown={onPointerDown("move")}>
+          {/* Rule-of-thirds grid inside the crop */}
+          {[1, 2].map((i) => (
+            <span key={`v${i}`} className="pointer-events-none absolute top-0 h-full w-px bg-white/50"
+              style={{ left: `${(i / 3) * 100}%` }} />
+          ))}
+          {[1, 2].map((i) => (
+            <span key={`h${i}`} className="pointer-events-none absolute left-0 h-px w-full bg-white/50"
+              style={{ top: `${(i / 3) * 100}%` }} />
+          ))}
           {corners.map((c) => (
             <span key={c.mode}
               className="absolute h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white bg-indigo-600 shadow"
@@ -1000,7 +1194,7 @@ function CropEditor({ card, onChange, onClose }: {
         </div>
       </div>
       <p className="mt-2 flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-        <Crop size={12} /> Drag the box to move, drag blue corners to resize. Free size — nothing is squashed.
+        <Crop size={12} /> Drag inside to move, drag corners/edges to resize — like Photoshop crop. Free size, nothing is squashed.
       </p>
     </div>
   );

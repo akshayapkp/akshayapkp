@@ -421,6 +421,8 @@ export function trimToContent(
 /* Sheet layout (exact mm, preview = print)                            */
 /* ------------------------------------------------------------------ */
 
+export interface MmPoint { x: number; y: number }
+
 export interface LayoutCard {
   id: string;
   preset: CardPreset;
@@ -428,6 +430,10 @@ export interface LayoutCard {
   frontAspect: number;
   hasBack: boolean;
   orientation: "horizontal" | "vertical";
+  /** Staff drag offset on the sheet, mm from the auto position.
+   *  Front+back move together as one fitted pair, so the centre
+   *  fold join never opens up while positioning. */
+  offsetMm?: MmPoint;
 }
 
 export interface Placement {
@@ -453,7 +459,17 @@ export function layoutSheets(cards: LayoutCard[]): { placements: Placement[]; sh
 
   const newSheet = () => { sheet++; y = -1; gridCol = 0; gridRow = 0; };
 
+  const applyOffset = (card: LayoutCard, start: number) => {
+    const off = card.offsetMm;
+    if (!off || (!off.x && !off.y)) return;
+    for (let i = start; i < placements.length; i++) {
+      placements[i] = { ...placements[i],
+        xMm: placements[i].xMm + off.x, yMm: placements[i].yMm + off.y };
+    }
+  };
+
   for (const card of cards) {
+    const start = placements.length;
     const p = card.preset;
     if (p.layout === "grid") {
       if (y === -1) { y = p.topMm; gridSheetStartY = y; }
@@ -474,6 +490,7 @@ export function layoutSheets(cards: LayoutCard[]): { placements: Placement[]; sh
       gridCol++;
       if (gridCol >= 2) { gridCol = 0; gridRow++; }
       y = gridSheetStartY + (gridRow + (gridCol ? 1 : 0)) * (h + p.gapMm);
+      applyOffset(card, start);
       continue;
     }
 
@@ -510,6 +527,7 @@ export function layoutSheets(cards: LayoutCard[]): { placements: Placement[]; sh
       }
     }
     y += rowH + p.gapMm;
+    applyOffset(card, start);
   }
   return { placements, sheetCount: cards.length ? sheet + 1 : 0 };
 }
@@ -523,4 +541,127 @@ export function pvcDrawRect(srcW: number, srcH: number, mode: "stretch" | "fit")
   const scale = Math.min(PVC.wPx / srcW, PVC.hPx / srcH);
   const dw = Math.round(srcW * scale), dh = Math.round(srcH * scale);
   return { dx: Math.round((PVC.wPx - dw) / 2), dy: Math.round((PVC.hPx - dh) / 2), dw, dh };
+}
+
+/* ------------------------------------------------------------------ */
+/* Mouse positioning, centre fold line, cut marks                      */
+/* ------------------------------------------------------------------ */
+
+/** Snap a drag offset back to the auto (centred) position when staff
+ *  drag close to it, Photoshop-guide style. Threshold in mm. */
+export function snapOffsetMm(offset: MmPoint, thresholdMm = 1.5): MmPoint {
+  return {
+    x: Math.abs(offset.x) <= thresholdMm ? 0 : offset.x,
+    y: Math.abs(offset.y) <= thresholdMm ? 0 : offset.y,
+  };
+}
+
+/** Keep a dragged card pair fully on the A4 sheet. `base` is the
+ *  pair's bounding box at offset 0. */
+export function clampOffsetMm(
+  offset: MmPoint,
+  base: { xMm: number; yMm: number; wMm: number; hMm: number },
+): MmPoint {
+  return {
+    x: Math.min(A4.wMm - base.xMm - base.wMm, Math.max(-base.xMm, offset.x)),
+    y: Math.min(A4.hMm - base.yMm - base.hMm, Math.max(-base.yMm, offset.y)),
+  };
+}
+
+export interface CardBox {
+  cardId: string; sheet: number;
+  xMm: number; yMm: number; wMm: number; hMm: number;
+  sides: Placement["side"][];
+}
+
+/** One bounding box per card per sheet (front+back pair = one box,
+ *  so the border is a single rectangle around the fitted pair). */
+export function cardBoxes(placements: Placement[]): CardBox[] {
+  const map = new Map<string, CardBox>();
+  for (const pl of placements) {
+    const key = `${pl.cardId}:${pl.sheet}`;
+    const box = map.get(key);
+    if (!box) {
+      map.set(key, { cardId: pl.cardId, sheet: pl.sheet,
+        xMm: pl.xMm, yMm: pl.yMm, wMm: pl.wMm, hMm: pl.hMm, sides: [pl.side] });
+    } else {
+      const x2 = Math.max(box.xMm + box.wMm, pl.xMm + pl.wMm);
+      const y2 = Math.max(box.yMm + box.hMm, pl.yMm + pl.hMm);
+      box.xMm = Math.min(box.xMm, pl.xMm);
+      box.yMm = Math.min(box.yMm, pl.yMm);
+      box.wMm = x2 - box.xMm; box.hMm = y2 - box.yMm;
+      box.sides.push(pl.side);
+    }
+  }
+  return [...map.values()];
+}
+
+export interface FoldLine {
+  cardId: string; sheet: number;
+  /** Vertical line at xMm, from yMm, lengthMm tall. */
+  xMm: number; yMm: number; lengthMm: number;
+}
+
+/** The single centre fold line between front and back (fold here,
+ *  then laminate). One line per fitted pair: at the front/back join,
+ *  or the middle of an eAadhaar combined strip. Single-side cards
+ *  (UHID grid, front-only) get no fold line. The line follows the
+ *  pair when staff drag it, since it is derived from placements. */
+export function foldLines(placements: Placement[]): FoldLine[] {
+  const lines: FoldLine[] = [];
+  const byCard = new Map<string, Placement[]>();
+  for (const pl of placements) {
+    const key = `${pl.cardId}:${pl.sheet}`;
+    byCard.set(key, [...(byCard.get(key) || []), pl]);
+  }
+  for (const group of byCard.values()) {
+    const strip = group.find((p) => p.side === "strip");
+    if (strip) {
+      lines.push({ cardId: strip.cardId, sheet: strip.sheet,
+        xMm: strip.xMm + strip.wMm / 2, yMm: strip.yMm, lengthMm: strip.hMm });
+      continue;
+    }
+    const front = group.find((p) => p.side === "front");
+    const back = group.find((p) => p.side === "back");
+    if (front && back) {
+      lines.push({ cardId: front.cardId, sheet: front.sheet,
+        xMm: front.xMm + front.wMm,
+        yMm: Math.min(front.yMm, back.yMm),
+        lengthMm: Math.max(front.hMm, back.hMm) });
+    }
+  }
+  return lines;
+}
+
+export interface CutSegment {
+  cardId: string; sheet: number;
+  x1Mm: number; y1Mm: number; x2Mm: number; y2Mm: number;
+}
+
+/** Light cutting marks: short ticks just outside each corner of a
+ *  card pair's box, standard crop-mark style. Gap keeps them off the
+ *  card itself; segments are clipped to the sheet. Drawn thin and
+ *  light grey by the UI/print so they guide the cutter without
+ *  marking the laminated card. */
+export function cutMarkSegments(
+  placements: Placement[], gapMm = 1.5, lengthMm = 4,
+): CutSegment[] {
+  const segments: CutSegment[] = [];
+  const push = (box: CardBox, x1: number, y1: number, x2: number, y2: number) => {
+    const cx1 = Math.max(0, Math.min(A4.wMm, x1)), cx2 = Math.max(0, Math.min(A4.wMm, x2));
+    const cy1 = Math.max(0, Math.min(A4.hMm, y1)), cy2 = Math.max(0, Math.min(A4.hMm, y2));
+    if (Math.abs(cx2 - cx1) + Math.abs(cy2 - cy1) < 0.5) return;
+    segments.push({ cardId: box.cardId, sheet: box.sheet,
+      x1Mm: cx1, y1Mm: cy1, x2Mm: cx2, y2Mm: cy2 });
+  };
+  for (const box of cardBoxes(placements)) {
+    const x = box.xMm, y = box.yMm, x2 = x + box.wMm, y2 = y + box.hMm;
+    const g = gapMm, l = lengthMm;
+    // top-left, top-right, bottom-left, bottom-right corners
+    push(box, x - g - l, y, x - g, y);       push(box, x, y - g - l, x, y - g);
+    push(box, x2 + g, y, x2 + g + l, y);    push(box, x2, y - g - l, x2, y - g);
+    push(box, x - g - l, y2, x - g, y2);    push(box, x, y2 + g, x, y2 + g + l);
+    push(box, x2 + g, y2, x2 + g + l, y2);  push(box, x2, y2 + g, x2, y2 + g + l);
+  }
+  return segments;
 }
