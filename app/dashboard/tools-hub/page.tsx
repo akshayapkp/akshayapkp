@@ -552,14 +552,14 @@ export default function ToolsHubPage() {
   return (
     <div className={`${styles.root} ${hub.page} staff-fill relative overflow-x-hidden bg-transparent p-2 sm:p-3 lg:p-4 xl:p-5`}>
       <FestivalCardDecor state={festivalState} selector="[data-tool-card]" placement="edge" />
-      <div className={`staff-fill-main flex flex-col gap-4 ${isCustomizing ? hub.customizing : ""}`}>
-        <div className={`${hub.hero} ${styles.rise} relative overflow-hidden px-5 py-5 sm:px-7 sm:py-6`}>
+      <div className={`staff-fill-main flex flex-col gap-3 ${isCustomizing ? hub.customizing : ""}`}>
+        <div className={`${hub.hero} ${styles.rise} relative overflow-hidden px-5 py-4 sm:px-7 sm:py-4`}>
           <div className="relative z-10 flex flex-wrap items-center gap-4">
             <span className={styles.panelIcon} aria-hidden="true" style={{ width: 54, height: 54, borderRadius: 18 }}>
               <LayoutGrid size={26} />
             </span>
             <div className="min-w-0 flex-1">
-              <h2 className="text-2xl font-black tracking-tight sm:text-3xl">Tools</h2>
+              <h2 className="text-2xl font-black tracking-tight sm:text-[26px]">Tools</h2>
               <p className={`${hub.heroSub} mt-0.5 text-sm font-semibold`}>
                 {isCustomizing
                   ? "Drag cards to rearrange — order is kept inside every category. Then Save Layout."
