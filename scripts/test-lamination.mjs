@@ -12,6 +12,8 @@ import {
   presetById, pvcDrawRect, removeCustomPreset, removeSeparateSide,
   separateLayoutPreset, separatePairStatus, serializeCustomPresets,
   setSeparateSide, sideFileKind, sizeLabel, snapOffsetMm,
+  clampPreviewPan, clampPreviewZoom, fitSheetPx, stepPreviewZoom,
+  zoomAtPoint, PREVIEW_ZOOM_MAX, PREVIEW_ZOOM_MIN,
   trimToCard, trimToContent, upsertCustomPreset,
 } from "../app/lamination/laminationCore.ts";
 
@@ -523,4 +525,39 @@ check("DL content bbox keeps stray text the dense-card trim drops", () => {
   assert.ok(dense.y * 297 > 60, "dense trim excludes it");
 });
 
+
+/* ---- A4 preview zoom (view-only) ---- */
+check("preview zoom clamps to min/max, bad values fit", () => {
+  assert.equal(clampPreviewZoom(99), PREVIEW_ZOOM_MAX);
+  assert.equal(clampPreviewZoom(0.01), PREVIEW_ZOOM_MIN);
+  assert.equal(clampPreviewZoom(NaN), 1);
+});
+check("preview zoom steps in/out and snaps back to fit", () => {
+  assert.equal(stepPreviewZoom(1, 1), 1.25);
+  assert.equal(stepPreviewZoom(1.25, -1), 1);
+  assert.equal(stepPreviewZoom(PREVIEW_ZOOM_MAX, 1), PREVIEW_ZOOM_MAX);
+});
+check("fit sheet fills panel height or width, A4 proportion", () => {
+  const tall = fitSheetPx(800, 600); // height-limited
+  assert.ok(Math.abs(tall.h - 600) < 0.01 && tall.w < 800);
+  const narrow = fitSheetPx(300, 900); // width-limited
+  assert.ok(Math.abs(narrow.w - 300) < 0.01 && narrow.h < 900);
+  assert.ok(Math.abs(tall.w / tall.h - 210 / 297) < 1e-9);
+});
+check("zoom at cursor keeps sheet point fixed; fit resets pan", () => {
+  const cursor = { x: 100, y: -50 };
+  const r = zoomAtPoint(1, { x: 0, y: 0 }, 2, cursor);
+  // sheet point under cursor before: cursor/1; after: (cursor-pan)/2
+  assert.equal((cursor.x - r.pan.x) / r.zoom, cursor.x);
+  assert.equal((cursor.y - r.pan.y) / r.zoom, cursor.y);
+  assert.deepEqual(zoomAtPoint(2, r.pan, 1, cursor), { zoom: 1, pan: { x: 0, y: 0 } });
+});
+check("preview pan clamped so sheet stays reachable", () => {
+  const pan = clampPreviewPan({ x: 99999, y: -99999 }, 2,
+    { w: 400, h: 566 }, { w: 500, h: 600 });
+  assert.equal(pan.x, 400 + 250 - 80);
+  assert.equal(pan.y, -(566 + 300 - 80));
+  assert.deepEqual(clampPreviewPan({ x: 10, y: 20 }, 2,
+    { w: 400, h: 566 }, { w: 500, h: 600 }), { x: 10, y: 20 });
+});
 console.log(`\n${passed} lamination tests passed`);

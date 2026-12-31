@@ -19,7 +19,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeftRight, Check, Crop, Download, FileUp, ImageUp, KeyRound,
-  Layers, Loader2, Move, Plus, Printer, RotateCw, Save, ScanLine,
+  Layers, Loader2, Minus, Move, Plus, Printer, RotateCw, Save, ScanLine,
   Scissors, Sparkles, Trash2, Wand2, X,
 } from "lucide-react";
 import {
@@ -30,6 +30,8 @@ import {
   openWithPasswordFlow, parseCustomPresets, presetById, pvcDrawRect,
   removeCustomPreset, removeSeparateSide, separateLayoutPreset,
   separatePairStatus, serializeCustomPresets, setSeparateSide,
+  clampPreviewPan, clampPreviewZoom, fitSheetPx, stepPreviewZoom,
+  zoomAtPoint,
   sideFileKind, sideHeightMm, sizeLabel,
   snapOffsetMm, trimToCard, trimToContent, upsertCustomPreset,
   type CardTypeId, type CustomPreset, type Placement, type Rect,
@@ -247,6 +249,18 @@ export default function LaminationTool() {
   } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  /* A4 preview zoom/pan — view only, print mm placement untouched.
+   * Zoom 1 = whole sheet fitted to the panel (the default). */
+  const [previewZoom, setPreviewZoom] = useState(1);
+  const [previewPan, setPreviewPan] = useState({ x: 0, y: 0 });
+  const [panelSize, setPanelSize] = useState({ w: 0, h: 0 });
+  const [panning, setPanning] = useState(false);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const panDragRef = useRef<{ startX: number; startY: number;
+    pan: { x: number; y: number } } | null>(null);
+  const zoomRef = useRef(1);
+  const panRef = useRef({ x: 0, y: 0 });
+  const panelRef = useRef({ w: 0, h: 0 });
   const sheetRef = useRef<HTMLDivElement>(null);
   const sheetDragRef = useRef<{
     cardId: string; startX: number; startY: number;
@@ -993,6 +1007,79 @@ export default function LaminationTool() {
     setDraggingId(null);
   };
 
+  /* ---------- A4 preview zoom / pan (view only) ---------- */
+
+  const applyZoom = useCallback((nextZoom: number,
+    cursor = { x: 0, y: 0 }) => {
+    const sheet = fitSheetPx(panelRef.current.w, panelRef.current.h);
+    const r = zoomAtPoint(zoomRef.current, panRef.current, nextZoom, cursor);
+    const pan = clampPreviewPan(r.pan, r.zoom, sheet, panelRef.current);
+    zoomRef.current = r.zoom; panRef.current = pan;
+    setPreviewZoom(r.zoom); setPreviewPan(pan);
+  }, []);
+
+  const resetPreviewZoom = useCallback(() => applyZoom(1), [applyZoom]);
+
+  // Measure the preview panel so the default sheet fills it fully,
+  // and wire plain mouse-wheel zoom over the preview (this panel
+  // does not scroll the page, so wheel = zoom is safe; Ctrl+wheel
+  // works too and no longer zooms the whole browser page).
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      panelRef.current = { w: r.width, h: r.height };
+      setPanelSize({ w: r.width, h: r.height });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      const cursor = { x: e.clientX - r.left - r.width / 2,
+        y: e.clientY - r.top - r.height / 2 };
+      const factor = Math.exp(-e.deltaY * 0.0015);
+      applyZoom(clampPreviewZoom(zoomRef.current * factor), cursor);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => { ro.disconnect(); el.removeEventListener("wheel", onWheel); };
+  }, [applyZoom]);
+
+  /* Pan by dragging empty sheet/panel area when zoomed in. Dragging
+   * a card pair still moves the pair (placements are excluded). */
+  const startPan = (e: React.PointerEvent) => {
+    if (previewZoom <= 1 && e.button !== 1) return;
+    if ((e.target as HTMLElement).closest("[data-placement]")) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    panDragRef.current = { startX: e.clientX, startY: e.clientY,
+      pan: { ...panRef.current } };
+    setPanning(true);
+  };
+  const movePan = (e: React.PointerEvent) => {
+    const drag = panDragRef.current;
+    if (!drag) return;
+    const sheet = fitSheetPx(panelRef.current.w, panelRef.current.h);
+    const pan = clampPreviewPan({
+      x: drag.pan.x + (e.clientX - drag.startX),
+      y: drag.pan.y + (e.clientY - drag.startY),
+    }, zoomRef.current, sheet, panelRef.current);
+    panRef.current = pan; setPreviewPan(pan);
+  };
+  const endPan = () => { panDragRef.current = null; setPanning(false); };
+
+  const previewKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "+" || e.key === "=") {
+      e.preventDefault(); applyZoom(stepPreviewZoom(zoomRef.current, 1), { x: 0, y: -panelRef.current.h * 0.3 });
+    } else if (e.key === "-" || e.key === "_") {
+      e.preventDefault(); applyZoom(stepPreviewZoom(zoomRef.current, -1), { x: 0, y: -panelRef.current.h * 0.3 });
+    } else if (e.key === "0") {
+      e.preventDefault(); resetPreviewZoom();
+    }
+  };
+
   const nudgeSelected = (cardId: string) => (e: React.KeyboardEvent) => {
     const step = e.shiftKey ? 0.1 : 0.5;
     const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0],
@@ -1445,6 +1532,31 @@ export default function LaminationTool() {
               ))}
             </div>
           )}
+          <div className="flex items-center overflow-hidden rounded-xl ring-1 ring-slate-200 dark:ring-white/15"
+            role="group" aria-label="Preview zoom">
+            <button type="button" aria-label="Zoom out" title="Zoom out (−)"
+              onClick={() => applyZoom(stepPreviewZoom(previewZoom, -1), { x: 0, y: -panelSize.h * 0.3 })}
+              className="bg-white px-2 py-1.5 text-slate-600 transition hover:bg-indigo-50 dark:bg-white/10 dark:text-slate-200">
+              <Minus size={14} />
+            </button>
+            <button type="button" onClick={resetPreviewZoom}
+              title="Fit whole A4 sheet in the panel (0)"
+              className="min-w-14 bg-white px-1 py-1.5 text-[11px] font-extrabold text-slate-700 transition hover:bg-indigo-50 dark:bg-white/10 dark:text-slate-100">
+              {Math.round(previewZoom * 100)}%
+            </button>
+            <button type="button" aria-label="Zoom in" title="Zoom in (+)"
+              onClick={() => applyZoom(stepPreviewZoom(previewZoom, 1), { x: 0, y: -panelSize.h * 0.3 })}
+              className="bg-white px-2 py-1.5 text-slate-600 transition hover:bg-indigo-50 dark:bg-white/10 dark:text-slate-200">
+              <Plus size={14} />
+            </button>
+            <button type="button" onClick={resetPreviewZoom}
+              title="Fit whole A4 sheet in the panel"
+              className={`px-2.5 py-1.5 text-[11px] font-extrabold transition ${
+                previewZoom === 1 ? "bg-indigo-600 text-white"
+                  : "bg-white text-slate-600 hover:bg-indigo-50 dark:bg-white/10 dark:text-slate-200"}`}>
+              Fit
+            </button>
+          </div>
           <button type="button" onClick={() => setCutMarks(!cutMarks)} aria-pressed={cutMarks}
             title="Light cutting marks at the card corners, in preview and print"
             className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold transition ${
@@ -1466,10 +1578,31 @@ export default function LaminationTool() {
           )}
         </div>
 
-        <div className="flex min-h-0 flex-1 items-center justify-center">
+        <div ref={viewportRef} tabIndex={0}
+          aria-label="A4 sheet preview. Mouse wheel zooms, drag empty area to pan when zoomed, plus and minus keys zoom, 0 fits the sheet."
+          title="Mouse wheel: zoom · drag empty area: pan · double-click: zoom in/out"
+          className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
+            previewZoom > 1 ? (panning ? "cursor-grabbing" : "cursor-grab") : ""}`}
+          onPointerDown={startPan}
+          onPointerMove={movePan}
+          onPointerUp={endPan}
+          onPointerCancel={endPan}
+          onKeyDown={previewKeyDown}
+          onDoubleClick={(e) => {
+            if ((e.target as HTMLElement).closest("[data-placement]")) return;
+            const r = viewportRef.current?.getBoundingClientRect();
+            const cursor = r ? { x: e.clientX - r.left - r.width / 2,
+              y: e.clientY - r.top - r.height / 2 } : { x: 0, y: 0 };
+            applyZoom(previewZoom > 1 ? 1 : 2, cursor);
+          }}>
           <div ref={sheetRef}
-            className="relative aspect-[210/297] max-h-full overflow-hidden rounded-md bg-white shadow-xl ring-1 ring-slate-300 dark:ring-white/20"
-            style={{ width: "min(100%, calc((100dvh - 260px) * 210 / 297))" }}
+            className="relative shrink-0 overflow-hidden rounded-md bg-white shadow-xl ring-1 ring-slate-300 dark:ring-white/20"
+            style={{
+              width: fitSheetPx(panelSize.w, panelSize.h).w || "min(100%, calc((100dvh - 260px) * 210 / 297))",
+              height: fitSheetPx(panelSize.w, panelSize.h).h || undefined,
+              aspectRatio: "210 / 297",
+              transform: `translate(${previewPan.x}px, ${previewPan.y}px) scale(${previewZoom})`,
+            }}
             onPointerMove={moveSheetDrag}
             onPointerUp={endSheetDrag}
             onPointerCancel={endSheetDrag}>
@@ -1529,7 +1662,7 @@ export default function LaminationTool() {
         </div>
 
         <p className="rounded-2xl bg-indigo-50 px-3 py-2 text-center text-xs font-bold text-indigo-800 ring-1 ring-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-200 dark:ring-indigo-500/30">
-          Drag front/back on the sheet to position (pair stays fitted, centre line = fold).
+          Drag front/back to position (pair stays fitted, centre line = fold). Mouse wheel zooms the preview, drag empty area to pan — zoom never changes print size.
           Print at <strong>100% / Actual size</strong> — never “Fit to page”, or the card size will change.
         </p>
 
@@ -1585,7 +1718,7 @@ function SheetPlacement({ pl, card, url, selected, dragging, onPointerDown, onKe
     height: `${(pl.hMm / A4.hMm) * 100}%`,
   };
   return (
-    <div role="button" tabIndex={0}
+    <div role="button" tabIndex={0} data-placement="true"
       aria-label={`${pl.side} of ${card.fileName} — drag to move, arrow keys nudge`}
       title="Drag to move · arrow keys nudge (Shift = fine)"
       className={`group absolute touch-none select-none overflow-hidden bg-white outline-none ${
