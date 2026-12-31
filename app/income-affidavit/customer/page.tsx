@@ -1,7 +1,7 @@
 import IncomeAffidavitTool from "../../dashboard/tools/IncomeAffidavitTool";
 
 export const metadata = {
-  title: "Income Affidavit Application | Akshaya Center",
+  title: "Akshaya Pookiparamb",
   description: "Submit your Income Affidavit application to the Akshaya centre.",
 };
 

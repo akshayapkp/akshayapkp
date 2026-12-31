@@ -29,7 +29,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "അക്ഷയ സെന്റർ പൂക്കിപ്പറമ്പ് | Akshaya Pookiparamba",
+  title: "Akshaya Pookiparamb",
   description:
     "സർക്കാർ സേവനങ്ങൾ എളുപ്പത്തിൽ, വേഗത്തിൽ — സേവനം തിരഞ്ഞെടുത്ത് അപേക്ഷിക്കാം, അപേക്ഷാ സ്റ്റാറ്റസ് അറിയാം, രേഖകൾ WhatsApp വഴി അയയ്ക്കാം.",
   icons: {
