@@ -902,9 +902,9 @@ export default function PdfEditor() {
           <div className="grid grid-cols-2 gap-1.5">
             <button className={`${btn} justify-center bg-white shadow dark:bg-slate-800`} onClick={() => movePage(-1)} title="Move page up"><ChevronUp size={15} /></button>
             <button className={`${btn} justify-center bg-white shadow dark:bg-slate-800`} onClick={() => movePage(1)} title="Move page down"><ChevronDown size={15} /></button>
-            <button className={`${btn} justify-center bg-white shadow dark:bg-slate-800`} onClick={insertBlank} title="Insert blank page after"><Plus size={15} /> Page</button>
+            <button className={`${btn} justify-center whitespace-nowrap bg-white shadow dark:bg-slate-800`} onClick={insertBlank} title="Insert blank page after"><Plus size={15} /> Page</button>
             <button className={`${btn} justify-center bg-white shadow dark:bg-slate-800`} onClick={rotatePage} title="Rotate page (extra)"><RotateCw size={15} /></button>
-            <button className={`${btn} col-span-2 justify-center bg-rose-50 text-rose-700 shadow dark:bg-rose-950`} onClick={deletePage}><Trash2 size={15} /> Delete page</button>
+            <button className={`${btn} col-span-2 justify-center whitespace-nowrap bg-rose-50 text-rose-700 shadow dark:bg-rose-950`} onClick={deletePage}><Trash2 size={15} /> Delete page</button>
           </div>
         </div>
 

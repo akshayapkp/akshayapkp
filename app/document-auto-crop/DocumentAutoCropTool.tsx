@@ -1476,7 +1476,7 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
               {/* Balanced A4 sheet preview, centred — not a full-height
                   empty box, and clear of the corner floats. */}
               <div className="flex max-h-full flex-col items-center justify-center rounded-md bg-white p-8 text-center shadow-xl ring-1 ring-slate-300"
-                style={{ aspectRatio: "210 / 297", height: "min(540px, 100%)", maxWidth: "92%" }}>
+                style={{ aspectRatio: "210 / 297", height: "min(700px, 100%)", maxWidth: "92%" }}>
                 <Camera size={48} className="text-violet-400" />
                 <p className="mt-3 text-lg font-extrabold text-slate-700">Add First Page photo</p>
                 <p className="mt-1 text-sm font-extrabold text-violet-800">ID Card · Passport · Ration Card · A4 Page — all automatic</p>
@@ -1488,12 +1488,16 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
             <div className="flex flex-wrap items-start justify-center gap-4 pb-4">
               {sheets.map((sheet, si) => {
                 const dims = dimsOf(sheet.orientation);
+                /* Screen fit: 100dvh divided by the screen-fit zoom
+                   (centre 1366 = 0.8) minus header/action/toolbar
+                   chrome, so the whole A4 sheet fits the screen
+                   height at 100% instead of rendering ~20% small. */
                 return (
                 <figure key={si}
                   onPointerDown={() => setSheetIdx(si)}
                   ref={(el) => { sheetRefs.current[si] = el; }}
                   className="scroll-mt-2 shrink-0"
-                  style={{ width: zoom <= 1 ? `min(${(sheet.orientation === "landscape" ? 760 : 520) * zoom}px, 100%, calc((100dvh - 235px) * ${dims.w / dims.h}))` : `${(sheet.orientation === "landscape" ? 760 : 520) * zoom}px` }}>
+                  style={{ width: zoom <= 1 ? `min(${(sheet.orientation === "landscape" ? 880 : 560) * zoom}px, 100%, calc(((100dvh / var(--screen-fit, 1)) - 340px) * ${dims.w / dims.h}))` : `${(sheet.orientation === "landscape" ? 880 : 560) * zoom}px` }}>
                   <div data-sheet className="relative w-full overflow-visible rounded-md bg-white shadow-xl ring-1 ring-slate-300"
                     style={{ aspectRatio: `${dims.w} / ${dims.h}` }}
                     onWheel={(e) => {
@@ -1671,7 +1675,7 @@ function LevelsDialog({ doc, initialKind, onClose, onApply }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-3 backdrop-blur-sm">
-      <div className="flex max-h-[96dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-slate-100 shadow-2xl">
+      <div className="flex max-h-[calc(96dvh/var(--screen-fit,1))] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-slate-100 shadow-2xl">
         <div className="flex items-center gap-2 bg-slate-800 px-4 py-2.5 text-white">
           <Pipette size={17} />
           <h2 className="mr-auto text-sm font-extrabold">
@@ -1686,7 +1690,7 @@ function LevelsDialog({ doc, initialKind, onClose, onApply }: {
             {previewSrc || baseSrc ? (
               <img src={previewSrc || baseSrc} alt={`${doc.label} levels preview`}
                 draggable={false}
-                className={`max-h-[62dvh] w-auto max-w-full rounded shadow ${armed ? "cursor-crosshair outline outline-2 outline-blue-600" : ""}`}
+                className={`max-h-[calc(62dvh/var(--screen-fit,1))] w-auto max-w-full rounded shadow ${armed ? "cursor-crosshair outline outline-2 outline-blue-600" : ""}`}
                 onPointerDown={pick} />
             ) : (
               <Loader2 className="animate-spin text-violet-600" size={30} />
