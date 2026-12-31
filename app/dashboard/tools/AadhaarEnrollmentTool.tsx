@@ -85,10 +85,10 @@ const FIELDS: FieldDef[] = [
   { key: "aadhaar", pdfField: "Aadhaar Number", label: "Aadhaar Number", malayalam: "ആധാർ നമ്പർ (update-ന് മാത്രം)", max: 12, digitsOnly: true, placeholder: "12 digits — update only" },
   { key: "fullName1", pdfField: "Full Name", label: "Full Name — Line 1", malayalam: "പൂർണ്ണ പേര്", max: 23, required: true },
   { key: "fullName2", pdfField: "Full Name 2", label: "Full Name — Line 2", malayalam: "പേര് തുടർച്ച (ആവശ്യമെങ്കിൽ)", max: 23 },
-  { key: "house", pdfField: "House No Bldg Apt", label: "House No. / Bldg / Apt", malayalam: "വീട്ടു നമ്പർ / കെട്ടിടം", max: 23 },
-  { key: "street", pdfField: "Street Road Lane", label: "Street / Road / Lane", malayalam: "തെരുവ് / റോഡ്", max: 23 },
-  { key: "landmark", pdfField: "Landmark", label: "Landmark", malayalam: "അടയാള സ്ഥലം", max: 23 },
-  { key: "area", pdfField: "Area Locality Sector", label: "Area / Locality / Sector", malayalam: "പ്രദേശം", max: 23 },
+  { key: "house", pdfField: "House No Bldg Apt", label: "House No. / Bldg / Apt", malayalam: "വീട്ടു നമ്പർ / കെട്ടിടം", max: 23, half: true },
+  { key: "street", pdfField: "Street Road Lane", label: "Street / Road / Lane", malayalam: "തെരുവ് / റോഡ്", max: 23, half: true },
+  { key: "landmark", pdfField: "Landmark", label: "Landmark", malayalam: "അടയാള സ്ഥലം", max: 23, half: true },
+  { key: "area", pdfField: "Area Locality Sector", label: "Area / Locality / Sector", malayalam: "പ്രദേശം", max: 23, half: true },
   { key: "pin", pdfField: "Pincode", label: "PIN Code", malayalam: "പിൻ കോഡ്", max: 6, required: true, digitsOnly: true, placeholder: "e.g. 676503", half: true },
   { key: "postOffice", pdfField: "Post Office", label: "Post Office", malayalam: "പോസ്റ്റ് ഓഫീസ്", max: 17, required: true, half: true },
   { key: "district", pdfField: "District", label: "District", malayalam: "ജില്ല", max: 17, required: true, half: true },
@@ -439,7 +439,7 @@ export default function AadhaarEnrollmentTool({ onBack }: { onBack?: () => void 
   };
 
   const inputClass = (key: FieldKey) =>
-    `w-full rounded-xl border px-3 py-2.5 text-sm font-bold uppercase tracking-wide outline-none transition focus:ring-2 ${
+    `w-full rounded-xl border px-3 py-1.5 text-sm font-bold uppercase tracking-wide outline-none transition focus:ring-2 ${
       errors[key]
         ? "border-red-400 bg-red-50 focus:ring-red-200"
         : "border-slate-200 bg-white focus:border-orange-400 focus:ring-orange-100"
@@ -548,10 +548,10 @@ export default function AadhaarEnrollmentTool({ onBack }: { onBack?: () => void 
           </div>
         </div>
 
-        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(380px,520px)_1fr]">
-          <div className="min-h-0 overflow-y-auto p-4">
-            <div className="rounded-2xl bg-white p-4 shadow-sm">
-              <div className="mb-3 flex items-center justify-between">
+        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(400px,560px)_1fr]">
+          <div className="min-h-0 overflow-y-auto p-3">
+            <div className="rounded-2xl bg-white p-3.5 shadow-sm">
+              <div className="mb-2 flex items-center justify-between">
                 <p className="text-xs font-black text-slate-700">
                   വിവരങ്ങൾ പൂരിപ്പിക്കൂ <span className="font-semibold text-slate-400">(Block letters-ൽ print ആകും)</span>
                 </p>
@@ -564,9 +564,9 @@ export default function AadhaarEnrollmentTool({ onBack }: { onBack?: () => void 
                   <AlertCircle size={14} className="mt-0.5 shrink-0" /> {formError}
                 </p>
               )}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{FIELDS.map(renderField)}</div>
+              <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">{FIELDS.map(renderField)}</div>
 
-              <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3">
+              <div className="mt-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-2.5">
                 <p className="text-xs font-black text-slate-700">
                   Photo <span className="font-semibold text-slate-400">ഫോട്ടോ (ആവശ്യമെങ്കിൽ മാത്രം)</span>
                 </p>
@@ -595,7 +595,7 @@ export default function AadhaarEnrollmentTool({ onBack }: { onBack?: () => void 
                 </p>
               </div>
 
-              <p className="mt-3 text-[11px] font-medium leading-relaxed text-slate-400">
+              <p className="mt-2 text-[11px] font-medium leading-relaxed text-slate-400">
                 Date, Resident / New–Update tick, certifier വിവരങ്ങൾ, ഒപ്പ് എന്നിവ print എടുത്ത ശേഷം
                 കൈകൊണ്ട് പൂരിപ്പിക്കാനാണ് — AkshayaHub-ലും അങ്ങനെ തന്നെ.
               </p>
