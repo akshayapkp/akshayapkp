@@ -157,7 +157,7 @@ function CustomerDetailsPage() {
       </div>
 
       {/* Bulk import (admin only, inline — never a popup) */}
-      {isAdmin && <CustomerImportPanel onImported={loadCustomerDataFromEntries} />}
+      {isAdmin && <CustomerImportPanel onImported={loadCustomerDataFromEntries} customers={customers} />}
 
       {/* Customer Roster Table Card */}
       <div className="staff-fill-main space-y-4 rounded-3xl border border-slate-200/80 bg-white/95 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:p-6">

@@ -19,6 +19,10 @@ import {
   applyImport, buildImportPreview, dedupeCustomers,
   type ImportCustomerRecord, type ImportPreview,
 } from "./customerImport";
+import {
+  buildCustomerExportRows, customerExportFilename, CUSTOMER_EXPORT_HEADERS,
+  type ExportCustomerRecord,
+} from "./customerExport";
 
 /* Central shared store — same row/key/keys Service Entry syncs, so imported
    customers reach every centre computer. */
@@ -108,10 +112,17 @@ async function saveCentralStore(store: SharedStore): Promise<boolean> {
   }
 }
 
-export default function CustomerImportPanel({ onImported }: { onImported: () => void }) {
+export default function CustomerImportPanel({ onImported, customers }: {
+  onImported: () => void;
+  /* Full roster as the page derives it (managedCustomers + Service
+     Entry customers) — the Export button downloads exactly this list,
+     topped up with any central-only customers. */
+  customers: ExportCustomerRecord[];
+}) {
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [sheetRows, setSheetRows] = useState<unknown[][]>([]);
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -161,6 +172,44 @@ export default function CustomerImportPanel({ onImported }: { onImported: () => 
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(data), "Customers");
     XLSX.writeFile(wb, "Customer_Import_Template.xlsx");
+  }
+
+  /* One click: download ALL customers (full numbers, no duplicates) as
+     Excel. Central customers are merged in too, so a customer added on
+     another centre computer is not missed even before this computer's
+     next sync. Read-only — export never writes anything. */
+  async function exportCustomers() {
+    if (exporting) return;
+    setExporting(true);
+    setMessage(null);
+    try {
+      const central = await loadCentralStore();
+      const centralCustomers = (central.store?.managedCustomers || []) as ImportCustomerRecord[];
+      const all = dedupeCustomers([centralCustomers, customers as ImportCustomerRecord[]]);
+      const rows = buildCustomerExportRows(all);
+      if (!rows.length) {
+        setMessage({ ok: false, text: "No customers to export." });
+        return;
+      }
+      const XLSX = await import("xlsx");
+      const ws = XLSX.utils.aoa_to_sheet([[...CUSTOMER_EXPORT_HEADERS], ...rows]);
+      // Mobile (and Customer ID) as text cells: full digits in Excel,
+      // never scientific notation or a lost leading digit.
+      for (let r = 1; r <= rows.length; r++) {
+        for (const col of ["A", "C"]) {
+          const cell = ws[`${col}${r + 1}`];
+          if (cell) { cell.t = "s"; cell.z = "@"; }
+        }
+      }
+      ws["!cols"] = [{ wch: 22 }, { wch: 30 }, { wch: 16 }, { wch: 14 }, { wch: 14 }];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Customers");
+      XLSX.writeFile(wb, customerExportFilename());
+    } catch {
+      setMessage({ ok: false, text: "Export failed. Please try again." });
+    } finally {
+      setExporting(false);
+    }
   }
 
   async function runImport() {
@@ -246,13 +295,24 @@ export default function CustomerImportPanel({ onImported }: { onImported: () => 
           </span>
           Import Customers
         </h3>
-        <button
-          type="button"
-          onClick={downloadTemplate}
-          className="inline-flex items-center gap-2 rounded-xl border border-cyan-200 bg-cyan-50 px-3.5 py-2 text-xs font-black text-cyan-700 transition hover:-translate-y-0.5 hover:bg-cyan-100"
-        >
-          <Download size={15} /> Template
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={downloadTemplate}
+            className="inline-flex items-center gap-2 rounded-xl border border-cyan-200 bg-cyan-50 px-3.5 py-2 text-xs font-black text-cyan-700 transition hover:-translate-y-0.5 hover:bg-cyan-100"
+          >
+            <Download size={15} /> Template
+          </button>
+          <button
+            type="button"
+            disabled={exporting}
+            onClick={exportCustomers}
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 px-3.5 py-2 text-xs font-black text-white shadow-md shadow-emerald-500/20 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {exporting ? <RefreshCw size={15} className="animate-spin" /> : <Download size={15} />}
+            {exporting ? "Exporting…" : "Export Customers"}
+          </button>
+        </div>
       </div>
 
       <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-emerald-200 bg-emerald-50/50 p-6 text-center transition hover:bg-emerald-50">
