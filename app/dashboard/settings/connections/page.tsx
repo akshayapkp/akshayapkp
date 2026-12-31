@@ -109,7 +109,23 @@ const KEY_HELP: Record<Provider, { url?: string; linkLabel?: string; billingUrl?
   },
 };
 
+type UsageSummary = {
+  provider: Provider;
+  label: string;
+  status: "working" | "limit" | "key-problem" | "failed" | "not-tested" | "no-key";
+  today: { requests: number; ok: number; tokensTotal: number };
+  month: { requests: number; ok: number; tokensTotal: number };
+  lastUsedAt: string | null;
+  lastCheckedAt: string | null;
+  lastError: string | null;
+  rateLimit: { remainingRequests: number | null; remainingTokens: number | null; resetAt: string | null; capturedAt: string } | null;
+  nextResetAt: string | null;
+  balance: { kind: "usd" | "requests" | "tokens"; amount: number; date: string; usedRequests: number; usedTokens: number; remaining: number | null; spentUsd: number | null; costPer1kTokens: number | null } | null;
+  balanceLink: { url: string; label: string } | null;
+  trackingSince: string | null;
+};
 type Status = {
+  usage?: UsageSummary[];
   storageReady: boolean;
   encryptionReady: boolean;
   textAiProvider: Provider;
@@ -276,7 +292,8 @@ export default function ConnectionsPage() {
   const [toolProviders, setToolProviders] = useState<Record<string, Provider>>({});
   const [toolCustom, setToolCustom] = useState<Record<string, CustomConfig>>({});
   const [openTool, setOpenTool] = useState<string>("");
-  const [openSection, setOpenSection] = useState<string>("");
+  const [openSection, setOpenSection] = useState<string>("usage");
+  const [balanceDrafts, setBalanceDrafts] = useState<Record<string, { kind: string; amount: string; date: string; cost: string }>>({});
   const toggleSection = (id: string) => setOpenSection(openSection === id ? "" : id);
   const [keyNames, setKeyNames] = useState<Record<string, string>>({});
   const [renameDraft, setRenameDraft] = useState<Record<string, string>>({});
@@ -301,6 +318,14 @@ export default function ConnectionsPage() {
         setCustomModel(data.custom.custom.model || "");
       }
       setAllowedEmail(data.driveLegacy?.allowedEmail || "");
+      if (Array.isArray(data.usage)) {
+        const drafts: Record<string, { kind: string; amount: string; date: string; cost: string }> = {};
+        for (const u of data.usage)
+          drafts[u.provider] = u.balance
+            ? { kind: u.balance.kind, amount: String(u.balance.amount), date: u.balance.date, cost: u.balance.costPer1kTokens ? String(u.balance.costPer1kTokens) : "" }
+            : { kind: u.provider === "openai" || u.provider === "claude" ? "usd" : "requests", amount: "", date: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), cost: "" };
+        setBalanceDrafts((prev) => ({ ...drafts, ...prev }));
+      }
     }
   }, []);
 
@@ -551,6 +576,156 @@ export default function ConnectionsPage() {
       )}
 
       <div className="mt-6 flex-1 space-y-3">
+        <Accordion title="AI Usage & Balance · AI ഉപയോഗവും ബാക്കിയും" subtitle="Today / this month use through this website + balance links" icon={<Sparkles size={20} />} chip={<StatusChip connected label={(status?.usage || []).filter((u) => u.status === "working").length + " working"} />} open={openSection === "usage"} onToggle={() => toggleSection("usage")}>
+          <div className="rounded-2xl bg-amber-50 p-3.5 text-xs font-semibold leading-5 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
+            AI companies do not send the remaining balance to this website, so this page
+            counts only AI use <strong>through this website</strong>. If the same key is used
+            somewhere else, that use will not show here. Exact balance is on the company
+            page — press the green button on each card.
+            <span className="mt-1 block font-bold">
+              Company-കൾ ബാക്കി balance ഈ site-ലേക്ക് അയക്കില്ല. അതുകൊണ്ട് ഈ website വഴി
+              ഉപയോഗിച്ചത് മാത്രമാണ് ഇവിടെ എണ്ണുന്നത്. ശരിയായ balance കാണാൻ ഓരോ card-ലെയും
+              green button അമർത്തൂ.
+            </span>
+          </div>
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
+            {(status?.usage || []).map((u) => {
+              const draft = balanceDrafts[u.provider] || { kind: "requests", amount: "", date: "", cost: "" };
+              const setDraft = (patch: Partial<typeof draft>) =>
+                setBalanceDrafts((prev) => ({ ...prev, [u.provider]: { ...draft, ...patch } }));
+              const fmt = (n: number) => n.toLocaleString("en-IN");
+              const fmtTime = (iso: string | null) =>
+                iso
+                  ? new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) + " IST"
+                  : "—";
+              const chip =
+                u.status === "working"
+                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                  : u.status === "limit" || u.status === "key-problem" || u.status === "failed"
+                    ? "bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
+                    : "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300";
+              const chipLabel =
+                u.status === "working" ? "● Working · Work ചെയ്യുന്നു"
+                : u.status === "limit" ? "● Limit reached · Limit തീർന്നു"
+                : u.status === "key-problem" ? "● Key problem · Key-യിൽ പ്രശ്നം"
+                : u.status === "failed" ? "● Last try failed · അവസാന ശ്രമം fail"
+                : u.status === "no-key" ? "● No key saved · Key ഇല്ല"
+                : "● Not tested yet · Test ചെയ്തിട്ടില്ല";
+              return (
+                <div key={u.provider} className="rounded-3xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-800/50">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base font-black text-slate-900 dark:text-white">{u.label}</h3>
+                    <span className={"ml-auto rounded-full px-2.5 py-1 text-[11px] font-black " + chip}>{chipLabel}</span>
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2 text-center">
+                    <div className="rounded-2xl bg-white p-3 dark:bg-slate-900">
+                      <p className="text-[11px] font-black uppercase tracking-wide text-slate-400">Today · ഇന്ന്</p>
+                      <p className="mt-1 text-xl font-black text-slate-900 dark:text-white">{fmt(u.today.requests)} <span className="text-xs font-bold text-slate-400">requests</span></p>
+                      <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{fmt(u.today.tokensTotal)} tokens</p>
+                    </div>
+                    <div className="rounded-2xl bg-white p-3 dark:bg-slate-900">
+                      <p className="text-[11px] font-black uppercase tracking-wide text-slate-400">This month · ഈ മാസം</p>
+                      <p className="mt-1 text-xl font-black text-slate-900 dark:text-white">{fmt(u.month.requests)} <span className="text-xs font-bold text-slate-400">requests</span></p>
+                      <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{fmt(u.month.tokensTotal)} tokens</p>
+                    </div>
+                  </div>
+                  <dl className="mt-3 space-y-1 text-xs font-semibold leading-5 text-slate-600 dark:text-slate-300">
+                    <div className="flex justify-between gap-2"><dt>Last used · അവസാനം ഉപയോഗിച്ചത്</dt><dd className="font-bold">{fmtTime(u.lastUsedAt)}</dd></div>
+                    {u.lastCheckedAt && <div className="flex justify-between gap-2"><dt>Last Test key check</dt><dd className="font-bold">{fmtTime(u.lastCheckedAt)}</dd></div>}
+                    {u.rateLimit && (u.rateLimit.remainingRequests !== null || u.rateLimit.remainingTokens !== null) && (
+                      <div className="flex justify-between gap-2">
+                        <dt>Limit left (company said) · ബാക്കി limit</dt>
+                        <dd className="font-bold">
+                          {u.rateLimit.remainingRequests !== null ? fmt(u.rateLimit.remainingRequests) + " requests" : ""}
+                          {u.rateLimit.remainingRequests !== null && u.rateLimit.remainingTokens !== null ? " · " : ""}
+                          {u.rateLimit.remainingTokens !== null ? fmt(u.rateLimit.remainingTokens) + " tokens" : ""}
+                        </dd>
+                      </div>
+                    )}
+                    <div className="flex justify-between gap-2">
+                      <dt>{u.nextResetAt ? "Daily reset · Limit വീണ്ടും കിട്ടുന്നത്" : u.rateLimit?.resetAt ? "Limit window resets · Limit window reset" : "Reset · Limit വീണ്ടും കിട്ടുന്നത്"}</dt>
+                      <dd className="text-right font-bold">
+                        {u.nextResetAt
+                          ? fmtTime(u.nextResetAt)
+                          : u.rateLimit?.resetAt
+                            ? fmtTime(u.rateLimit.resetAt)
+                            : "No daily reset — balance based · Balance തീരും വരെ"}
+                      </dd>
+                    </div>
+                  </dl>
+                  {u.lastError && (
+                    <p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold leading-5 text-rose-700 dark:bg-rose-950 dark:text-rose-300">{u.lastError}</p>
+                  )}
+                  {u.balance && (
+                    <div className="mt-3 rounded-2xl bg-teal-50 p-3 text-xs font-semibold leading-5 text-teal-900 dark:bg-teal-950/60 dark:text-teal-200">
+                      <p className="font-black">
+                        {u.balance.kind === "usd" ? "Balance added: $" + u.balance.amount : u.balance.kind === "requests" ? "Limit set: " + fmt(u.balance.amount) + " requests" : "Limit set: " + fmt(u.balance.amount) + " tokens"}
+                        {" "}on {u.balance.date}
+                      </p>
+                      <p>Used through this website since then: {fmt(u.balance.usedRequests)} requests · {fmt(u.balance.usedTokens)} tokens</p>
+                      {u.balance.remaining !== null ? (
+                        <p className="text-sm font-black">
+                          Estimated remaining · ഏകദേശം ബാക്കി:{" "}
+                          {u.balance.kind === "usd" ? "$" + u.balance.remaining.toFixed(2) : fmt(Math.max(0, Math.round(u.balance.remaining))) + " " + u.balance.kind}
+                        </p>
+                      ) : (
+                        <p>Enter cost per 1,000 tokens below to see estimated $ remaining. · $ ബാക്കി കാണാൻ താഴെ cost fill ചെയ്യൂ.</p>
+                      )}
+                      <p className="text-[11px] font-bold opacity-80">Estimate — only counts use through this website · ഏകദേശ കണക്ക് മാത്രം</p>
+                    </div>
+                  )}
+                  {u.balanceLink ? (
+                    <a href={u.balanceLink.url} target="_blank" rel="noreferrer"
+                      className={btn + " mt-3 w-full justify-center bg-teal-600 py-2.5 text-white shadow hover:bg-teal-500"}>
+                      <ExternalLink size={14} /> {u.balanceLink.label}
+                    </a>
+                  ) : (
+                    <p className="mt-3 text-[11px] font-bold leading-5 text-slate-400">
+                      No company page for Custom AI — ask that company for balance/limit details. · Custom AI-യുടെ balance ആ company-യോട് ചോദിക്കണം.
+                    </p>
+                  )}
+                  <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-700">
+                    <p className="text-[11px] font-black uppercase tracking-wide text-slate-400">
+                      My balance / limit · ഞാൻ ചേർത്ത balance/limit
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <select value={draft.kind} onChange={(e) => setDraft({ kind: e.target.value })}
+                        className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
+                        <option value="usd">$ balance added</option>
+                        <option value="requests">Request limit</option>
+                        <option value="tokens">Token limit</option>
+                      </select>
+                      <input value={draft.amount} onChange={(e) => setDraft({ amount: e.target.value })} inputMode="decimal"
+                        placeholder="Amount" className={input + " !w-28"} />
+                      <input type="date" value={draft.date} onChange={(e) => setDraft({ date: e.target.value })} className={input + " !w-40"} />
+                      {draft.kind === "usd" && (
+                        <input value={draft.cost} onChange={(e) => setDraft({ cost: e.target.value })} inputMode="decimal"
+                          placeholder="Cost $/1k tokens" className={input + " !w-52"} />
+                      )}
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button className={btn + " bg-slate-900 text-white hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900"}
+                        disabled={busy !== "" || !draft.amount || !draft.date}
+                        onClick={() => act("set-usage-balance", { provider: u.provider, balance: { kind: draft.kind, amount: Number(draft.amount), date: draft.date, costPer1kTokens: draft.cost ? Number(draft.cost) : null } }, u.provider + "-balance")}>
+                        {busy === u.provider + "-balance" ? "Saving…" : "Save balance / limit"}
+                      </button>
+                      {u.balance && (
+                        <button className={btn + " bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950 dark:text-rose-300"}
+                          disabled={busy !== ""}
+                          onClick={() => act("set-usage-balance", { provider: u.provider, balance: null }, u.provider + "-balance-clear")}>
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {(status?.usage || []).length === 0 && (
+            <p className="mt-3 text-sm font-semibold text-slate-500">Usage counting starts after the next AI use. · അടുത്ത AI ഉപയോഗം മുതൽ എണ്ണിത്തുടങ്ങും.</p>
+          )}
+        </Accordion>
         <Accordion title="Gemini" subtitle="Main Gemini key + saved Gemini accounts" icon={<Sparkles size={20} />} chip={<StatusChip connected={!!status?.gemini?.connected} label={status?.gemini?.connected ? (status?.gemini.activeKeyName ? "Main: " + status?.gemini.activeKeyName : status?.gemini.source === "stored" ? "Connected — key saved here" : "Connected — server key") : "Not connected"} />} open={openSection === "gemini"} onToggle={() => toggleSection("gemini")}>
         {aiCard(
           "gemini",

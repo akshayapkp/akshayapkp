@@ -8,6 +8,12 @@ import { getResumeSession } from "@/lib/resume-auth";
 import { AI_UNAVAILABLE_MESSAGE, mapAiError } from "@/app/ai-poster/posterCore";
 import { resolveToolAiKey } from "@/lib/connections-server";
 import { generateTextAi } from "@/lib/ai-text-server";
+import { trackAiCall } from "@/lib/ai-usage-server";
+import {
+  classifyAiError,
+  extractTokenUsage,
+  parseRateLimitHeaders,
+} from "@/lib/ai-usage-core";
 import {
   openAiImageSize,
   parseOpenAiImage,
@@ -109,21 +115,31 @@ async function callGemini(
   body: unknown,
   timeoutMs: number
 ): Promise<GeminiResult> {
-  const upstream = await fetch(
-    "https://generativelanguage.googleapis.com/v1beta/models/" +
-      encodeURIComponent(model) +
-      ":generateContent",
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
-      cache: "no-store",
-    }
-  );
+  let upstream: Response;
+  try {
+    upstream = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/" +
+        encodeURIComponent(model) +
+        ":generateContent",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs),
+        cache: "no-store",
+      }
+    );
+  } catch (e) {
+    trackAiCall({ provider: "gemini", tool: "ai-poster-image", model, apiKey, ok: false,
+      errorKind: "network", tokens: { tokensIn: 0, tokensOut: 0, tokensTotal: 0 }, rateLimit: null });
+    throw e;
+  }
   const data = await upstream.json().catch(() => ({}));
   const providerMessage =
     typeof data?.error?.message === "string" ? data.error.message : "";
+  trackAiCall({ provider: "gemini", tool: "ai-poster-image", model, apiKey, ok: upstream.ok,
+    errorKind: upstream.ok ? null : classifyAiError(upstream.status, providerMessage),
+    tokens: extractTokenUsage("gemini", data), rateLimit: null });
   return { ok: upstream.ok, status: upstream.status, data, providerMessage };
 }
 
@@ -223,6 +239,7 @@ export async function generatePosterImage(
     const model = clean(process.env.OPENAI_IMAGE_MODEL, 100) || "gpt-image-1";
     const size = openAiImageSize(aspect);
     let upstream: Response;
+    try {
     if (reference) {
       const form = new FormData();
       form.set("model", model);
@@ -252,7 +269,17 @@ export async function generatePosterImage(
         cache: "no-store",
       });
     }
+    } catch (e) {
+      trackAiCall({ provider: "openai", tool: "ai-poster-image", model, apiKey, ok: false,
+        errorKind: "network", tokens: { tokensIn: 0, tokensOut: 0, tokensTotal: 0 }, rateLimit: null });
+      throw e;
+    }
     const data = await upstream.json().catch(() => ({}));
+    trackAiCall({ provider: "openai", tool: "ai-poster-image", model, apiKey, ok: upstream.ok,
+      errorKind: upstream.ok ? null : classifyAiError(upstream.status,
+        typeof data?.error?.message === "string" ? data.error.message : ""),
+      tokens: extractTokenUsage("openai", data),
+      rateLimit: parseRateLimitHeaders("openai", upstream.headers) });
     if (!upstream.ok)
       return {
         ok: false as const,

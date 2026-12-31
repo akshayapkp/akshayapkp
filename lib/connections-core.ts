@@ -296,7 +296,27 @@ type FetchLike = (url: string, init?: Record<string, unknown>) => Promise<{
   ok: boolean;
   status: number;
   json: () => Promise<unknown>;
+  headers?: { get: (name: string) => string | null };
 }>;
+
+/** Rate-limit headers worth keeping from a test response (plain
+ *  record so callers can parse with ai-usage-core). */
+const RATE_LIMIT_HEADER_NAMES = [
+  "x-ratelimit-remaining-requests", "x-ratelimit-remaining-tokens",
+  "x-ratelimit-reset-requests", "x-ratelimit-reset-tokens", "retry-after",
+  "anthropic-ratelimit-requests-remaining", "anthropic-ratelimit-tokens-remaining",
+  "anthropic-ratelimit-requests-reset", "anthropic-ratelimit-tokens-reset",
+];
+function rateLimitHeaderRecord(response: { headers?: { get: (n: string) => string | null } }) {
+  const out: Record<string, string> = {};
+  for (const name of RATE_LIMIT_HEADER_NAMES) {
+    try {
+      const v = response.headers?.get(name);
+      if (v) out[name] = v;
+    } catch { /* ignore */ }
+  }
+  return out;
+}
 
 /** Test a key against the provider's model-list endpoint. The key is
  *  sent only in the auth header; the result never contains it.
@@ -308,10 +328,11 @@ export async function testAiConnection(
   fetchFn: FetchLike = fetch as unknown as FetchLike,
   custom?: CustomAiConfig | null,
   options?: { model?: string },
-): Promise<{ ok: boolean; status: number; message: string; reason: AiTestReason }> {
+): Promise<{ ok: boolean; status: number; message: string; reason: AiTestReason;
+  rateLimitHeaders: Record<string, string>; usageData: unknown }> {
   const label = provider === "custom" && custom?.name ? custom.name : AI_PROVIDER_LABEL[provider];
   if (provider === "custom" && !custom)
-    return { ok: false, status: 0, reason: "other", message: "Custom AI details (name, base URL, model) are missing. Fill them first. · Custom AI വിവരങ്ങൾ ആദ്യം fill ചെയ്യൂ." };
+    return { ok: false, status: 0, reason: "other", rateLimitHeaders: {}, usageData: null, message: "Custom AI details (name, base URL, model) are missing. Fill them first. · Custom AI വിവരങ്ങൾ ആദ്യം fill ചെയ്യൂ." };
   try {
     const response =
       provider === "gemini"
@@ -364,25 +385,31 @@ export async function testAiConnection(
               cache: "no-store",
               signal: AbortSignal.timeout(20000),
             });
-    if (response.ok)
-      return { ok: true, status: response.status, reason: "ok", message: label + " connection is working. · Key work ചെയ്യുന്നുണ്ട് ✅" };
+    const rateLimitHeaders = rateLimitHeaderRecord(response);
+    if (response.ok) {
+      // NVIDIA's test is a real chat call — keep its usage body so
+      // token counts can be tracked; other tests are model lists.
+      let usageData: unknown = null;
+      if (provider === "nvidia") { try { usageData = await response.json(); } catch { /* ignore */ } }
+      return { ok: true, status: response.status, reason: "ok", rateLimitHeaders, usageData, message: label + " connection is working. · Key work ചെയ്യുന്നുണ്ട് ✅" };
+    }
     // Read provider error text only to classify (model vs quota);
     // never echo it back raw — plain Malayalam reason instead.
     let detail = "";
     try { detail = JSON.stringify(await response.json()).toLowerCase(); } catch { /* ignore */ }
     if (response.status === 401 || response.status === 403)
-      return { ok: false, status: response.status, reason: "rejected",
+      return { ok: false, status: response.status, reason: "rejected", rateLimitHeaders, usageData: null,
         message: label + " rejected this key — it may be wrong, deleted/revoked, or the account has no API access. · ഈ key ശരിയല്ല അല്ലെങ്കിൽ delete/revoke ആയതാണ്. പുതിയ key ഉണ്ടാക്കി paste ചെയ്യൂ." };
     if (response.status === 429 || response.status === 402 || detail.includes("quota") || detail.includes("rate limit") || detail.includes("too many requests") || detail.includes("insufficient_quota") || detail.includes("billing"))
-      return { ok: false, status: response.status, reason: "quota",
+      return { ok: false, status: response.status, reason: "quota", rateLimitHeaders, usageData: null,
         message: label + " credit/quota finished for this key. Add credits, wait for the free limit to reset, or use another account's key. · ഈ key-യുടെ credit/limit തീർന്നു. Credit ചേർക്കൂ, അല്ലെങ്കിൽ മറ്റൊരു account-ന്റെ key select ചെയ്യൂ." };
     if (response.status === 404 || (response.status === 400 && detail.includes("model")) || detail.includes("model not found") || detail.includes("unknown model"))
-      return { ok: false, status: response.status, reason: "model",
+      return { ok: false, status: response.status, reason: "model", rateLimitHeaders, usageData: null,
         message: label + " model is not available for this account/key. Check the model name" + (provider === "nvidia" ? " — copy the exact model ID from build.nvidia.com" : "") + " or use another key/model. · ഈ account-ന് ഈ model കിട്ടില്ല. Model name check ചെയ്യൂ അല്ലെങ്കിൽ വേറെ key/model ഉപയോഗിക്കൂ." };
-    return { ok: false, status: response.status, reason: "other",
+    return { ok: false, status: response.status, reason: "other", rateLimitHeaders, usageData: null,
       message: label + " test did not pass. Try again; if it keeps failing, make a new key. · Test pass ആയില്ല. വീണ്ടും try ചെയ്യൂ; എന്നിട്ടും ആയില്ലെങ്കിൽ പുതിയ key ഉണ്ടാക്കൂ." };
   } catch {
-    return { ok: false, status: 0, reason: "network",
+    return { ok: false, status: 0, reason: "network", rateLimitHeaders: {}, usageData: null,
       message: label + " could not be reached — internet/network problem. Check connection and try again. · Internet/network പ്രശ്നം — connection check ചെയ്ത് വീണ്ടും try ചെയ്യൂ." };
   }
 }

@@ -21,6 +21,47 @@ import {
 } from "@/lib/connections-server";
 import { customAiEndpoint } from "@/lib/connections-core";
 import type { AiProviderId } from "@/lib/connections-core";
+import { trackAiCall } from "@/lib/ai-usage-server";
+import {
+  classifyAiError,
+  extractTokenUsage,
+  parseRateLimitHeaders,
+} from "@/lib/ai-usage-core";
+
+/** Record aggregates for one finished call (fire-and-forget; never
+ *  breaks or slows the answer). No prompt/response content stored. */
+function track(
+  toolId: string,
+  provider: AiProviderId,
+  model: string,
+  apiKey: string,
+  upstream: Response,
+  data: unknown,
+  providerMessage: string,
+) {
+  trackAiCall({
+    provider,
+    tool: toolId,
+    model,
+    apiKey,
+    ok: upstream.ok,
+    errorKind: upstream.ok ? null : classifyAiError(upstream.status, providerMessage),
+    tokens: extractTokenUsage(provider, data),
+    rateLimit: parseRateLimitHeaders(provider, upstream.headers),
+  });
+}
+function trackNetwork(toolId: string, provider: AiProviderId, model: string, apiKey: string) {
+  trackAiCall({
+    provider,
+    tool: toolId,
+    model,
+    apiKey,
+    ok: false,
+    errorKind: "network",
+    tokens: { tokensIn: 0, tokensOut: 0, tokensTotal: 0 },
+    rateLimit: null,
+  });
+}
 
 export type TextAiResult =
   | { ok: true; text: string; provider: AiProviderId; model: string; truncated: boolean }
@@ -60,7 +101,9 @@ export async function generateTextAi(
 
   if (resolved.provider === "claude") {
     const model = await claudeTextModel();
-    const upstream = await fetch("https://api.anthropic.com/v1/messages", {
+    let upstream: Response;
+    try {
+      upstream = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -75,10 +118,16 @@ export async function generateTextAi(
           : {}),
         messages: [{ role: "user", content: prompt }],
       }),
-      signal: AbortSignal.timeout(timeoutMs),
-      cache: "no-store",
-    });
+        signal: AbortSignal.timeout(timeoutMs),
+        cache: "no-store",
+      });
+    } catch (e) {
+      trackNetwork(toolId, "claude", model, resolved.apiKey);
+      throw e;
+    }
     const data = await upstream.json().catch(() => ({}));
+    track(toolId, "claude", model, resolved.apiKey, upstream, data,
+      typeof data?.error?.message === "string" ? data.error.message : "");
     if (!upstream.ok)
       return {
         ok: false,
@@ -145,7 +194,9 @@ export async function generateTextAi(
       endpoint = customAiEndpoint(resolved.custom.baseUrl, "chat");
       model = resolved.custom.model;
     }
-    const upstream = await fetch(endpoint, {
+    let upstream: Response;
+    try {
+      upstream = await fetch(endpoint, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -161,11 +212,17 @@ export async function generateTextAi(
           ? { max_tokens: options.maxOutputTokens }
           : {}),
       }),
-      signal: AbortSignal.timeout(timeoutMs),
-      cache: "no-store",
-      redirect: "error",
-    });
+        signal: AbortSignal.timeout(timeoutMs),
+        cache: "no-store",
+        redirect: "error",
+      });
+    } catch (e) {
+      trackNetwork(toolId, provider, model, resolved.apiKey);
+      throw e;
+    }
     const data = await upstream.json().catch(() => ({}));
+    track(toolId, provider, model, resolved.apiKey, upstream, data,
+      typeof data?.error?.message === "string" ? data.error.message : "");
     if (!upstream.ok)
       return {
         ok: false,
@@ -190,7 +247,9 @@ export async function generateTextAi(
   }
 
   const model = options.geminiModel || geminiTextModel();
-  const upstream = await fetch(
+  let upstream: Response;
+  try {
+    upstream = await fetch(
     "https://generativelanguage.googleapis.com/v1beta/models/" +
       encodeURIComponent(model) +
       ":generateContent",
@@ -208,11 +267,17 @@ export async function generateTextAi(
             : {}),
         },
       }),
-      signal: AbortSignal.timeout(timeoutMs),
-      cache: "no-store",
-    },
-  );
+        signal: AbortSignal.timeout(timeoutMs),
+        cache: "no-store",
+      },
+    );
+  } catch (e) {
+    trackNetwork(toolId, "gemini", model, resolved.apiKey);
+    throw e;
+  }
   const data = await upstream.json().catch(() => ({}));
+  track(toolId, "gemini", model, resolved.apiKey, upstream, data,
+    typeof data?.error?.message === "string" ? data.error.message : "");
   if (!upstream.ok)
     return {
       ok: false,
