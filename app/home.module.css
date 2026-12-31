@@ -227,7 +227,10 @@
 }
 
 /* --- Hero: animated gradient wash + floating orbs/ring --- */
-.heroCompact { position: relative; overflow: hidden; isolation: isolate; }
+/* overflow-x clip ONLY (Irfan 2026-12-31): floating chips/orbs animate
+   past the hero's top/bottom edges and must not be cut at an invisible
+   box boundary; horizontal bleed (orbs) still cannot scroll the page. */
+.heroCompact { position: relative; overflow-x: clip; overflow-y: visible; isolation: isolate; }
 .heroCompact::before {
   content: "";
   position: absolute;
@@ -513,10 +516,10 @@
 }
 .heroChip svg { animation: chipDrift 5s ease-in-out infinite; will-change: transform; }
 .heroChipOne { left: 6%; top: 16%; color: var(--home-primary); animation-delay: 0.9s; transform: translate3d(calc(var(--par-x, 0) * -16px), calc(var(--par-y, 0) * -12px + var(--scroll-p, 0) * -34px), 0) rotate(-6deg); }
-.heroChipTwo { right: 7%; top: 13%; color: #0e9f6e; animation-delay: 1.05s; transform: translate3d(calc(var(--par-x, 0) * 20px), calc(var(--par-y, 0) * 14px + var(--scroll-p, 0) * -52px), 0) rotate(6deg); }
+.heroChipTwo { right: 7%; top: 13%; color: #0e9f6e; animation-delay: 1.05s; transform: translate3d(calc(var(--par-x, 0) * 20px), calc(var(--par-y, 0) * 14px + var(--scroll-p, 0) * -38px), 0) rotate(6deg); }
 .heroChipThree { left: 11%; bottom: 12%; color: var(--home-deep); animation-delay: 1.2s; transform: translate3d(calc(var(--par-x, 0) * -24px), calc(var(--par-y, 0) * 18px + var(--scroll-p, 0) * -70px), 0) rotate(5deg); }
 .heroChipFour { right: 12%; bottom: 16%; color: #b45309; animation-delay: 1.35s; transform: translate3d(calc(var(--par-x, 0) * 14px), calc(var(--par-y, 0) * -18px + var(--scroll-p, 0) * -44px), 0) rotate(-5deg); }
-.heroChipFive { right: 24%; top: 6%; width: 44px; height: 44px; color: #0b7a55; animation-delay: 1.5s; transform: translate3d(calc(var(--par-x, 0) * 26px), calc(var(--par-y, 0) * 10px + var(--scroll-p, 0) * -60px), 0) rotate(8deg); }
+.heroChipFive { right: 24%; top: 10%; width: 44px; height: 44px; color: #0b7a55; animation-delay: 1.5s; transform: translate3d(calc(var(--par-x, 0) * 26px), calc(var(--par-y, 0) * 10px + var(--scroll-p, 0) * -38px), 0) rotate(8deg); }
 .heroChipTwo svg { animation-duration: 6.2s; animation-delay: -1.4s; }
 .heroChipThree svg { animation-duration: 5.6s; animation-delay: -2.2s; }
 .heroChipFour svg { animation-duration: 6.8s; animation-delay: -0.8s; }
