@@ -1,7 +1,9 @@
 "use client";
 
-/* Admin Settings → Mascot Buddy (അക്ഷയ ചേച്ചി), 2026-12-30.
- * Character mode (Chechi-only default / Mixed / fixed), per-area
+/* Admin Settings → Mascot Buddy (3D അക്ഷയ ചേച്ചി), 2026-12-30;
+ * 3D-only library 2026-12-31 (old SVG characters removed, saved
+ * selections migrate in the sanitizer).
+ * Character mode (3D Chechi default / Mixed / fixed), per-area
  * Customer + Staff choice (incl. Mixed), centre open/close times,
  * master on/off, size, frequency, staff water interval.
  * Common settings save via /api/mascot-settings (admin-only PUT,
@@ -35,15 +37,10 @@ import {
 } from "@/app/components/useUserPreferences";
 
 const AREA_OPTIONS: Array<{ value: MascotAreaChoice; label: string }> = [
-  { value: "chechi", label: "🙏 അക്ഷയ ചേച്ചി" },
   { value: "chechi3d", label: "✨ 3D ചേച്ചി (drag ചെയ്ത് തിരിക്കാം)" },
-  { value: "akku", label: "🧢 അക്കു കുട്ടി" },
-  { value: "akku3d", label: "✨ 3D അക്കു (drag ചെയ്ത് തിരിക്കാം)" },
-  { value: "udai", label: "🪪 ഉദയ് (ആധാർ)" },
   { value: "aadhaar3d", label: "✨ 3D ആധാർ കുട്ടി (drag ചെയ്ത് തിരിക്കാം)" },
-  { value: "police", label: "👮 പോലീസ് സാർ" },
+  { value: "akku3d", label: "✨ 3D അക്കു (drag ചെയ്ത് തിരിക്കാം)" },
   { value: "police3d", label: "✨ 3D പോലീസ് സാർ (drag ചെയ്ത് തിരിക്കാം)" },
-  { value: "doctor", label: "🩺 ഡോക്ടർ" },
   { value: "doctor3d", label: "✨ 3D ഡോക്ടർ (drag ചെയ്ത് തിരിക്കാം)" },
   { value: "kseb3d", label: "✨ 3D KSEB സാർ (drag ചെയ്ത് തിരിക്കാം)" },
   { value: "farmer3d", label: "✨ 3D കർഷകൻ (drag ചെയ്ത് തിരിക്കാം)" },
@@ -52,7 +49,7 @@ const AREA_OPTIONS: Array<{ value: MascotAreaChoice; label: string }> = [
 ];
 
 const MODE_OPTIONS: Array<{ value: MascotCharacterMode; title: string; desc: string }> = [
-  { value: "chechi", title: "🙏 അക്ഷയ ചേച്ചി മാത്രം", desc: "എല്ലായിടത്തും ചേച്ചി തന്നെ (default)" },
+  { value: "chechi3d", title: "✨ 3D ചേച്ചി മാത്രം", desc: "എല്ലായിടത്തും 3D ചേച്ചി തന്നെ (default)" },
   { value: "mixed", title: "🎭 Mixed", desc: "Customer notes-ന്റെ വിഷയം അനുസരിച്ച് character മാറും" },
   { value: "fixed", title: "📌 സ്ഥിരം character", desc: "താഴെ ഓരോ area-യ്ക്കും തിരഞ്ഞെടുക്കുന്ന ആൾ സ്ഥിരമായി" },
 ];
@@ -193,7 +190,7 @@ export default function MascotBuddySettingsPage() {
           <HeartHandshake size={30} />
         </span>
         <div>
-          <h1 className="text-2xl font-black sm:text-3xl">Mascot Buddy — അക്ഷയ ചേച്ചി 🙏</h1>
+          <h1 className="text-2xl font-black sm:text-3xl">Mascot Buddy — 3D അക്ഷയ ചേച്ചി ✨</h1>
           <p className="mt-1 max-w-2xl text-sm font-semibold text-white/90">
             Website-ൽ എവിടെയും നടന്നു വന്ന് സഹായിക്കുന്ന ചേച്ചി. ഏത് side-ൽ നിന്ന് വരുമെന്ന്
             ആർക്കും predict ചെയ്യാൻ പറ്റില്ല — എല്ലാം random! 🎲 Customer-ന് service notes-ഉം
@@ -236,7 +233,7 @@ export default function MascotBuddySettingsPage() {
           ))}
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {MASCOT_CHARACTER_IDS.map((id: MascotCharacterId) => {
             const c = MASCOT_CHARACTERS[id];
             const selected =
@@ -278,7 +275,7 @@ export default function MascotBuddySettingsPage() {
               onChange={(e) => {
                 patch({
                   customerCharacter: e.target.value as MascotAreaChoice,
-                  characterMode: settings.characterMode === "chechi" ? "fixed" : settings.characterMode,
+                  characterMode: settings.characterMode === "chechi3d" ? "fixed" : settings.characterMode,
                 });
               }}
             >
@@ -295,7 +292,7 @@ export default function MascotBuddySettingsPage() {
               onChange={(e) => {
                 patch({
                   staffCharacter: e.target.value as MascotAreaChoice,
-                  characterMode: settings.characterMode === "chechi" ? "fixed" : settings.characterMode,
+                  characterMode: settings.characterMode === "chechi3d" ? "fixed" : settings.characterMode,
                 });
               }}
             >

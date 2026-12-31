@@ -24,17 +24,20 @@
  */
 
 export type MascotMode = "customer" | "login" | "staff";
+/* Only the true-3D avatars (Irfan, 2026-12-31): the old SVG
+ * characters were removed from the library; saved selections using
+ * their ids migrate to the matching 3D avatar (see
+ * migrateMascotCharacterId). */
 export type MascotCharacterId =
-  | "chechi" | "chechi3d" | "akku" | "akku3d" | "udai" | "aadhaar3d"
-  | "police" | "police3d" | "doctor" | "doctor3d" | "kseb3d"
-  | "farmer3d" | "student3d";
+  | "chechi3d" | "aadhaar3d" | "akku3d" | "police3d" | "doctor3d"
+  | "kseb3d" | "farmer3d" | "student3d";
 export type MascotState =
   | "idle" | "walk" | "run" | "wave" | "namaste" | "jump" | "laugh"
   | "cry" | "dizzy" | "dance" | "sit" | "sleep" | "drag" | "scold";
 export type MascotFace =
   | "normal" | "happy" | "laugh" | "cry" | "dizzy" | "love" | "sleep" | "wow" | "scold";
 export type MascotAreaChoice = MascotCharacterId | "mixed";
-export type MascotCharacterMode = "chechi" | "mixed" | "fixed";
+export type MascotCharacterMode = "chechi3d" | "mixed" | "fixed";
 export type MascotSize = "small" | "normal" | "large";
 export type MascotFrequency = "low" | "normal" | "high";
 export type MascotWaterInterval = 0 | 30 | 60; // minutes; 0 = off
@@ -55,9 +58,9 @@ export interface MascotSettings {
 
 export const DEFAULT_MASCOT_SETTINGS: MascotSettings = {
   enabled: true,
-  characterMode: "chechi",
-  customerCharacter: "chechi",
-  staffCharacter: "chechi",
+  characterMode: "chechi3d",
+  customerCharacter: "chechi3d",
+  staffCharacter: "chechi3d",
   openTime: "10:00",
   closeTime: "17:30",
   size: "normal",
@@ -77,15 +80,10 @@ export const MASCOT_CHARACTERS: Record<
   MascotCharacterId,
   { name: string; label: string; desc: string; accusative: string; withName: string }
 > = {
-  chechi: { name: "അക്ഷയ ചേച്ചി", label: "🙏 അക്ഷയ ചേച്ചി", desc: "നീല സാരി, സ്വർണ്ണ കര — main character", accusative: "ചേച്ചിയെ", withName: "ചേച്ചിയൊപ്പം" },
   chechi3d: { name: "3D ചേച്ചി", label: "✨ 3D ചേച്ചി", desc: "ശരിക്കും 3D — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "ചേച്ചിയെ", withName: "ചേച്ചിയൊപ്പം" },
-  akku: { name: "അക്കു", label: "🧢 അക്കു കുട്ടി", desc: "കളിക്കാൻ ഇഷ്ടമുള്ള കുട്ടി", accusative: "അക്കുവിനെ", withName: "അക്കുവിനൊപ്പം" },
-  akku3d: { name: "3D അക്കു", label: "✨ 3D അക്കു", desc: "മഞ്ഞ polo, teal shorts — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "അക്കുവിനെ", withName: "അക്കുവിനൊപ്പം" },
-  udai: { name: "ഉദയ്", label: "🪪 ഉദയ്", desc: "ആധാർ കൂട്ടുകാരൻ (fingerprint badge)", accusative: "ഉദയിനെ", withName: "ഉദയിനൊപ്പം" },
   aadhaar3d: { name: "3D ആധാർ കുട്ടി", label: "✨ 3D ആധാർ കുട്ടി", desc: "സൂര്യ headband, fingerprint tee — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "ആധാർ കുട്ടിയെ", withName: "ആധാർ കുട്ടിയൊപ്പം" },
-  police: { name: "പോലീസ് സാർ", label: "👮 പോലീസ് സാർ", desc: "പോലീസ് ക്ലിയറൻസ് സഹായി", accusative: "പോലീസ് സാറിനെ", withName: "പോലീസ് സാറിനൊപ്പം" },
+  akku3d: { name: "3D അക്കു", label: "✨ 3D അക്കു", desc: "മഞ്ഞ polo, teal shorts — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "അക്കുവിനെ", withName: "അക്കുവിനൊപ്പം" },
   police3d: { name: "3D പോലീസ് സാർ", label: "✨ 3D പോലീസ് സാർ", desc: "ഖാക്കി യൂണിഫോം, cap — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "പോലീസ് സാറിനെ", withName: "പോലീസ് സാറിനൊപ്പം" },
-  doctor: { name: "ഡോക്ടർ", label: "🩺 ഡോക്ടർ", desc: "ആരോഗ്യ സഹായി", accusative: "ഡോക്ടറെ", withName: "ഡോക്ടറൊപ്പം" },
   doctor3d: { name: "3D ഡോക്ടർ", label: "✨ 3D ഡോക്ടർ", desc: "വെള്ള coat, stethoscope — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "ഡോക്ടറെ", withName: "ഡോക്ടറൊപ്പം" },
   kseb3d: { name: "3D KSEB സാർ", label: "✨ 3D KSEB സാർ", desc: "നീല helmet, മഞ്ഞ vest, bill — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "KSEB സാറിനെ", withName: "KSEB സാറിനൊപ്പം" },
   farmer3d: { name: "3D കർഷകൻ", label: "✨ 3D കർഷകൻ", desc: "വൈക്കോൽ തൊപ്പി, മുണ്ട്, പഴക്കുല — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "കർഷകനെ", withName: "കർഷകനൊപ്പം" },
@@ -94,17 +92,29 @@ export const MASCOT_CHARACTERS: Record<
 
 export const MASCOT_CHARACTER_IDS = Object.keys(MASCOT_CHARACTERS) as MascotCharacterId[];
 
-/** True-3D avatars (three.js, drag to rotate 360°) vs SVG rigs. */
-export function is3DCharacter(
-  id: MascotCharacterId
-): id is
-  | "chechi3d" | "aadhaar3d" | "akku3d" | "police3d" | "doctor3d" | "kseb3d"
-  | "farmer3d" | "student3d" {
-  return (
-    id === "chechi3d" || id === "aadhaar3d" || id === "akku3d" ||
-    id === "police3d" || id === "doctor3d" || id === "kseb3d" ||
-    id === "farmer3d" || id === "student3d"
-  );
+/** Every library character is a true-3D avatar (three.js, drag 360°). */
+export function is3DCharacter(id: MascotCharacterId): id is MascotCharacterId {
+  return MASCOT_CHARACTER_IDS.includes(id);
+}
+
+/** Old SVG character ids → their 3D replacement (saved settings). */
+export const LEGACY_MASCOT_CHARACTER_IDS: Record<string, MascotCharacterId> = {
+  chechi: "chechi3d",
+  akku: "akku3d",
+  udai: "aadhaar3d",
+  police: "police3d",
+  doctor: "doctor3d",
+};
+
+/**
+ * A stored character id (shared settings, localStorage cache,
+ * per-login) → current 3D id. Old SVG ids migrate to their 3D
+ * twin; unknown values return null so callers fall back to default.
+ */
+export function migrateMascotCharacterId(value: unknown): MascotCharacterId | null {
+  const id = String(value ?? "");
+  if ((MASCOT_CHARACTER_IDS as string[]).includes(id)) return id as MascotCharacterId;
+  return LEGACY_MASCOT_CHARACTER_IDS[id] ?? null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -149,7 +159,7 @@ export const TOPIC_CHARACTER: Record<MascotNoteTopic, MascotCharacterId> = {
   kseb: "kseb3d",
   farmer: "farmer3d",
   student: "student3d",
-  general: "chechi",
+  general: "chechi3d",
 };
 
 /* ------------------------------------------------------------------ */
@@ -318,7 +328,7 @@ export function mascotModeForPath(pathname: string, loggedIn: boolean): MascotMo
 /* ------------------------------------------------------------------ */
 
 /**
- * The character for an area. "chechi" mode = Chechi everywhere
+ * The character for an area. "chechi3d" mode = 3D Chechi everywhere
  * (default). "mixed" = customer swaps by note topic (staff keeps
  * their chosen character; staff reminders stay Chechi-voiced unless a
  * fixed staff character is chosen). "fixed" = per-area choice, where
@@ -329,11 +339,11 @@ export function resolveAreaCharacter(
   settings: MascotSettings,
   area: "customer" | "staff"
 ): MascotAreaChoice {
-  if (settings.characterMode === "chechi") return "chechi";
+  if (settings.characterMode === "chechi3d") return "chechi3d";
   const choice = area === "customer" ? settings.customerCharacter : settings.staffCharacter;
   if (settings.characterMode === "mixed") {
     if (area === "customer") return "mixed";
-    return choice === "mixed" ? "chechi" : choice;
+    return choice === "mixed" ? "chechi3d" : choice;
   }
   return choice;
 }
@@ -467,7 +477,12 @@ export function clockLineKey(nowMinutes: number): "morning" | "lunch" | "tea" | 
 /* ------------------------------------------------------------------ */
 
 const CHARACTER_IDS = new Set<string>(MASCOT_CHARACTER_IDS);
-const AREA_CHOICES = new Set<string>([...MASCOT_CHARACTER_IDS, "mixed"]);
+
+/** Stored area choice → current choice, migrating old SVG ids. */
+function cleanAreaChoice(value: unknown, fallback: MascotAreaChoice): MascotAreaChoice {
+  if (value === "mixed") return "mixed";
+  return migrateMascotCharacterId(value) ?? fallback;
+}
 
 function cleanTime(value: unknown, fallback: string): string {
   return typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
@@ -494,14 +509,11 @@ export function sanitizeMascotSettings(value: unknown): MascotSettings {
   const d = DEFAULT_MASCOT_SETTINGS;
   return {
     enabled: r.enabled !== false,
+    // Old saved mode "chechi" (SVG Chechi only) → "chechi3d".
     characterMode:
-      r.characterMode === "mixed" || r.characterMode === "fixed" ? r.characterMode : "chechi",
-    customerCharacter: AREA_CHOICES.has(String(r.customerCharacter))
-      ? (r.customerCharacter as MascotAreaChoice)
-      : d.customerCharacter,
-    staffCharacter: AREA_CHOICES.has(String(r.staffCharacter))
-      ? (r.staffCharacter as MascotAreaChoice)
-      : d.staffCharacter,
+      r.characterMode === "mixed" || r.characterMode === "fixed" ? r.characterMode : "chechi3d",
+    customerCharacter: cleanAreaChoice(r.customerCharacter, d.customerCharacter),
+    staffCharacter: cleanAreaChoice(r.staffCharacter, d.staffCharacter),
     openTime: cleanTime(r.openTime, d.openTime),
     closeTime: cleanTime(r.closeTime, d.closeTime),
     size: cleanSize(r.size) ?? d.size,

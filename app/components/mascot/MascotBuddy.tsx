@@ -147,7 +147,7 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
   const [personal, setPersonal] = useState<MascotPersonalPref | null>(() =>
     mode === "staff" ? null : readVisitorPersonal()
   );
-  const [character, setCharacter] = useState<MascotCharacterId>("chechi");
+  const [character, setCharacter] = useState<MascotCharacterId>("chechi3d");
   const [state, setState] = useState<MascotState>("idle");
   const [face, setFace] = useState<MascotFace>("normal");
   const [bubbleText, setBubbleText] = useState("");
@@ -324,7 +324,7 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
     );
     if (area !== "mixed") return area;
     const chosen = settingsRef.current.customerCharacter;
-    return chosen !== "mixed" ? chosen : "chechi";
+    return chosen !== "mixed" ? chosen : "chechi3d";
   }, []);
 
   const spawnHearts = useCallback((n = 7) => {
