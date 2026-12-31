@@ -31,13 +31,19 @@ export default function BackToTop() {
       }}
       style={{
         position: "fixed",
-        right: 16,
-        bottom: "calc(96px + env(safe-area-inset-bottom))",
+        /* Stacked ABOVE the floating WhatsApp button (right 18, bottom 96,
+           56px circle, z 90 in app/page.tsx): centre-aligned with it
+           (18 + 28 - 22 = 24) and 12px clear above it (96 + 56 + 12).
+           Previously this sat at bottom 96/right 16, i.e. almost exactly
+           behind the WhatsApp circle, so on scroll only a dark crescent
+           of it peeked out below the icon (Irfan photo 2026-12-31). */
+        right: 24,
+        bottom: "calc(164px + env(safe-area-inset-bottom))",
         zIndex: 70,
         width: 44,
         height: 44,
         borderRadius: 999,
-        border: "1px solid rgba(255,255,255,.35)",
+        border: "1.5px solid rgba(255,255,255,.65)",
         background: "rgba(13,44,102,.9)",
         color: "#fff",
         display: "inline-flex",
