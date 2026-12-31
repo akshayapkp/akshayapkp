@@ -10,8 +10,8 @@ import { getHomepageRates } from "@/lib/homepage-rates-server";
 
 /* Homepage Gold/Currency/Weather rates (2026-12-31).
  * GET is public (customer homepage, signed-out; no personal data):
- * settings (on/off + admin Kerala board gold rate) + live rates from
- * free key-less sources, server-cached with stale fallback.
+ * settings (on/off only) + live rates — gold is the AKGSMA Kerala
+ * board rate fetched automatically, no manual entry anywhere.
  * PUT is admin-only. Storage: existing akshaya_shared_records,
  * storage_key "homepage-rates" — no new SQL, mascot-settings pattern. */
 
@@ -78,11 +78,6 @@ export async function PUT(request: Request) {
   try {
     const body = await request.json();
     const settings = sanitizeRatesSettings(body?.settings);
-    /* Board rate is for one day only: stamp today (IST) if admin typed
-     * a rate without a date, so it auto-expires to the estimate. */
-    if ((settings.manualGoldPerGram > 0 || settings.manualGoldPerPavan > 0) && !settings.manualGoldDate) {
-      settings.manualGoldDate = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-    }
     const { error } = await db.from("akshaya_shared_records").upsert(
       {
         storage_key: STORAGE_KEY,
