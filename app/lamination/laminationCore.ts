@@ -14,7 +14,17 @@ export type CardTypeId =
   | "aadhaar" | "voter" | "dl" | "rc" | "medisep" | "uhid" | "kathir" | "misc";
 
 export type LayoutKind = "strip" | "single-strip" | "grid";
-export type ExtractKind = "pages" | "strip-bottom" | "halves" | "single";
+/** How front/back are taken from the uploaded file, mirroring the
+ *  reference tools:
+ *  - fixed-front-back: fixed-position extraction on the A4 page
+ *    (eAadhaar strip, Voter single page) — no content trim, so
+ *    letter text outside the card can never pull the crop open.
+ *  - pages: page 1 = front, page 2 = back, card found by trim and
+ *    aspect-locked to the printed side size (DL / RC / Misc).
+ *  - full-page: the page itself is the card, placed whole and
+ *    fitted into the card box (MEDiSEP / UHID / Kathir blind tools).
+ *  - single: one side only. */
+export type ExtractKind = "pages" | "fixed-front-back" | "full-page" | "single";
 
 /** Crop rectangle as fractions (0..1) of its source page image. */
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -31,8 +41,21 @@ export interface CardPreset {
   leftMm: number;
   topMm: number;
   gapMm: number;
-  /** Portrait source pages are rotated to landscape (Kathir). */
+  /** Portrait source pages are rotated to landscape (Kathir/MEDiSEP). */
   rotatePortrait: boolean;
+  /** Reference batch limit per A4 sheet (extra cards paginate). */
+  maxPerSheet: number;
+  /** PVC JPG: Stretch/Fit choice (DL/RC/eAadhaar only), plain
+   *  Stretch (Voter front+back, Misc), single JPG (Kathir), or
+   *  no PVC at all (MEDiSEP/UHID) — exactly as the reference. */
+  pvc: "stretch-fit" | "stretch" | "single" | "none";
+  /** Auto-crop style: content bbox (DL/Misc, stray text kept like
+   *  the reference), dense-card band (separate scans), or none —
+   *  RC is mandatory manual crop from a large default box. */
+  trimMode: "content" | "card" | "none";
+  /** Whole-page placement: contain-fit (MEDiSEP/UHID, measured
+   *  white bars) or fill the box (Kathir, measured 90x55 exact). */
+  fillMode: "contain" | "fill";
   /** Single-page file: back = mirror of front by default. */
   mirrorSinglePage: boolean;
   hint: string;
@@ -44,51 +67,60 @@ export const PVC = { wMm: 86, hMm: 54, wPx: 1016, hPx: 638 } as const;
 
 export const CARD_PRESETS: CardPreset[] = [
   { id: "aadhaar", label: "eAadhaar", sideWmm: 90, sideHmm: 56.3,
-    layout: "single-strip", extract: "strip-bottom",
+    layout: "strip", extract: "fixed-front-back",
     leftMm: 15, topMm: 10, gapMm: 0, rotatePortrait: false, mirrorSinglePage: false,
-    hint: "eAadhaar PDF — front+back strip is taken from the bottom of the page. Password = first 4 letters of name + birth year." },
-  { id: "voter", label: "Voter ID", sideWmm: 86, sideHmm: 54.8,
-    layout: "strip", extract: "halves",
-    leftMm: 19, topMm: 5, gapMm: 0, rotatePortrait: false, mirrorSinglePage: false,
+    maxPerSheet: 5, pvc: "stretch-fit", trimMode: "card", fillMode: "fill",
+    hint: "eAadhaar PDF — front and back are taken from the card strip at the bottom of the page. Password = first 4 letters of name + birth year." },
+  { id: "voter", label: "Voter ID", sideWmm: 86.3, sideHmm: 54.3,
+    layout: "strip", extract: "fixed-front-back",
+    leftMm: 18.7, topMm: 5, gapMm: 0, rotatePortrait: false, mirrorSinglePage: false,
+    maxPerSheet: 5, pvc: "stretch", trimMode: "card", fillMode: "fill",
     hint: "Voter ID PDF — front and back are taken from the single page." },
   { id: "dl", label: "Driving Licence", sideWmm: 90, sideHmm: 57.1,
     layout: "strip", extract: "pages",
-    leftMm: 15, topMm: 10, gapMm: 0, rotatePortrait: false, mirrorSinglePage: true,
+    leftMm: 15, topMm: 5, gapMm: 0, rotatePortrait: false, mirrorSinglePage: true,
+    maxPerSheet: 5, pvc: "stretch-fit", trimMode: "content", fillMode: "fill",
     hint: "Licence PDF — page 1 front, page 2 back." },
   { id: "rc", label: "RC Book", sideWmm: 90, sideHmm: 55.9,
     layout: "strip", extract: "pages",
-    leftMm: 15, topMm: 10, gapMm: 0, rotatePortrait: false, mirrorSinglePage: false,
+    leftMm: 15, topMm: 5, gapMm: 0, rotatePortrait: false, mirrorSinglePage: false,
+    maxPerSheet: 5, pvc: "stretch-fit", trimMode: "none", fillMode: "fill",
     hint: "RC front and back — upload one file, then Add Back for the other side." },
   { id: "medisep", label: "MEDiSEP", sideWmm: 90, sideHmm: 56.5,
-    layout: "strip", extract: "pages",
-    leftMm: 15, topMm: 5, gapMm: 0, rotatePortrait: false, mirrorSinglePage: true,
+    layout: "strip", extract: "full-page",
+    leftMm: 15, topMm: 5, gapMm: 0, rotatePortrait: true, mirrorSinglePage: true,
+    maxPerSheet: 5, pvc: "none", trimMode: "card", fillMode: "contain",
     hint: "MEDiSEP PDF — page 1 front, page 2 back." },
   { id: "uhid", label: "UHID", sideWmm: 90, sideHmm: 54.4,
-    layout: "grid", extract: "single",
+    layout: "grid", extract: "full-page",
     leftMm: 15, topMm: 10, gapMm: 0, rotatePortrait: false, mirrorSinglePage: false,
+    maxPerSheet: 10, pvc: "none", trimMode: "card", fillMode: "contain",
     hint: "UHID card — single side, 10 cards on one A4 sheet (2 x 5)." },
   { id: "kathir", label: "Kathir", sideWmm: 90, sideHmm: 55,
-    layout: "strip", extract: "pages",
-    leftMm: 15, topMm: 10, gapMm: 0, rotatePortrait: true, mirrorSinglePage: true,
+    layout: "strip", extract: "full-page",
+    leftMm: 15, topMm: 5, gapMm: 0, rotatePortrait: true, mirrorSinglePage: true,
+    maxPerSheet: 4, pvc: "single", trimMode: "card", fillMode: "fill",
     hint: "Kathir PDF — portrait pages are turned to the printed layout automatically." },
   { id: "misc", label: "Misc / PVC", sideWmm: 90, sideHmm: null,
     layout: "strip", extract: "pages",
     leftMm: 15, topMm: 10, gapMm: 5, rotatePortrait: false, mirrorSinglePage: true,
+    maxPerSheet: 4, pvc: "stretch", trimMode: "content", fillMode: "fill",
     hint: "Any ID card — 9 cm wide, height follows the card shape." },
 ];
 
 export const presetById = (id: CardTypeId): CardPreset =>
   CARD_PRESETS.find((p) => p.id === id) || CARD_PRESETS[CARD_PRESETS.length - 1];
 
-/** Misc height rule from the reference tool: 9 cm wide; natural height
- *  up to 5.7 cm kept, 5.7-6 cm stretched to 6 cm, above 6 cm shrunk
- *  to 6 cm. aspect = cropped width / height. */
+/** Misc height rule (reference, measured output 90x57 mm): 9 cm
+ *  wide, natural height kept up to the 5.7 cm cap. */
 export function miscSideHeightMm(aspect: number): number {
   if (!isFinite(aspect) || aspect <= 0) return 57;
-  const natural = 90 / aspect;
-  if (natural <= 57) return Math.round(natural * 10) / 10;
-  return 60;
+  return Math.round(Math.min(90 / aspect, 57) * 10) / 10;
 }
+
+/** RC manual-crop starting box: large default, staff adjust it
+ *  (reference RC has no auto-crop at all). */
+export const MANUAL_DEFAULT_CROP: Rect = { x: 0.04, y: 0.04, w: 0.92, h: 0.92 };
 
 export function sideHeightMm(preset: CardPreset, cropAspect: number): number {
   return preset.sideHmm ?? miscSideHeightMm(cropAspect);
@@ -363,25 +395,124 @@ export function clampRect(r: Rect): Rect {
   };
 }
 
-/** Starting extraction region per type (fractions of the page).
- *  eAadhaar: card strip sits at the bottom of the A4 page.
- *  Voter: front/back halves of the single page.
- *  These are starting regions only — content-edge trim tightens
- *  them, and staff can re-crop by hand. Exact fixed positions of
- *  the reference tools could not be fully measured from grid
- *  probes, so trim + manual adjust is the safety net. */
-export function extractRects(preset: CardPreset): { front: Rect; back: Rect | null } {
-  switch (preset.extract) {
-    case "strip-bottom":
-      return { front: { x: 0.04, y: 0.68, w: 0.92, h: 0.26 }, back: null };
-    case "halves":
+/** Fixed extraction positions on an A4 page (210x297 mm), recovered
+ *  from the cm-grid probe outputs of the reference tools
+ *  (lamination-assist-check/probe): the 1 cm / 5 cm grid lines in
+ *  each output strip pin the source region the reference tool cuts.
+ *  eAadhaar: strip x 17..194 mm, y 215..275 mm, split at the centre
+ *  fold (front left, back right). Voter: front x 11..97 mm, back
+ *  x 116..202 mm, both y 34..89 mm. Fixed cuts like the reference —
+ *  letter text / instructions elsewhere on the page can never pull
+ *  the crop open the way content-trim did (preview bug 2026-12-31:
+ *  front/back not setting, voter crop stretched to ~94 mm tall). */
+export const FIXED_A4_RECTS_MM: Partial<Record<CardTypeId,
+  { front: { x: number; y: number; w: number; h: number };
+    back: { x: number; y: number; w: number; h: number } }>> = {
+  aadhaar: {
+    front: { x: 17, y: 215, w: 88.5, h: 60 },
+    back: { x: 105.5, y: 215, w: 88.5, h: 60 },
+  },
+  voter: {
+    front: { x: 11, y: 34, w: 86, h: 55 },
+    back: { x: 116, y: 34, w: 86, h: 55 },
+  },
+};
+
+const mmRectToFractions = (r: { x: number; y: number; w: number; h: number }): Rect => ({
+  x: r.x / A4.wMm, y: r.y / A4.hMm, w: r.w / A4.wMm, h: r.h / A4.hMm,
+});
+
+export interface ExtractPlan {
+  front: Rect;
+  back: Rect | null;
+  /** True = use the rect exactly as-is (fixed reference cut or whole
+   *  page). False = starting region for trim + aspect-lock. */
+  fixed: boolean;
+}
+
+/** Extraction regions per type. `pageAspect` is page width/height of
+ *  the uploaded first page: an A4 portrait page (aspect ~0.71) gets
+ *  the reference fixed cuts; a wide strip image (already-cropped
+ *  front+back scan) is split into left/right halves; anything else
+ *  falls back to a trim region. Staff can always re-crop by hand,
+ *  and a saved custom preset overrides these rects. */
+export function extractRects(
+  preset: CardPreset, pageAspect?: number,
+): ExtractPlan {
+  if (preset.extract === "fixed-front-back") {
+    const fixed = FIXED_A4_RECTS_MM[preset.id];
+    const isA4Portrait = pageAspect !== undefined &&
+      pageAspect > 0.62 && pageAspect < 0.85;
+    if (fixed && (isA4Portrait || pageAspect === undefined)) {
       return {
-        front: { x: 0.03, y: 0.04, w: 0.46, h: 0.46 },
-        back: { x: 0.51, y: 0.04, w: 0.46, h: 0.46 },
+        front: mmRectToFractions(fixed.front),
+        back: mmRectToFractions(fixed.back),
+        fixed: true,
       };
-    default:
-      return { front: { ...FULL_RECT }, back: { ...FULL_RECT } };
+    }
+    if (pageAspect !== undefined && pageAspect > 1.8) {
+      // Already a front+back strip image: left half front, right back.
+      return {
+        front: { x: 0, y: 0, w: 0.5, h: 1 },
+        back: { x: 0.5, y: 0, w: 0.5, h: 1 },
+        fixed: true,
+      };
+    }
+    // Unknown page shape: trim inside the half where the card sits.
+    if (preset.id === "aadhaar") {
+      return {
+        front: { x: 0.02, y: 0.66, w: 0.47, h: 0.32 },
+        back: { x: 0.51, y: 0.66, w: 0.47, h: 0.32 },
+        fixed: false,
+      };
+    }
+    return {
+      front: { x: 0.02, y: 0.02, w: 0.47, h: 0.5 },
+      back: { x: 0.51, y: 0.02, w: 0.47, h: 0.5 },
+      fixed: false,
+    };
   }
+  if (preset.extract === "full-page") {
+    return { front: { ...FULL_RECT }, back: { ...FULL_RECT }, fixed: true };
+  }
+  return { front: { ...FULL_RECT }, back: { ...FULL_RECT }, fixed: false };
+}
+
+/** Pixel aspect (w/h) a crop must have so it fills the printed side
+ *  box without distortion. Kathir portrait pages are rotated 90°,
+ *  so their crop aspect is the inverse. Misc has no fixed height:
+ *  the front keeps its natural aspect and the back locks to it. */
+export function cropAspectForPreset(
+  preset: CardPreset, pageAspect: number, frontAspect?: number,
+): number | null {
+  if (preset.sideHmm === null) return frontAspect ?? null;
+  const sideAspect = preset.sideWmm / preset.sideHmm;
+  return preset.rotatePortrait && pageAspect < 1
+    ? 1 / sideAspect
+    : sideAspect;
+}
+
+/** Grow/shrink a crop rect (page fractions) to an exact pixel aspect
+ *  around its centre, staying inside the page. Front and back crops
+ *  locked to the same aspect set identically in the fitted pair —
+ *  independent content-trim aspects stretched differently per side
+ *  was the other half of the preview mis-set. */
+export function expandRectToAspect(
+  rect: Rect, targetAspect: number, pageAspect: number,
+): Rect {
+  if (!isFinite(targetAspect) || targetAspect <= 0 ||
+      !isFinite(pageAspect) || pageAspect <= 0) return clampRect(rect);
+  // Crop pixel aspect = (w * pageW) / (h * pageH) = (w/h) * pageAspect.
+  const targetRatio = targetAspect / pageAspect; // required w/h in fractions
+  let { x, y, w, h } = rect;
+  const cx = x + w / 2, cy = y + h / 2;
+  if (w / h < targetRatio) w = h * targetRatio;
+  else h = w / targetRatio;
+  if (w > 1) { w = 1; h = w / targetRatio; }
+  if (h > 1) { h = 1; w = h * targetRatio; }
+  x = Math.min(1 - w, Math.max(0, cx - w / 2));
+  y = Math.min(1 - h, Math.max(0, cy - h / 2));
+  return clampRect({ x, y, w, h });
 }
 
 /** Content-edge trim: bounding box of non-near-white pixels inside
@@ -417,6 +548,101 @@ export function trimToContent(
   });
 }
 
+/** Find the card rectangle inside a region, ignoring stray letter
+ *  text outside it. A printed card is a dense block (background,
+ *  photo, header) while letter text is sparse lines, so the largest
+ *  band of dense rows/columns is the card. The band is accepted
+ *  only when its shape is card-like (aspect within 30% of target,
+ *  when given); otherwise this falls back to the plain content
+ *  bounding box. The result is aspect-locked by the caller. */
+export function trimToCard(
+  rgba: Uint8ClampedArray | number[], width: number, height: number,
+  region: Rect = FULL_RECT, targetAspect?: number, threshold = 242,
+): Rect {
+  const x0 = Math.floor(region.x * width), x1 = Math.ceil((region.x + region.w) * width);
+  const y0 = Math.floor(region.y * height), y1 = Math.ceil((region.y + region.h) * height);
+  const dark = (x: number, y: number) => {
+    const i = (y * width + x) * 4;
+    return rgba[i] < threshold || rgba[i + 1] < threshold || rgba[i + 2] < threshold;
+  };
+  // Coverage of dense rows in [xa,xb) and dense cols in [ya,yb),
+  // sampled every 2nd pixel.
+  const rowCoverage = (xa: number, xb: number) => {
+    const cov = new Float32Array(Math.max(1, y1 - y0));
+    let samples = 0;
+    for (let x = xa; x < xb; x += 2) samples++;
+    for (let y = y0; y < y1; y += 2)
+      for (let x = xa; x < xb; x += 2)
+        if (dark(x, y)) cov[y - y0]++;
+    for (let i = 0; i < cov.length; i++) cov[i] /= Math.max(1, samples);
+    return cov;
+  };
+  const colCoverage = (ya: number, yb: number) => {
+    const cov = new Float32Array(Math.max(1, x1 - x0));
+    let samples = 0;
+    for (let y = ya; y < yb; y += 2) samples++;
+    for (let y = ya; y < yb; y += 2)
+      for (let x = x0; x < x1; x += 2)
+        if (dark(x, y)) cov[x - x0]++;
+    for (let i = 0; i < cov.length; i++) cov[i] /= Math.max(1, samples);
+    return cov;
+  };
+  const largestBand = (cov: Float32Array, minCov: number) => {
+    let best: [number, number] | null = null;
+    let start = -1;
+    for (let i = 0; i <= cov.length; i++) {
+      const dense = i < cov.length && cov[i] > minCov;
+      if (dense && start < 0) start = i;
+      if (!dense && start >= 0) {
+        let gap = 0;
+        while (i + gap < cov.length && cov[i + gap] <= minCov &&
+               gap < cov.length * 0.03) gap++;
+        if (i + gap < cov.length && cov[i + gap] > minCov) { i += gap - 1; continue; }
+        if (!best || i - start > best[1] - best[0]) best = [start, i];
+        start = -1;
+      }
+    }
+    return best;
+  };
+  // Pass 1: dense row band (the card), then dense cols inside it.
+  // Pass 2 (tall cards): dense col band, then dense rows inside it.
+  const tryBand = (rows: [number, number] | null, cols: [number, number] | null) => {
+    if (!rows || !cols) return null;
+    const band: Rect = {
+      x: (x0 + cols[0]) / width,
+      y: (y0 + rows[0]) / height,
+      w: (cols[1] - cols[0]) / width,
+      h: (rows[1] - rows[0]) / height,
+    };
+    const bandAspect = (band.w * width) / Math.max(1, band.h * height);
+    const shapeOk = targetAspect === undefined ||
+      Math.abs(bandAspect - targetAspect) / targetAspect < 0.3;
+    if (!shapeOk || band.w >= region.w * 0.98 && band.h >= region.h * 0.98) {
+      return null;
+    }
+    const padX = width * 0.004, padY = height * 0.004;
+    return clampRect({
+      x: band.x - padX / width, y: band.y - padY / height,
+      w: band.w + (padX * 2) / width, h: band.h + (padY * 2) / height,
+    });
+  };
+  const rowsFirst = largestBand(rowCoverage(x0, x1), 0.3);
+  if (rowsFirst) {
+    const cols = largestBand(
+      colCoverage(y0 + rowsFirst[0], y0 + rowsFirst[1]), 0.3);
+    const hit = tryBand(rowsFirst, cols);
+    if (hit) return hit;
+  }
+  const colsFirst = largestBand(colCoverage(y0, y1), 0.3);
+  if (colsFirst) {
+    const rows = largestBand(
+      rowCoverage(x0 + colsFirst[0], x0 + colsFirst[1]), 0.3);
+    const hit = tryBand(rows, colsFirst);
+    if (hit) return hit;
+  }
+  return trimToContent(rgba, width, height, region, threshold);
+}
+
 /* ------------------------------------------------------------------ */
 /* Sheet layout (exact mm, preview = print)                            */
 /* ------------------------------------------------------------------ */
@@ -445,7 +671,7 @@ export interface Placement {
   rotateDeg: 0 | 90 | -90;
 }
 
-const BOTTOM_MARGIN_MM = 8;
+const BOTTOM_MARGIN_MM = 5;
 
 /** Lay cards onto A4 sheets. Strip cards stack top-to-bottom and
  *  paginate onto more sheets (no hard stop); UHID fills a 2x5 grid;
@@ -456,8 +682,11 @@ export function layoutSheets(cards: LayoutCard[]): { placements: Placement[]; sh
   let sheet = 0;
   let y = -1; // next row top on current sheet; -1 = fresh sheet
   let gridCol = 0, gridRow = 0, gridSheetStartY = 0;
+  const sheetCounts = new Map<CardTypeId, number>();
 
-  const newSheet = () => { sheet++; y = -1; gridCol = 0; gridRow = 0; };
+  const newSheet = () => {
+    sheet++; y = -1; gridCol = 0; gridRow = 0; sheetCounts.clear();
+  };
 
   const applyOffset = (card: LayoutCard, start: number) => {
     const off = card.offsetMm;
@@ -471,6 +700,10 @@ export function layoutSheets(cards: LayoutCard[]): { placements: Placement[]; sh
   for (const card of cards) {
     const start = placements.length;
     const p = card.preset;
+    // Reference batch limit per sheet (DL/RC/MEDiSEP/eAadhaar/Voter
+    // 5, Kathir/Misc 4, UHID 10): extra cards go to the next sheet.
+    if ((sheetCounts.get(p.id) || 0) >= p.maxPerSheet) newSheet();
+    sheetCounts.set(p.id, (sheetCounts.get(p.id) || 0) + 1);
     if (p.layout === "grid") {
       if (y === -1) { y = p.topMm; gridSheetStartY = y; }
       // A grid block needs its own rows; if a strip row is mid-sheet
