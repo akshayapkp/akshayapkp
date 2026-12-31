@@ -2,7 +2,8 @@
 
 /* Settings → Connections (2026-12-30, admin only).
  * One place to see and change every external connection:
- * Gemini, ChatGPT (OpenAI), Claude (Anthropic), Groq and Custom AI
+ * Gemini, ChatGPT (OpenAI), Claude (Anthropic), Groq, NVIDIA
+ * (Testing, per-tool only) and Custom AI
  * (OpenAI-compatible) keys + text-AI choice, Google Drive
  * accounts. Keys are pasted into a password field, sent once to the
  * admin server API, stored encrypted, and only ever shown back as a
@@ -28,7 +29,7 @@ type AiStatus = {
   keys?: SavedKey[];
   activeKeyName?: string | null;
 };
-type Provider = "gemini" | "openai" | "claude" | "groq" | "custom";
+type Provider = "gemini" | "openai" | "claude" | "groq" | "nvidia" | "custom";
 type CustomConfig = { name: string; baseUrl: string; model: string };
 type SavedKey = { id: string; name: string; maskedHint: string | null; active: boolean; custom: CustomConfig | null };
 const PROVIDER_LABEL: Record<Provider, string> = {
@@ -36,6 +37,7 @@ const PROVIDER_LABEL: Record<Provider, string> = {
   openai: "ChatGPT",
   claude: "Claude",
   groq: "Groq",
+  nvidia: "NVIDIA",
   custom: "Custom AI",
 };
 /** Simple "how to get the key" steps, shown on each main key card. */
@@ -85,6 +87,17 @@ const KEY_HELP: Record<Provider, { url?: string; linkLabel?: string; billingUrl?
     ],
     ml: "Groq free ആണ്, വേഗവും കൂടുതലാണ് — പക്ഷേ ദിവസം 100 request മാത്രം. Backup ആയി നല്ലതാണ്; Malayalam quality Gemini-യെക്കാൾ കുറയാം, customer-ന്റെ private വിവരങ്ങൾ free AI-ക്ക് കൊടുക്കരുത്.",
   },
+  nvidia: {
+    url: "https://build.nvidia.com/settings/api-keys",
+    linkLabel: "build.nvidia.com → API Keys",
+    steps: [
+      "Open the link and create a free NVIDIA account (no card; phone verification may be asked).",
+      "Press Generate API Key and copy it (starts with nvapi-).",
+      "Paste it here, press Test key — check it works, then Save.",
+      "Testing only: free trial limits can change. If Test passes, give it to ONE text tool below — it never becomes main AI.",
+    ],
+    ml: "NVIDIA testing-ന് മാത്രമാണ് — main AI Gemini തന്നെ. Test OK ആയാൽ ഒരു tool-ന് മാത്രം കൊടുക്കാം; error ആയാൽ Remove ചെയ്ത് വേറെ key/model test ചെയ്യാം. Customer-ന്റെ private വിവരങ്ങൾ ഇതിലൂടെ അയക്കരുത്.",
+  },
   custom: {
     steps: [
       "Use this only if some other company or service gives you an AI API.",
@@ -104,6 +117,7 @@ type Status = {
   openai: AiStatus;
   claude: AiStatus;
   groq: AiStatus;
+  nvidia: AiStatus;
   custom: AiStatus & { custom: CustomConfig | null };
   driveMain: {
     connected: boolean;
@@ -248,6 +262,7 @@ export default function ConnectionsPage() {
   const [openaiKey, setOpenaiKey] = useState("");
   const [claudeKey, setClaudeKey] = useState("");
   const [groqKey, setGroqKey] = useState("");
+  const [nvidiaKey, setNvidiaKey] = useState("");
   const [customKey, setCustomKey] = useState("");
   const [customName, setCustomName] = useState("");
   const [customBaseUrl, setCustomBaseUrl] = useState("");
@@ -255,6 +270,7 @@ export default function ConnectionsPage() {
   const [openaiModel, setOpenaiModel] = useState("");
   const [claudeModel, setClaudeModel] = useState("");
   const [groqModel, setGroqModel] = useState("");
+  const [nvidiaModel, setNvidiaModel] = useState("");
   const [allowedEmail, setAllowedEmail] = useState("");
   const [toolKeys, setToolKeys] = useState<Record<string, string>>({});
   const [toolProviders, setToolProviders] = useState<Record<string, Provider>>({});
@@ -278,6 +294,7 @@ export default function ConnectionsPage() {
       setOpenaiModel(data.openai?.model || "");
       setClaudeModel(data.claude?.model || "");
       setGroqModel(data.groq?.model || "");
+      setNvidiaModel(data.nvidia?.model || "");
       if (data.custom?.custom) {
         setCustomName(data.custom.custom.name || "");
         setCustomBaseUrl(data.custom.custom.baseUrl || "");
@@ -405,7 +422,7 @@ export default function ConnectionsPage() {
       {(ai?.keys?.length ?? 0) > 0 && (
         <div className="mt-4 rounded-2xl bg-slate-50 p-3.5 dark:bg-slate-950/60">
           <p className="text-[11px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
-            Saved keys — select which is main · ഏത് key main ആകണമെന്ന് select ചെയ്യൂ
+            {provider === "nvidia" ? "Saved testing keys — select which key to use · ഏത് testing key ഉപയോഗിക്കണമെന്ന് select ചെയ്യൂ" : "Saved keys — select which is main · ഏത് key main ആകണമെന്ന് select ചെയ്യൂ"}
           </p>
           <div className="mt-2 space-y-2">
             {(ai?.keys || []).map((k) => {
@@ -414,7 +431,7 @@ export default function ConnectionsPage() {
                 <div key={k.id} className={"flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 " + (k.active ? "bg-teal-50 ring-1 ring-teal-300 dark:bg-teal-950/60 dark:ring-teal-700" : "bg-white ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-700")}>
                   <button disabled={busy !== "" || k.active} onClick={() => act("set-active-key", { provider, keyId: k.id }, provider + "-active-" + k.id)}
                     className={btn + (k.active ? " bg-teal-600 text-white" : " bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200")}>
-                    {k.active ? "✓ Main key" : "Use as main"}
+                    {provider === "nvidia" ? (k.active ? "✓ Selected key" : "Use this key") : k.active ? "✓ Main key" : "Use as main"}
                   </button>
                   {renameDraft[draftKey] !== undefined ? (
                     <>
@@ -445,7 +462,7 @@ export default function ConnectionsPage() {
         Add another key — name (email name കൊടുത്താൽ പെട്ടെന്ന് തിരിച്ചറിയാം)
       </label>
       <input value={keyNames[provider] || ""} onChange={(e) => setKeyNames({ ...keyNames, [provider]: e.target.value })}
-        placeholder="Example: irfan@gmail.com Gemini" className={input + " mt-1.5"} />
+        placeholder={"Example: irfan@gmail.com " + PROVIDER_LABEL[provider]} className={input + " mt-1.5"} />
       <label className="mt-3 block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
         New API key
       </label>
@@ -461,7 +478,7 @@ export default function ConnectionsPage() {
         <button
           className={btn + " bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"}
           disabled={busy !== ""}
-          onClick={() => act("test-key", { provider, apiKey: keyValue || undefined }, provider + "-test")}
+          onClick={() => act("test-key", { provider, apiKey: keyValue || undefined, ...(provider === "nvidia" ? { model: nvidiaModel || undefined } : {}) }, provider + "-test")}
         >
           <RefreshCw size={14} /> {busy === provider + "-test" ? "Checking…" : keyValue ? "Test key — check it works" : "Test saved key — check it works"}
         </button>
@@ -574,6 +591,40 @@ export default function ConnectionsPage() {
           setGroqKey,
           "Free, very fast text AI — good as a backup when Gemini limit ends. Free limit is small (100 requests a day per model, 10 a minute, whole account; extra keys do not raise it) and Malayalam quality may be weaker than Gemini. Do not send customer private details to free AI tiers. Poster picture cannot use Groq.",
         )}</Accordion>
+        <Accordion title="NVIDIA (Testing) — free trial AI" subtitle="Testing key only — never main AI" icon={<Bot size={20} />} chip={<StatusChip connected={!!status?.nvidia?.connected} label={status?.nvidia?.connected ? "Testing key saved" : "Not connected"} />} open={openSection === "nvidia"} onToggle={() => toggleSection("nvidia")}>
+        {aiCard(
+          "nvidia",
+          "NVIDIA (Testing) key",
+          <Bot size={22} />,
+          status?.nvidia,
+          nvidiaKey,
+          setNvidiaKey,
+          "⚠️ Testing only / free trial — limits can change and it is NOT the main AI (Gemini stays main). Paste a key, Test it; if there is an error, Remove it and test another key or model. Only if Test passes, give it to ONE text tool below. Do not send customer private details through it. Poster picture cannot use NVIDIA.",
+        )}
+        <div className="mt-4 flex flex-wrap items-end gap-2">
+          <div className="min-w-56 flex-1">
+            <label className="block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              NVIDIA model name (exact ID from build.nvidia.com)
+            </label>
+            <input
+              value={nvidiaModel}
+              onChange={(e) => setNvidiaModel(e.target.value)}
+              placeholder="meta/llama-3.3-70b-instruct"
+              className={input + " mt-1.5"}
+            />
+          </div>
+          <button
+            className={btn + " bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"}
+            disabled={busy !== ""}
+            onClick={() => act("set-nvidia-model", { model: nvidiaModel }, "nvidia-model")}
+          >
+            Save model
+          </button>
+        </div>
+        <p className="mt-2 text-[11px] font-semibold leading-5 text-slate-400">
+          Test uses the model name typed above. If Test says model not available, copy the exact model ID from build.nvidia.com, Save model, then Test again. · Model കിട്ടിയില്ലെങ്കിൽ build.nvidia.com-ൽ നിന്ന് exact model ID copy ചെയ്യൂ.
+        </p>
+        </Accordion>
         <Accordion title="Custom AI — other company's AI" subtitle="Saved Custom AI connections" icon={<PlugZap size={20} />} chip={<StatusChip connected={!!status?.custom?.connected} label={status?.custom?.connected ? (status?.custom.activeKeyName ? "Main: " + status?.custom.activeKeyName : status?.custom.source === "stored" ? "Connected — key saved here" : "Connected — server key") : "Not connected"} />} open={openSection === "custom"} onToggle={() => toggleSection("custom")}>
         <div>
           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{status?.custom?.custom ? status.custom.custom.name + " · Model: " + status.custom.custom.model : "Not set up — only for an API given by another company or service"}</p>
@@ -698,8 +749,9 @@ export default function ConnectionsPage() {
         <p className="mt-1 text-xs font-semibold leading-5 text-slate-500 dark:text-slate-400">
           Resume Builder, Application Writer, Translator, Staff Chatbot and AI Poster text
           follow this choice. If the chosen AI has no key connected, Gemini is used so tools
-          never break. Poster picture stays on Gemini/ChatGPT only — Claude, Groq and
-          Custom AI cannot draw pictures here.
+          never break. Poster picture stays on Gemini/ChatGPT only — Claude, Groq,
+          NVIDIA and Custom AI cannot draw pictures here. NVIDIA (Testing) is not
+          listed here on purpose: it can only be given to one text tool below.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           {(["gemini", "openai", "claude", "groq", "custom"] as const).map((provider) => (
@@ -865,7 +917,7 @@ export default function ConnectionsPage() {
                     <div className="mt-2 flex flex-wrap gap-2">
                       {(tool.kind === "image"
                         ? (["gemini", "openai"] as const)
-                        : (["gemini", "openai", "claude", "groq", "custom"] as const)
+                        : (["gemini", "openai", "claude", "groq", "nvidia", "custom"] as const)
                       ).map((p) => (
                         <button
                           key={p}
@@ -885,14 +937,16 @@ export default function ConnectionsPage() {
                                 ? "Claude (Anthropic)"
                                 : p === "groq"
                                   ? "Groq (free)"
-                                  : "Custom AI"}
+                                  : p === "nvidia"
+                                    ? "NVIDIA (testing)"
+                                    : "Custom AI"}
                           {provider === p ? " ✓" : ""}
                         </button>
                       ))}
                     </div>
                     {tool.kind === "image" && (
                       <p className="mt-2 text-[11px] font-bold leading-5 text-amber-700 dark:text-amber-300">
-                        Claude, Groq and Custom AI cannot draw pictures here, so poster
+                        Claude, Groq, NVIDIA and Custom AI cannot draw pictures here, so poster
                         picture stays on Gemini or ChatGPT. ഇവയ്ക്ക് picture വരയ്ക്കാൻ പറ്റില്ല.
                       </p>
                     )}
@@ -901,6 +955,14 @@ export default function ConnectionsPage() {
                         Groq is free and fast, but only 100 requests a day per model
                         (10 a minute). Malayalam quality may be weaker than Gemini —
                         good as a backup. Get the key with the button in Step 2 below.
+                      </p>
+                    )}
+                    {provider === "nvidia" && (
+                      <p className="mt-2 text-[11px] font-bold leading-5 text-amber-700 dark:text-amber-300">
+                        NVIDIA is testing only (free trial, limits can change) — only
+                        this tool will use it, main AI stays Gemini. Test first; if
+                        error, remove and try another key/model. Do not send customer
+                        private details through it. Get the key with the button in Step 2.
                       </p>
                     )}
                     {provider === "custom" && (

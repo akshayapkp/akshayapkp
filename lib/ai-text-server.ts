@@ -15,6 +15,7 @@ import {
   claudeTextModel,
   geminiTextModel,
   groqTextModel,
+  nvidiaTextModel,
   openaiTextModel,
   resolveToolAiKey,
 } from "@/lib/connections-server";
@@ -106,9 +107,11 @@ export async function generateTextAi(
   if (
     resolved.provider === "openai" ||
     resolved.provider === "groq" ||
+    resolved.provider === "nvidia" ||
     resolved.provider === "custom"
   ) {
-    // OpenAI-compatible chat completions: ChatGPT, Groq and any
+    // OpenAI-compatible chat completions: ChatGPT, Groq, NVIDIA
+    // (testing, per-tool only) and any
     // admin-defined Custom AI (e.g. a company-given endpoint).
     const provider = resolved.provider;
     let endpoint = "https://api.openai.com/v1/chat/completions";
@@ -116,6 +119,9 @@ export async function generateTextAi(
     if (provider === "groq") {
       endpoint = "https://api.groq.com/openai/v1/chat/completions";
       model = await groqTextModel();
+    } else if (provider === "nvidia") {
+      endpoint = "https://integrate.api.nvidia.com/v1/chat/completions";
+      model = await nvidiaTextModel();
     } else if (provider === "custom") {
       if (!resolved.custom)
         return {

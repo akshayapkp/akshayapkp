@@ -28,6 +28,7 @@ import {
   maskApiKey,
   parseSavedKeyRowId,
   savedKeyRowId,
+  NVIDIA_DEFAULT_MODEL,
   resolveGeminiKey,
   resolveTextAi,
   resolveToolAi,
@@ -248,6 +249,7 @@ export async function resolveTextAiKey(): Promise<ResolvedAiKey | null> {
     claudeServer: envKey("ANTHROPIC_API_KEY"),
     groqStored: providerStoredKey(rows, "groq"),
     groqServer: envKey("GROQ_API_KEY"),
+    nvidiaStored: providerStoredKey(rows, "nvidia"), // testing-only: never main
     customStored: providerStoredKey(rows, "custom"),
     customConfig: activeCustomConfig(rows),
   });
@@ -295,8 +297,8 @@ export function providerEnvName(provider: AiProviderId): string {
       ? "ANTHROPIC_API_KEY"
       : provider === "groq"
         ? "GROQ_API_KEY"
-        : provider === "custom"
-          ? "" // Custom AI lives only in Settings (name + URL + model + key)
+        : provider === "custom" || provider === "nvidia"
+          ? "" // Custom + NVIDIA (testing) live only in Settings; no env fallback
           : "OPENAI_API_KEY";
 }
 
@@ -305,6 +307,13 @@ export async function groqTextModel(): Promise<string> {
   const stored = rows?.get("groq")?.config?.model;
   if (typeof stored === "string" && stored.trim()) return stored.trim().slice(0, 120);
   return envKey("GROQ_MODEL")?.slice(0, 120) || "openai/gpt-oss-120b";
+}
+
+export async function nvidiaTextModel(): Promise<string> {
+  const rows = await loadStoredConnections();
+  const stored = rows?.get("nvidia")?.config?.model;
+  if (typeof stored === "string" && stored.trim()) return stored.trim().slice(0, 120);
+  return envKey("NVIDIA_MODEL")?.slice(0, 120) || NVIDIA_DEFAULT_MODEL;
 }
 
 export function geminiTextModel(): string {
@@ -623,11 +632,12 @@ export async function resolveToolAiKey(
           claudeServer: envKey("ANTHROPIC_API_KEY"),
           groqStored: providerStoredKey(rows, "groq"),
           groqServer: envKey("GROQ_API_KEY"),
+          nvidiaStored: providerStoredKey(rows, "nvidia"),
           customStored: providerStoredKey(rows, "custom"),
           customConfig: activeCustomConfig(rows),
         });
   // Only Gemini/ChatGPT can draw the poster picture: an image tool
-  // never resolves to Claude/Groq/Custom, even if an old saved row
+  // never resolves to Claude/Groq/NVIDIA/Custom, even if an old saved row
   // says so — main Gemini is used.
   if (
     kind === "image" &&
@@ -637,7 +647,7 @@ export async function resolveToolAiKey(
   )
     return main;
   if (row?.config?.mode === "saved" && typeof row.config.keyId === "string" &&
-      ["gemini","openai","claude","groq","custom"].includes(String(row.config.provider))) {
+      ["gemini","openai","claude","groq","nvidia","custom"].includes(String(row.config.provider))) {
     const provider = row.config.provider as AiProviderId;
     const saved = savedKeyById(rows, provider, row.config.keyId);
     if (saved && (provider !== "custom" || saved.custom))
@@ -778,7 +788,7 @@ export async function toolAiStatuses(
   for (const ai of aiConnectionFeatures()) {
     const row = toolRow(rows, ai.toolId);
     const savedMode = row?.config?.mode === "saved" && typeof row?.config?.keyId === "string";
-    const savedMeta = savedMode && ["gemini","openai","claude","groq","custom"].includes(String(row?.config?.provider))
+    const savedMeta = savedMode && ["gemini","openai","claude","groq","nvidia","custom"].includes(String(row?.config?.provider))
       ? savedKeysMeta(rows, row!.config.provider as AiProviderId).find((k) => k.id === row!.config.keyId) ?? null : null;
     const own = (row?.config?.mode === "own" && !!row?.secret_ciphertext) || !!savedMeta;
     const effective = await resolveToolAiKey(ai.toolId);
@@ -792,7 +802,7 @@ export async function toolAiStatuses(
       keyName: savedMeta ? savedMeta.name : null,
       provider:
         own &&
-        ["gemini", "openai", "claude", "groq", "custom"].includes(
+        ["gemini", "openai", "claude", "groq", "nvidia", "custom"].includes(
           String(row?.config?.provider),
         )
           ? (row!.config.provider as AiProviderId)

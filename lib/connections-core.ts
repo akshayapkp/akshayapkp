@@ -7,7 +7,12 @@
 
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 
-export type AiProviderId = "gemini" | "openai" | "claude" | "groq" | "custom";
+export type AiProviderId = "gemini" | "openai" | "claude" | "groq" | "nvidia" | "custom";
+
+/** NVIDIA NIM (testing only): fixed OpenAI-compatible endpoint.
+ *  Free trial for evaluation — never the main/default AI. */
+export const NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
+export const NVIDIA_DEFAULT_MODEL = "meta/llama-3.3-70b-instruct";
 
 /** Admin-defined OpenAI-compatible provider (e.g. a company-given
  *  endpoint). Non-secret: safe to show in Settings status. */
@@ -22,6 +27,7 @@ export const AI_PROVIDER_LABEL: Record<AiProviderId, string> = {
   openai: "ChatGPT (OpenAI)",
   claude: "Claude (Anthropic)",
   groq: "Groq",
+  nvidia: "NVIDIA (Testing)",
   custom: "Custom AI",
 };
 
@@ -44,6 +50,10 @@ export const CLAUDE_USED_IN = [
 export const GROQ_USED_IN = [
   "Free backup / fast text AI when Groq is chosen as main AI",
   "Any single text tool set to Groq below (poster picture cannot use Groq)",
+];
+export const NVIDIA_USED_IN = [
+  "Testing only — give it to ONE text tool below after Test passes",
+  "Never the main AI (Gemini stays main); poster picture cannot use NVIDIA",
 ];
 export const CUSTOM_USED_IN = [
   "Text tools when Custom AI is chosen as main AI",
@@ -73,6 +83,11 @@ export function validateApiKeyFormat(provider: AiProviderId, raw: unknown): stri
     return key;
   }
   if (key.length < 20) return null;
+  if (provider === "nvidia") {
+    if (!key.startsWith("nvapi-")) return null;
+    if (!/^[A-Za-z0-9._-]+$/.test(key)) return null;
+    return key;
+  }
   if (provider === "groq") {
     if (!key.startsWith("gsk_")) return null;
     if (!/^[A-Za-z0-9._-]+$/.test(key)) return null;
@@ -225,6 +240,9 @@ export function resolveTextAi(input: {
   claudeServer?: string | null;
   groqStored?: string | null;
   groqServer?: string | null;
+  /** Accepted for completeness but NEVER resolved here: NVIDIA is
+   *  testing-only, per-tool only, never main/default/fallback. */
+  nvidiaStored?: string | null;
   customStored?: string | null;
   customConfig?: CustomAiConfig | null;
 }): ResolvedAiKey | null {
@@ -289,6 +307,7 @@ export async function testAiConnection(
   apiKey: string,
   fetchFn: FetchLike = fetch as unknown as FetchLike,
   custom?: CustomAiConfig | null,
+  options?: { model?: string },
 ): Promise<{ ok: boolean; status: number; message: string; reason: AiTestReason }> {
   const label = provider === "custom" && custom?.name ? custom.name : AI_PROVIDER_LABEL[provider];
   if (provider === "custom" && !custom)
@@ -302,6 +321,20 @@ export async function testAiConnection(
             cache: "no-store",
             signal: AbortSignal.timeout(20000),
           })
+        : provider === "nvidia"
+          ? await fetchFn(NVIDIA_BASE_URL + "/chat/completions", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: "Bearer " + apiKey },
+              body: JSON.stringify({
+                model: options?.model?.trim() || NVIDIA_DEFAULT_MODEL,
+                messages: [{ role: "user", content: "Reply with OK" }],
+                max_tokens: 5,
+                temperature: 0,
+              }),
+              cache: "no-store",
+              redirect: "error",
+              signal: AbortSignal.timeout(20000),
+            })
         : provider === "groq"
           ? await fetchFn("https://api.groq.com/openai/v1/models", {
               method: "GET",
@@ -340,12 +373,12 @@ export async function testAiConnection(
     if (response.status === 401 || response.status === 403)
       return { ok: false, status: response.status, reason: "rejected",
         message: label + " rejected this key — it may be wrong, deleted/revoked, or the account has no API access. · ഈ key ശരിയല്ല അല്ലെങ്കിൽ delete/revoke ആയതാണ്. പുതിയ key ഉണ്ടാക്കി paste ചെയ്യൂ." };
-    if (response.status === 429 || detail.includes("quota") || detail.includes("insufficient_quota") || detail.includes("billing"))
+    if (response.status === 429 || response.status === 402 || detail.includes("quota") || detail.includes("rate limit") || detail.includes("too many requests") || detail.includes("insufficient_quota") || detail.includes("billing"))
       return { ok: false, status: response.status, reason: "quota",
         message: label + " credit/quota finished for this key. Add credits, wait for the free limit to reset, or use another account's key. · ഈ key-യുടെ credit/limit തീർന്നു. Credit ചേർക്കൂ, അല്ലെങ്കിൽ മറ്റൊരു account-ന്റെ key select ചെയ്യൂ." };
-    if (response.status === 404 || detail.includes("model"))
+    if (response.status === 404 || (response.status === 400 && detail.includes("model")) || detail.includes("model not found") || detail.includes("unknown model"))
       return { ok: false, status: response.status, reason: "model",
-        message: label + " model is not available for this account/key. Check the model name or use another key. · ഈ account-ന് ഈ model കിട്ടില്ല. Model name check ചെയ്യൂ അല്ലെങ്കിൽ വേറെ key ഉപയോഗിക്കൂ." };
+        message: label + " model is not available for this account/key. Check the model name" + (provider === "nvidia" ? " — copy the exact model ID from build.nvidia.com" : "") + " or use another key/model. · ഈ account-ന് ഈ model കിട്ടില്ല. Model name check ചെയ്യൂ അല്ലെങ്കിൽ വേറെ key/model ഉപയോഗിക്കൂ." };
     return { ok: false, status: response.status, reason: "other",
       message: label + " test did not pass. Try again; if it keeps failing, make a new key. · Test pass ആയില്ല. വീണ്ടും try ചെയ്യൂ; എന്നിട്ടും ആയില്ലെങ്കിൽ പുതിയ key ഉണ്ടാക്കൂ." };
   } catch {
@@ -379,7 +412,7 @@ export function resolveToolAi(input: {
   toolCustom?: CustomAiConfig | null;
   main: ResolvedAiKey | null;
 }): ToolAiResolution | null {
-  const providers: AiProviderId[] = ["gemini", "openai", "claude", "groq", "custom"];
+  const providers: AiProviderId[] = ["gemini", "openai", "claude", "groq", "nvidia", "custom"];
   if (
     input.toolMode === "own" &&
     input.toolKey &&
@@ -419,6 +452,6 @@ export function savedKeyRowId(provider: AiProviderId, keyId: string): string {
   return "key:" + provider + ":" + keyId;
 }
 export function parseSavedKeyRowId(id: string): { provider: AiProviderId; keyId: string } | null {
-  const m = /^key:(gemini|openai|claude|groq|custom):([A-Za-z0-9-]{6,64})$/.exec(id);
+  const m = /^key:(gemini|openai|claude|groq|nvidia|custom):([A-Za-z0-9-]{6,64})$/.exec(id);
   return m ? { provider: m[1] as AiProviderId, keyId: m[2] } : null;
 }
