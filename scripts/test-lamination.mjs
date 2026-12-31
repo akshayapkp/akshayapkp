@@ -2,14 +2,16 @@
    Run: node scripts/test-lamination.mjs */
 import assert from "node:assert";
 import {
-  CARD_PRESETS, cardBoxes, clampOffsetMm, clampRect, cutMarkSegments,
-  detectCardType, emptySeparatePair, extractRects, fileNameStem,
+  CARD_PRESETS, FIXED_A4_RECTS_MM, cardBoxes, clampOffsetMm, clampRect,
+  cropAspectForPreset, cutMarkSegments,
+  detectCardType, emptySeparatePair, expandRectToAspect, extractRects,
+  fileNameStem,
   foldLines, isPdfPasswordError, layoutSheets, matchCustomPreset,
   miscSideHeightMm, openWithPasswordFlow, parseCustomPresets,
   presetById, pvcDrawRect, removeCustomPreset, removeSeparateSide,
   separateLayoutPreset, separatePairStatus, serializeCustomPresets,
   setSeparateSide, sideFileKind, sizeLabel, snapOffsetMm,
-  trimToContent, upsertCustomPreset,
+  trimToCard, trimToContent, upsertCustomPreset,
 } from "../app/lamination/laminationCore.ts";
 
 let passed = 0;
@@ -77,11 +79,12 @@ check("DL strip: front+back side by side, 180mm wide, centred", () => {
   assert.equal(placements[1].xMm, 105);
   assert.equal(placements[1].xMm + placements[1].wMm, 195);
 });
-check("eAadhaar single strip 180x56.3 at 10mm top", () => {
-  const { placements } = layoutSheets([card("a", "aadhaar", { hasBack: false })]);
-  assert.equal(placements.length, 1);
-  assert.deepEqual([placements[0].side, placements[0].xMm, placements[0].yMm, placements[0].wMm, placements[0].hMm],
-    ["strip", 15, 10, 180, 56.3]);
+check("eAadhaar front+back pair 90x56.3 each, fitted at fold", () => {
+  const { placements } = layoutSheets([card("a", "aadhaar")]);
+  assert.equal(placements.length, 2);
+  assert.deepEqual(placements.map((p) => [p.side, p.xMm, p.yMm, p.wMm, p.hMm]),
+    [["front", 15, 10, 90, 56.3], ["back", 105, 10, 90, 56.3]]);
+  assert.equal(foldLines(placements)[0].xMm, 105);
 });
 check("strips paginate instead of hard-stopping (6 DL = 2 sheets)", () => {
   const cards = Array.from({ length: 6 }, (_, i) => card(`c${i}`, "dl"));
@@ -113,11 +116,25 @@ check("front-only card places one side centred", () => {
 check("clampRect keeps rect inside page", () => {
   assert.deepEqual(clampRect({ x: 0.9, y: -1, w: 0.5, h: 2 }), { x: 0.5, y: 0, w: 0.5, h: 1 });
 });
-check("extract regions: aadhaar bottom strip, voter halves", () => {
-  const a = extractRects(presetById("aadhaar"));
-  assert.ok(a.front.y > 0.6 && a.back === null);
-  const v = extractRects(presetById("voter"));
-  assert.ok(v.front.x < 0.5 && v.back.x >= 0.5);
+check("extract regions: aadhaar/voter fixed A4 cuts, front+back", () => {
+  const a = extractRects(presetById("aadhaar"), 210 / 297);
+  assert.equal(a.fixed, true);
+  assert.ok(Math.abs(a.front.x * 210 - 17) < 0.01);
+  assert.ok(Math.abs(a.front.y * 297 - 215) < 0.01);
+  assert.ok(Math.abs(a.back.x * 210 - 105.5) < 0.01);
+  assert.ok(Math.abs((a.back.x + a.back.w) * 210 - 194) < 0.01);
+  const v = extractRects(presetById("voter"), 210 / 297);
+  assert.equal(v.fixed, true);
+  assert.deepEqual(
+    [v.front, v.back].map((r) => [r.x * 210, r.y * 297, r.w * 210, r.h * 297]
+      .map((n) => Math.round(n))),
+    [[11, 34, 86, 55], [116, 34, 86, 55]]);
+  const strip = extractRects(presetById("aadhaar"), 3.2);
+  assert.deepEqual([strip.front.w, strip.back.x], [0.5, 0.5]);
+  for (const id of ["medisep", "uhid", "kathir"]) {
+    const plan = extractRects(presetById(id), 1.59);
+    assert.deepEqual([plan.fixed, plan.front], [true, { x: 0, y: 0, w: 1, h: 1 }]);
+  }
 });
 check("trimToContent finds card edges, blank stays region", () => {
   const w = 100, h = 100;
@@ -131,6 +148,90 @@ check("trimToContent finds card edges, blank stays region", () => {
   const blank = trimToContent(new Uint8ClampedArray(w * h * 4).fill(255), w, h,
     { x: 0.1, y: 0.1, w: 0.5, h: 0.5 });
   assert.deepEqual(blank, { x: 0.1, y: 0.1, w: 0.5, h: 0.5 });
+});
+
+/* ---- synthetic reference-format extraction (preview bug fix) ---- */
+// Synthetic A4 page at 5 px/mm with marked FRONT/BACK blocks and
+// letter/instruction text outside the card area.
+const synthA4 = (draw) => {
+  const W = 1050, H = 1485;
+  const rgba = new Uint8ClampedArray(W * H * 4).fill(255);
+  const rect = (x, y, w, h, r, g, b) => {
+    for (let yy = Math.round(y * 5); yy < (y + h) * 5; yy++)
+      for (let xx = Math.round(x * 5); xx < (x + w) * 5; xx++) {
+        const i = (yy * W + xx) * 4;
+        rgba[i] = r; rgba[i + 1] = g; rgba[i + 2] = b;
+      }
+  };
+  draw(rect);
+  const px = (xMm, yMm) => {
+    const i = (Math.round(yMm * 5) * W + Math.round(xMm * 5)) * 4;
+    return [rgba[i], rgba[i + 1], rgba[i + 2]];
+  };
+  return { rgba, W, H, px };
+};
+const centreMm = (r) => [(r.x + r.w / 2) * 210, (r.y + r.h / 2) * 297];
+
+check("synthetic eAadhaar letter: fixed cut = FRONT left, BACK right, no letter text", () => {
+  const { px } = synthA4((rect) => {
+    rect(20, 30, 170, 8, 40, 40, 40);
+    rect(20, 180, 120, 6, 40, 40, 40);
+    rect(20, 205, 100, 6, 40, 40, 40);
+    rect(17, 215, 88.5, 60, 200, 30, 30);
+    rect(105.5, 215, 88.5, 60, 30, 30, 200);
+  });
+  const plan = extractRects(presetById("aadhaar"), 210 / 297);
+  assert.equal(plan.fixed, true);
+  assert.deepEqual(px(...centreMm(plan.front)), [200, 30, 30]);
+  assert.deepEqual(px(...centreMm(plan.back)), [30, 30, 200]);
+  assert.ok(plan.front.y * 297 >= 215 && (plan.front.y + plan.front.h) * 297 <= 275.01);
+  assert.equal(FIXED_A4_RECTS_MM.aadhaar.front.w, 88.5);
+});
+check("synthetic voter page: fixed cut ignores instructions below cards", () => {
+  const { rgba, W, H, px } = synthA4((rect) => {
+    rect(11, 34, 86, 55, 200, 30, 30);
+    rect(116, 34, 86, 55, 30, 30, 200);
+    rect(20, 120, 170, 6, 40, 40, 40);
+    rect(20, 200, 170, 6, 40, 40, 40);
+  });
+  const plan = extractRects(presetById("voter"), 210 / 297);
+  assert.deepEqual(px(...centreMm(plan.front)), [200, 30, 30]);
+  assert.deepEqual(px(...centreMm(plan.back)), [30, 30, 200]);
+  assert.ok(Math.abs(plan.front.h * 297 - 55) < 0.01);
+  // The old halves+trim path stretched this crop to ~94 mm tall.
+  const old = trimToContent(rgba, W, H, { x: 0.03, y: 0.04, w: 0.46, h: 0.46 });
+  assert.ok(old.h * 297 > 90);
+});
+check("synthetic DL pages: dense-card trim + aspect lock, front/back same aspect", () => {
+  const mk = (r, g, b) => synthA4((rect) => {
+    rect(60, 80, 90, 57.1, r, g, b);
+    rect(20, 200, 170, 6, 40, 40, 40);
+    rect(20, 30, 120, 6, 40, 40, 40);
+  });
+  const preset = presetById("dl");
+  const target = cropAspectForPreset(preset, 210 / 297);
+  const crops = [mk(200, 30, 30), mk(30, 30, 200)].map(({ rgba, W, H }) =>
+    expandRectToAspect(
+      trimToCard(rgba, W, H, { x: 0, y: 0, w: 1, h: 1 }, target),
+      target, 210 / 297));
+  for (const c of crops) {
+    const aspect = (c.w * 210) / (c.h * 297);
+    assert.ok(Math.abs(aspect - 90 / 57.1) < 0.01, `aspect ${aspect}`);
+    assert.ok(c.y * 297 > 60 && (c.y + c.h) * 297 < 160,
+      `crop y ${(c.y * 297).toFixed(1)}..${((c.y + c.h) * 297).toFixed(1)}`);
+  }
+});
+check("aspect lock: differing trim aspects set identically, centred, in-page", () => {
+  const pageAspect = 210 / 297;
+  const a = expandRectToAspect({ x: 0.1, y: 0.1, w: 0.4, h: 0.1 }, 90 / 56.3, pageAspect);
+  const b = expandRectToAspect({ x: 0.2, y: 0.3, w: 0.3, h: 0.3 }, 90 / 56.3, pageAspect);
+  for (const r of [a, b]) {
+    assert.ok(Math.abs((r.w / r.h) * pageAspect - 90 / 56.3) < 0.001);
+    assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= 1.001 && r.y + r.h <= 1.001);
+  }
+  assert.ok(Math.abs(cropAspectForPreset(presetById("kathir"), 0.63) - 55 / 90) < 0.001);
+  assert.equal(cropAspectForPreset(presetById("misc"), 1.6, 1.45), 1.45);
+  assert.equal(cropAspectForPreset(presetById("misc"), 1.6), null);
 });
 
 /* ---- PVC ---- */
@@ -257,8 +358,8 @@ check("fold line follows a dragged pair", () => {
   assert.deepEqual([foldLines(placements)[0].xMm, foldLines(placements)[0].yMm],
     [100, 30]);
 });
-check("fold line: eAadhaar strip centre, none for UHID/front-only", () => {
-  const strip = layoutSheets([card("a", "aadhaar", { hasBack: false })]).placements;
+check("fold line: eAadhaar pair centre, none for UHID/front-only", () => {
+  const strip = layoutSheets([card("a", "aadhaar")]).placements;
   assert.equal(foldLines(strip)[0].xMm, 105);
   const uhid = layoutSheets([card("u", "uhid", { hasBack: false })]).placements;
   assert.equal(foldLines(uhid).length, 0);
