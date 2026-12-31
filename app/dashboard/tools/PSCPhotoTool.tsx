@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import SignatureTool from "./SignatureTool";
 import AiPhotoPanel from "./AiPhotoPanel";
-import { PSC_PREVIEW, usePSCPhoto } from "../hooks/usePSCPhoto";
+import { PSC_FACE_FIT, PSC_PREVIEW, usePSCPhoto } from "../hooks/usePSCPhoto";
 import type { Lighting } from "@/lib/photo-presets";
 
 interface PSCPhotoToolProps {
@@ -208,12 +208,19 @@ export default function PSCPhotoTool({
                       {psc.photo && (
                         <div className="pointer-events-none absolute inset-0 z-10">
                           <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-indigo-400/50" />
+                          {/* Headroom guide: hair/hijab top stays below this line */}
+                          <div
+                            className="absolute left-0 w-full border-t border-dashed border-indigo-400/50"
+                            style={{ top: PSC_PREVIEW.photoHeight * PSC_FACE_FIT.headTopMarginRatio }}
+                          />
                           <div
                             className="absolute left-1/2 -translate-x-1/2 rounded-[50%] border-2 border-dashed border-indigo-400/70"
                             style={{
-                              top: PSC_PREVIEW.photoHeight * 0.4 - PSC_PREVIEW.photoHeight * 0.26,
-                              width: PSC_PREVIEW.width * 0.52,
-                              height: PSC_PREVIEW.photoHeight * 0.52,
+                              top:
+                                PSC_PREVIEW.photoHeight *
+                                (PSC_FACE_FIT.centreYRatio - PSC_FACE_FIT.faceHeightRatio / 2),
+                              width: PSC_PREVIEW.width * 0.48,
+                              height: PSC_PREVIEW.photoHeight * PSC_FACE_FIT.faceHeightRatio,
                             }}
                           />
                         </div>
