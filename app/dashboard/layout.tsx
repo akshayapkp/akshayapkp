@@ -7,8 +7,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings2,
-  Sun,
-  Moon,
   Menu,
   X,
 } from "lucide-react";
@@ -17,6 +15,7 @@ import { sidebarFeatures } from "@/lib/site-features";
 import { supabase } from "@/lib/supabase";
 import shell from "./dashboard-shell.module.css";
 import PettyService from "./components/PettyService";
+import HangingBulbToggle from "@/app/components/HangingBulbToggle";
 import StaffAssistant from "./components/StaffAssistant";
 import {
   deniedFeatureForPath,
@@ -572,7 +571,8 @@ export default function DashboardLayout({
         body.affidavit-writer-mode button[aria-label="Collapse sidebar"],
         body.affidavit-writer-mode button[aria-label="Expand sidebar"],
         body.affidavit-writer-mode button[aria-label="Open navigation"],
-        body.affidavit-writer-mode button[aria-label="Close navigation"] {
+        body.affidavit-writer-mode button[aria-label="Close navigation"],
+        body.affidavit-writer-mode [data-testid="hanging-bulb-toggle-wrap"] {
           display: none !important;
         }
         body.affidavit-writer-mode .dashboard-surface {
@@ -710,20 +710,6 @@ export default function DashboardLayout({
             <LogOut size={17} strokeWidth={2.2} />
           </button>
 
-          <button
-            type="button"
-            onClick={toggleTheme}
-            tabIndex={sidebarOpen ? -1 : 0}
-            aria-label={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
-            aria-pressed={isDarkMode}
-            onMouseEnter={(e) => showRailTooltip(isDarkMode ? "Light mode" : "Dark mode", e.currentTarget)}
-            onMouseLeave={() => setRailTooltip(null)}
-            onFocus={(e) => showRailTooltip(isDarkMode ? "Light mode" : "Dark mode", e.currentTarget)}
-            onBlur={() => setRailTooltip(null)}
-            className={`${shell.railButton} mt-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-300/50 bg-white/10 text-amber-200 shadow-[0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-md hover:bg-violet-600 hover:text-white`}
-          >
-            {isDarkMode ? <Sun size={17} strokeWidth={2.2} /> : <Moon size={17} strokeWidth={2.2} />}
-          </button>
         </div>
 
         {/* Rail tooltip — sibling of the panel, never clipped. */}
@@ -794,16 +780,6 @@ export default function DashboardLayout({
               </div>
 
               <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  aria-label={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
-                  aria-pressed={isDarkMode}
-                  title={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
-                  className={shell.iconButton}
-                >
-                  {isDarkMode ? <Sun size={16} className="text-amber-300" /> : <Moon size={16} />}
-                </button>
                 {/* Mobile drawer close only. Desktop collapse is the
                     single edge button (toggleArrow) — the duplicate
                     collapse beside the dark-mode toggle was removed. */}
@@ -960,6 +936,18 @@ export default function DashboardLayout({
         positionClass={sidebarOpen ? "left-6 md:left-[340px]" : "left-6 md:left-[104px]"}
       />
       <StaffAssistant />
+      {/* Hanging-bulb Light/Dark (Irfan, 2026-12-30): small bulb on a
+          thin wire from the top of the dashboard surface, visible with
+          the sidebar expanded or collapsed. Pull-only toggle — it calls
+          the same toggleTheme as the old sun/moon buttons (html.dark +
+          localStorage + per-login themeMode prefs), which were removed. */}
+      <HangingBulbToggle
+        placement="dashboard"
+        isDark={isDarkMode}
+        onPullToggle={toggleTheme}
+        label={isDarkMode ? "Pull the bulb down and release for Light mode · ബൾബ് വലിച്ച് വിട്ടാൽ Light Mode" : "Pull the bulb down and release for Dark mode · ബൾബ് വലിച്ച് വിട്ടാൽ Dark Mode"}
+        title="Pull the bulb down and release · ബൾബ് താഴേക്ക് വലിച്ച് വിടൂ"
+      />
     </>
   );
 }

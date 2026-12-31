@@ -1677,3 +1677,97 @@
   .servicesExpandRegion{animation:none}
   .serviceTile:hover,.categoryChip:hover,.serviceApplyBtn:hover,.serviceDocsBtn:hover,.showAllServicesBtn:hover,.servicesToggleBtn:hover,.servicesCollapseBtn:hover{transform:none}
 }
+
+/* ============================================================
+   Homepage Dark Mode (hanging-bulb toggle, 2026-12-30 night).
+   The homepage never had a manual dark toggle before: html.dark
+   flipped some global rules while the --home-* palette stayed
+   light (white headings on light surfaces). Minimal fix scoped
+   to the homepage: remap the surface variables to a deep night
+   version of the active template (primary/accent/deep kept, so
+   Appearance templates still show through) and patch the few
+   hard-coded light surfaces. Screen only; print vars untouched.
+   ============================================================ */
+@media screen {
+  :global(html.dark) .page {
+    --home-background: color-mix(in srgb, var(--home-deep) 52%, #020617);
+    --home-surface: color-mix(in srgb, var(--home-primary) 18%, #0b1220);
+    --home-card: color-mix(in srgb, var(--home-deep) 42%, #0b1220);
+    --home-ink: #eef4ff;
+    --home-muted: #a9bad8;
+    --home-border: color-mix(in srgb, var(--home-primary) 32%, #1e293b);
+    --home-accent-soft: color-mix(in srgb, var(--home-primary) 18%, #0b1220);
+    background: var(--home-background);
+    color: var(--home-ink);
+  }
+  :global(html.dark) .heroCompact {
+    background:
+      radial-gradient(circle at 10% 0, rgba(6, 182, 212, 0.16), transparent 26rem),
+      radial-gradient(circle at 92% 10%, rgba(59, 130, 246, 0.18), transparent 26rem),
+      linear-gradient(180deg, var(--home-background), var(--home-card));
+  }
+  :global(html.dark) .heroCompact h1 { color: var(--home-ink); }
+  :global(html.dark) .heroCompact h1 span,
+  :global(html.dark) .heroCompact .eyebrow,
+  :global(html.dark) .serviceText span,
+  :global(html.dark) .updatesHeading > div:first-child > span {
+    color: color-mix(in srgb, var(--home-primary) 45%, #ffffff);
+  }
+  :global(html.dark) .updatesSection {
+    background: linear-gradient(180deg, var(--home-card) 0, var(--home-background) 100%);
+  }
+  :global(html.dark) .statusSection {
+    background: color-mix(in srgb, var(--home-primary) 10%, #020617);
+  }
+  :global(html.dark) .searchBox {
+    background: var(--home-card);
+    border-color: var(--home-border);
+    color: var(--home-muted);
+  }
+  :global(html.dark) .searchBox input { color: var(--home-ink); }
+  :global(html.dark) .servicePrompt,
+  :global(html.dark) .allServicesModalHeader {
+    background: linear-gradient(110deg, var(--home-surface), var(--home-card));
+  }
+  :global(html.dark) .contactCard { background: var(--home-deep); }
+  :global(html.dark) .points div { color: var(--home-muted); }
+  :global(html.dark) .categoryButton { color: var(--home-muted); }
+  :global(html.dark) .categoryMenu button { color: var(--home-muted); }
+  :global(html.dark) .documentList div { color: var(--home-muted); }
+  :global(html.dark) .applicationSummary strong { color: var(--home-ink); }
+  :global(html.dark) .formField input {
+    background: var(--home-background);
+    border-color: var(--home-border);
+    color: var(--home-ink);
+  }
+  :global(html.dark) .modalHeader button,
+  :global(html.dark) .allServicesModalHeader button {
+    background: var(--home-surface);
+    color: var(--home-ink);
+  }
+  :global(html.dark) .posterOverlay button { color: var(--home-ink); }
+}
+@media screen {
+  :global(html.dark) .marquee {
+    background: linear-gradient(180deg, var(--home-card), var(--home-background));
+  }
+  :global(html.dark) .marqueeChip { color: var(--home-ink); }
+  :global(html.dark) .marqueeGroup .marqueeChip:nth-child(5n+1) { background: linear-gradient(120deg, #0d2b2b, #0a2226); }
+  :global(html.dark) .marqueeGroup .marqueeChip:nth-child(5n+2) { background: linear-gradient(120deg, #2b2410, #241d0c); }
+  :global(html.dark) .marqueeGroup .marqueeChip:nth-child(5n+3) { background: linear-gradient(120deg, #2b1420, #24101c); }
+  :global(html.dark) .marqueeGroup .marqueeChip:nth-child(5n+4) { background: linear-gradient(120deg, #0e2438, #0b1e30); }
+  :global(html.dark) .marqueeGroup .marqueeChip:nth-child(5n+5) { background: linear-gradient(120deg, #12244a, var(--home-surface)); }
+  :global(html.dark) .heroStats > div {
+    background: color-mix(in srgb, var(--home-card) 88%, transparent);
+    border-color: var(--home-border);
+  }
+}
+@media screen {
+  /* Explicit light colours (not --home-ink/--home-muted): the stat
+     cards sit on a dark surface in every template's dark mode. */
+  :global(html.dark) .heroStats strong { color: #eef4ff; }
+  :global(html.dark) .heroStats span { color: #a9bad8; }
+  :global(html.dark) .heroStats > div:first-child strong {
+    color: color-mix(in srgb, var(--home-primary) 45%, #ffffff);
+  }
+}
