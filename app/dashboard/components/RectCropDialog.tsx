@@ -252,14 +252,17 @@ export default function RectCropDialog({ open, image, onCancel, onDone, targetAs
     } catch (e) { setError(e instanceof Error ? e.message : "Could not crop this image."); }
   };
   if (!open || !image) return null;
-  // Fit-first layout: the dialog takes the full screen height
-  // (h-[calc(100dvh-1rem)] is screen-fit compensated in globals.css),
+  // Fit-first layout: the dialog takes the full available height
+  // (h-full of the padded fixed overlay — NOT 100dvh, because the
+  // staff-tool stage's retained rise animation makes fixed
+  // descendants resolve against the stage box below the header,
+  // which clipped the footer by the header height),
   // the canvas area flexes (min-h-0) and controls stay compact, so
   // there is never a scrollbar and Cancel/Done are always visible —
   // 1366x768 (zoom 0.8), 1536, 1920 and phone alike.
   return (
     <div className="fixed inset-0 z-[1000000] flex items-center justify-center bg-slate-950/75 p-2 backdrop-blur-sm" role="dialog" aria-modal="true">
-      <div className="flex h-[calc(100dvh-1rem)] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+      <div className="flex h-full max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
         <header className="flex shrink-0 items-center justify-between gap-3 bg-gradient-to-r from-sky-700 to-cyan-600 px-4 py-3 text-white sm:px-5">
           <div className="min-w-0"><h2 className="text-base font-black sm:text-xl">Crop Photo</h2><p className="mt-0.5 hidden text-xs text-white/80 min-[480px]:block">Drag the crop box to move it and drag the corners to resize.</p></div>
           <button type="button" onClick={onCancel} aria-label="Cancel crop" className="shrink-0 rounded-xl p-2 hover:bg-white/15"><X size={20}/></button>
