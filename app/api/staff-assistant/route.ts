@@ -7,7 +7,16 @@ import {
   numbersPreserved,
   parseReportQuestion,
 } from "@/lib/staff-assistant/report";
-import { loadReportContext } from "@/lib/staff-assistant/report-server";
+import { loadChatbotPermissions, loadReportContext } from "@/lib/staff-assistant/report-server";
+import {
+  aiClassifyPrompt,
+  isOpenIntent,
+  parseAiToolChoice,
+  resolveToolCommand,
+  TOOL_COMMAND_EXAMPLES,
+  type ToolTarget,
+} from "@/lib/staff-assistant/tool-control";
+import { canAccessTool } from "@/lib/feature-permissions";
 import {
   buildAssistantPrompt,
   buildLocalAnswer,
@@ -119,6 +128,62 @@ export async function POST(req: NextRequest) {
             text: stripPersonalNumbers(h.text).slice(0, 500),
           }))
       : [];
+
+    /* Tool control: "PDF Editor open ആക്കൂ" opens that tool full-page.
+       Deterministic registry matching first; AI only classifies an
+       open-command the matcher cannot place, constrained to registry
+       ids. Feature Permissions checked before any navigation. */
+    if (isOpenIntent(question)) {
+      const { permissions, chatbotAllowed } = await loadChatbotPermissions(session);
+      if (!chatbotAllowed) {
+        return NextResponse.json(
+          { error: "Ask AI is turned off for your role. (നിങ്ങളുടെ role-ന് Ask AI OFF ആണ്.)" },
+          { status: 403 },
+        );
+      }
+      const openReply = (target: ToolTarget) =>
+        NextResponse.json({
+          answer: `${target.label} തുറക്കുന്നു…`,
+          sources: [],
+          mode: "tool-open",
+          action: { href: target.href, label: target.label },
+        });
+      const deniedReply = (target: ToolTarget) =>
+        NextResponse.json({
+          answer: `ക്ഷമിക്കണം, ${target.label} തുറക്കാൻ നിങ്ങളുടെ role-ന് permission ഇല്ല. Admin Feature Permissions-ൽ ON ആക്കിയാൽ തുറക്കാം.`,
+          sources: [],
+          mode: "tool-denied",
+        });
+      const resolved = resolveToolCommand(question, permissions, session.role);
+      if (resolved.type === "open") return openReply(resolved.target);
+      if (resolved.type === "denied") return deniedReply(resolved.target);
+      if (resolved.type === "ambiguous") {
+        return NextResponse.json({
+          answer: "ഏതാണ് തുറക്കേണ്ടത്? താഴെ ഒന്ന് തിരഞ്ഞെടുക്കൂ 👇",
+          sources: [],
+          mode: "tool-ambiguous",
+          choices: resolved.choices.map((c) => ({
+            label: c.label,
+            command: `${c.label} open ആക്കൂ`,
+          })),
+        });
+      }
+      // Unknown open-command: AI fallback classification, registry ids only.
+      const aiChoice = parseAiToolChoice(
+        await askGemini(aiClassifyPrompt(question)).catch(() => null),
+      );
+      if (aiChoice) {
+        return aiChoice.href === "/dashboard" ||
+          canAccessTool(permissions, aiChoice.permissionName, session.role)
+          ? openReply(aiChoice)
+          : deniedReply(aiChoice);
+      }
+      return NextResponse.json({
+        answer: TOOL_COMMAND_EXAMPLES,
+        sources: [],
+        mode: "tool-unknown",
+      });
+    }
 
     /* Report control: deterministic server-side engine over real site
        data. Staff see only their own login's data; admin sees all.
