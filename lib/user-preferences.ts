@@ -20,6 +20,13 @@
  * can exercise the scoping rules with dummy logins.
  */
 
+import {
+  sanitizeQuickServices,
+  type QuickServicesPref,
+} from "./quick-services.ts";
+
+export type { QuickServicesPref };
+
 export type PrefScope = "own" | "common";
 
 export const USER_PREFS_STORAGE_KEY = "user-preferences";
@@ -39,6 +46,7 @@ export const PREF_KEYS = [
   "appearanceStaff", // personal override of the common staff theme
   "serviceEntryTheme", // scoped: Service Entry colour theme
   "mascotBuddy", // scoped: Mascot Buddy own-panel on/off, size, frequency, water
+  "quickServices", // personal: Quick options (name+amount list + chips), own login only — never common, admin edits only their own too (Irfan 2026-12-31)
 ] as const;
 
 export type PrefKey = (typeof PREF_KEYS)[number];
@@ -256,6 +264,10 @@ export function sanitizePreference(key: PrefKey, value: unknown): unknown {
     }
     case "sidebar":
       return { pinned: r.pinned !== false } satisfies SidebarPref;
+    case "quickServices":
+      // Personal-only (not in SCOPED_KEYS): no common row exists, so
+      // even admin can only change their own Quick list.
+      return sanitizeQuickServices(value);
     case "mascotBuddy": {
       // MascotPersonalPref (lib/mascot-buddy.ts). Validated inline so
       // this module stays import-free for the dummy-data tests.

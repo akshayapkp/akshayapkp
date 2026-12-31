@@ -20,59 +20,49 @@
 // is pushed (local entry stays, next Service Entry sync carries it).
 
 import { supabase } from "@/lib/supabase";
+import {
+  DEFAULT_QUICK_AMOUNTS,
+  DEFAULT_QUICK_OPTIONS,
+  MAX_QUICK_NAME_LENGTH,
+  QUICK_MAX_AMOUNT,
+  sanitizeQuickAmounts,
+  type QuickOption,
+} from "@/lib/quick-services";
 import { applyWalletEffects, round2, walletEffectsForBill } from "./billingLedger";
 import { allocateBillNumber } from "./billNumber";
 
-export const PETTY_SERVICES = ["Photostat", "Print", "Lamination", "PVC"] as const;
-export type PettyServiceName = (typeof PETTY_SERVICES)[number];
+export {
+  DEFAULT_QUICK_AMOUNTS,
+  DEFAULT_QUICK_OPTIONS,
+  sanitizeQuickAmounts,
+  type QuickOption,
+};
+
+/** Built-in Quick options for a login that never customized them.
+ *  Each login may rename/add/remove options for their own panel only
+ *  (personal "quickServices" preference, lib/quick-services.ts). */
+export const PETTY_SERVICES = DEFAULT_QUICK_OPTIONS.map((o) => o.name);
+/** A Quick service name: a built-in or the login's own custom name. */
+export type PettyServiceName = string;
 export type PettyPayment = "cash" | "gpay";
 
 /** Sanity cap: petty is for tiny counter amounts; bigger work belongs in
  *  full Service Entry. Also guards against a stray extra zero. */
-export const PETTY_MAX_AMOUNT = 10000;
+export const PETTY_MAX_AMOUNT = QUICK_MAX_AMOUNT;
 
-/** Default amount auto-filled when a service is clicked in the Quick
- *  popup (owner-set 2026-12-30). Staff can still edit/clear the amount
- *  before Finish. */
-export const QUICK_SERVICE_AMOUNTS: Record<PettyServiceName, number> = {
-  Photostat: 5,
-  Print: 10,
-  Lamination: 60,
-  PVC: 100,
-};
-
-/** The 4 amount chips under the amount box. Staff can edit them in the
- *  popup (pencil); saved per computer in localStorage. */
-export const DEFAULT_QUICK_AMOUNTS = [5, 10, 20, 50];
+/** Legacy per-computer amount chips. Read once to seed a login's
+ *  per-login chips on first load; after that the per-login
+ *  preference wins on every computer. */
 const QUICK_AMOUNTS_KEY = "quick_amount_chips_v1";
 
-export function sanitizeQuickAmounts(value: unknown): number[] {
-  if (!Array.isArray(value)) return [...DEFAULT_QUICK_AMOUNTS];
-  const cleaned = value
-    .map((v) => Number(v))
-    .filter((v) => Number.isFinite(v) && v > 0 && v <= PETTY_MAX_AMOUNT)
-    .slice(0, 4);
-  return cleaned.length === 4 ? cleaned : [...DEFAULT_QUICK_AMOUNTS];
-}
-
-export function loadQuickAmounts(): number[] {
+export function loadLegacyQuickAmounts(): number[] | null {
   try {
-    return sanitizeQuickAmounts(
-      JSON.parse(localStorage.getItem(QUICK_AMOUNTS_KEY) || "null"),
-    );
+    const raw = localStorage.getItem(QUICK_AMOUNTS_KEY);
+    if (raw === null) return null;
+    return sanitizeQuickAmounts(JSON.parse(raw));
   } catch {
-    return [...DEFAULT_QUICK_AMOUNTS];
+    return null;
   }
-}
-
-export function saveQuickAmounts(amounts: number[]): number[] {
-  const cleaned = sanitizeQuickAmounts(amounts);
-  try {
-    localStorage.setItem(QUICK_AMOUNTS_KEY, JSON.stringify(cleaned));
-  } catch {
-    /* storage full/blocked: chips still work for this session */
-  }
-  return cleaned;
 }
 
 export interface PettyEntryResult {
@@ -140,10 +130,12 @@ export function createPettyEntry(input: {
   amount: number;
   payment: PettyPayment;
 }): PettyEntryResult {
-  const service = PETTY_SERVICES.includes(input.service)
-    ? input.service
-    : null;
-  if (!service) throw new Error("Select Photostat, Print, Lamination or PVC.");
+  // Custom per-login names are recorded as-is so Billed Services,
+  // performance and chatbot petty counts show the name the staff used.
+  const service = String(input.service ?? "")
+    .trim()
+    .slice(0, MAX_QUICK_NAME_LENGTH);
+  if (!service) throw new Error("Select a Quick service.");
 
   const amount = round2(Number(input.amount));
   if (!Number.isFinite(amount) || amount <= 0) {

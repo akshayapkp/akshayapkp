@@ -2,12 +2,20 @@
 
 /**
  * Floating round "Quick" button + quick-entry popup, shown on every
- * staff (dashboard) page. Photostat / Print / Lamination / PVC, amount,
- * Cash / Google Pay, Finish Entry — no customer name or mobile. The entry goes straight
+ * staff (dashboard) page. Service options, amount, Cash / Google Pay,
+ * Finish Entry — no customer name or mobile. The entry goes straight
  * into the logged-in staff member's bill/totals via pettyService.ts.
+ *
+ * Per-login options (Irfan, 2026-12-31): every login can Edit their
+ * own Quick list — rename an option, change its amount, add a new
+ * one, remove one they don't need. Stored as the personal
+ * "quickServices" preference, so it follows the login across centre
+ * computers and never changes another staff member's Quick, admin's
+ * included. Defaults: Photostat ₹5 / Print ₹10 / Lamination ₹60 /
+ * PVC ₹100, chips 5/10/20/50.
  */
 
-import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   Banknote,
   CheckCircle2,
@@ -15,32 +23,41 @@ import {
   Copy,
   CreditCard,
   Layers,
+  Plus,
   Printer,
   Pencil,
   Smartphone,
+  Tag,
+  Trash2,
   X,
 } from "lucide-react";
 import { useFeatureAccess } from "@/app/components/FeatureGate";
+import { useUserPreferences } from "@/app/components/useUserPreferences";
 import {
   DEFAULT_QUICK_AMOUNTS,
-  QUICK_SERVICE_AMOUNTS,
+  MAX_QUICK_OPTIONS,
+  defaultQuickServices,
+  sanitizeQuickServices,
+  validateQuickDraft,
+  type QuickOption,
+  type QuickServicesPref,
+} from "@/lib/quick-services";
+import {
   createPettyEntry,
-  loadQuickAmounts,
-  saveQuickAmounts,
   currentStaffName,
+  loadLegacyQuickAmounts,
   syncPettyEntryToCentral,
   type PettyEntryResult,
   type PettyPayment,
-  type PettyServiceName,
 } from "@/app/dashboard/lib/pettyService";
 
-
-const SERVICE_OPTIONS: { name: PettyServiceName; icon: typeof Copy }[] = [
-  { name: "Photostat", icon: Copy },
-  { name: "Print", icon: Printer },
-  { name: "Lamination", icon: Layers },
-  { name: "PVC", icon: CreditCard },
-];
+const KNOWN_ICONS: Record<string, typeof Copy> = {
+  photostat: Copy,
+  print: Printer,
+  lamination: Layers,
+  pvc: CreditCard,
+};
+const iconFor = (name: string) => KNOWN_ICONS[name.trim().toLowerCase()] ?? Tag;
 
 const subscribeToLogin = (onChange: () => void) => {
   window.addEventListener("storage", onChange);
@@ -57,11 +74,36 @@ export default function PettyService({ positionClass = "left-6" }: { positionCla
     () => "",
   );
   const featureAccess = useFeatureAccess("Petty Service"); // Feature Permissions toggle
-  const [service, setService] = useState<PettyServiceName>("Photostat");
-  const [amount, setAmount] = useState(String(QUICK_SERVICE_AMOUNTS.Photostat));
-  const [quickAmounts, setQuickAmounts] = useState<number[]>(DEFAULT_QUICK_AMOUNTS);
+  const prefs = useUserPreferences();
+
+  // This login's own Quick list. Before the preference lands (or for a
+  // login that never customized), built-in defaults show, with the old
+  // per-computer chips seeding the first load.
+  const [savedOverride, setSavedOverride] = useState<QuickServicesPref | null>(null);
+  const quick: QuickServicesPref = useMemo(() => {
+    if (savedOverride) return savedOverride;
+    const own = sanitizeQuickServices(prefs.get("quickServices"));
+    if (own) return own;
+    const defaults = defaultQuickServices();
+    if (typeof window !== "undefined") {
+      const legacyChips = loadLegacyQuickAmounts();
+      if (legacyChips) defaults.chips = legacyChips;
+    }
+    return defaults;
+    // prefs.get reads state.own; depend on it directly.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedOverride, prefs.own, prefs.ready]);
+  const options = quick.options;
+  const quickAmounts = quick.chips;
+
+  const [service, setService] = useState(options[0].name);
+  const [amount, setAmount] = useState(String(options[0].amount));
   const [editingChips, setEditingChips] = useState(false);
   const [chipDraft, setChipDraft] = useState<string[]>(DEFAULT_QUICK_AMOUNTS.map(String));
+  const [editingOptions, setEditingOptions] = useState(false);
+  const [optionDraft, setOptionDraft] = useState<Array<{ name: string; amount: string }>>([]);
+  const [editError, setEditError] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
   const [payment, setPayment] = useState<PettyPayment>("cash");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState<PettyEntryResult | null>(null);
@@ -72,9 +114,11 @@ export default function PettyService({ positionClass = "left-6" }: { positionCla
 
   const resetForm = () => {
     submittingRef.current = false;
-    setService("Photostat");
-    setAmount(String(QUICK_SERVICE_AMOUNTS.Photostat));
+    setService(options[0].name);
+    setAmount(String(options[0].amount));
     setEditingChips(false);
+    setEditingOptions(false);
+    setEditError("");
     setPayment("cash");
     setError("");
     setSuccess(null);
@@ -87,14 +131,14 @@ export default function PettyService({ positionClass = "left-6" }: { positionCla
   };
 
   useEffect(() => {
-    if (open && !success) {
+    if (open && !success && !editingOptions) {
       const t = window.setTimeout(() => {
         amountRef.current?.focus();
         amountRef.current?.select();
       }, 60);
       return () => window.clearTimeout(t);
     }
-  }, [open, success]);
+  }, [open, success, editingOptions]);
 
   useEffect(() => {
     if (!open) return;
@@ -104,7 +148,7 @@ export default function PettyService({ positionClass = "left-6" }: { positionCla
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, options]);
 
   useEffect(
     () => () => {
@@ -112,6 +156,52 @@ export default function PettyService({ positionClass = "left-6" }: { positionCla
     },
     [],
   );
+
+  /** Save this login's Quick list (own panel only — never common). */
+  const saveQuick = async (next: QuickServicesPref): Promise<boolean> => {
+    setSavingEdit(true);
+    const ok = await prefs.save("quickServices", next, "own");
+    setSavingEdit(false);
+    if (ok) setSavedOverride(next);
+    return ok;
+  };
+
+  const openEditOptions = () => {
+    setOptionDraft(options.map((o) => ({ name: o.name, amount: String(o.amount) })));
+    setEditError("");
+    setEditingChips(false);
+    setEditingOptions(true);
+  };
+
+  const saveEditOptions = async () => {
+    const result = validateQuickDraft(optionDraft);
+    if ("error" in result) {
+      setEditError(result.error);
+      return;
+    }
+    const next: QuickServicesPref = { options: result.options, chips: quickAmounts };
+    if (!(await saveQuick(next))) {
+      setEditError("Could not save. Check connection and try again.");
+      return;
+    }
+    setEditingOptions(false);
+    setEditError("");
+    // Keep the current selection if it still exists, else first option.
+    const keep = result.options.find((o) => o.name === service) ?? result.options[0];
+    setService(keep.name);
+    setAmount(String(keep.amount));
+    setError("");
+  };
+
+  const saveChips = async (chips: number[]) => {
+    const next: QuickServicesPref = { options, chips };
+    if (await saveQuick(next)) {
+      setEditingChips(false);
+      setError("");
+    } else {
+      setError("Could not save amount buttons. Check connection and try again.");
+    }
+  };
 
   const finishEntry = () => {
     if (submittingRef.current) return; // double-click / Enter repeat guard
@@ -166,6 +256,10 @@ export default function PettyService({ positionClass = "left-6" }: { positionCla
     "bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white shadow-md shadow-violet-600/30";
   const segmentOff =
     "text-slate-600 hover:bg-violet-50 dark:text-violet-200/80 dark:hover:bg-white/10";
+  const smallBtn =
+    "flex-1 cursor-pointer rounded-full px-2 py-1.5 text-xs font-bold transition active:scale-95 disabled:cursor-wait disabled:opacity-60";
+  const editInput =
+    "min-w-0 rounded-xl border border-violet-200 bg-white px-2.5 py-2 text-[13px] font-bold text-slate-900 outline-none transition focus:border-violet-500 focus:ring-4 focus:ring-violet-500/15 dark:border-white/15 dark:bg-white/5 dark:text-white";
 
   return (
     <>
@@ -175,13 +269,15 @@ export default function PettyService({ positionClass = "left-6" }: { positionCla
         onClick={() => {
           if (open) closePopup();
           else {
-            setQuickAmounts(loadQuickAmounts());
+            // Always start from this login's first option + its amount.
+            setService(options[0].name);
+            setAmount(String(options[0].amount));
             setOpen(true);
           }
         }}
-        aria-label="Quick — quick entry for Photostat, Print, Lamination or PVC"
+        aria-label="Quick — quick entry"
         aria-expanded={open}
-        title="Quick — Photostat / Print / Lamination / PVC entry"
+        title="Quick entry"
         data-testid="petty-button"
         className={`fixed bottom-6 ${positionClass} z-[90] flex h-14 w-14 cursor-pointer flex-col items-center justify-center gap-0 rounded-full border border-amber-300/70 bg-gradient-to-br from-violet-600 via-fuchsia-600 to-violet-800 text-white shadow-xl shadow-violet-950/40 transition-[left,transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-fuchsia-900/40 active:scale-95`}
       >
@@ -211,17 +307,29 @@ export default function PettyService({ positionClass = "left-6" }: { positionCla
                   Quick
                 </h2>
                 <p className="text-[11px] font-semibold text-slate-500 dark:text-violet-300/80">
-                  Photostat / Print / Lamination / PVC • goes to {staffName}&rsquo;s bill
+                  Goes to {staffName}&rsquo;s bill
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={closePopup}
-                aria-label="Close"
-                className="cursor-pointer rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
-              >
-                <X size={16} />
-              </button>
+              <div className="flex items-center gap-1">
+                {!success && !editingOptions && (
+                  <button
+                    type="button"
+                    onClick={openEditOptions}
+                    data-testid="petty-edit-options"
+                    className="flex cursor-pointer items-center gap-1 rounded-full border border-violet-200 px-2.5 py-1 text-[11px] font-black text-violet-700 transition hover:bg-violet-50 active:scale-95 dark:border-white/15 dark:text-violet-200 dark:hover:bg-white/10"
+                  >
+                    <Pencil size={11} /> Edit
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={closePopup}
+                  aria-label="Close"
+                  className="cursor-pointer rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
+                >
+                  <X size={16} />
+                </button>
+              </div>
             </div>
 
             {success ? (
@@ -255,6 +363,123 @@ export default function PettyService({ positionClass = "left-6" }: { positionCla
                   </button>
                 </div>
               </div>
+            ) : editingOptions ? (
+              <div data-testid="petty-edit-panel" className="animate-[dashboard-card-in_.25s_ease_both]">
+                <p className="mb-2 text-[11px] font-semibold text-slate-500 dark:text-violet-300/80">
+                  Your Quick options — name and amount. Changes are only
+                  for your login ({staffName}).
+                </p>
+                <div className="max-h-[46vh] space-y-1.5 overflow-y-auto pr-0.5">
+                  {optionDraft.map((row, i) => (
+                    <div key={i} className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={row.name}
+                        maxLength={40}
+                        aria-label={`Option ${i + 1} name`}
+                        placeholder="Name"
+                        onChange={(e) =>
+                          setOptionDraft((d) =>
+                            d.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)),
+                          )
+                        }
+                        className={`${editInput} flex-1`}
+                      />
+                      <div className="relative w-[86px] shrink-0">
+                        <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[13px] font-black text-violet-600 dark:text-amber-300">
+                          ₹
+                        </span>
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min="0"
+                          step="any"
+                          value={row.amount}
+                          aria-label={`Option ${i + 1} amount`}
+                          placeholder="0"
+                          onChange={(e) =>
+                            setOptionDraft((d) =>
+                              d.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)),
+                            )
+                          }
+                          className={`${editInput} w-full pl-6`}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${row.name || `option ${i + 1}`}`}
+                        title="Remove this option"
+                        disabled={optionDraft.length <= 1}
+                        onClick={() =>
+                          setOptionDraft((d) => d.filter((_, j) => j !== i))
+                        }
+                        className="shrink-0 cursor-pointer rounded-full border border-rose-200 p-2 text-rose-500 transition hover:bg-rose-50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-30 dark:border-rose-400/30 dark:hover:bg-rose-500/10"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  data-testid="petty-add-option"
+                  disabled={optionDraft.length >= MAX_QUICK_OPTIONS}
+                  onClick={() =>
+                    setOptionDraft((d) => [...d, { name: "", amount: "" }])
+                  }
+                  className="mt-2 flex w-full cursor-pointer items-center justify-center gap-1 rounded-xl border border-dashed border-violet-300 px-2 py-2 text-xs font-black text-violet-700 transition hover:bg-violet-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:border-violet-400/40 dark:text-violet-200 dark:hover:bg-white/10"
+                >
+                  <Plus size={13} /> Add new option
+                </button>
+                {editError && (
+                  <p
+                    role="alert"
+                    data-testid="petty-edit-error"
+                    className="mt-2.5 animate-[dashboard-card-in_.25s_ease_both] rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-600 dark:bg-rose-500/10 dark:text-rose-300"
+                  >
+                    {editError}
+                  </p>
+                )}
+                <div className="mt-3 flex gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="petty-edit-save"
+                    disabled={savingEdit}
+                    onClick={() => void saveEditOptions()}
+                    className={`${smallBtn} bg-violet-600 font-black text-white`}
+                  >
+                    {savingEdit ? "Saving…" : "Save"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingEdit}
+                    onClick={() => {
+                      const d = defaultQuickServices();
+                      setOptionDraft(
+                        d.options.map((o: QuickOption) => ({
+                          name: o.name,
+                          amount: String(o.amount),
+                        })),
+                      );
+                      setEditError("");
+                    }}
+                    className={`${smallBtn} border border-violet-300 text-violet-700 dark:border-white/20 dark:text-violet-200`}
+                  >
+                    Reset defaults
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingEdit}
+                    onClick={() => {
+                      setEditingOptions(false);
+                      setEditError("");
+                    }}
+                    className={`${smallBtn} border border-slate-300 text-slate-600 dark:border-white/20 dark:text-violet-200`}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
             ) : (
               <form
                 noValidate
@@ -263,25 +488,28 @@ export default function PettyService({ positionClass = "left-6" }: { positionCla
                   finishEntry();
                 }}
               >
-                {/* Service: Photostat / Print / Lamination / PVC (2x2) */}
-                <div className="grid grid-cols-2 gap-1 rounded-2xl border border-violet-100 bg-slate-50 p-1 dark:border-white/10 dark:bg-white/5">
-                  {SERVICE_OPTIONS.map(({ name, icon: Icon }) => (
-                    <button
-                      key={name}
-                      type="button"
-                      onClick={() => {
-                        setService(name);
-                        setAmount(String(QUICK_SERVICE_AMOUNTS[name]));
-                        setError("");
-                      }}
-                      aria-pressed={service === name}
-                      data-testid={`petty-service-${name.toLowerCase()}`}
-                      className={`${serviceSegmentBase} ${service === name ? segmentOn : segmentOff}`}
-                    >
-                      <Icon size={15} />
-                      {name}
-                    </button>
-                  ))}
+                {/* This login's service options (2 columns) */}
+                <div className="grid max-h-[38vh] grid-cols-2 gap-1 overflow-y-auto rounded-2xl border border-violet-100 bg-slate-50 p-1 dark:border-white/10 dark:bg-white/5">
+                  {options.map((option) => {
+                    const Icon = iconFor(option.name);
+                    return (
+                      <button
+                        key={option.name}
+                        type="button"
+                        onClick={() => {
+                          setService(option.name);
+                          setAmount(String(option.amount));
+                          setError("");
+                        }}
+                        aria-pressed={service === option.name}
+                        data-testid={`petty-service-${option.name.toLowerCase().replace(/\s+/g, "-")}`}
+                        className={`${serviceSegmentBase} ${service === option.name ? segmentOn : segmentOff}`}
+                      >
+                        <Icon size={15} className="shrink-0" />
+                        <span className="truncate">{option.name}</span>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {/* Amount */}
@@ -336,35 +564,34 @@ export default function PettyService({ positionClass = "left-6" }: { positionCla
                     <div className="mt-2 flex gap-1.5">
                       <button
                         type="button"
-                        onClick={() => {
-                          setQuickAmounts(saveQuickAmounts(chipDraft.map(Number)));
-                          setEditingChips(false);
-                        }}
-                        className="flex-1 cursor-pointer rounded-full bg-violet-600 px-2 py-1.5 text-xs font-black text-white transition active:scale-95"
+                        disabled={savingEdit}
+                        onClick={() => void saveChips(chipDraft.map(Number))}
+                        className={`${smallBtn} bg-violet-600 font-black text-white`}
                       >
                         Save
                       </button>
                       <button
                         type="button"
+                        disabled={savingEdit}
                         onClick={() => {
                           setChipDraft(DEFAULT_QUICK_AMOUNTS.map(String));
-                          setQuickAmounts(saveQuickAmounts(DEFAULT_QUICK_AMOUNTS));
-                          setEditingChips(false);
+                          void saveChips([...DEFAULT_QUICK_AMOUNTS]);
                         }}
-                        className="flex-1 cursor-pointer rounded-full border border-violet-300 px-2 py-1.5 text-xs font-bold text-violet-700 transition active:scale-95 dark:border-white/20 dark:text-violet-200"
+                        className={`${smallBtn} border border-violet-300 text-violet-700 dark:border-white/20 dark:text-violet-200`}
                       >
                         Reset 5/10/20/50
                       </button>
                       <button
                         type="button"
+                        disabled={savingEdit}
                         onClick={() => setEditingChips(false)}
-                        className="flex-1 cursor-pointer rounded-full border border-slate-300 px-2 py-1.5 text-xs font-bold text-slate-600 transition active:scale-95 dark:border-white/20 dark:text-violet-200"
+                        className={`${smallBtn} border border-slate-300 text-slate-600 dark:border-white/20 dark:text-violet-200`}
                       >
                         Cancel
                       </button>
                     </div>
                     <p className="mt-1.5 text-center text-[10px] font-semibold text-slate-400 dark:text-violet-300/60">
-                      Saved on this computer
+                      Saved for your login
                     </p>
                   </div>
                 ) : (
@@ -430,7 +657,7 @@ export default function PettyService({ positionClass = "left-6" }: { positionCla
                   <p
                     role="alert"
                     data-testid="petty-error"
-                    className="mt-2.5 rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-600 dark:bg-rose-500/10 dark:text-rose-300"
+                    className="mt-2.5 animate-[dashboard-card-in_.25s_ease_both] rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-600 dark:bg-rose-500/10 dark:text-rose-300"
                   >
                     {error}
                   </p>
