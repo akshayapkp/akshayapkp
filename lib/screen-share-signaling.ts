@@ -20,10 +20,17 @@
  *   The staff UI labels this mode clearly; a customer's phone cannot
  *   join it, so it can never silently pass as production.
  *
- * TURN: only public STUN is configured. Direct P2P works on most
- * networks, but some mobile carriers (strict NAT) may need a TURN
- * relay for production reliability — see the demo report. Optional
- * NEXT_PUBLIC_TURN_URL / _USERNAME / _CREDENTIAL are honoured if set.
+ * TURN: public STUN servers are always configured. Direct P2P works
+ * on most networks, but strict-NAT mobile carriers / some office
+ * networks cannot connect without a TURN relay — that shows up as
+ * "connecting…" then connection-failed, never as a working video.
+ * To enable TURN set in Vercel (Production + Preview):
+ *   NEXT_PUBLIC_TURN_URL       e.g. turn:turn.example.com:3478,turns:turn.example.com:5349
+ *   NEXT_PUBLIC_TURN_USERNAME  TURN username
+ *   NEXT_PUBLIC_TURN_CREDENTIAL TURN password/credential
+ * Use a TURN provider with ephemeral/short-lived credentials where
+ * possible: NEXT_PUBLIC_ values are visible in the browser bundle,
+ * so never put a long-lived master credential there.
  */
 
 import { supabase } from "@/lib/supabase";
@@ -31,7 +38,8 @@ import type { ShareResponse } from "@/lib/screen-share-core";
 
 export type SignalMessage =
   | { v: 1; type: "hello"; viewerId: string }
-  | { v: 1; type: "accept"; viewerId: string; expiresAt: number }
+  | { v: 1; type: "accept"; viewerId: string; expiresAt: number | null; remainingMs: number | null }
+  | { v: 1; type: "reoffer-request"; viewerId: string }
   | { v: 1; type: "reject"; viewerId: string; reason: "in-use" | "ended" }
   | { v: 1; type: "offer"; viewerId: string; sdp: string }
   | { v: 1; type: "answer"; viewerId: string; sdp: string }
@@ -41,10 +49,15 @@ export type SignalMessage =
   | { v: 1; type: "bye"; viewerId: string }
   | { v: 1; type: "ended"; reason: string };
 
+export type SignalStatus = "connecting" | "connected" | "error";
+
 export interface SignalTransport {
   kind: "supabase" | "local-demo";
   send: (msg: SignalMessage) => void;
   onMessage: (cb: (msg: SignalMessage) => void) => void;
+  /** Signaling connection state, so UI can say "connection failed"
+   *  instead of spinning silently when the channel cannot join. */
+  onStatus: (cb: (status: SignalStatus) => void) => void;
   close: () => void;
 }
 
@@ -57,27 +70,61 @@ export function signalingConfigured(): boolean {
 
 export function createSignalTransport(channelName: string): SignalTransport {
   if (signalingConfigured()) {
-    const channel = supabase.channel(channelName, {
-      config: { broadcast: { self: false, ack: false } },
-    });
     let listener: ((msg: SignalMessage) => void) | null = null;
+    let statusCb: ((status: SignalStatus) => void) | null = null;
     let subscribed = false;
+    let closed = false;
+    let retryMs = 1000;
+    let retryTimer: number | null = null;
     const queue: SignalMessage[] = [];
-    channel.on("broadcast", { event: "signal" }, ({ payload }) => {
-      if (payload && payload.v === 1) listener?.(payload as SignalMessage);
-    });
-    channel.subscribe((status) => {
-      if (status === "SUBSCRIBED") {
-        subscribed = true;
-        for (const msg of queue.splice(0)) {
-          void channel.send({ type: "broadcast", event: "signal", payload: msg });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let channel: any = null;
+
+    const setStatus = (status: SignalStatus) => statusCb?.(status);
+
+    const join = () => {
+      if (closed) return;
+      setStatus("connecting");
+      channel = supabase.channel(channelName, {
+        config: { broadcast: { self: false, ack: false } },
+      });
+      channel.on("broadcast", { event: "signal" }, ({ payload }: { payload: unknown }) => {
+        const msg = payload as SignalMessage | null;
+        if (msg && msg.v === 1) listener?.(msg);
+      });
+      channel.subscribe((status: string) => {
+        if (closed) return;
+        if (status === "SUBSCRIBED") {
+          subscribed = true;
+          retryMs = 1000;
+          setStatus("connected");
+          for (const msg of queue.splice(0)) {
+            void channel.send({ type: "broadcast", event: "signal", payload: msg });
+          }
+        } else if (
+          status === "CHANNEL_ERROR" ||
+          status === "TIMED_OUT" ||
+          status === "CLOSED"
+        ) {
+          // Previously this was silent: queued hellos/offers never
+          // left the browser and the customer spun until "expired".
+          subscribed = false;
+          setStatus("error");
+          const dead = channel;
+          channel = null;
+          void supabase.removeChannel(dead).catch(() => {});
+          if (retryTimer) window.clearTimeout(retryTimer);
+          retryTimer = window.setTimeout(join, retryMs);
+          retryMs = Math.min(retryMs * 2, 15000);
         }
-      }
-    });
+      });
+    };
+    join();
+
     return {
       kind: "supabase",
       send(msg) {
-        if (subscribed) {
+        if (subscribed && channel) {
           void channel.send({ type: "broadcast", event: "signal", payload: msg });
         } else {
           queue.push(msg);
@@ -86,8 +133,15 @@ export function createSignalTransport(channelName: string): SignalTransport {
       onMessage(cb) {
         listener = cb;
       },
+      onStatus(cb) {
+        statusCb = cb;
+        cb(subscribed ? "connected" : "connecting");
+      },
       close() {
-        void supabase.removeChannel(channel);
+        closed = true;
+        if (retryTimer) window.clearTimeout(retryTimer);
+        if (channel) void supabase.removeChannel(channel).catch(() => {});
+        channel = null;
       },
     };
   }
@@ -108,6 +162,9 @@ export function createSignalTransport(channelName: string): SignalTransport {
         if (event.data && event.data.v === 1) cb(event.data as SignalMessage);
       };
     },
+    onStatus(cb) {
+      cb("connected");
+    },
     close() {
       bc.close();
     },
@@ -116,7 +173,14 @@ export function createSignalTransport(channelName: string): SignalTransport {
 
 export function iceServers(): RTCIceServer[] {
   const servers: RTCIceServer[] = [
-    { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
+    {
+      urls: [
+        "stun:stun.l.google.com:19302",
+        "stun:stun1.l.google.com:19302",
+        "stun:stun.cloudflare.com:3478",
+        "stun:stun.services.mozilla.com:3478",
+      ],
+    },
   ];
   const turnUrl = process.env.NEXT_PUBLIC_TURN_URL;
   if (turnUrl) {

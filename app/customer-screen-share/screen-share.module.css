@@ -196,3 +196,12 @@
 @keyframes floaty { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
 @keyframes nudge { 0%,100% { transform: translateX(0); } 50% { transform: translateX(6px); } }
 @media (prefers-reduced-motion: reduce) { .mockWindow, .mockPhone, .mockArrow { animation: none; } }
+
+.durationRow { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }
+.durationChip {
+  border: 2px solid rgba(14, 165, 233, 0.45); background: transparent; color: inherit;
+  border-radius: 999px; padding: 10px 18px; font-weight: 900; font-size: 15px; cursor: pointer;
+}
+.durationChip.durationOn { background: linear-gradient(135deg, #0284c7, #7c3aed); color: #fff; border-color: transparent; }
+.statusDot.connecting { background: #0ea5e9; }
+.statusDot.failed { background: #e11d48; }

@@ -12,9 +12,11 @@ import {
   ScreenShare, ShieldCheck, Square, TriangleAlert,
 } from "lucide-react";
 import {
-  HostSession, channelNameForToken, createShareToken, formatCountdown,
-  isEntireScreen, normalizeIndianMobile, shareLinkFor, whatsappShareUrl,
-  type EndReason, type ShareResponse,
+  HostSession, SHARE_DURATION_OPTIONS, channelNameForToken, classifySurface,
+  createShareToken, durationLabelMl, durationMs, formatCountdown,
+  isEntireScreen, normalizeIndianMobile, shareLinkFor, shouldReoffer,
+  whatsappShareUrl,
+  type EndReason, type ShareDurationMinutes, type ShareResponse,
 } from "@/lib/screen-share-core";
 import {
   createSignalTransport, iceServers, signalingConfigured,
@@ -23,12 +25,12 @@ import {
 import styles from "./screen-share.module.css";
 
 type Phase = "idle" | "starting" | "sharing" | "ended";
-type ViewerStatus = "waiting" | "connected" | "away";
+type ViewerStatus = "waiting" | "connecting" | "connected" | "away" | "failed";
 
 const END_TEXT: Record<EndReason, string> = {
   "staff-stopped": "Share stop ചെയ്തു. Link ഇനി പ്രവർത്തിക്കില്ല.",
   "customer-closed": "Customer page അടച്ചു — link closed ആയി.",
-  expired: "10 മിനിറ്റ് കഴിഞ്ഞു — link expired ആയി.",
+  expired: "തിരഞ്ഞെടുത്ത സമയം കഴിഞ്ഞു — link expired ആയി.",
   "capture-ended": "Window sharing നിലച്ചു — link closed ആയി.",
 };
 
@@ -38,7 +40,13 @@ export default function ScreenShareTool() {
   const [link, setLink] = useState("");
   const [viewerStatus, setViewerStatus] = useState<ViewerStatus>("waiting");
   const [response, setResponse] = useState<{ value: ShareResponse; at: number } | null>(null);
-  const [remaining, setRemaining] = useState(0);
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [duration, setDuration] = useState<ShareDurationMinutes>(10);
+  const [signalError, setSignalError] = useState(false);
+  const [isFirefox] = useState(
+    () => typeof navigator !== "undefined" && /firefox/i.test(navigator.userAgent)
+  );
   const [mobile, setMobile] = useState("");
   const [mobileError, setMobileError] = useState("");
   const [copied, setCopied] = useState(false);
@@ -52,6 +60,7 @@ export default function ScreenShareTool() {
   const previewRef = useRef<HTMLVideoElement | null>(null);
   const lastHeartbeatRef = useRef(0);
   const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
+  const lastOfferAtRef = useRef(0);
   const phaseRef = useRef<Phase>("idle");
   useEffect(() => { phaseRef.current = phase; }, [phase]);
 
@@ -83,10 +92,12 @@ export default function ScreenShareTool() {
     [cleanupMedia]
   );
 
-  const makeOffer = useCallback(async (viewerId: string) => {
+  const makeOffer = useCallback(async (viewerId: string, iceRestart = false) => {
     const stream = streamRef.current;
     const transport = transportRef.current;
     if (!stream || !transport) return;
+    lastOfferAtRef.current = Date.now();
+    setViewerStatus((v) => (v === "connected" ? v : "connecting"));
     pcRef.current?.close();
     const pc = new RTCPeerConnection({ iceServers: iceServers() });
     pcRef.current = pc;
@@ -105,9 +116,17 @@ export default function ScreenShareTool() {
       if (pc.connectionState === "connected") {
         session.hello(viewerId, Date.now());
         setViewerStatus("connected");
+      } else if (pc.connectionState === "failed") {
+        // ICE failed (often strict NAT without TURN): retry once with
+        // ICE restart and tell staff plainly instead of spinning.
+        setViewerStatus("failed");
+        if (!iceRestart) {
+          window.setTimeout(() => {
+            if (session.phase !== "ended") void makeOffer(viewerId, true);
+          }, 1500);
+        }
       } else if (
         pc.connectionState === "disconnected" ||
-        pc.connectionState === "failed" ||
         pc.connectionState === "closed"
       ) {
         if (session.phase === "connected") {
@@ -116,7 +135,7 @@ export default function ScreenShareTool() {
         }
       }
     };
-    const offer = await pc.createOffer();
+    const offer = await pc.createOffer({ iceRestart });
     await pc.setLocalDescription(offer);
     transport.send({ v: 1, type: "offer", viewerId, sdp: offer.sdp || "" });
   }, []);
@@ -134,13 +153,25 @@ export default function ScreenShareTool() {
           const verdict = session.hello(msg.viewerId, now);
           if (verdict === "accept") {
             lastHeartbeatRef.current = now;
-            setViewerStatus("connected");
+            // "Customer connected" only when media connects; until
+            // then staff see "connecting", not a false ✅.
+            if (pcRef.current?.connectionState !== "connected") {
+              setViewerStatus("connecting");
+            }
             transport.send({
               v: 1, type: "accept", viewerId: msg.viewerId,
               expiresAt: session.expiresAt,
+              // Viewer counts down from this locally: phone clock skew
+              // can never make it declare expiry early. Host tick()
+              // remains the only expiry authority.
+              remainingMs: session.remainingMs(now),
             });
-            // Offer on first claim and on reconnect — not on hello retries.
-            if (!hadViewer || wasAway || !pcRef.current) {
+            // Re-offer on hello retries too (throttled): one lost
+            // offer/answer must not strand the customer on a spinner.
+            if (
+              !hadViewer || wasAway ||
+              shouldReoffer(pcRef.current?.connectionState ?? null, lastOfferAtRef.current, now)
+            ) {
               void makeOffer(msg.viewerId);
             }
           } else {
@@ -151,6 +182,12 @@ export default function ScreenShareTool() {
           }
           break;
         }
+        case "reoffer-request":
+          if (msg.viewerId === session.viewerId) {
+            lastHeartbeatRef.current = now;
+            void makeOffer(msg.viewerId, true);
+          }
+          break;
         case "answer":
           if (msg.viewerId === session.viewerId && pcRef.current) {
             const pc = pcRef.current;
@@ -180,7 +217,8 @@ export default function ScreenShareTool() {
             lastHeartbeatRef.current = now;
             if (session.phase === "away") {
               session.hello(msg.viewerId, now);
-              setViewerStatus("connected");
+              setViewerStatus("connecting");
+              void makeOffer(msg.viewerId, true);
             }
           }
           break;
@@ -213,7 +251,12 @@ export default function ScreenShareTool() {
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getDisplayMedia({
-        video: { frameRate: { ideal: 15, max: 30 } },
+        video: {
+          frameRate: { ideal: 15, max: 30 },
+          // Chrome/Edge: open picker on the single-tab list. Firefox
+          // ignores this (window/screen only) — guidance covers it.
+          displaySurface: "browser",
+        } as MediaTrackConstraints,
         audio: false,
       });
     } catch {
@@ -232,19 +275,28 @@ export default function ScreenShareTool() {
       return;
     }
 
+    const surfaceKind = classifySurface(surface);
+    if (surfaceKind === "unknown") {
+      setWarning(
+        "Browser ഏത് window ആണ് share ചെയ്യുന്നതെന്ന് പറഞ്ഞില്ല — താഴെ preview-യിൽ service window മാത്രമാണെന്ന് ഉറപ്പാക്കൂ. മറ്റെന്തെങ്കിലും കാണുന്നെങ്കിൽ Stop ചെയ്ത് വീണ്ടും തുടങ്ങൂ."
+      );
+    }
     const token = createShareToken();
-    const session = new HostSession(Date.now());
+    const session = new HostSession(Date.now(), durationMs(duration));
     sessionRef.current = session;
     streamRef.current = stream;
     lastHeartbeatRef.current = Date.now();
     setLink(shareLinkFor(window.location.origin, token));
     setViewerStatus("waiting");
     setRemaining(session.remainingMs(Date.now()));
+    setElapsed(0);
+    setSignalError(false);
 
     const channelName = await channelNameForToken(token);
     const transport = createSignalTransport(channelName);
     transportRef.current = transport;
     transport.onMessage(handleSignal);
+    transport.onStatus((status) => setSignalError(status === "error"));
 
     track?.addEventListener("ended", () => {
       if (phaseRef.current === "sharing") endSession("capture-ended");
@@ -256,7 +308,7 @@ export default function ScreenShareTool() {
         void previewRef.current.play().catch(() => {});
       }
     });
-  }, [endSession, handleSignal]);
+  }, [duration, endSession, handleSignal]);
 
   /* Countdown + expiry + heartbeat watchdog. */
   useEffect(() => {
@@ -266,6 +318,7 @@ export default function ScreenShareTool() {
       if (!session) return;
       const now = Date.now();
       setRemaining(session.remainingMs(now));
+      setElapsed(session.elapsedMs(now));
       if (
         session.phase === "connected" &&
         now - lastHeartbeatRef.current > 10_000
@@ -310,7 +363,7 @@ export default function ScreenShareTool() {
       return;
     }
     setMobileError("");
-    const url = whatsappShareUrl(mobile, link);
+    const url = whatsappShareUrl(mobile, link, duration);
     if (url) window.open(url, "_blank", "noopener,noreferrer");
   };
 
@@ -336,7 +389,7 @@ export default function ScreenShareTool() {
           </div>
           <div className={styles.heroBadges}>
             <span><Eye size={14} /> View only</span>
-            <span><Clock3 size={14} /> 10 min link</span>
+            <span><Clock3 size={14} /> {durationLabelMl(duration)}</span>
             <span><ShieldCheck size={14} /> No recording</span>
           </div>
         </section>
@@ -358,15 +411,33 @@ export default function ScreenShareTool() {
             <section className={styles.card}>
               <h3>എങ്ങനെ share ചെയ്യാം</h3>
               <ol className={styles.steps}>
-                <li>
-                  <b>Step 1:</b> K-SMART / service tab വലിച്ച് പുറത്തെടുത്ത്{" "}
-                  <b>പ്രത്യേക Firefox window</b> ആക്കൂ. ആ window-ൽ ആ ഒരു tab മാത്രം വെക്കൂ.
-                </li>
-                <li>
-                  <b>Step 2:</b> താഴെ <b>Start Share</b> അമർത്തി, list-ൽ നിന്ന് ആ{" "}
-                  <b>service window മാത്രം</b> select ചെയ്യൂ.{" "}
-                  <b>Entire Screen select ചെയ്യരുത്.</b>
-                </li>
+                {isFirefox ? (
+                  <>
+                    <li>
+                      <b>Step 1 (Firefox):</b> Firefox-ൽ ഒരു tab മാത്രം select ചെയ്യാൻ പറ്റില്ല —
+                      window അല്ലെങ്കിൽ full screen മാത്രമേ ഉള്ളൂ. അതുകൊണ്ട് service tab-ൽ{" "}
+                      <b>right-click → Move Tab → New Window</b> ചെയ്യൂ (അല്ലെങ്കിൽ tab വലിച്ച്
+                      പുറത്തെടുക്കൂ). ആ പുതിയ window-ൽ <b>ആ ഒരു tab മാത്രം</b> വെക്കൂ.
+                    </li>
+                    <li>
+                      <b>Step 2:</b> താഴെ <b>Start Share</b> അമർത്തി, list-ൽ നിന്ന് ആ{" "}
+                      <b>ഒരു-tab window മാത്രം</b> select ചെയ്യൂ.{" "}
+                      <b>Entire Screen select ചെയ്യരുത്</b> — അത് tool തടയും.
+                    </li>
+                  </>
+                ) : (
+                  <>
+                    <li>
+                      <b>Step 1 (Chrome/Edge):</b> Start Share അമർത്തുമ്പോൾ{" "}
+                      <b>Chrome Tab</b> എന്ന list-ൽ നിന്ന് service tab മാത്രം select ചെയ്യൂ —
+                      മറ്റ് tab-കൾ customer കാണില്ല.
+                    </li>
+                    <li>
+                      <b>Step 2:</b> <b>Entire Screen / Window</b> select ചെയ്യരുത്;
+                      ഒരു tab മാത്രം മതി.
+                    </li>
+                  </>
+                )}
                 <li>
                   <b>Step 3:</b> കിട്ടുന്ന link / QR customer-ന് അയക്കൂ. അവർ mobile-ൽ തുറന്ന്
                   data check ചെയ്ത് <b>OK / Correction</b> അമർത്തും.
@@ -387,6 +458,29 @@ export default function ScreenShareTool() {
                   <small>കാണാൻ മാത്രം</small>
                 </div>
               </div>
+              <label className={styles.label}>
+                <Clock3 size={15} /> സമയം തിരഞ്ഞെടുക്കൂ — link ഉണ്ടാക്കുന്ന സമയം മുതൽ
+                ആകെ സമയം (കാത്തിരിപ്പും കാണുന്നതും ചേർത്ത്)
+              </label>
+              <div className={styles.durationRow} role="radiogroup" aria-label="Share time">
+                {SHARE_DURATION_OPTIONS.map((option) => (
+                  <button
+                    key={String(option)}
+                    type="button"
+                    role="radio"
+                    aria-checked={duration === option}
+                    className={`${styles.durationChip} ${duration === option ? styles.durationOn : ""}`}
+                    onClick={() => setDuration(option)}
+                  >
+                    {option === null ? "No limit" : `${option} min`}
+                  </button>
+                ))}
+              </div>
+              <p className={styles.note}>
+                {duration === null
+                  ? "No limit: നിങ്ങൾ Stop അമർത്തുന്നതുവരെ അല്ലെങ്കിൽ customer page അടയ്ക്കുന്നതുവരെ share തുടരും."
+                  : `${duration} മിനിറ്റ് കഴിഞ്ഞാൽ link താനേ expired ആവും. കൂടുതൽ സമയം വേണമെങ്കിൽ 30 / 60 / No limit തിരഞ്ഞെടുക്കൂ.`}
+              </p>
               <button
                 type="button"
                 className={styles.startBtn}
@@ -419,14 +513,32 @@ export default function ScreenShareTool() {
                 <span className={`${styles.statusDot} ${styles[viewerStatus]}`} />
                 <b>
                   {viewerStatus === "waiting" && "Customer link തുറക്കാൻ കാത്തിരിക്കുന്നു…"}
+                  {viewerStatus === "connecting" && "Customer link തുറന്നു — connect ചെയ്യുന്നു…"}
                   {viewerStatus === "connected" && "Customer കാണുന്നു ✅"}
                   {viewerStatus === "away" && "Customer connection പോയി — തിരിച്ചു വരാൻ 30 sec…"}
+                  {viewerStatus === "failed" &&
+                    "Connection fail ആയി — വീണ്ടും ശ്രമിക്കുന്നു. Customer-നോട് അതേ link തന്നെ തുറന്ന് വെക്കാൻ പറയൂ."}
                 </b>
                 <span className={styles.countdown}>
-                  <Clock3 size={15} /> {formatCountdown(remaining)}
+                  <Clock3 size={15} />{" "}
+                  {remaining === null
+                    ? `No limit • ${formatCountdown(elapsed)}`
+                    : `${formatCountdown(remaining)} ബാക്കി`}
                 </span>
               </div>
 
+              {signalError && (
+                <p className={styles.warning} role="alert">
+                  <TriangleAlert size={18} /> Connection server-മായി ബന്ധം പോയി —
+                  താനേ വീണ്ടും connect ചെയ്യാൻ ശ്രമിക്കുന്നു. Internet check ചെയ്യൂ.
+                </p>
+              )}
+              {duration === null && elapsed > 30 * 60 * 1000 && (
+                <p className={styles.warning} role="status">
+                  <Clock3 size={18} /> 30 മിനിറ്റിലധികമായി share ചെയ്യുന്നു (No limit).
+                  കഴിഞ്ഞെങ്കിൽ Stop Share അമർത്തൂ.
+                </p>
+              )}
               {response && (
                 <p
                   className={`${styles.response} ${
@@ -478,8 +590,8 @@ export default function ScreenShareTool() {
                 <Square size={18} /> Stop Share — link close ചെയ്യൂ
               </button>
               <p className={styles.note}>
-                Stop അമർത്തിയാലോ 10 മിനിറ്റ് കഴിഞ്ഞാലോ customer page അടച്ചാലോ link
-                പിന്നെ തുറക്കില്ല. Recording / save ഒന്നും ഇല്ല.
+                Stop അമർത്തിയാലോ{duration === null ? "" : " തിരഞ്ഞെടുത്ത സമയം കഴിഞ്ഞാലോ"} customer
+                page അടച്ചാലോ link പിന്നെ തുറക്കില്ല. Recording / save ഒന്നും ഇല്ല.
               </p>
             </section>
 

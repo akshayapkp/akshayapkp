@@ -2,10 +2,11 @@
    Run: node scripts/test-screen-share.mjs */
 import assert from "node:assert";
 import {
-  HostSession, RECONNECT_GRACE_MS, SESSION_TTL_MS,
-  channelNameForToken, createShareToken, formatCountdown,
-  isEntireScreen, isValidShareToken, normalizeIndianMobile,
-  shareLinkFor, whatsappShareUrl,
+  HostSession, NO_HOST_TIMEOUT_MS, RECONNECT_GRACE_MS, SESSION_TTL_MS,
+  channelNameForToken, classifySurface, createShareToken, durationLabelMl,
+  durationMs, formatCountdown, isEntireScreen, isValidShareToken,
+  normalizeIndianMobile, NO_HOST_PHASE, shareLinkFor, shouldReoffer,
+  viewerPhaseForEnd, whatsappShareUrl,
 } from "../lib/screen-share-core.ts";
 
 let passed = 0;
@@ -125,6 +126,60 @@ check("countdown formatting", () => {
   assert.equal(formatCountdown(61_000), "1:01");
   assert.equal(formatCountdown(0), "0:00");
   assert.equal(formatCountdown(-5), "0:00");
+});
+
+check("duration options: 10/30/60/no-limit semantics from link creation", () => {
+  assert.equal(durationMs(10), 600_000);
+  assert.equal(durationMs(30), 1_800_000);
+  assert.equal(durationMs(60), 3_600_000);
+  assert.equal(durationMs(null), null);
+  assert.ok(durationLabelMl(null).includes("No limit"));
+  const s30 = new HostSession(0, durationMs(30));
+  assert.equal(s30.expiresAt, 1_800_000);
+  assert.equal(s30.remainingMs(600_000), 1_200_000);
+  assert.equal(s30.tick(1_799_999), false);
+  assert.equal(s30.tick(1_800_000), true);
+  assert.equal(s30.endReason, "expired");
+  const sNo = new HostSession(0, durationMs(null));
+  assert.equal(sNo.expiresAt, null);
+  assert.equal(sNo.remainingMs(999_999_999), null);
+  assert.equal(sNo.tick(999_999_999), false); // never time-expires
+  assert.equal(sNo.hello("viewer-a", 999_999_999), "accept");
+  assert.equal(sNo.elapsedMs(999_999_999), 999_999_999);
+  const wa = whatsappShareUrl("9876543210", "https://example.test/share-view#abc", null);
+  assert.ok(decodeURIComponent(wa).includes("സമയപരിധി ഇല്ല"));
+  const wa60 = whatsappShareUrl("9876543210", "https://example.test/share-view#abc", 60);
+  assert.ok(decodeURIComponent(wa60).includes("60 മിനിറ്റ്"));
+});
+
+check("surface classification: tab/window/screen/unknown", () => {
+  assert.equal(classifySurface("browser"), "tab");
+  assert.equal(classifySurface("window"), "window");
+  assert.equal(classifySurface("monitor"), "screen");
+  assert.equal(classifySurface(undefined), "unknown");
+});
+
+check("re-offer: lost offer/ICE failure retries, connected does not", () => {
+  assert.equal(shouldReoffer(null, 0, 10_000), true);
+  assert.equal(shouldReoffer("failed", 0, 10_000), true);
+  assert.equal(shouldReoffer("connecting", 9_000, 10_000), false); // throttle
+  assert.equal(shouldReoffer("connecting", 0, 10_000), true);
+  assert.equal(shouldReoffer("connected", 0, 999_999), false);
+  assert.ok(NO_HOST_TIMEOUT_MS >= 30_000); // not the old 15s false-expiry
+});
+
+check("Irfan scenario: ~7 min left, viewer must NOT show expired on failure", () => {
+  const s = new HostSession(0, durationMs(10));
+  // 3 minutes in: countdown shows ~7:00 remaining, session alive.
+  assert.equal(s.remainingMs(3 * 60_000), 7 * 60_000);
+  assert.equal(s.tick(3 * 60_000), false);
+  assert.equal(s.hello("customer-phone", 3 * 60_000), "accept");
+  // Connection failure paths map to failed/ended, never expired.
+  assert.equal(NO_HOST_PHASE, "failed");
+  assert.equal(viewerPhaseForEnd("staff-stopped"), "ended");
+  assert.equal(viewerPhaseForEnd("customer-closed"), "ended");
+  assert.equal(viewerPhaseForEnd("capture-ended"), "ended");
+  assert.equal(viewerPhaseForEnd("expired"), "expired"); // only true expiry
 });
 
 console.log(`\n${passed} checks passed`);

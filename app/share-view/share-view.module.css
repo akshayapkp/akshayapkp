@@ -94,3 +94,9 @@
 @media (prefers-reduced-motion: reduce) {
   .spinner, .confirm { animation: none; }
 }
+
+.retryBtn {
+  margin-top: 14px; border: 0; cursor: pointer; border-radius: 14px;
+  padding: 14px 26px; font-size: 17px; font-weight: 900; color: #fff;
+  background: linear-gradient(135deg, #0284c7, #7c3aed);
+}

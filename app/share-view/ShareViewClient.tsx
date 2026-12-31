@@ -10,7 +10,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Eye, Maximize, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import {
-  channelNameForToken, createViewerId, formatCountdown, isValidShareToken,
+  CONNECT_TIMEOUT_MS, NO_HOST_PHASE, NO_HOST_TIMEOUT_MS, channelNameForToken,
+  createViewerId, formatCountdown, isValidShareToken, viewerPhaseForEnd,
   type ShareResponse,
 } from "@/lib/screen-share-core";
 import {
@@ -23,6 +24,7 @@ type Phase =
   | "connecting"
   | "live"
   | "reconnecting"
+  | "failed"
   | "ended"
   | "in-use"
   | "expired"
@@ -33,6 +35,9 @@ export default function ShareViewClient() {
   const [response, setResponse] = useState<ShareResponse | null>(null);
   const [zoom, setZoom] = useState(1);
   const [remaining, setRemaining] = useState<number | null>(null);
+  const [noLimit, setNoLimit] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [statusText, setStatusText] = useState("Centre-മായി connect ചെയ്യുന്നു…");
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -41,7 +46,10 @@ export default function ShareViewClient() {
   const viewerIdRef = useRef("");
   const acceptedRef = useRef(false);
   const endedRef = useRef(false);
-  const expiresAtRef = useRef(0);
+  const expiresAtRef = useRef<number | null>(null);
+  const acceptedAtRef = useRef(0);
+  const retryRef = useRef<(() => void) | null>(null);
+  const connectTimerRef = useRef<number | null>(null);
   const helloTimerRef = useRef<number | null>(null);
   const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
   const heartbeatTimerRef = useRef<number | null>(null);
@@ -87,9 +95,11 @@ export default function ShareViewClient() {
     viewerIdRef.current = viewerId;
 
     let cancelled = false;
-    const noHostTimer = window.setTimeout(() => {
-      if (!acceptedRef.current && !endedRef.current) finish("expired");
-    }, 15_000);
+    // No host contact is a CONNECTION failure, not expiry: the old
+    // 15s timer wrongly told customers "link expired".
+    let noHostTimer = window.setTimeout(() => {
+      if (!acceptedRef.current && !endedRef.current) finish(NO_HOST_PHASE);
+    }, NO_HOST_TIMEOUT_MS);
 
     const sendHello = () => {
       transportRef.current?.send({ v: 1, type: "hello", viewerId });
@@ -105,6 +115,7 @@ export default function ShareViewClient() {
       const pc = new RTCPeerConnection({ iceServers: iceServers() });
       pcRef.current = pc;
       pc.ontrack = (event) => {
+        if (connectTimerRef.current) window.clearTimeout(connectTimerRef.current);
         if (videoRef.current && event.streams[0]) {
           videoRef.current.srcObject = event.streams[0];
           videoRef.current.onloadeddata = () => setPhase("live");
@@ -128,15 +139,17 @@ export default function ShareViewClient() {
           pc.connectionState === "failed" ||
           pc.connectionState === "disconnected"
         ) {
-          // Brief drop: ask the host again with the same viewer id.
           setPhase((p) => (p === "live" ? "reconnecting" : p));
+          setStatusText("Connection പോയി — വീണ്ടും connect ചെയ്യാൻ ശ്രമിക്കുന്നു…");
           window.setTimeout(() => {
             if (!endedRef.current && pcRef.current === pc &&
                 pc.connectionState !== "connected") {
+              // Ask host for a fresh offer (ICE restart) and re-hello.
+              transportRef.current?.send({ v: 1, type: "reoffer-request", viewerId });
               acceptedRef.current = false;
               startHelloLoop();
             }
-          }, 4000);
+          }, 2500);
         }
       };
       await pc.setRemoteDescription({ type: "offer", sdp });
@@ -156,8 +169,21 @@ export default function ShareViewClient() {
         case "accept":
           if (msg.viewerId !== viewerId) return;
           acceptedRef.current = true;
-          expiresAtRef.current = msg.expiresAt;
+          // Local deadline from host-sent remaining time (clock-skew safe).
+          expiresAtRef.current =
+            msg.remainingMs === null ? null : Date.now() + msg.remainingMs;
+          acceptedAtRef.current = Date.now();
+          setNoLimit(msg.expiresAt === null);
+          setStatusText("Centre connect ആയി — screen വരുന്നു…");
           window.clearTimeout(noHostTimer);
+          // Accepted but no video: ask host to re-offer, don't spin.
+          if (connectTimerRef.current) window.clearTimeout(connectTimerRef.current);
+          connectTimerRef.current = window.setTimeout(() => {
+            if (!endedRef.current && pcRef.current?.connectionState !== "connected") {
+              setStatusText("Screen വരാൻ വൈകുന്നു — വീണ്ടും ശ്രമിക്കുന്നു…");
+              transportRef.current?.send({ v: 1, type: "reoffer-request", viewerId });
+            }
+          }, CONNECT_TIMEOUT_MS);
           if (helloTimerRef.current) window.clearInterval(helloTimerRef.current);
           helloTimerRef.current = null;
           if (!heartbeatTimerRef.current) {
@@ -183,7 +209,7 @@ export default function ShareViewClient() {
           }
           break;
         case "ended":
-          finish("ended");
+          finish(viewerPhaseForEnd(msg.reason));
           break;
         default:
           break;
@@ -196,6 +222,22 @@ export default function ShareViewClient() {
       const transport = createSignalTransport(channelName);
       transportRef.current = transport;
       transport.onMessage(onSignal);
+      transport.onStatus((status) => {
+        if (status === "error" && !endedRef.current) {
+          setStatusText("Connection server-മായി ബന്ധം പോയി — വീണ്ടും ശ്രമിക്കുന്നു…");
+        }
+      });
+      retryRef.current = () => {
+        endedRef.current = false;
+        acceptedRef.current = false;
+        setPhase("connecting");
+        setStatusText("Centre-മായി വീണ്ടും connect ചെയ്യുന്നു…");
+        window.clearTimeout(noHostTimer);
+        noHostTimer = window.setTimeout(() => {
+          if (!acceptedRef.current && !endedRef.current) finish(NO_HOST_PHASE);
+        }, NO_HOST_TIMEOUT_MS);
+        startHelloLoop();
+      };
       startHelloLoop();
     })();
 
@@ -206,14 +248,21 @@ export default function ShareViewClient() {
     window.addEventListener("pagehide", onPageHide);
 
     const countdown = window.setInterval(() => {
-      if (expiresAtRef.current) {
-        setRemaining(Math.max(0, expiresAtRef.current - Date.now()));
+      if (acceptedAtRef.current) {
+        setElapsed(Date.now() - acceptedAtRef.current);
+      }
+      if (expiresAtRef.current !== null && acceptedRef.current) {
+        const left = expiresAtRef.current - Date.now();
+        setRemaining(Math.max(0, left));
+        // No self-expiry: host sends ended/expired when time truly
+        // ends. At 0:00 we just wait for that message.
       }
     }, 500);
 
     return () => {
       cancelled = true;
       window.clearTimeout(noHostTimer);
+      if (connectTimerRef.current) window.clearTimeout(connectTimerRef.current);
       window.clearInterval(countdown);
       window.removeEventListener("pagehide", onPageHide);
       stopTimers();
@@ -235,7 +284,7 @@ export default function ShareViewClient() {
   };
 
   const live = phase === "live" || phase === "reconnecting";
-  const dead = phase === "ended" || phase === "in-use" || phase === "expired" || phase === "invalid";
+  const dead = phase === "ended" || phase === "in-use" || phase === "expired" || phase === "invalid" || phase === "failed";
 
   return (
     <main className={styles.root}>
@@ -244,8 +293,14 @@ export default function ShareViewClient() {
           <h1>AKSHAYA POOKIPARAMB</h1>
           <p>അക്ഷയ പൂക്കിപ്പറമ്പ്</p>
         </div>
-        {remaining !== null && !dead && (
-          <span className={styles.timer}>{formatCountdown(remaining)}</span>
+        {!dead && acceptedAtRef.current > 0 && (
+          <span className={styles.timer}>
+            {noLimit
+              ? `No limit • ${formatCountdown(elapsed)}`
+              : remaining !== null
+                ? `${formatCountdown(remaining)} ബാക്കി`
+                : ""}
+          </span>
         )}
       </header>
 
@@ -267,13 +322,14 @@ export default function ShareViewClient() {
         {phase === "connecting" && (
           <div className={styles.overlay}>
             <span className={styles.spinner} aria-hidden />
-            <p>Centre-മായി connect ചെയ്യുന്നു…</p>
+            <p>{statusText}</p>
+            <p>ഈ page അടയ്ക്കരുത്, കുറച്ച് സമയം കാത്തിരിക്കൂ.</p>
           </div>
         )}
         {phase === "reconnecting" && (
           <div className={styles.overlay}>
             <span className={styles.spinner} aria-hidden />
-            <p>Connection പോയി — വീണ്ടും connect ചെയ്യുന്നു…</p>
+            <p>{statusText}</p>
           </div>
         )}
         {dead && (
@@ -282,6 +338,7 @@ export default function ShareViewClient() {
               {phase === "ended" && "Share കഴിഞ്ഞു"}
               {phase === "in-use" && "ഈ link ഇപ്പോൾ ഉപയോഗത്തിലാണ്"}
               {phase === "expired" && "ഈ link expired ആയി"}
+              {phase === "failed" && "Connection ഉണ്ടാക്കാൻ പറ്റിയില്ല"}
               {phase === "invalid" && "Link ശരിയല്ല"}
             </p>
             <p>
@@ -290,10 +347,21 @@ export default function ShareViewClient() {
               {phase === "in-use" &&
                 "ഒരു സമയം ഒരാൾക്ക് മാത്രമേ കാണാൻ പറ്റൂ. Centre-നോട് പുതിയ link ചോദിക്കൂ."}
               {phase === "expired" &&
-                "Link-ന്റെ സമയം കഴിഞ്ഞു അല്ലെങ്കിൽ share നിർത്തി. Centre-നോട് പുതിയ link ചോദിക്കൂ."}
+                "തിരഞ്ഞെടുത്ത സമയം കഴിഞ്ഞു. Centre-നോട് പുതിയ link ചോദിക്കൂ."}
+              {phase === "failed" &&
+                "Link expired ആയതല്ല — network connection ഉണ്ടാക്കാൻ പറ്റിയില്ല. താഴെ വീണ്ടും ശ്രമിക്കൂ അമർത്തൂ, അല്ലെങ്കിൽ centre-നോട് പറയൂ."}
               {phase === "invalid" &&
                 "Link മുഴുവനായി copy ചെയ്ത് തുറക്കൂ, അല്ലെങ്കിൽ centre-നോട് പുതിയ link ചോദിക്കൂ."}
             </p>
+            {phase === "failed" && (
+              <button
+                type="button"
+                className={styles.retryBtn}
+                onClick={() => retryRef.current?.()}
+              >
+                വീണ്ടും ശ്രമിക്കൂ
+              </button>
+            )}
           </div>
         )}
         {live && (

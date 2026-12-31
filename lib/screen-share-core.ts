@@ -9,8 +9,28 @@
  * a session exists only in the two browsers while it is live.
  */
 
-export const SESSION_TTL_MS = 10 * 60 * 1000; // link lives 10 minutes
+export const SESSION_TTL_MS = 10 * 60 * 1000; // default total session time
 export const RECONNECT_GRACE_MS = 30 * 1000; // same viewer may return
+/** Viewer waits this long for first host contact before showing a
+ *  connection-failed (NOT expired) screen with retry. */
+export const NO_HOST_TIMEOUT_MS = 45 * 1000;
+/** After accept, if no video track arrives in this time the viewer
+ *  asks the host to re-offer instead of spinning forever. */
+export const CONNECT_TIMEOUT_MS = 15 * 1000;
+
+/** Staff-chosen total session time. The clock starts when the link is
+ *  created and covers waiting + viewing together. null = No limit
+ *  (runs until staff stops or customer closes). */
+export type ShareDurationMinutes = 10 | 30 | 60 | null;
+export const SHARE_DURATION_OPTIONS: ShareDurationMinutes[] = [10, 30, 60, null];
+
+export function durationMs(duration: ShareDurationMinutes): number | null {
+  return duration === null ? null : duration * 60 * 1000;
+}
+
+export function durationLabelMl(duration: ShareDurationMinutes): string {
+  return duration === null ? "No limit (സമയപരിധി ഇല്ല)" : `${duration} മിനിറ്റ്`;
+}
 export const TOKEN_BYTES = 16; // 128-bit token
 
 export type ShareResponse = "ok" | "correction";
@@ -79,6 +99,40 @@ export function isEntireScreen(displaySurface: string | undefined): boolean {
   return displaySurface === "monitor";
 }
 
+export type SurfaceKind = "tab" | "window" | "screen" | "unknown";
+
+/** What the staff actually picked in the browser picker, where the
+ *  browser reports it. Chrome/Edge report "browser" for a single tab;
+ *  Firefox can only offer a window or the entire screen. */
+export function classifySurface(displaySurface: string | undefined): SurfaceKind {
+  if (displaySurface === "browser") return "tab";
+  if (displaySurface === "window") return "window";
+  if (displaySurface === "monitor") return "screen";
+  return "unknown";
+}
+
+/** Viewer dead-screen mapping: "expired" ONLY when time truly ran
+ *  out. Connection failure / no host contact is "failed" (retry),
+ *  never expired — Irfan saw "expired" with ~7 minutes still left
+ *  because the old viewer mapped its 15s no-host timeout to expired. */
+export function viewerPhaseForEnd(reason: string): "expired" | "ended" {
+  return reason === "expired" ? "expired" : "ended";
+}
+export const NO_HOST_PHASE = "failed" as const;
+
+/** Re-offer decision (pure, testable): a hello/retry must produce a
+ *  fresh offer unless media is already connected — the old code only
+ *  offered on the very first hello, so one lost offer/answer or an
+ *  ICE failure left the customer on a spinner until expiry. */
+export function shouldReoffer(
+  connectionState: string | null,
+  lastOfferAt: number,
+  now: number
+): boolean {
+  if (connectionState === "connected") return false;
+  return now - lastOfferAt >= 3000; // throttle hello retries
+}
+
 /* ---------------- WhatsApp Web ---------------- */
 
 export interface MobileResult {
@@ -102,12 +156,20 @@ export function normalizeIndianMobile(input: string): MobileResult {
 
 /** WhatsApp WEB chat (centre computer) with the link as text — never
  *  wa.me / app protocol (Irfan uses WhatsApp Web, 2026-12-29). */
-export function whatsappShareUrl(mobile: string, link: string): string | null {
+export function whatsappShareUrl(
+  mobile: string,
+  link: string,
+  duration: ShareDurationMinutes = 10
+): string | null {
   const normalized = normalizeIndianMobile(mobile);
   if (!normalized.ok || !normalized.phone) return null;
+  const timeText =
+    duration === null
+      ? "കാണാൻ മാത്രം, സമയപരിധി ഇല്ല"
+      : `കാണാൻ മാത്രം, ആകെ ${duration} മിനിറ്റ്`;
   const text =
     `AKSHAYA POOKIPARAMB — നിങ്ങളുടെ അപേക്ഷയുടെ വിവരങ്ങൾ പരിശോധിക്കാൻ ഈ link തുറക്കൂ ` +
-    `(കാണാൻ മാത്രം, 10 മിനിറ്റ് മാത്രം): ${link}`;
+    `(${timeText}): ${link}`;
   return `https://web.whatsapp.com/send?phone=${normalized.phone}&text=${encodeURIComponent(text)}`;
 }
 
@@ -129,12 +191,13 @@ export class HostSession {
   endReason: EndReason | null = null;
   response: { value: ShareResponse; at: number } | null = null;
   readonly startedAt: number;
-  readonly expiresAt: number;
+  /** null = No limit: never expires by time. */
+  readonly expiresAt: number | null;
   private awaySince: number | null = null;
 
-  constructor(now: number, ttlMs: number = SESSION_TTL_MS) {
+  constructor(now: number, ttlMs: number | null = SESSION_TTL_MS) {
     this.startedAt = now;
-    this.expiresAt = now + ttlMs;
+    this.expiresAt = ttlMs === null ? null : now + ttlMs;
   }
 
   hello(viewerId: string, now: number): HelloVerdict {
@@ -184,7 +247,7 @@ export class HostSession {
   /** Advance time-based endings. Returns true if it just ended. */
   tick(now: number): boolean {
     if (this.phase === "ended") return false;
-    if (now >= this.expiresAt) {
+    if (this.expiresAt !== null && now >= this.expiresAt) {
       this.end("expired");
       return true;
     }
@@ -199,8 +262,13 @@ export class HostSession {
     return false;
   }
 
-  remainingMs(now: number): number {
-    return Math.max(0, this.expiresAt - now);
+  /** null = No limit. */
+  remainingMs(now: number): number | null {
+    return this.expiresAt === null ? null : Math.max(0, this.expiresAt - now);
+  }
+
+  elapsedMs(now: number): number {
+    return Math.max(0, now - this.startedAt);
   }
 
   private end(reason: EndReason): void {
