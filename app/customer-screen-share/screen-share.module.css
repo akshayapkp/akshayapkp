@@ -228,3 +228,19 @@
 .extTabOn { border-color: #059669; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25); }
 .extBtnRow { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
 .extBtnRow .startBtn { margin-top: 0; flex: 1; }
+.extDownloadBtn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  background: linear-gradient(135deg, #059669, #0284c7); color: #fff;
+  border-radius: 16px; padding: 15px 24px; font-size: 17px; font-weight: 900;
+  text-decoration: none; box-shadow: 0 12px 24px rgba(5, 150, 105, 0.3);
+  transition: transform 0.15s ease;
+}
+.extDownloadBtn:hover { transform: translateY(-2px); }
+.extSteps { margin: 0; padding-left: 22px; display: grid; gap: 7px; line-height: 1.6; font-weight: 600; }
+.extDownloadSmall { font-size: 13.5px; }
+.extDownloadSmall a {
+  display: inline-flex; gap: 5px; align-items: center;
+  font-weight: 900; color: #047857; text-decoration: none;
+}
+.extDownloadSmall a:hover { text-decoration: underline; }
+:global(.dark) .extDownloadSmall a { color: #34d399; }

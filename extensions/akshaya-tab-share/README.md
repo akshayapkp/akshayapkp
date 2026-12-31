@@ -42,7 +42,10 @@ Data collection declaration: `websiteContent` + `browsingActivity`
 Release Firefox-ൽ unsigned extension സ്ഥിരമായി install ചെയ്യാൻ Mozilla
 സമ്മതിക്കില്ല. ആദ്യം test ചെയ്യാൻ temporary ആയി load ചെയ്യാം:
 
-1. `akshaya-tab-share-firefox.zip` file computer-ൽ save ചെയ്ത് unzip ചെയ്യൂ.
+1. Website-ൽ **Customer Screen Share** tool തുറന്ന്
+   **"Extension Download ചെയ്യൂ"** button അമർത്തി
+   `akshaya-tab-share-firefox.zip` download ചെയ്ത് unzip ചെയ്യൂ.
+   (Site-ൽ നിന്ന് തന്നെ കിട്ടും — വേറെ file അയക്കേണ്ടതില്ല.)
 2. Firefox address bar-ൽ `about:debugging` എന്ന് type ചെയ്ത് Enter.
 3. ഇടത് വശത്ത് **This Firefox** click ചെയ്യൂ.
 4. **Load Temporary Add-on…** അമർത്തി, unzip ചെയ്ത folder-ലെ

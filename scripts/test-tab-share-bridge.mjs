@@ -1,7 +1,8 @@
 /* Dummy-data tests for AKSHAYA Tab Share extension bridge.
    Run: node scripts/test-tab-share-bridge.mjs */
 import assert from "node:assert";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { inflateRawSync } from "node:zlib";
 import {
   TAB_SHARE_EXT_SOURCE, TAB_SHARE_FPS, TAB_SHARE_JPEG_QUALITY,
   TAB_SHARE_PAGE_SOURCE, TAB_SHARE_PROTOCOL, createTabShareRequestId,
@@ -107,6 +108,64 @@ check("extension background: sender validation + captureTab only", () => {
   );
   assert.ok(content.includes("event.origin !== window.location.origin"));
   assert.ok(content.includes("event.source !== window"));
+});
+
+check("site download: package served from public/downloads, manifest at root", () => {
+  const zipPath = new URL(
+    "../public/downloads/akshaya-tab-share-firefox.zip", import.meta.url
+  );
+  assert.ok(existsSync(zipPath), "public/downloads zip missing — run scripts/build-tab-share-extension.mjs");
+  const zip = readFileSync(zipPath);
+  // Walk local file headers; collect entry names + manifest contents.
+  const names = [];
+  let manifestInZip = null;
+  let offset = 0;
+  while (offset + 30 <= zip.length && zip.readUInt32LE(offset) === 0x04034b50) {
+    const method = zip.readUInt16LE(offset + 8);
+    const compressedSize = zip.readUInt32LE(offset + 18);
+    const nameLength = zip.readUInt16LE(offset + 26);
+    const extraLength = zip.readUInt16LE(offset + 28);
+    const name = zip.toString("utf8", offset + 30, offset + 30 + nameLength);
+    names.push(name);
+    const dataStart = offset + 30 + nameLength + extraLength;
+    if (name === "manifest.json") {
+      const raw = zip.subarray(dataStart, dataStart + compressedSize);
+      manifestInZip = JSON.parse(
+        (method === 8 ? inflateRawSync(raw) : raw).toString("utf8")
+      );
+    }
+    offset = dataStart + compressedSize;
+  }
+  assert.ok(names.includes("manifest.json"), "manifest.json must be at zip root");
+  assert.ok(names.includes("background.js") && names.includes("content.js"));
+  const sourceManifest = JSON.parse(
+    readFileSync(new URL("../extensions/akshaya-tab-share/manifest.json", import.meta.url), "utf8")
+  );
+  assert.equal(manifestInZip.version, sourceManifest.version);
+  assert.equal(
+    manifestInZip.browser_specific_settings.gecko.id,
+    sourceManifest.browser_specific_settings.gecko.id
+  );
+});
+
+check("site download: button + install steps only on staff tool page", () => {
+  const tool = readFileSync(
+    new URL("../app/customer-screen-share/ScreenShareTool.tsx", import.meta.url), "utf8"
+  );
+  assert.ok(tool.includes('"/downloads/akshaya-tab-share-firefox.zip"'));
+  assert.ok(tool.includes("Extension Download ചെയ്യൂ"));
+  assert.ok(tool.includes("about:debugging#/runtime/this-firefox"));
+  assert.ok(tool.includes("Load Temporary Add-on"));
+  assert.ok(tool.includes("manifest.json"));
+  // Detected state keeps a small download link for other computers.
+  assert.ok((tool.match(/EXT_DOWNLOAD_URL/g) || []).length >= 3);
+  // Never offered on customer-facing pages.
+  for (const page of ["../app/page.tsx", "../app/share-view/page.tsx"]) {
+    const url = new URL(page, import.meta.url);
+    if (existsSync(url)) {
+      assert.ok(!readFileSync(url, "utf8").includes("akshaya-tab-share-firefox"), page);
+    }
+  }
 });
 
 console.log(`\n${passed} checks passed`);

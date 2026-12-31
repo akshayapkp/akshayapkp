@@ -8,8 +8,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import {
-  Clock3, Copy, Eye, Link2, MessageCircle, MonitorUp, MousePointerBan,
-  ScreenShare, ShieldCheck, Square, TriangleAlert,
+  Clock3, Copy, Download, Eye, Link2, MessageCircle, MonitorUp,
+  MousePointerBan, ScreenShare, ShieldCheck, Square, TriangleAlert,
 } from "lucide-react";
 import {
   HostSession, SHARE_DURATION_OPTIONS, channelNameForToken, classifySurface,
@@ -28,6 +28,11 @@ import {
   type ShareableTab,
 } from "@/lib/tab-share-bridge";
 import styles from "./screen-share.module.css";
+
+/* Extension package served from this site (staff tool page only).
+ * Built from extensions/akshaya-tab-share/ by
+ * scripts/build-tab-share-extension.mjs into public/downloads/. */
+const EXT_DOWNLOAD_URL = "/downloads/akshaya-tab-share-firefox.zip";
 
 type Phase = "idle" | "starting" | "sharing" | "ended";
 type ViewerStatus = "waiting" | "connecting" | "connected" | "away" | "failed";
@@ -643,15 +648,52 @@ export default function ScreenShareTool() {
                           <MonitorUp size={20} /> ഈ ഒരു Tab Share ചെയ്യൂ
                         </button>
                       </div>
+                      <p className={styles.extDownloadSmall}>
+                        വേറെ centre computer-ലും വേണമെങ്കിൽ:{" "}
+                        <a href={EXT_DOWNLOAD_URL} download>
+                          <Download size={14} /> Extension Download ചെയ്യൂ
+                        </a>
+                      </p>
                     </>
                   ) : (
-                    <p>
-                      Extension install ചെയ്തിട്ടില്ല. <b>AKSHAYA Tab Share</b> extension
-                      install ചെയ്താൽ കുറേ tab open ആയാലും ഒരു tab മാത്രം share
-                      ചെയ്യാം. Install steps extension file-നൊപ്പമുള്ള README-യിൽ ഉണ്ട്.
-                      അതുവരെ താഴത്തെ രീതി ഉപയോഗിക്കൂ: service tab പ്രത്യേക
-                      window ആക്കി ആ window share ചെയ്യൂ.
-                    </p>
+                    <>
+                      <p>
+                        Extension install ചെയ്തിട്ടില്ല. <b>AKSHAYA Tab Share</b> extension
+                        install ചെയ്താൽ കുറേ tab open ആയാലും ഒരു tab മാത്രം share
+                        ചെയ്യാം. Extension ഈ site-ൽ നിന്ന് തന്നെ download ചെയ്യാം:
+                      </p>
+                      <a
+                        className={styles.extDownloadBtn}
+                        href={EXT_DOWNLOAD_URL}
+                        download
+                      >
+                        <Download size={20} /> Extension Download ചെയ്യൂ
+                      </a>
+                      <ol className={styles.extSteps}>
+                        <li>Download ചെയ്ത <b>zip file unzip</b> ചെയ്യൂ.</li>
+                        <li>
+                          Firefox address bar-ൽ{" "}
+                          <b>about:debugging#/runtime/this-firefox</b> എന്ന്
+                          type ചെയ്ത് Enter അടിക്കൂ.
+                        </li>
+                        <li>
+                          <b>Load Temporary Add-on…</b> അമർത്തി, unzip ചെയ്ത
+                          folder-ലെ <b>manifest.json</b> select ചെയ്യൂ.
+                        </li>
+                        <li>
+                          ഈ page <b>refresh</b> ചെയ്യൂ — tab list ഇവിടെ വരും,
+                          വേണ്ട ഒരു tab select ചെയ്ത് share ചെയ്യൂ.
+                        </li>
+                      </ol>
+                      <p className={styles.note}>
+                        ഇത് temporary install ആണ് — Firefox close ചെയ്താൽ
+                        extension പോകും, വീണ്ടും load ചെയ്യേണ്ടി വരും.
+                        സ്ഥിരമായി നിൽക്കാൻ Mozilla signing വേണം (steps
+                        download file-ലെ README-യിൽ ഉണ്ട്). അതുവരെ താഴത്തെ
+                        രീതിയും ഉപയോഗിക്കാം: service tab പ്രത്യേക window
+                        ആക്കി ആ window share ചെയ്യൂ.
+                      </p>
+                    </>
                   )}
                 </div>
               )}
