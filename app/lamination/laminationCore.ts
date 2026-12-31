@@ -1,0 +1,526 @@
+/* Lamination & PVC — pure logic core (2026-12-31).
+ *
+ * One tool combining the 8 akshayaonline.in lamination tools
+ * (eAadhaar, Voter ID, Driving Licence, RC Book, MEDiSEP, UHID,
+ * Kathir, Misc/PVC), checked with dummy files + cm-grid probe PDFs.
+ * Sizes below are the reference tools' measured/stated sizes.
+ * Everything here is framework-free so scripts/test-lamination.mjs
+ * can test detection, presets, password flow and sheet geometry
+ * with dummy data. No customer data, no network, no storage of
+ * passwords anywhere in this file.
+ */
+
+export type CardTypeId =
+  | "aadhaar" | "voter" | "dl" | "rc" | "medisep" | "uhid" | "kathir" | "misc";
+
+export type LayoutKind = "strip" | "single-strip" | "grid";
+export type ExtractKind = "pages" | "strip-bottom" | "halves" | "single";
+
+/** Crop rectangle as fractions (0..1) of its source page image. */
+export interface Rect { x: number; y: number; w: number; h: number }
+
+export interface CardPreset {
+  id: CardTypeId;
+  label: string;
+  /** One side (front or back) print size in mm. sideHmm null = auto (Misc). */
+  sideWmm: number;
+  sideHmm: number | null;
+  layout: LayoutKind;
+  extract: ExtractKind;
+  /** Sheet placement: left/top margin and gap between card rows, mm. */
+  leftMm: number;
+  topMm: number;
+  gapMm: number;
+  /** Portrait source pages are rotated to landscape (Kathir). */
+  rotatePortrait: boolean;
+  /** Single-page file: back = mirror of front by default. */
+  mirrorSinglePage: boolean;
+  hint: string;
+}
+
+export const A4 = { wMm: 210, hMm: 297 } as const;
+/** PVC card JPG: 86x54 mm at 300 dpi. */
+export const PVC = { wMm: 86, hMm: 54, wPx: 1016, hPx: 638 } as const;
+
+export const CARD_PRESETS: CardPreset[] = [
+  { id: "aadhaar", label: "eAadhaar", sideWmm: 90, sideHmm: 56.3,
+    layout: "single-strip", extract: "strip-bottom",
+    leftMm: 15, topMm: 10, gapMm: 0, rotatePortrait: false, mirrorSinglePage: false,
+    hint: "eAadhaar PDF — front+back strip is taken from the bottom of the page. Password = first 4 letters of name + birth year." },
+  { id: "voter", label: "Voter ID", sideWmm: 86, sideHmm: 54.8,
+    layout: "strip", extract: "halves",
+    leftMm: 19, topMm: 5, gapMm: 0, rotatePortrait: false, mirrorSinglePage: false,
+    hint: "Voter ID PDF — front and back are taken from the single page." },
+  { id: "dl", label: "Driving Licence", sideWmm: 90, sideHmm: 57.1,
+    layout: "strip", extract: "pages",
+    leftMm: 15, topMm: 10, gapMm: 0, rotatePortrait: false, mirrorSinglePage: true,
+    hint: "Licence PDF — page 1 front, page 2 back." },
+  { id: "rc", label: "RC Book", sideWmm: 90, sideHmm: 55.9,
+    layout: "strip", extract: "pages",
+    leftMm: 15, topMm: 10, gapMm: 0, rotatePortrait: false, mirrorSinglePage: false,
+    hint: "RC front and back — upload one file, then Add Back for the other side." },
+  { id: "medisep", label: "MEDiSEP", sideWmm: 90, sideHmm: 56.5,
+    layout: "strip", extract: "pages",
+    leftMm: 15, topMm: 5, gapMm: 0, rotatePortrait: false, mirrorSinglePage: true,
+    hint: "MEDiSEP PDF — page 1 front, page 2 back." },
+  { id: "uhid", label: "UHID", sideWmm: 90, sideHmm: 54.4,
+    layout: "grid", extract: "single",
+    leftMm: 15, topMm: 10, gapMm: 0, rotatePortrait: false, mirrorSinglePage: false,
+    hint: "UHID card — single side, 10 cards on one A4 sheet (2 x 5)." },
+  { id: "kathir", label: "Kathir", sideWmm: 90, sideHmm: 55,
+    layout: "strip", extract: "pages",
+    leftMm: 15, topMm: 10, gapMm: 0, rotatePortrait: true, mirrorSinglePage: true,
+    hint: "Kathir PDF — portrait pages are turned to the printed layout automatically." },
+  { id: "misc", label: "Misc / PVC", sideWmm: 90, sideHmm: null,
+    layout: "strip", extract: "pages",
+    leftMm: 15, topMm: 10, gapMm: 5, rotatePortrait: false, mirrorSinglePage: true,
+    hint: "Any ID card — 9 cm wide, height follows the card shape." },
+];
+
+export const presetById = (id: CardTypeId): CardPreset =>
+  CARD_PRESETS.find((p) => p.id === id) || CARD_PRESETS[CARD_PRESETS.length - 1];
+
+/** Misc height rule from the reference tool: 9 cm wide; natural height
+ *  up to 5.7 cm kept, 5.7-6 cm stretched to 6 cm, above 6 cm shrunk
+ *  to 6 cm. aspect = cropped width / height. */
+export function miscSideHeightMm(aspect: number): number {
+  if (!isFinite(aspect) || aspect <= 0) return 57;
+  const natural = 90 / aspect;
+  if (natural <= 57) return Math.round(natural * 10) / 10;
+  return 60;
+}
+
+export function sideHeightMm(preset: CardPreset, cropAspect: number): number {
+  return preset.sideHmm ?? miscSideHeightMm(cropAspect);
+}
+
+/** Correct cm label (the reference Misc tool mislabels mm as cm). */
+export const cmLabel = (mm: number) => `${(mm / 10).toFixed(2).replace(/0$/, "")} cm`;
+export const sizeLabel = (wMm: number, hMm: number) => `${cmLabel(wMm)} × ${cmLabel(hMm)}`;
+
+/* ------------------------------------------------------------------ */
+/* Auto-detection                                                      */
+/* ------------------------------------------------------------------ */
+
+export interface DetectInput {
+  /** Text extracted from the PDF (empty for images / scanned PDFs). */
+  text?: string;
+  fileName?: string;
+  pageCount?: number;
+  /** First page width/height ratio, if known. */
+  pageAspect?: number;
+}
+
+export interface DetectResult {
+  type: CardTypeId;
+  score: number;
+  confidence: "high" | "medium" | "low";
+  reason: string;
+}
+
+const KEYWORDS: { type: CardTypeId; words: [string, number][] }[] = [
+  { type: "aadhaar", words: [
+    ["unique identification authority", 10], ["uidai", 8], ["aadhaar", 8],
+    ["आधार", 8], ["ആധാർ", 8], ["enrolment no", 4], ["vid :", 3], ["vid:", 3],
+  ] },
+  { type: "voter", words: [
+    ["election commission", 10], ["elector", 7], ["epic", 7],
+    ["voter", 6], ["identity card", 2], ["assembly constituency", 5],
+  ] },
+  { type: "dl", words: [
+    ["driving licence", 10], ["driving license", 10], ["sarathi", 7],
+    ["licence no", 5], ["dl no", 4], ["motor vehicles", 4],
+  ] },
+  { type: "rc", words: [
+    ["registration certificate", 10], ["certificate of registration", 10],
+    ["vehicle class", 6], ["chassis", 5], ["parivahan", 6], ["vahan", 5],
+    ["regn. no", 5], ["registration no", 4],
+  ] },
+  { type: "medisep", words: [
+    ["medisep", 10], ["medical insurance scheme", 7],
+    ["state employees", 4], ["pensioners", 3],
+  ] },
+  { type: "uhid", words: [
+    ["uhid", 10], ["unique health id", 8], ["health id", 5],
+    ["ayushman", 4], ["pm-jay", 4],
+  ] },
+  { type: "kathir", words: [["kathir", 10]] },
+];
+
+const FILE_HINTS: { type: CardTypeId; pattern: RegExp; score: number }[] = [
+  { type: "aadhaar", pattern: /aadhaar|adhaar|uidai|e-?aadhaar/i, score: 6 },
+  { type: "voter", pattern: /voter|epic|election/i, score: 6 },
+  { type: "dl", pattern: /driving|licen[cs]e|(^|[^a-z])dl([^a-z]|$)/i, score: 5 },
+  { type: "rc", pattern: /(^|[^a-z])rc([^a-z]|$)|registration|vehicle/i, score: 5 },
+  { type: "medisep", pattern: /medisep/i, score: 7 },
+  { type: "uhid", pattern: /uhid|udid/i, score: 7 },
+  { type: "kathir", pattern: /kathir/i, score: 7 },
+];
+
+export function detectCardType(input: DetectInput): DetectResult {
+  const text = (input.text || "").toLowerCase();
+  const name = input.fileName || "";
+  const scores = new Map<CardTypeId, { score: number; reasons: string[] }>();
+  const add = (type: CardTypeId, pts: number, why: string) => {
+    const cur = scores.get(type) || { score: 0, reasons: [] };
+    cur.score += pts; cur.reasons.push(why); scores.set(type, cur);
+  };
+  for (const { type, words } of KEYWORDS) {
+    for (const [word, pts] of words) {
+      if (text.includes(word)) add(type, pts, `“${word}” in file`);
+    }
+  }
+  for (const hint of FILE_HINTS) {
+    if (hint.pattern.test(name)) add(hint.type, hint.score, "file name");
+  }
+  // Shape hints only break ties / nudge, never decide alone.
+  if (input.pageCount === 1 && input.pageAspect && input.pageAspect < 0.8) {
+    // A4 portrait single page with no keywords: often eAadhaar/voter.
+    add("aadhaar", 1, "single A4 page");
+    add("voter", 1, "single A4 page");
+  }
+  let best: DetectResult = { type: "misc", score: 0, confidence: "low", reason: "no match — Misc / PVC" };
+  for (const [type, { score, reasons }] of scores) {
+    if (score > best.score) {
+      best = {
+        type, score,
+        confidence: score >= 8 ? "high" : score >= 4 ? "medium" : "low",
+        reason: reasons.slice(0, 2).join(", "),
+      };
+    }
+  }
+  if (best.score < 4) {
+    return { type: "misc", score: best.score, confidence: "low",
+      reason: best.score ? `weak match (${best.reason}) — Misc / PVC` : "no match — Misc / PVC" };
+  }
+  return best;
+}
+
+/* ------------------------------------------------------------------ */
+/* Custom presets (staff-saved crop settings)                          */
+/* ------------------------------------------------------------------ */
+
+export interface CustomPreset {
+  id: string;
+  name: string;
+  /** Words matched against PDF text / file name for auto-apply. */
+  keywords: string[];
+  /** Base type whose size/layout the preset uses. */
+  baseType: CardTypeId;
+  frontCrop: Rect | null;
+  backCrop: Rect | null;
+  border: boolean;
+  orientation: "horizontal" | "vertical";
+  createdAt: number;
+}
+
+export const CUSTOM_PRESET_KEY = "lamination-custom-presets-v1";
+
+const isRect = (r: unknown): r is Rect => {
+  if (!r || typeof r !== "object") return false;
+  const v = r as Record<string, unknown>;
+  return ["x", "y", "w", "h"].every((k) => typeof v[k] === "number" && isFinite(v[k] as number));
+};
+
+export function parseCustomPresets(raw: string | null): CustomPreset[] {
+  if (!raw) return [];
+  try {
+    const list = JSON.parse(raw);
+    if (!Array.isArray(list)) return [];
+    return list.filter((p): p is CustomPreset =>
+      p && typeof p.id === "string" && typeof p.name === "string" && p.name.trim() !== "" &&
+      Array.isArray(p.keywords) &&
+      (p.frontCrop === null || isRect(p.frontCrop)) &&
+      (p.backCrop === null || isRect(p.backCrop)),
+    ).map((p) => ({
+      ...p,
+      keywords: p.keywords.filter((k: unknown) => typeof k === "string" && k.trim() !== ""),
+      baseType: CARD_PRESETS.some((c) => c.id === p.baseType) ? p.baseType : "misc",
+      border: Boolean(p.border),
+      orientation: p.orientation === "vertical" ? "vertical" : "horizontal",
+      createdAt: typeof p.createdAt === "number" ? p.createdAt : 0,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export const serializeCustomPresets = (list: CustomPreset[]) => JSON.stringify(list);
+
+/** A saved preset auto-applies when one of its keywords (or its name)
+ *  appears in the PDF text or file name. Longest keyword wins so a
+ *  specific preset beats a generic one. */
+export function matchCustomPreset(
+  input: DetectInput, presets: CustomPreset[],
+): CustomPreset | null {
+  const hay = `${input.text || ""}\n${input.fileName || ""}`.toLowerCase();
+  let best: { preset: CustomPreset; len: number } | null = null;
+  for (const preset of presets) {
+    const words = [preset.name, ...preset.keywords]
+      .map((w) => w.trim().toLowerCase()).filter((w) => w.length >= 3);
+    for (const word of words) {
+      if (hay.includes(word) && (!best || word.length > best.len)) {
+        best = { preset, len: word.length };
+      }
+    }
+  }
+  return best?.preset || null;
+}
+
+export function upsertCustomPreset(list: CustomPreset[], preset: CustomPreset): CustomPreset[] {
+  const idx = list.findIndex((p) => p.id === preset.id);
+  if (idx < 0) return [...list, preset];
+  const next = [...list]; next[idx] = preset; return next;
+}
+
+export const removeCustomPreset = (list: CustomPreset[], id: string) =>
+  list.filter((p) => p.id !== id);
+
+/* ------------------------------------------------------------------ */
+/* Password-protected PDFs                                             */
+/* ------------------------------------------------------------------ */
+
+/** File-name stem — staff often rename a protected eAadhaar PDF to
+ *  its password (first 4 letters of name + birth year). */
+export function fileNameStem(fileName: string): string {
+  return fileName.replace(/\.[^.]+$/, "").trim();
+}
+
+export interface PasswordOpenResult<T> {
+  doc: T;
+  /** How it opened: no password, file-name password, or typed password. */
+  source: "none" | "filename" | "typed";
+}
+
+/**
+ * Open a possibly password-protected PDF.
+ * Order (owner's direction): try with no password, then automatically
+ * try the file name as the password; if that is wrong, ask staff to
+ * type the password (askPassword receives why: "filename-wrong" when
+ * the file-name attempt failed, else "needed") and retry with what
+ * they type. Returning null/empty from askPassword cancels.
+ * The password is used only for this open call — never stored/logged.
+ * isPasswordError decides whether a failure means "wrong password"
+ * (pdf.js throws PasswordException) vs a corrupt file.
+ */
+export async function openWithPasswordFlow<T>(opts: {
+  fileName: string;
+  open: (password?: string) => Promise<T>;
+  isPasswordError: (err: unknown) => boolean;
+  askPassword: (why: "filename-wrong" | "needed" | "typed-wrong") => Promise<string | null>;
+}): Promise<PasswordOpenResult<T>> {
+  try {
+    return { doc: await opts.open(undefined), source: "none" };
+  } catch (err) {
+    if (!opts.isPasswordError(err)) throw err;
+  }
+  const stem = fileNameStem(opts.fileName);
+  let filenameTried = false;
+  if (stem.length >= 4) {
+    filenameTried = true;
+    try {
+      return { doc: await opts.open(stem), source: "filename" };
+    } catch (err) {
+      if (!opts.isPasswordError(err)) throw err;
+    }
+  }
+  let why: "filename-wrong" | "needed" | "typed-wrong" =
+    filenameTried ? "filename-wrong" : "needed";
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const typed = await opts.askPassword(why);
+    if (!typed) throw new Error("password-cancelled");
+    try {
+      return { doc: await opts.open(typed), source: "typed" };
+    } catch (err) {
+      if (!opts.isPasswordError(err)) throw err;
+      why = "typed-wrong";
+    }
+  }
+  throw new Error("password-cancelled");
+}
+
+/** pdf.js password errors: name PasswordException, code 1/2. */
+export function isPdfPasswordError(err: unknown): boolean {
+  const e = err as { name?: string; code?: number; message?: string } | null;
+  if (!e) return false;
+  return e.name === "PasswordException" ||
+    /password/i.test(String(e.message || ""));
+}
+
+/* ------------------------------------------------------------------ */
+/* Crop rectangles                                                     */
+/* ------------------------------------------------------------------ */
+
+export const FULL_RECT: Rect = { x: 0, y: 0, w: 1, h: 1 };
+
+export function clampRect(r: Rect): Rect {
+  const w = Math.min(1, Math.max(0.02, r.w));
+  const h = Math.min(1, Math.max(0.02, r.h));
+  return {
+    w, h,
+    x: Math.min(1 - w, Math.max(0, r.x)),
+    y: Math.min(1 - h, Math.max(0, r.y)),
+  };
+}
+
+/** Starting extraction region per type (fractions of the page).
+ *  eAadhaar: card strip sits at the bottom of the A4 page.
+ *  Voter: front/back halves of the single page.
+ *  These are starting regions only — content-edge trim tightens
+ *  them, and staff can re-crop by hand. Exact fixed positions of
+ *  the reference tools could not be fully measured from grid
+ *  probes, so trim + manual adjust is the safety net. */
+export function extractRects(preset: CardPreset): { front: Rect; back: Rect | null } {
+  switch (preset.extract) {
+    case "strip-bottom":
+      return { front: { x: 0.04, y: 0.68, w: 0.92, h: 0.26 }, back: null };
+    case "halves":
+      return {
+        front: { x: 0.03, y: 0.04, w: 0.46, h: 0.46 },
+        back: { x: 0.51, y: 0.04, w: 0.46, h: 0.46 },
+      };
+    default:
+      return { front: { ...FULL_RECT }, back: { ...FULL_RECT } };
+  }
+}
+
+/** Content-edge trim: bounding box of non-near-white pixels inside
+ *  `region` of an RGBA buffer, returned as page fractions.
+ *  Returns the region unchanged when nothing is found. */
+export function trimToContent(
+  rgba: Uint8ClampedArray | number[], width: number, height: number,
+  region: Rect = FULL_RECT, threshold = 242,
+): Rect {
+  const x0 = Math.floor(region.x * width), x1 = Math.ceil((region.x + region.w) * width);
+  const y0 = Math.floor(region.y * height), y1 = Math.ceil((region.y + region.h) * height);
+  let minX = Infinity, minY = Infinity, maxX = -1, maxY = -1;
+  // Sample every 2nd pixel: plenty for a card edge, 4x faster.
+  for (let y = y0; y < y1; y += 2) {
+    for (let x = x0; x < x1; x += 2) {
+      const i = (y * width + x) * 4;
+      if (rgba[i] < threshold || rgba[i + 1] < threshold || rgba[i + 2] < threshold) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) return clampRect(region);
+  // Small pad so a light card border is not shaved off.
+  const padX = width * 0.004, padY = height * 0.004;
+  return clampRect({
+    x: (minX - padX) / width,
+    y: (minY - padY) / height,
+    w: (maxX - minX + padX * 2) / width,
+    h: (maxY - minY + padY * 2) / height,
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Sheet layout (exact mm, preview = print)                            */
+/* ------------------------------------------------------------------ */
+
+export interface LayoutCard {
+  id: string;
+  preset: CardPreset;
+  /** Cropped front aspect (w/h) — drives Misc auto height. */
+  frontAspect: number;
+  hasBack: boolean;
+  orientation: "horizontal" | "vertical";
+}
+
+export interface Placement {
+  cardId: string;
+  side: "front" | "back" | "strip";
+  sheet: number;
+  xMm: number; yMm: number; wMm: number; hMm: number;
+  /** Rotation to apply when drawing, degrees clockwise. */
+  rotateDeg: 0 | 90 | -90;
+}
+
+const BOTTOM_MARGIN_MM = 8;
+
+/** Lay cards onto A4 sheets. Strip cards stack top-to-bottom and
+ *  paginate onto more sheets (no hard stop); UHID fills a 2x5 grid;
+ *  eAadhaar places its 180 mm strip. Mixed types share sheets in
+ *  upload order, each row using its own type's height/gap. */
+export function layoutSheets(cards: LayoutCard[]): { placements: Placement[]; sheetCount: number } {
+  const placements: Placement[] = [];
+  let sheet = 0;
+  let y = -1; // next row top on current sheet; -1 = fresh sheet
+  let gridCol = 0, gridRow = 0, gridSheetStartY = 0;
+
+  const newSheet = () => { sheet++; y = -1; gridCol = 0; gridRow = 0; };
+
+  for (const card of cards) {
+    const p = card.preset;
+    if (p.layout === "grid") {
+      if (y === -1) { y = p.topMm; gridSheetStartY = y; }
+      // A grid block needs its own rows; if a strip row is mid-sheet
+      // the grid simply continues below it in 2 columns.
+      if (gridRow >= 5) { newSheet(); y = p.topMm; gridSheetStartY = y; }
+      const h = p.sideHmm ?? 54.4;
+      const gy = gridSheetStartY + gridRow * (h + p.gapMm);
+      if (gy + h > A4.hMm - BOTTOM_MARGIN_MM && gridRow > 0) {
+        newSheet(); y = p.topMm; gridSheetStartY = y;
+      }
+      placements.push({
+        cardId: card.id, side: "front", sheet,
+        xMm: p.leftMm + gridCol * p.sideWmm,
+        yMm: gridSheetStartY + gridRow * (h + p.gapMm),
+        wMm: p.sideWmm, hMm: h, rotateDeg: 0,
+      });
+      gridCol++;
+      if (gridCol >= 2) { gridCol = 0; gridRow++; }
+      y = gridSheetStartY + (gridRow + (gridCol ? 1 : 0)) * (h + p.gapMm);
+      continue;
+    }
+
+    gridCol = 0; gridRow = 0;
+    const sideH = sideHeightMm(p, card.frontAspect);
+    const vertical = card.orientation === "vertical" && p.layout === "strip";
+    // Vertical: each half is rotated 90°, front/back toward each
+    // other for folding (reference Misc behaviour).
+    const rowH = vertical ? p.sideWmm : sideH;
+    const rowW = p.layout === "single-strip" ? p.sideWmm * 2
+      : vertical ? sideH * (card.hasBack ? 2 : 1)
+      : p.sideWmm * (card.hasBack ? 2 : 1);
+    if (y === -1) y = p.topMm;
+    if (y + rowH > A4.hMm - BOTTOM_MARGIN_MM && y > p.topMm) {
+      newSheet(); y = p.topMm;
+    }
+    const x = Math.max(5, (A4.wMm - rowW) / 2);
+    if (p.layout === "single-strip") {
+      placements.push({ cardId: card.id, side: "strip", sheet, xMm: x, yMm: y,
+        wMm: rowW, hMm: sideH, rotateDeg: 0 });
+    } else if (vertical) {
+      placements.push({ cardId: card.id, side: "front", sheet, xMm: x, yMm: y,
+        wMm: sideH, hMm: p.sideWmm, rotateDeg: -90 });
+      if (card.hasBack) {
+        placements.push({ cardId: card.id, side: "back", sheet, xMm: x + sideH, yMm: y,
+          wMm: sideH, hMm: p.sideWmm, rotateDeg: 90 });
+      }
+    } else {
+      placements.push({ cardId: card.id, side: "front", sheet, xMm: x, yMm: y,
+        wMm: p.sideWmm, hMm: sideH, rotateDeg: 0 });
+      if (card.hasBack) {
+        placements.push({ cardId: card.id, side: "back", sheet, xMm: x + p.sideWmm, yMm: y,
+          wMm: p.sideWmm, hMm: sideH, rotateDeg: 0 });
+      }
+    }
+    y += rowH + p.gapMm;
+  }
+  return { placements, sheetCount: cards.length ? sheet + 1 : 0 };
+}
+
+/** PVC JPG draw rectangle: Stretch fills 1016x638; Fit keeps shape
+ *  centred on white. */
+export function pvcDrawRect(srcW: number, srcH: number, mode: "stretch" | "fit") {
+  if (mode === "stretch" || srcW <= 0 || srcH <= 0) {
+    return { dx: 0, dy: 0, dw: PVC.wPx, dh: PVC.hPx };
+  }
+  const scale = Math.min(PVC.wPx / srcW, PVC.hPx / srcH);
+  const dw = Math.round(srcW * scale), dh = Math.round(srcH * scale);
+  return { dx: Math.round((PVC.wPx - dw) / 2), dy: Math.round((PVC.hPx - dh) / 2), dw, dh };
+}

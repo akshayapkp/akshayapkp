@@ -215,6 +215,10 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
     description: toolDesc("Break (games, brain puzzles, Malayalam quiz)"), defaults: ON,
     tool: { id: "break", name: "Break", url: "/break", bgColor: "from-slate-700 to-indigo-800", cardDescription: "2-minute break — games, puzzles & Malayalam quiz", addedOn: "2026-12-30" } }),
 
+  f({ id: "69", permissionName: "Lamination & PVC", group: "Tools", icon: "layers",
+    description: toolDesc("Lamination & PVC (Aadhaar, Voter, Licence, RC, MEDiSEP, UHID, Kathir and Misc ID lamination in one tool, type auto-detected, saved crop presets)"), defaults: ON,
+    tool: { id: "lamination", name: "Lamination & PVC", url: "/lamination", bgColor: "from-indigo-600 to-teal-600", cardDescription: "ID card lamination & PVC — type detected automatically", addedOn: "2026-12-31" } }),
+
   f({ id: "57", permissionName: "Customer Screen Share", group: "Tools", icon: "screen-share",
     description: "Customer Screen Share staff page — card on the Tools page. The public one-time view link the customer opens is never locked by this. Works only when the Tools master switch is also ON.",
     defaults: ON,

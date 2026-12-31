@@ -59,6 +59,7 @@ const HOME_BY_URL: Record<string, ToolCategoryId> = {
   "/resize-image": "photo",
   // Print
   "/name-slip": "print",
+  "/lamination": "print",
   "/nameslip": "print",
   "/name-slips": "print",
   // Docs & Forms

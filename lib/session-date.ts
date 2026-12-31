@@ -64,6 +64,7 @@ const PROTECTED_STAFF_PREFIXES = [
   "/customer-forms-staff",
   "/customer-screen-share",
   "/document-auto-crop",
+  "/lamination",
   "/ai-poster",
   "/pdf-signer",
   "/dp-creator",
