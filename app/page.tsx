@@ -40,6 +40,9 @@ type HomepageSettings = {
   booking: BookingSettings;
   theme: { primary: string; accent: string; background: string };
   posters: HomepagePoster[];
+  /* Admin setting: hide the whole poster section (default shown).
+     When hidden, sections below move up — no blank gap. */
+  showPosters: boolean;
   serviceConfigs: Record<string, { fields: string[]; documents: string[] }>;
   hiddenServices: string[];
 };
@@ -208,6 +211,7 @@ export default function HomePage() {
     booking: { ...BOOKING_DEFAULTS },
     theme: { primary: "#0b4fd6", accent: "#06b6d4", background: "#f7faff" },
     posters: [],
+    showPosters: true,
     serviceConfigs: {},
     hiddenServices: [],
   });
@@ -288,6 +292,7 @@ export default function HomePage() {
             booking: mergeBooking(savedSettings.booking),
             theme: { ...prev.theme, ...(savedSettings.theme || {}) },
             posters: Array.isArray(savedSettings.posters) ? savedSettings.posters : [],
+            showPosters: savedSettings.showPosters !== false,
             serviceConfigs: savedSettings.serviceConfigs || {},
             hiddenServices: Array.isArray(savedSettings.hiddenServices) ? savedSettings.hiddenServices : [],
           }));
@@ -544,14 +549,14 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    if (featuredPaused || featuredServices.length < 2) return;
+    if (!homepageSettings.showPosters || featuredPaused || featuredServices.length < 2) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = window.setInterval(() => {
       if (document.hidden || !posterInViewRef.current) return;
       setFeaturedIndex(current => (current + 1) % featuredServices.length);
     }, 4000);
     return () => window.clearInterval(timer);
-  }, [featuredPaused, featuredServices.length, featuredIndex]);
+  }, [homepageSettings.showPosters, featuredPaused, featuredServices.length, featuredIndex]);
 
   function pausePosters() {
     if (posterResumeTimerRef.current) window.clearTimeout(posterResumeTimerRef.current);
@@ -885,7 +890,8 @@ export default function HomePage() {
       </div>
     </div>
 
-    <section className={styles.updatesSection}>
+    {homepageSettings.showPosters && (
+    <section className={styles.updatesSection} data-testid="homepage-posters-section">
       <div className={styles.container}>
         <div className={styles.updatesHeading} data-reveal>
           <div>
@@ -966,6 +972,7 @@ export default function HomePage() {
         )}
       </div>
     </section>
+    )}
 
     <HomeNotices />
 

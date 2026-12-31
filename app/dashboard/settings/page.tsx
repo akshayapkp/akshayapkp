@@ -93,6 +93,10 @@ const DEFAULT_SETTINGS = {
   theme: { primary: "#155eef", accent: "#06b6d4", background: "#f7fbff" },
   appearance: DEFAULT_APPEARANCE as AppearanceSettings,
   posters: [] as Poster[],
+  /* Homepage poster carousel on/off for all visitors (Irfan
+     2026-12-31). Default shown; OFF hides the whole poster section
+     and the sections below move up with no blank gap. */
+  showPosters: true,
   serviceConfigs: {} as Record<string, ServiceConfig>,
   hiddenServices: [] as string[],
 };
@@ -163,6 +167,7 @@ export default function SettingsPage() {
           theme: { ...DEFAULT_SETTINGS.theme, ...(saved.theme || {}) },
           appearance,
           posters: Array.isArray(saved.posters) ? saved.posters : [],
+          showPosters: saved.showPosters !== false,
           serviceConfigs: saved.serviceConfigs || {},
           hiddenServices: Array.isArray(saved.hiddenServices) ? saved.hiddenServices : [],
         });
@@ -584,6 +589,12 @@ export default function SettingsPage() {
                 <p className="mt-3 text-xs leading-5 text-slate-500">Mobile/WhatsApp number homepage-ലെ call button, WhatsApp icon, contact, footer എന്നിവിടങ്ങളിലെല്ലാം ഉപയോഗിക്കും. Map-ന് Google Maps link അല്ലെങ്കിൽ latitude/longitude കൊടുത്താൽ exact pin കിട്ടും; ഇല്ലെങ്കിൽ place name search ഉപയോഗിക്കും.</p>
                 <div className="mt-7 rounded-3xl border border-slate-200 bg-slate-50 p-5">
                   <label className="flex cursor-pointer items-center justify-between gap-4">
+                    <span><b className="block text-sm text-slate-900">Homepage Posters കാണിക്കുക</b><small className="text-xs text-slate-500">Off ആക്കിയാൽ homepage-ലെ poster section മുഴുവൻ മറയും, താഴെയുള്ള ഭാഗം മുകളിലേക്ക് വരും (blank gap ഉണ്ടാവില്ല). എല്ലാ visitors-നും ബാധകം. മാറ്റിയ ശേഷം താഴെ Save Settings അമർത്തുക.</small></span>
+                    <input type="checkbox" data-testid="homepage-posters-toggle" checked={settings.showPosters} onChange={e=>setSettings(s=>({...s,showPosters:e.target.checked}))} className="h-5 w-5 shrink-0"/>
+                  </label>
+                </div>
+                <div className="mt-7 rounded-3xl border border-slate-200 bg-slate-50 p-5">
+                  <label className="flex cursor-pointer items-center justify-between gap-4">
                     <span><b className="block text-sm text-slate-900">Online Booking / Application</b><small className="text-xs text-slate-500">Off ആക്കിയാൽ customer-ന് homepage-ൽ നിന്ന് അപേക്ഷ submit ചെയ്യാൻ പറ്റില്ല.</small></span>
                     <input type="checkbox" checked={settings.booking.enabled} onChange={e=>setSettings(s=>({...s,booking:{...s.booking,enabled:e.target.checked}}))} className="h-5 w-5"/>
                   </label>
@@ -704,6 +715,12 @@ export default function SettingsPage() {
               <div>
                 <h2 className="text-xl font-black text-slate-900">New Services & Notices</h2>
                 <p className="mt-1 text-sm text-slate-500">Poster upload ചെയ്ത് ഏത് service-ലേക്ക് Apply button പോകണം എന്ന് തിരഞ്ഞെടുക്കാം.</p>
+                <div className="mt-5 rounded-3xl border border-slate-200 bg-slate-50 p-5">
+                  <label className="flex cursor-pointer items-center justify-between gap-4">
+                    <span><b className="block text-sm text-slate-900">Homepage Posters കാണിക്കുക</b><small className="text-xs text-slate-500">Off ആക്കിയാൽ homepage-ലെ poster section മുഴുവൻ മറയും, താഴെയുള്ള ഭാഗം മുകളിലേക്ക് വരും (blank gap ഉണ്ടാവില്ല). Posters delete ആവില്ല — On ആക്കിയാൽ തിരിച്ച് വരും. മാറ്റിയ ശേഷം താഴെ Save Settings അമർത്തുക.</small></span>
+                    <input type="checkbox" data-testid="homepage-posters-toggle" checked={settings.showPosters} onChange={e=>setSettings(s=>({...s,showPosters:e.target.checked}))} className="h-5 w-5 shrink-0"/>
+                  </label>
+                </div>
                 <div className="mt-6 grid gap-4 md:grid-cols-2">
                   <input value={poster.title} onChange={e=>setPoster(p=>({...p,title:e.target.value}))} placeholder="Poster title (ഉദാ: Scholarship)" className="rounded-2xl border p-3.5"/>
                   <input value={poster.subtitle} onChange={e=>setPoster(p=>({...p,subtitle:e.target.value}))} placeholder="Short description" className="rounded-2xl border p-3.5"/>
