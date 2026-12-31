@@ -960,3 +960,70 @@ export function cutMarkSegments(
   }
   return segments;
 }
+
+/* ---------- A4 sheet preview zoom (view-only) ----------
+ * Zoom/pan only change how the sheet is shown on screen; print/PDF
+ * placement in mm never reads these values. Zoom 1 = whole A4 sheet
+ * fitted into the preview panel. */
+export const PREVIEW_ZOOM_MIN = 0.5;
+export const PREVIEW_ZOOM_MAX = 4;
+export const PREVIEW_ZOOM_STEP = 1.25;
+
+export function clampPreviewZoom(zoom: number): number {
+  if (!Number.isFinite(zoom)) return 1;
+  return Math.min(PREVIEW_ZOOM_MAX, Math.max(PREVIEW_ZOOM_MIN, zoom));
+}
+
+/** One +/- button press (or keyboard step) from the current zoom. */
+export function stepPreviewZoom(zoom: number, dir: 1 | -1): number {
+  const next = dir > 0 ? zoom * PREVIEW_ZOOM_STEP : zoom / PREVIEW_ZOOM_STEP;
+  // Snap back to exact fit when a step lands near it, so staff can
+  // always return to a clean whole-sheet view.
+  if (Math.abs(next - 1) < 0.06) return 1;
+  return clampPreviewZoom(Math.round(next * 100) / 100);
+}
+
+/** Largest A4 sheet (px) that fits a preview panel, keeping the
+ *  210:297 proportion. Uses the panel's real measured size so the
+ *  default view fills the available height AND width. */
+export function fitSheetPx(panelW: number, panelH: number): { w: number; h: number } {
+  const w = Math.max(0, Math.min(panelW, (panelH * A4.wMm) / A4.hMm));
+  return { w, h: (w * A4.hMm) / A4.wMm };
+}
+
+/** Keep the zoomed sheet reachable: pan (px from panel centre) is
+ *  clamped so at least `keepPx` of sheet always stays in view. */
+export function clampPreviewPan(
+  pan: { x: number; y: number },
+  zoom: number,
+  sheet: { w: number; h: number },
+  panel: { w: number; h: number },
+  keepPx = 80,
+): { x: number; y: number } {
+  const maxX = Math.max(0, (zoom * sheet.w) / 2 + panel.w / 2 - keepPx);
+  const maxY = Math.max(0, (zoom * sheet.h) / 2 + panel.h / 2 - keepPx);
+  return {
+    x: Math.min(maxX, Math.max(-maxX, pan.x)),
+    y: Math.min(maxY, Math.max(-maxY, pan.y)),
+  };
+}
+
+/** Zoom keeping the sheet point under the cursor fixed on screen.
+ *  Cursor/pan are px relative to the panel centre. */
+export function zoomAtPoint(
+  zoom: number,
+  pan: { x: number; y: number },
+  nextZoom: number,
+  cursor: { x: number; y: number },
+): { zoom: number; pan: { x: number; y: number } } {
+  const z = clampPreviewZoom(nextZoom);
+  if (z === 1) return { zoom: 1, pan: { x: 0, y: 0 } };
+  const ratio = z / zoom;
+  return {
+    zoom: z,
+    pan: {
+      x: cursor.x - (cursor.x - pan.x) * ratio,
+      y: cursor.y - (cursor.y - pan.y) * ratio,
+    },
+  };
+}
