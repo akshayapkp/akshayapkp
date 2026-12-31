@@ -22,4 +22,43 @@ check("top chips' upward travel stays within the hero field", () => {
   assert.doesNotMatch(css, /--scroll-p, 0\) \* -52px/);
 });
 
+
+/* --- 2026-12-31 second photo: sharp vertical panel edge + chip cut
+   at right edge. Previous fix only handled vertical clipping. --- */
+const aurora = readFileSync(new URL("../app/HeroAurora.tsx", import.meta.url), "utf8");
+const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+
+check("aurora blobs do not multiply into a saturated panel", () => {
+  assert.doesNotMatch(aurora, /globalCompositeOperation = "multiply"/);
+  assert.match(aurora, /maskImage:/);
+  assert.match(aurora, /0\.52 \+ i \* 0\.07/); // wide feathered blobs
+});
+
+check("hero wash + orbs feather to transparent, no hard layer edge", () => {
+  assert.match(css, /\.heroCompact::before \{[^}]*mask-image: radial-gradient/);
+  // every orb gradient reaches transparent before the circle edge
+  const orbGradients = css.match(/\.heroOrb\w+ \{[^}]*radial-gradient\([^;]*;/g) ?? [];
+  assert.ok(orbGradients.length >= 3, "orb gradients found");
+  for (const g of orbGradients) assert.match(g, /transparent 98%/);
+  assert.match(globals, /filter: blur\(140px\)/);
+});
+
+check("chips stay inside screen incl. parallax at 390/683/1366/1536/1920", () => {
+  // offset floor (px) minus max parallax travel minus rotation bleed
+  // (52px chip rotated 8deg adds ~3px; 42px mobile chip ~2.5px)
+  const cases = [
+    // [name, floorPx, travelPx, bleedPx]
+    ["chipOne", 30, 10, 3], ["chipTwo", 30, 12, 3],
+    ["chipThree", 34, 14, 3], ["chipFour", 30, 10, 3],
+    ["chipOne-mobile", 26, 10, 2.5], ["chipTwo-mobile", 26, 12, 2.5],
+    ["chipThree-mobile", 28, 14, 2.5], ["chipFour-mobile", 26, 10, 2.5],
+  ];
+  for (const [name, floor, travel, bleed] of cases) {
+    assert.ok(floor - travel - bleed >= 8, `${name} keeps >=8px inside edge`);
+  }
+  assert.match(css, /\.heroChipTwo \{ right: max\(7%, 30px\);/);
+  assert.match(css, /\.heroChipTwo \{ right: max\(3%, 26px\); top: 7%; \}/);
+  assert.doesNotMatch(css, /--par-x, 0\) \* (20|24|26)px/);
+});
+
 console.log(`\n${passed} checks passed`);

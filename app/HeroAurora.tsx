@@ -85,30 +85,32 @@ export default function HeroAurora() {
       ctx.clearRect(0, 0, width, height);
 
       if (!hasPointer || now - lastPointerAt > 3500) {
-        targetX = width * (0.66 + 0.2 * Math.sin(now / 3400));
+        targetX = width * (0.5 + 0.34 * Math.sin(now / 3400));
         targetY = height * (0.42 + 0.26 * Math.cos(now / 4200));
       }
       focalX += (targetX - focalX) * 0.055;
       focalY += (targetY - focalY) * 0.055;
 
       // Liquid ink blobs trailing the focal point at different lags.
-      ctx.globalCompositeOperation = "multiply";
+      // Plain source-over, NOT multiply: multiply stacking saturated
+      // into a coloured panel with a visible straight cut edge where
+      // the overlap ended (Irfan photo, 2026-12-31). Wide, low-alpha
+      // blobs feather across the whole hero instead.
       INKS.forEach(([r, g, b], i) => {
         const lag = 0.35 + i * 0.16;
         const bx = focalX + Math.sin(now / (1500 + i * 420) + i * 1.7) * 90 * lag;
         const by = focalY + Math.cos(now / (1800 + i * 380) + i * 2.3) * 56 * lag;
-        const radius = Math.min(width, height) * (0.34 + i * 0.05);
+        const radius = Math.min(width, height) * (0.52 + i * 0.07);
         const grad = ctx.createRadialGradient(bx, by, 0, bx, by, radius);
-        grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.20)`);
-        grad.addColorStop(0.55, `rgba(${r}, ${g}, ${b}, 0.08)`);
+        grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.13)`);
+        grad.addColorStop(0.45, `rgba(${r}, ${g}, ${b}, 0.06)`);
+        grad.addColorStop(0.78, `rgba(${r}, ${g}, ${b}, 0.02)`);
         grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.arc(bx, by, radius, 0, Math.PI * 2);
         ctx.fill();
       });
-      ctx.globalCompositeOperation = "source-over";
-
       // Sparkle particles: drift, twinkle, gather softly near the ink.
       for (const p of particles) {
         const dx = focalX - p.x;
@@ -212,6 +214,12 @@ export default function HeroAurora() {
         inset: 0,
         zIndex: 0,
         pointerEvents: "none",
+        // Feather every canvas edge so the animation layer can never
+        // end at a visible straight box edge inside the hero.
+        WebkitMaskImage:
+          "radial-gradient(ellipse 92% 92% at 50% 50%, #000 55%, transparent 98%)",
+        maskImage:
+          "radial-gradient(ellipse 92% 92% at 50% 50%, #000 55%, transparent 98%)",
       }}
     />
   );
