@@ -16,6 +16,7 @@ import {
   geminiTextModel,
   groqTextModel,
   nvidiaTextModel,
+  kiloTextModel,
   openaiTextModel,
   resolveToolAiKey,
 } from "@/lib/connections-server";
@@ -157,10 +158,11 @@ export async function generateTextAi(
     resolved.provider === "openai" ||
     resolved.provider === "groq" ||
     resolved.provider === "nvidia" ||
+    resolved.provider === "kilo" ||
     resolved.provider === "custom"
   ) {
-    // OpenAI-compatible chat completions: ChatGPT, Groq, NVIDIA
-    // (testing, per-tool only) and any
+    // OpenAI-compatible chat completions: ChatGPT, Groq, NVIDIA/Kilo
+    // (testing, per-tool only; Kilo free models may be keyless) and any
     // admin-defined Custom AI (e.g. a company-given endpoint).
     const provider = resolved.provider;
     let endpoint = "https://api.openai.com/v1/chat/completions";
@@ -171,6 +173,9 @@ export async function generateTextAi(
     } else if (provider === "nvidia") {
       endpoint = "https://integrate.api.nvidia.com/v1/chat/completions";
       model = await nvidiaTextModel();
+    } else if (provider === "kilo") {
+      endpoint = "https://ai-gateway.kilo.ai/api/v1/chat/completions";
+      model = await kiloTextModel();
     } else if (provider === "custom") {
       if (!resolved.custom)
         return {
@@ -200,7 +205,9 @@ export async function generateTextAi(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: "Bearer " + resolved.apiKey,
+        // Kilo free models work keyless: no auth header at all then
+        // (a placeholder key would be rejected).
+        ...(resolved.apiKey ? { Authorization: "Bearer " + resolved.apiKey } : {}),
       },
       body: JSON.stringify({
         model,

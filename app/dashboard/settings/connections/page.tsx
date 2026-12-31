@@ -3,7 +3,8 @@
 /* Settings → Connections (2026-12-30, admin only).
  * One place to see and change every external connection:
  * Gemini, ChatGPT (OpenAI), Claude (Anthropic), Groq, NVIDIA
- * (Testing, per-tool only) and Custom AI
+ * (Testing, per-tool only), Kilo (Testing, free models, keyless)
+ * and Custom AI
  * (OpenAI-compatible) keys + text-AI choice, Google Drive
  * accounts. Keys are pasted into a password field, sent once to the
  * admin server API, stored encrypted, and only ever shown back as a
@@ -29,7 +30,7 @@ type AiStatus = {
   keys?: SavedKey[];
   activeKeyName?: string | null;
 };
-type Provider = "gemini" | "openai" | "claude" | "groq" | "nvidia" | "custom";
+type Provider = "gemini" | "openai" | "claude" | "groq" | "nvidia" | "kilo" | "custom";
 type CustomConfig = { name: string; baseUrl: string; model: string };
 type SavedKey = { id: string; name: string; maskedHint: string | null; active: boolean; custom: CustomConfig | null };
 const PROVIDER_LABEL: Record<Provider, string> = {
@@ -38,6 +39,7 @@ const PROVIDER_LABEL: Record<Provider, string> = {
   claude: "Claude",
   groq: "Groq",
   nvidia: "NVIDIA",
+  kilo: "Kilo",
   custom: "Custom AI",
 };
 /** Simple "how to get the key" steps, shown on each main key card. */
@@ -98,6 +100,17 @@ const KEY_HELP: Record<Provider, { url?: string; linkLabel?: string; billingUrl?
     ],
     ml: "NVIDIA testing-ന് മാത്രമാണ് — main AI Gemini തന്നെ. Test OK ആയാൽ ഒരു tool-ന് മാത്രം കൊടുക്കാം; error ആയാൽ Remove ചെയ്ത് വേറെ key/model test ചെയ്യാം. Customer-ന്റെ private വിവരങ്ങൾ ഇതിലൂടെ അയക്കരുത്.",
   },
+  kilo: {
+    url: "https://app.kilo.ai/profile",
+    linkLabel: "app.kilo.ai/profile",
+    steps: [
+      "No key needed: free models work keyless — key vendaathe test cheyyaam. Just press Test below.",
+      "Optional: create a free Kilo account at the link and copy an API key from your profile, then paste it here.",
+      "Model kilo-auto/free picks a free model automatically; or copy an exact :free model ID from kilo.ai/models.",
+      "Testing only: free limit is per hour and can change. If Test passes, give Kilo to ONE text tool below — it never becomes main AI.",
+    ],
+    ml: "Kilo testing-ന് മാത്രമാണ് — main AI Gemini തന്നെ. Key vendaathe test cheyyaam. Free model-കൾ text സൂക്ഷിക്കാനോ training-ന് ഉപയോഗിക്കാനോ സാധ്യതയുണ്ട് — customer-ന്റെ private വിവരങ്ങൾ ഇതിലൂടെ അയക്കരുത്. Error ആയാൽ model മാറ്റി വീണ്ടും test ചെയ്യാം.",
+  },
   custom: {
     steps: [
       "Use this only if some other company or service gives you an AI API.",
@@ -134,6 +147,7 @@ type Status = {
   claude: AiStatus;
   groq: AiStatus;
   nvidia: AiStatus;
+  kilo: AiStatus;
   custom: AiStatus & { custom: CustomConfig | null };
   driveMain: {
     connected: boolean;
@@ -279,6 +293,7 @@ export default function ConnectionsPage() {
   const [claudeKey, setClaudeKey] = useState("");
   const [groqKey, setGroqKey] = useState("");
   const [nvidiaKey, setNvidiaKey] = useState("");
+  const [kiloKey, setKiloKey] = useState("");
   const [customKey, setCustomKey] = useState("");
   const [customName, setCustomName] = useState("");
   const [customBaseUrl, setCustomBaseUrl] = useState("");
@@ -287,6 +302,7 @@ export default function ConnectionsPage() {
   const [claudeModel, setClaudeModel] = useState("");
   const [groqModel, setGroqModel] = useState("");
   const [nvidiaModel, setNvidiaModel] = useState("");
+  const [kiloModel, setKiloModel] = useState("");
   const [allowedEmail, setAllowedEmail] = useState("");
   const [toolKeys, setToolKeys] = useState<Record<string, string>>({});
   const [toolProviders, setToolProviders] = useState<Record<string, Provider>>({});
@@ -312,6 +328,7 @@ export default function ConnectionsPage() {
       setClaudeModel(data.claude?.model || "");
       setGroqModel(data.groq?.model || "");
       setNvidiaModel(data.nvidia?.model || "");
+      setKiloModel(data.kilo?.model || "kilo-auto/free");
       if (data.custom?.custom) {
         setCustomName(data.custom.custom.name || "");
         setCustomBaseUrl(data.custom.custom.baseUrl || "");
@@ -447,7 +464,7 @@ export default function ConnectionsPage() {
       {(ai?.keys?.length ?? 0) > 0 && (
         <div className="mt-4 rounded-2xl bg-slate-50 p-3.5 dark:bg-slate-950/60">
           <p className="text-[11px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
-            {provider === "nvidia" ? "Saved testing keys — select which key to use · ഏത് testing key ഉപയോഗിക്കണമെന്ന് select ചെയ്യൂ" : "Saved keys — select which is main · ഏത് key main ആകണമെന്ന് select ചെയ്യൂ"}
+            {provider === "nvidia" || provider === "kilo" ? "Saved testing keys — select which key to use · ഏത് testing key ഉപയോഗിക്കണമെന്ന് select ചെയ്യൂ" : "Saved keys — select which is main · ഏത് key main ആകണമെന്ന് select ചെയ്യൂ"}
           </p>
           <div className="mt-2 space-y-2">
             {(ai?.keys || []).map((k) => {
@@ -456,7 +473,7 @@ export default function ConnectionsPage() {
                 <div key={k.id} className={"flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 " + (k.active ? "bg-teal-50 ring-1 ring-teal-300 dark:bg-teal-950/60 dark:ring-teal-700" : "bg-white ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-700")}>
                   <button disabled={busy !== "" || k.active} onClick={() => act("set-active-key", { provider, keyId: k.id }, provider + "-active-" + k.id)}
                     className={btn + (k.active ? " bg-teal-600 text-white" : " bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200")}>
-                    {provider === "nvidia" ? (k.active ? "✓ Selected key" : "Use this key") : k.active ? "✓ Main key" : "Use as main"}
+                    {provider === "nvidia" || provider === "kilo" ? (k.active ? "✓ Selected key" : "Use this key") : k.active ? "✓ Main key" : "Use as main"}
                   </button>
                   {renameDraft[draftKey] !== undefined ? (
                     <>
@@ -484,28 +501,28 @@ export default function ConnectionsPage() {
         </div>
       )}
       <label className="mt-4 block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
-        Add another key — name (email name കൊടുത്താൽ പെട്ടെന്ന് തിരിച്ചറിയാം)
+        {provider === "kilo" ? "Optional key — name (key vendaathe test cheyyaam; key ഉണ്ടെങ്കിൽ മാത്രം)" : "Add another key — name (email name കൊടുത്താൽ പെട്ടെന്ന് തിരിച്ചറിയാം)"}
       </label>
       <input value={keyNames[provider] || ""} onChange={(e) => setKeyNames({ ...keyNames, [provider]: e.target.value })}
         placeholder={"Example: irfan@gmail.com " + PROVIDER_LABEL[provider]} className={input + " mt-1.5"} />
       <label className="mt-3 block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
-        New API key
+        {provider === "kilo" ? "API key (optional — free models need no key)" : "New API key"}
       </label>
       <input
         type="password"
         autoComplete="off"
         value={keyValue}
         onChange={(e) => setKeyValue(e.target.value)}
-        placeholder="Paste the new key here"
+        placeholder={provider === "kilo" ? "Optional — leave blank to test keyless" : "Paste the new key here"}
         className={input + " mt-1.5"}
       />
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           className={btn + " bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"}
           disabled={busy !== ""}
-          onClick={() => act("test-key", { provider, apiKey: keyValue || undefined, ...(provider === "nvidia" ? { model: nvidiaModel || undefined } : {}) }, provider + "-test")}
+          onClick={() => act("test-key", { provider, apiKey: keyValue || undefined, ...(provider === "nvidia" ? { model: nvidiaModel || undefined } : provider === "kilo" ? { model: kiloModel || undefined } : {}) }, provider + "-test")}
         >
-          <RefreshCw size={14} /> {busy === provider + "-test" ? "Checking…" : keyValue ? "Test key — check it works" : "Test saved key — check it works"}
+          <RefreshCw size={14} /> {busy === provider + "-test" ? "Checking…" : keyValue ? "Test key — check it works" : provider === "kilo" ? "Test free — key vendaathe test cheyyaam" : "Test saved key — check it works"}
         </button>
         <button
           className={btn + " bg-teal-600 text-white hover:bg-teal-500"}
@@ -643,13 +660,15 @@ export default function ConnectionsPage() {
                       </div>
                     )}
                     <div className="flex justify-between gap-2">
-                      <dt>{u.nextResetAt ? "Daily reset · Limit വീണ്ടും കിട്ടുന്നത്" : u.rateLimit?.resetAt ? "Limit window resets · Limit window reset" : "Reset · Limit വീണ്ടും കിട്ടുന്നത്"}</dt>
+                      <dt>{u.provider === "kilo" ? "Free limit · Free limit" : u.nextResetAt ? "Daily reset · Limit വീണ്ടും കിട്ടുന്നത്" : u.rateLimit?.resetAt ? "Limit window resets · Limit window reset" : "Reset · Limit വീണ്ടും കിട്ടുന്നത്"}</dt>
                       <dd className="text-right font-bold">
-                        {u.nextResetAt
-                          ? fmtTime(u.nextResetAt)
-                          : u.rateLimit?.resetAt
-                            ? fmtTime(u.rateLimit.resetAt)
-                            : "No daily reset — balance based · Balance തീരും വരെ"}
+                        {u.provider === "kilo"
+                          ? "Hourly free limit (per IP) — wait a little if reached · മണിക്കൂർ limit, തീർന്നാൽ കുറച്ച് wait ചെയ്യൂ"
+                          : u.nextResetAt
+                            ? fmtTime(u.nextResetAt)
+                            : u.rateLimit?.resetAt
+                              ? fmtTime(u.rateLimit.resetAt)
+                              : "No daily reset — balance based · Balance തീരും വരെ"}
                       </dd>
                     </div>
                   </dl>
@@ -800,6 +819,40 @@ export default function ConnectionsPage() {
           Test uses the model name typed above. If Test says model not available, copy the exact model ID from build.nvidia.com, Save model, then Test again. · Model കിട്ടിയില്ലെങ്കിൽ build.nvidia.com-ൽ നിന്ന് exact model ID copy ചെയ്യൂ.
         </p>
         </Accordion>
+        <Accordion title="Kilo (Testing) — free models" subtitle="Free models, key venda — never main AI" icon={<Bot size={20} />} chip={<StatusChip connected label={status?.kilo?.connected ? "Testing key saved" : "Free — key venda"} />} open={openSection === "kilo"} onToggle={() => toggleSection("kilo")}>
+        {aiCard(
+          "kilo",
+          "Kilo (Testing) — free models",
+          <Bot size={22} />,
+          status?.kilo,
+          kiloKey,
+          setKiloKey,
+          "⚠️ Testing only / free models — key vendaathe test cheyyaam (no key needed). Free limit is per hour, can change, and Kilo is NOT the main AI (Gemini stays main). Press Test; if there is an error, change the model below and test again. Only if Test passes, give it to ONE text tool below. Free models may log prompts or use them for training — do not send customer private details through Kilo. Poster picture cannot use Kilo.",
+        )}
+        <div className="mt-4 flex flex-wrap items-end gap-2">
+          <div className="min-w-56 flex-1">
+            <label className="block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Kilo model name (kilo-auto/free or exact :free ID from kilo.ai/models)
+            </label>
+            <input
+              value={kiloModel}
+              onChange={(e) => setKiloModel(e.target.value)}
+              placeholder="kilo-auto/free"
+              className={input + " mt-1.5"}
+            />
+          </div>
+          <button
+            className={btn + " bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"}
+            disabled={busy !== ""}
+            onClick={() => act("set-kilo-model", { model: kiloModel }, "kilo-model")}
+          >
+            Save model
+          </button>
+        </div>
+        <p className="mt-2 text-[11px] font-semibold leading-5 text-slate-400">
+          Test uses the model name typed above. If Test says model not available, copy an exact free model ID (ending :free) from kilo.ai/models, Save model, then Test again. · Model കിട്ടിയില്ലെങ്കിൽ kilo.ai/models-ൽ നിന്ന് exact :free model ID copy ചെയ്യൂ.
+        </p>
+        </Accordion>
         <Accordion title="Custom AI — other company's AI" subtitle="Saved Custom AI connections" icon={<PlugZap size={20} />} chip={<StatusChip connected={!!status?.custom?.connected} label={status?.custom?.connected ? (status?.custom.activeKeyName ? "Main: " + status?.custom.activeKeyName : status?.custom.source === "stored" ? "Connected — key saved here" : "Connected — server key") : "Not connected"} />} open={openSection === "custom"} onToggle={() => toggleSection("custom")}>
         <div>
           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{status?.custom?.custom ? status.custom.custom.name + " · Model: " + status.custom.custom.model : "Not set up — only for an API given by another company or service"}</p>
@@ -925,8 +978,9 @@ export default function ConnectionsPage() {
           Resume Builder, Application Writer, Translator, Staff Chatbot and AI Poster text
           follow this choice. If the chosen AI has no key connected, Gemini is used so tools
           never break. Poster picture stays on Gemini/ChatGPT only — Claude, Groq,
-          NVIDIA and Custom AI cannot draw pictures here. NVIDIA (Testing) is not
-          listed here on purpose: it can only be given to one text tool below.
+          NVIDIA, Kilo and Custom AI cannot draw pictures here. NVIDIA (Testing)
+          and Kilo (Testing) are not listed here on purpose: they can only be
+          given to one text tool below.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           {(["gemini", "openai", "claude", "groq", "custom"] as const).map((provider) => (
@@ -1092,7 +1146,7 @@ export default function ConnectionsPage() {
                     <div className="mt-2 flex flex-wrap gap-2">
                       {(tool.kind === "image"
                         ? (["gemini", "openai"] as const)
-                        : (["gemini", "openai", "claude", "groq", "nvidia", "custom"] as const)
+                        : (["gemini", "openai", "claude", "groq", "nvidia", "kilo", "custom"] as const)
                       ).map((p) => (
                         <button
                           key={p}
@@ -1114,14 +1168,16 @@ export default function ConnectionsPage() {
                                   ? "Groq (free)"
                                   : p === "nvidia"
                                     ? "NVIDIA (testing)"
-                                    : "Custom AI"}
+                                    : p === "kilo"
+                                      ? "Kilo (testing)"
+                                      : "Custom AI"}
                           {provider === p ? " ✓" : ""}
                         </button>
                       ))}
                     </div>
                     {tool.kind === "image" && (
                       <p className="mt-2 text-[11px] font-bold leading-5 text-amber-700 dark:text-amber-300">
-                        Claude, Groq, NVIDIA and Custom AI cannot draw pictures here, so poster
+                        Claude, Groq, NVIDIA, Kilo and Custom AI cannot draw pictures here, so poster
                         picture stays on Gemini or ChatGPT. ഇവയ്ക്ക് picture വരയ്ക്കാൻ പറ്റില്ല.
                       </p>
                     )}
@@ -1138,6 +1194,15 @@ export default function ConnectionsPage() {
                         this tool will use it, main AI stays Gemini. Test first; if
                         error, remove and try another key/model. Do not send customer
                         private details through it. Get the key with the button in Step 2.
+                      </p>
+                    )}
+                    {provider === "kilo" && (
+                      <p className="mt-2 text-[11px] font-bold leading-5 text-amber-700 dark:text-amber-300">
+                        Kilo is testing only (free models, key vendaathe test
+                        cheyyaam — no key needed, hourly limit can change) — only
+                        this tool will use it, main AI stays Gemini. Free models
+                        may log prompts / use them for training: do not send
+                        customer private details through Kilo.
                       </p>
                     )}
                     {provider === "custom" && (
@@ -1164,6 +1229,15 @@ export default function ConnectionsPage() {
                     <p className="mt-4 text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
                       Step 2 — Use a saved key (no re-pasting) or paste a new one
                     </p>
+                    {provider === "kilo" && (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <button disabled={busy !== ""}
+                          onClick={async () => { const d = await act("set-tool-saved-key", { toolId: tool.toolId, provider, keyId: "keyless" }, tool.toolId + "-kilo-keyless"); if (d?.success) setOpenTool(""); }}
+                          className={btn + (tool.mode === "saved" && tool.keyId === "keyless" ? " bg-teal-600 text-white" : " bg-white text-teal-700 ring-1 ring-teal-300 hover:bg-teal-50 dark:bg-slate-900 dark:text-teal-300")}>
+                          {tool.mode === "saved" && tool.keyId === "keyless" ? "✓ " : ""}Use Kilo free — no key (key venda)
+                        </button>
+                      </div>
+                    )}
                     {((status?.[provider]?.keys?.length ?? 0) > 0) ? (
                       <div className="mt-2 flex flex-wrap gap-2">
                         {(status?.[provider]?.keys || []).map((k) => (
@@ -1175,10 +1249,10 @@ export default function ConnectionsPage() {
                         ))}
                       </div>
                     ) : (
-                      <p className="mt-1 text-[11px] font-semibold leading-5 text-slate-400">No saved {PROVIDER_LABEL[provider]} key yet — add one in the {PROVIDER_LABEL[provider]} section above, then select it here by name. Paste below also works.</p>
+                      <p className="mt-1 text-[11px] font-semibold leading-5 text-slate-400">{provider === "kilo" ? "No saved Kilo key — none needed for free models. Use the free button above, or paste an optional account key below." : "No saved " + PROVIDER_LABEL[provider] + " key yet — add one in the " + PROVIDER_LABEL[provider] + " section above, then select it here by name. Paste below also works."}</p>
                     )}
                     <p className="mt-3 text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                      Or paste that account&apos;s API key
+                      {provider === "kilo" ? "Or paste an optional Kilo account key" : "Or paste that account's API key"}
                     </p>
                     <GetApiKeyButtons provider={provider} />
                     <input
@@ -1186,7 +1260,7 @@ export default function ConnectionsPage() {
                       autoComplete="off"
                       value={keyValue}
                       onChange={(e) => setToolKeys({ ...toolKeys, [tool.toolId]: e.target.value })}
-                      placeholder="Paste the key here"
+                      placeholder={provider === "kilo" ? "Optional — leave blank for free keyless" : "Paste the key here"}
                       className={input + " mt-1.5"}
                     />
                     <p className="mt-4 text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -1213,11 +1287,11 @@ export default function ConnectionsPage() {
                           )
                         }
                       >
-                        <RefreshCw size={14} /> {busy === tool.toolId + "-test" ? "Checking…" : "Test key — check it works"}
+                        <RefreshCw size={14} /> {busy === tool.toolId + "-test" ? "Checking…" : provider === "kilo" && !keyValue ? "Test free — key vendaathe test cheyyaam" : "Test key — check it works"}
                       </button>
                       <button
                         className={btn + " bg-teal-600 text-white hover:bg-teal-500"}
-                        disabled={busy !== "" || !keyValue.trim()}
+                        disabled={busy !== "" || (!keyValue.trim() && provider !== "kilo")}
                         onClick={async () => {
                           const data = await act(
                             "save-tool-key",

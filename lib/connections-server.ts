@@ -29,6 +29,7 @@ import {
   parseSavedKeyRowId,
   savedKeyRowId,
   NVIDIA_DEFAULT_MODEL,
+  KILO_DEFAULT_MODEL,
   resolveGeminiKey,
   resolveTextAi,
   resolveToolAi,
@@ -250,6 +251,7 @@ export async function resolveTextAiKey(): Promise<ResolvedAiKey | null> {
     groqStored: providerStoredKey(rows, "groq"),
     groqServer: envKey("GROQ_API_KEY"),
     nvidiaStored: providerStoredKey(rows, "nvidia"), // testing-only: never main
+    kiloStored: providerStoredKey(rows, "kilo"), // testing-only: never main
     customStored: providerStoredKey(rows, "custom"),
     customConfig: activeCustomConfig(rows),
   });
@@ -297,8 +299,8 @@ export function providerEnvName(provider: AiProviderId): string {
       ? "ANTHROPIC_API_KEY"
       : provider === "groq"
         ? "GROQ_API_KEY"
-        : provider === "custom" || provider === "nvidia"
-          ? "" // Custom + NVIDIA (testing) live only in Settings; no env fallback
+        : provider === "custom" || provider === "nvidia" || provider === "kilo"
+          ? "" // Custom + NVIDIA/Kilo (testing) live only in Settings; no env fallback
           : "OPENAI_API_KEY";
 }
 
@@ -314,6 +316,13 @@ export async function nvidiaTextModel(): Promise<string> {
   const stored = rows?.get("nvidia")?.config?.model;
   if (typeof stored === "string" && stored.trim()) return stored.trim().slice(0, 120);
   return envKey("NVIDIA_MODEL")?.slice(0, 120) || NVIDIA_DEFAULT_MODEL;
+}
+
+export async function kiloTextModel(): Promise<string> {
+  const rows = await loadStoredConnections();
+  const stored = rows?.get("kilo")?.config?.model;
+  if (typeof stored === "string" && stored.trim()) return stored.trim().slice(0, 120);
+  return KILO_DEFAULT_MODEL;
 }
 
 export function geminiTextModel(): string {
@@ -633,11 +642,12 @@ export async function resolveToolAiKey(
           groqStored: providerStoredKey(rows, "groq"),
           groqServer: envKey("GROQ_API_KEY"),
           nvidiaStored: providerStoredKey(rows, "nvidia"),
+          kiloStored: providerStoredKey(rows, "kilo"),
           customStored: providerStoredKey(rows, "custom"),
           customConfig: activeCustomConfig(rows),
         });
   // Only Gemini/ChatGPT can draw the poster picture: an image tool
-  // never resolves to Claude/Groq/NVIDIA/Custom, even if an old saved row
+  // never resolves to Claude/Groq/NVIDIA/Kilo/Custom, even if an old saved row
   // says so — main Gemini is used.
   if (
     kind === "image" &&
@@ -646,8 +656,11 @@ export async function resolveToolAiKey(
     row.config.provider !== "openai"
   )
     return main;
+  // Kilo keyless: free models need no key (official anonymous access).
+  if (kind !== "image" && row?.config?.mode === "saved" && row.config.provider === "kilo" && row.config.keyId === "keyless")
+    return { provider: "kilo", apiKey: "", source: "tool" };
   if (row?.config?.mode === "saved" && typeof row.config.keyId === "string" &&
-      ["gemini","openai","claude","groq","nvidia","custom"].includes(String(row.config.provider))) {
+      ["gemini","openai","claude","groq","nvidia","kilo","custom"].includes(String(row.config.provider))) {
     const provider = row.config.provider as AiProviderId;
     const saved = savedKeyById(rows, provider, row.config.keyId);
     if (saved && (provider !== "custom" || saved.custom))
@@ -788,21 +801,22 @@ export async function toolAiStatuses(
   for (const ai of aiConnectionFeatures()) {
     const row = toolRow(rows, ai.toolId);
     const savedMode = row?.config?.mode === "saved" && typeof row?.config?.keyId === "string";
-    const savedMeta = savedMode && ["gemini","openai","claude","groq","nvidia","custom"].includes(String(row?.config?.provider))
+    const keylessKilo = savedMode && row?.config?.provider === "kilo" && row?.config?.keyId === "keyless";
+    const savedMeta = savedMode && !keylessKilo && ["gemini","openai","claude","groq","nvidia","kilo","custom"].includes(String(row?.config?.provider))
       ? savedKeysMeta(rows, row!.config.provider as AiProviderId).find((k) => k.id === row!.config.keyId) ?? null : null;
-    const own = (row?.config?.mode === "own" && !!row?.secret_ciphertext) || !!savedMeta;
+    const own = (row?.config?.mode === "own" && !!row?.secret_ciphertext) || !!savedMeta || keylessKilo;
     const effective = await resolveToolAiKey(ai.toolId);
     out.push({
       toolId: ai.toolId,
       label: ai.label,
       kind: ai.kind,
       help: ai.help,
-      mode: savedMeta ? "saved" : own ? "own" : "main",
-      keyId: savedMeta ? savedMeta.id : null,
-      keyName: savedMeta ? savedMeta.name : null,
+      mode: savedMeta || keylessKilo ? "saved" : own ? "own" : "main",
+      keyId: keylessKilo ? "keyless" : savedMeta ? savedMeta.id : null,
+      keyName: keylessKilo ? "No key — free (key venda)" : savedMeta ? savedMeta.name : null,
       provider:
         own &&
-        ["gemini", "openai", "claude", "groq", "nvidia", "custom"].includes(
+        ["gemini", "openai", "claude", "groq", "nvidia", "kilo", "custom"].includes(
           String(row?.config?.provider),
         )
           ? (row!.config.provider as AiProviderId)
@@ -896,6 +910,16 @@ export async function saveToolSavedKey(toolId: string, provider: AiProviderId, k
   if (kind === "image" && provider !== "gemini" && provider !== "openai")
     return { ok: false, status: 400, message: "This AI cannot draw pictures. Poster picture stays on Gemini or ChatGPT." };
   const ready = await readyDb(); if ("error" in ready) return ready.error;
+  if (provider === "kilo" && keyId === "keyless") {
+    const { error } = await ready.client.from("site_connections").upsert({
+      id: "ai:" + toolId, secret_ciphertext: null, masked_hint: null,
+      config: { mode: "saved", provider, keyId: "keyless" },
+      updated_by: actor, updated_at: new Date().toISOString(),
+    }, { onConflict: "id" });
+    if (error) return { ok: false, status: 500, message: "Could not save. Try again." };
+    await audit(ready.client, "ai:" + toolId, "tool_kilo_keyless_selected", actor, { provider });
+    return { ok: true, maskedHint: "" };
+  }
   const saved = savedKeyById(ready.rows, provider, keyId);
   if (!saved) return { ok: false, status: 400, message: "That saved key was not found. Add it above first." };
   if (provider === "custom" && !saved.custom) return { ok: false, status: 400, message: "That Custom AI key has no base URL/model saved." };

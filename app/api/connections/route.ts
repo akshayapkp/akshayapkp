@@ -8,6 +8,7 @@ import {
   geminiTextModel,
   groqTextModel,
   nvidiaTextModel,
+  kiloTextModel,
   loadStoredConnections,
   openaiTextModel,
   removeConnectionKey,
@@ -38,6 +39,7 @@ import {
   GEMINI_USED_IN,
   GROQ_USED_IN,
   NVIDIA_USED_IN,
+  KILO_USED_IN,
   OPENAI_USED_IN,
   testAiConnection,
   validateApiKeyFormat,
@@ -137,6 +139,11 @@ async function statusPayload() {
       model: await nvidiaTextModel(),
       usedIn: NVIDIA_USED_IN,
     },
+    kilo: {
+      ...aiStatus(rows, "kilo"),
+      model: await kiloTextModel(),
+      usedIn: KILO_USED_IN,
+    },
     custom: {
       ...aiStatus(rows, "custom"),
       model: storedCustomConfig(rows)?.model || "",
@@ -166,6 +173,7 @@ async function statusPayload() {
       claude: aiStatus(rows, "claude").connected,
       groq: aiStatus(rows, "groq").connected,
       nvidia: aiStatus(rows, "nvidia").connected,
+      kilo: true, // free models work keyless — always available to test
       custom: aiStatus(rows, "custom").connected,
     }),
     instinct: {
@@ -190,7 +198,7 @@ export async function GET() {
 }
 
 const isProvider = (v: unknown): v is AiProviderId =>
-  v === "gemini" || v === "openai" || v === "claude" || v === "groq" || v === "nvidia" || v === "custom";
+  v === "gemini" || v === "openai" || v === "claude" || v === "groq" || v === "nvidia" || v === "kilo" || v === "custom";
 
 /** A Test press refreshes that provider's usage status + rate-limit
  *  snapshot (and counts as one request — NVIDIA's test really spends
@@ -259,8 +267,9 @@ export async function POST(request: Request) {
         );
       if (action === "test-key") {
         const resolved = await resolveAiProviderKey(provider, typeof body?.keyId === "string" ? body.keyId : null);
-        const key = provided ?? resolved?.apiKey ?? null;
-        if (!key)
+        // Kilo free models work keyless: Test with no key saved is fine.
+        const key = provided ?? resolved?.apiKey ?? (provider === "kilo" ? "" : null);
+        if (key === null)
           return NextResponse.json(
             { ok: false, reason: "rejected", message: "No " + AI_PROVIDER_LABEL[provider] + " key is connected yet. Paste a key first. · ആദ്യം key paste ചെയ്യൂ." },
             noStore,
@@ -274,14 +283,14 @@ export async function POST(request: Request) {
           const guard = await assertPublicCustomHost(customConfig);
           if (!guard.ok) return NextResponse.json({ ok: false, message: guard.message }, noStore);
         }
-        const nvidiaModel =
-          provider === "nvidia"
+        const testModel =
+          provider === "nvidia" || provider === "kilo"
             ? (typeof body?.model === "string" && /^[A-Za-z0-9._\/-]+$/.test(body.model.trim())
                 ? body.model.trim().slice(0, 120)
-                : await nvidiaTextModel())
+                : provider === "nvidia" ? await nvidiaTextModel() : await kiloTextModel())
             : undefined;
-        const result = await testAiConnection(provider, key, undefined, customConfig, { model: nvidiaModel });
-        recordTestResult(provider, key, nvidiaModel ?? customConfig?.model ?? "", result);
+        const result = await testAiConnection(provider, key, undefined, customConfig, { model: testModel });
+        recordTestResult(provider, key, testModel ?? customConfig?.model ?? "", result);
         const { rateLimitHeaders: _rh, usageData: _ud, ...publicResult } = result;
         return NextResponse.json({ ...publicResult, status: await statusPayload() }, noStore);
       }
@@ -329,8 +338,8 @@ export async function POST(request: Request) {
         {
           success: true,
           message:
-            provider === "nvidia"
-              ? "NVIDIA (Testing) key saved (" + saved.maskedHint + "). It is NOT main AI — Test it, then give it to one text tool below if OK. · Testing key save ചെയ്തു; main AI മാറിയിട്ടില്ല."
+            provider === "nvidia" || provider === "kilo"
+              ? AI_PROVIDER_LABEL[provider] + " key saved (" + saved.maskedHint + "). It is NOT main AI — Test it, then give it to one text tool below if OK. · Testing key save ചെയ്തു; main AI മാറിയിട്ടില്ല."
               : AI_PROVIDER_LABEL[provider] +
                 " key saved (" +
                 saved.maskedHint +
@@ -353,7 +362,7 @@ export async function POST(request: Request) {
           message:
             "Saved " +
             AI_PROVIDER_LABEL[body.provider as AiProviderId] +
-            " key removed." + (body.provider === "nvidia" ? " NVIDIA testing is off; main AI is unchanged." : " The server key (if any) is used again."),
+            " key removed." + (body.provider === "nvidia" ? " NVIDIA testing is off; main AI is unchanged." : body.provider === "kilo" ? " Kilo free models still work keyless; main AI is unchanged." : " The server key (if any) is used again."),
           status: await statusPayload(),
         },
         noStore,
@@ -361,8 +370,8 @@ export async function POST(request: Request) {
     }
 
     if (action === "set-provider") {
-      if (body?.provider === "nvidia")
-        return NextResponse.json({ error: "NVIDIA is testing-only and cannot be main AI. Give it to one text tool below instead. · NVIDIA main AI ആക്കാൻ പറ്റില്ല." }, { status: 400, ...noStore });
+      if (body?.provider === "nvidia" || body?.provider === "kilo")
+        return NextResponse.json({ error: (body.provider === "nvidia" ? "NVIDIA" : "Kilo") + " is testing-only and cannot be main AI. Give it to one text tool below instead. · Testing AI main AI ആക്കാൻ പറ്റില്ല." }, { status: 400, ...noStore });
       if (!isProvider(body?.provider))
         return NextResponse.json({ error: "Unknown provider." }, { status: 400, ...noStore });
       const saved = await saveConnectionConfig(
@@ -390,7 +399,8 @@ export async function POST(request: Request) {
       action === "set-openai-model" ||
       action === "set-claude-model" ||
       action === "set-groq-model" ||
-      action === "set-nvidia-model"
+      action === "set-nvidia-model" ||
+      action === "set-kilo-model"
     ) {
       const modelProvider =
         action === "set-claude-model"
@@ -399,6 +409,8 @@ export async function POST(request: Request) {
             ? "groq"
             : action === "set-nvidia-model"
               ? "nvidia"
+              : action === "set-kilo-model"
+                ? "kilo"
               : "openai";
       const model =
         typeof body?.model === "string" ? body.model.trim().slice(0, 120) : "";
@@ -457,7 +469,7 @@ export async function POST(request: Request) {
         );
       }
       if (!isProvider(body?.provider))
-        return NextResponse.json({ error: "Choose an AI first (Gemini, ChatGPT, Claude, Groq, NVIDIA (Testing) or Custom AI)." }, { status: 400, ...noStore });
+        return NextResponse.json({ error: "Choose an AI first (Gemini, ChatGPT, Claude, Groq, NVIDIA (Testing), Kilo (Testing) or Custom AI)." }, { status: 400, ...noStore });
       const provider: AiProviderId = body.provider;
       const provided = validateApiKeyFormat(provider, body?.apiKey);
       if (body?.apiKey && !provided) {
@@ -478,14 +490,15 @@ export async function POST(request: Request) {
         );
       if (action === "test-tool-key") {
         const resolvedTool = await resolveToolAiKey(toolId);
-        const key = provided ?? resolvedTool?.apiKey ?? null;
-        if (!key)
+        // Kilo chosen with no key pasted = keyless free test.
+        const key = provided ?? (provider === "kilo" ? "" : resolvedTool?.apiKey ?? null);
+        if (key === null)
           return NextResponse.json(
             { ok: false, message: "No key is connected for this tool yet. Paste a key first." },
             noStore,
           );
         // Test with the provider that owns the key being tested.
-        const testProvider = provided ? provider : resolvedTool!.provider;
+        const testProvider = provided || provider === "kilo" ? provider : resolvedTool!.provider;
         const testCustom = provided ? toolCustom : resolvedTool?.custom ?? null;
         if (testProvider === "custom") {
           if (!testCustom)
@@ -496,13 +509,22 @@ export async function POST(request: Request) {
           const guard = await assertPublicCustomHost(testCustom);
           if (!guard.ok) return NextResponse.json({ ok: false, message: guard.message }, noStore);
         }
-        const toolTestModel = testProvider === "nvidia" ? await nvidiaTextModel() : undefined;
+        const toolTestModel = testProvider === "nvidia" ? await nvidiaTextModel() : testProvider === "kilo" ? await kiloTextModel() : undefined;
         const toolResult = await testAiConnection(testProvider, key, undefined, testCustom, {
           model: toolTestModel,
         });
         recordTestResult(testProvider, key, toolTestModel ?? testCustom?.model ?? "", toolResult);
         const { rateLimitHeaders: _rh2, usageData: _ud2, ...publicToolResult } = toolResult;
         return NextResponse.json({ ...publicToolResult, status: await statusPayload() }, noStore);
+      }
+      if (!provided && provider === "kilo") {
+        const keyless = await saveToolSavedKey(toolId, "kilo", "keyless", session.username);
+        if (!keyless.ok)
+          return NextResponse.json({ error: keyless.message }, { status: keyless.status, ...noStore });
+        return NextResponse.json(
+          { success: true, message: "Saved. Only this tool uses Kilo free models now (no key needed); other tools and main AI are unchanged. · ഈ tool മാത്രം Kilo free ഉപയോഗിക്കും ✅", status: await statusPayload() },
+          noStore,
+        );
       }
       if (!provided)
         return NextResponse.json({ error: "Paste the new API key first." }, { status: 400, ...noStore });
@@ -536,14 +558,14 @@ export async function POST(request: Request) {
           ? await renameConnectionKey(body.provider, keyId, typeof body?.name === "string" ? body.name : "", session.username)
           : await removeNamedConnectionKey(body.provider, keyId, session.username);
       if (!result.ok) return NextResponse.json({ error: result.message }, { status: result.status, ...noStore });
-      return NextResponse.json({ success: true, message: action === "set-active-key" ? (body.provider === "nvidia" ? "NVIDIA testing key selected. · Testing key select ചെയ്തു ✅" : "Main key changed. · Main key മാറ്റി ✅") : action === "rename-key" ? "Name saved." : "Saved key removed.", status: await statusPayload() }, noStore);
+      return NextResponse.json({ success: true, message: action === "set-active-key" ? (body.provider === "nvidia" || body.provider === "kilo" ? "Testing key selected. · Testing key select ചെയ്തു ✅" : "Main key changed. · Main key മാറ്റി ✅") : action === "rename-key" ? "Name saved." : "Saved key removed.", status: await statusPayload() }, noStore);
     }
     if (action === "set-tool-saved-key") {
       if (!isProvider(body?.provider)) return NextResponse.json({ error: "Choose an AI first." }, { status: 400, ...noStore });
       const result = await saveToolSavedKey(typeof body?.toolId === "string" ? body.toolId : "", body.provider,
         typeof body?.keyId === "string" ? body.keyId : "", session.username);
       if (!result.ok) return NextResponse.json({ error: result.message }, { status: result.status, ...noStore });
-      return NextResponse.json({ success: true, message: "Saved key selected for this tool — no need to paste again. · ഈ tool-ന് saved key select ചെയ്തു ✅", status: await statusPayload() }, noStore);
+      return NextResponse.json({ success: true, message: body.provider === "kilo" && body.keyId === "keyless" ? "Kilo free (no key) selected for this tool only. · ഈ tool-ന് Kilo free select ചെയ്തു ✅" : "Saved key selected for this tool — no need to paste again. · ഈ tool-ന് saved key select ചെയ്തു ✅", status: await statusPayload() }, noStore);
     }
     if (action === "set-usage-balance") {
       if (!isProvider(body?.provider))
