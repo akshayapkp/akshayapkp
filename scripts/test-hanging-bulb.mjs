@@ -72,7 +72,7 @@ check("dashboard toggleTheme side effects preserved incl. per-login prefs", () =
 });
 
 check("anchor inset from right edge; dashboard left of bell cluster", () => {
-  assert.match(css, /\.wrap \{[^}]*right: 48px/);
+  assert.match(css, /\.wrap \{[^}]*right: 64px/);
   assert.match(css, /\.wrapDashboard \{[^}]*right: 166px/);
   assert.match(home, /placement="home"/);
   assert.match(dash, /placement="dashboard"/);
@@ -86,7 +86,7 @@ check("rightward swing clamped so bulb + glow stay in frame", () => {
 
 check("homepage small screens: bulb hangs below the header", () => {
   assert.match(css, /@media \(max-width: 1023px\) \{\s*\.wrapHome \{\s*top: 78px;/);
-  assert.match(css, /@media \(max-width: 620px\) \{\s*\.wrapHome \{\s*top: 70px;\s*right: 36px;/);
+  assert.match(css, /@media \(max-width: 620px\) \{\s*\.wrapHome \{\s*top: 70px;\s*right: 48px;/);
   assert.match(bulb, /BULB_CORD_LENGTH_BELOW_HEADER = 34/);
 });
 

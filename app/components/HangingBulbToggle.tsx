@@ -35,7 +35,7 @@ const MIN_SHRINK = 18;
  *  the edge is clamped per placement so bulb + glow stay fully inside
  *  the viewport and the cord never crosses Official Login / bell. */
 const MAX_ANGLE_AWAY = 0.62;
-const MAX_ANGLE_RIGHT = { home: 0.24, homeSmall: 0.12, dashboard: 0.14 } as const;
+const MAX_ANGLE_RIGHT = { home: 0.18, homeSmall: 0.1, dashboard: 0.14 } as const;
 
 type Props = {
   isDark: boolean;
