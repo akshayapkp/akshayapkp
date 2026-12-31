@@ -674,7 +674,7 @@ export default function ImageToTextTool({ onClose, standalone = false }: ImageTo
           </div>
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
-            <div className="mx-auto flex min-h-full max-w-7xl flex-col gap-4">
+            <div className="mx-auto flex min-h-full w-full max-w-[1500px] flex-col gap-3">
               {/* Upload */}
               <label className="group flex min-h-20 w-full flex-1 cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed border-amber-300/90 bg-gradient-to-br from-amber-50/80 to-orange-50/40 px-4 py-4 text-center transition hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-[0_16px_40px_rgba(245,158,11,0.15)] dark:border-amber-500/40 dark:from-amber-500/10 dark:to-orange-500/5">
                 <ScanText size={26} className="mb-1 text-amber-500" />

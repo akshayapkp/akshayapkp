@@ -150,12 +150,12 @@ export default function SSLCCalculatorTool({ standalone = true }: Props) {
   const inputCls =
     "mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base font-bold text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
   const panelCls =
-    "rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900";
+    "rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900";
 
   return (
     <div className="h-full min-h-0 w-full overflow-y-auto bg-[var(--staff-background,#f7f3ff)] dark:bg-slate-950">
       <div className="flex w-full flex-col">
-        <div className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200/70 bg-white/95 px-4 py-4 backdrop-blur-xl dark:border-slate-700 dark:bg-slate-900/95 sm:px-6">
+        <div className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200/70 bg-white/95 px-4 py-3 backdrop-blur-xl dark:border-slate-700 dark:bg-slate-900/95 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="rounded-2xl bg-gradient-to-br from-indigo-500 via-teal-500 to-amber-500 p-2.5 text-white shadow-lg shadow-indigo-500/20">
               <Calculator size={20} />
@@ -172,9 +172,9 @@ export default function SSLCCalculatorTool({ standalone = true }: Props) {
           </button>
         </div>
 
-        <div className="grid w-full grid-cols-1 gap-4 p-4 sm:p-6 lg:grid-cols-12 lg:gap-6">
-          <section className="space-y-4 lg:col-span-7">
-            <div className="rounded-3xl border border-slate-200/80 bg-gradient-to-br from-indigo-50 via-teal-50 to-amber-50 p-5 shadow-sm dark:border-slate-700 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900">
+        <div className="grid w-full grid-cols-1 gap-3 p-3 sm:p-4 lg:grid-cols-12 lg:gap-4">
+          <section className="space-y-3 lg:col-span-7">
+            <div className="rounded-3xl border border-slate-200/80 bg-gradient-to-br from-indigo-50 via-teal-50 to-amber-50 p-4 shadow-sm dark:border-slate-700 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900">
               <label htmlFor="percentage-institution" className="mb-2 block text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">Select Board / University</label>
               <select
                 id="percentage-institution"
@@ -206,7 +206,7 @@ export default function SSLCCalculatorTool({ standalone = true }: Props) {
                 </div>
               )}
 
-              <div className="mt-4 rounded-2xl border border-indigo-100 bg-white/90 p-4 dark:border-slate-700 dark:bg-slate-900">
+              <div className="mt-3 rounded-2xl border border-indigo-100 bg-white/90 p-3 dark:border-slate-700 dark:bg-slate-900">
                 <p className="flex items-center gap-2 text-sm font-black text-indigo-700 dark:text-indigo-300">
                   <Info size={15} /> {mode === "marks" ? "Percentage = (Obtained ÷ Maximum) × 100" : variant.formulaText}
                 </p>
@@ -220,19 +220,19 @@ export default function SSLCCalculatorTool({ standalone = true }: Props) {
 
             {gradeMode ? (
               <div className={panelCls}>
-                <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h4 className="text-lg font-black tracking-tight text-slate-800 dark:text-slate-100">Enter Grade Count</h4>
                     <p className="text-xs text-slate-500 dark:text-slate-400">A+ = 9 points through E = 1 point</p>
                   </div>
                   <div className={`rounded-xl px-3 py-2 text-sm font-black ${totalSubjects === 10 ? "bg-emerald-100 text-emerald-700" : "bg-indigo-100 text-indigo-700"}`}>{totalSubjects} / 10 Subjects</div>
                 </div>
-                <div className="mb-4 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                <div className="mb-3 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                   <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-teal-500 to-amber-500 transition-all duration-300" style={{ width: `${Math.min(totalSubjects / 10, 1) * 100}%` }} />
                 </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
                   {GRADES.map((grade) => (
-                    <div key={grade.key} className="rounded-2xl border border-slate-200/80 bg-slate-50 p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md dark:border-slate-700 dark:bg-slate-800">
+                    <div key={grade.key} className="rounded-2xl border border-slate-200/80 bg-slate-50 p-3 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md dark:border-slate-700 dark:bg-slate-800">
                       <div className="flex items-center justify-between gap-3">
                         <div><h5 className={`text-lg font-black ${grade.color}`}>{grade.label}</h5><p className="text-[11px] text-slate-500 dark:text-slate-400">{grade.points} Grade Points</p></div>
                         <div className="flex items-center gap-2">
@@ -266,10 +266,10 @@ export default function SSLCCalculatorTool({ standalone = true }: Props) {
             )}
 
             {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">{error}</div>}
-            <button type="button" onClick={calculate} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 via-teal-600 to-amber-500 py-3.5 font-black text-white shadow-[0_14px_32px_rgba(79,70,229,0.22)] transition hover:-translate-y-0.5 hover:shadow-lg"><Calculator size={18} /> Calculate Percentage</button>
+            <button type="button" onClick={calculate} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 via-teal-600 to-amber-500 py-3 font-black text-white shadow-[0_14px_32px_rgba(79,70,229,0.22)] transition hover:-translate-y-0.5 hover:shadow-lg"><Calculator size={18} /> Calculate Percentage</button>
           </section>
 
-          <section className="space-y-4 lg:col-span-5">
+          <section className="space-y-3 lg:col-span-5">
             <div className={panelCls}>
               <div className="flex items-center gap-2"><Award className="text-amber-500" size={20} /><h4 className="text-lg font-black tracking-tight text-slate-800 dark:text-slate-100">Result Summary</h4></div>
               {result ? (
@@ -283,7 +283,7 @@ export default function SSLCCalculatorTool({ standalone = true }: Props) {
                   <button type="button" onClick={copyResult} className="flex w-full items-center justify-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-sm font-bold text-indigo-700 hover:bg-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-indigo-200"><Copy size={15} /> {copied ? "Copied!" : "Copy Result"}</button>
                 </div>
               ) : (
-                <div className="mt-6 rounded-3xl border-2 border-dashed border-slate-200 bg-slate-50/80 p-8 text-center dark:border-slate-700 dark:bg-slate-800">
+                <div className="mt-4 rounded-3xl border-2 border-dashed border-slate-200 bg-slate-50/80 p-6 text-center dark:border-slate-700 dark:bg-slate-800">
                   <Calculator size={40} className="mx-auto text-slate-300" /><p className="mt-3 text-sm text-slate-500 dark:text-slate-400">Select your board or university, enter the marks / CGPA, and calculate your percentage.</p>
                 </div>
               )}
