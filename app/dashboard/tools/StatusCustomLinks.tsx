@@ -115,7 +115,7 @@ export function CustomStatusLinkCards() {
           href={link.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="group min-h-[128px] rounded-2xl border border-dashed border-amber-300 bg-gradient-to-br from-amber-50 to-white p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-md dark:border-amber-700 dark:bg-slate-900 dark:bg-none"
+          className="group min-h-[104px] rounded-2xl border border-dashed border-amber-300 bg-gradient-to-br from-amber-50 to-white p-3.5 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-md dark:border-amber-700 dark:bg-slate-900 dark:bg-none"
         >
           <div className="flex items-start justify-between gap-2">
             <div
@@ -224,12 +224,12 @@ export function CustomStatusLinkManager() {
   }
 
   return (
-    <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+    <section className="mt-3 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className="flex w-full items-center justify-between gap-3 px-4 py-4 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60 sm:px-5"
+        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60 sm:px-5"
       >
         <span className="flex items-center gap-2.5">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
