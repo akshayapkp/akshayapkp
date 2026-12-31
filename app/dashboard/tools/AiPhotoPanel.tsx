@@ -21,6 +21,9 @@ interface AiPhotoPanelProps {
   bgError: string | null;
   onBgRetry: () => void;
   bgReady: boolean;
+  /** Hide the face-centre button (e.g. signature work). Default: shown. */
+  hideFaceCentre?: boolean;
+  title?: string;
 }
 
 /** Shared AI actions for Photo Studio: face centre + background removal. */
@@ -37,7 +40,10 @@ export default function AiPhotoPanel({
   bgError,
   onBgRetry,
   bgReady,
+  hideFaceCentre = false,
+  title = "AI Tools",
 }: AiPhotoPanelProps) {
+  const isCustomColor = !BG_COLORS.some(([color]) => color === bgColor);
   return (
     <div className="overflow-hidden rounded-3xl border border-violet-200 bg-gradient-to-br from-violet-600 via-fuchsia-600 to-indigo-600 p-[1.5px] shadow-[0_16px_40px_rgba(124,58,237,0.25)]">
       <div className="rounded-[22px] bg-white/95 p-4 backdrop-blur sm:p-5">
@@ -45,13 +51,14 @@ export default function AiPhotoPanel({
           <span className="rounded-xl bg-gradient-to-br from-violet-600 to-fuchsia-600 p-2 text-white shadow-md shadow-violet-500/30">
             <Sparkles size={16} />
           </span>
-          AI Tools
+          {title}
           <span className="ml-auto rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-violet-700">
             Photo stays on this computer
           </span>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div className={`mt-4 grid grid-cols-1 gap-2.5 ${hideFaceCentre ? "" : "sm:grid-cols-2"}`}>
+          {!hideFaceCentre && (
           <button
             type="button"
             disabled={!hasPhoto}
@@ -60,6 +67,7 @@ export default function AiPhotoPanel({
           >
             <ScanFace size={18} /> AI Face Centre
           </button>
+          )}
 
           <button
             type="button"
@@ -113,6 +121,27 @@ export default function AiPhotoPanel({
                 {label}
               </button>
             ))}
+            <label
+              className={`flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-black transition ${
+                isCustomColor
+                  ? "border-violet-500 bg-violet-50 ring-2 ring-violet-500/20"
+                  : "border-slate-200 bg-white hover:border-violet-300"
+              }`}
+              title="Choose any background colour"
+            >
+              <span
+                className="h-4 w-4 rounded-full border border-slate-300"
+                style={{ background: isCustomColor ? bgColor : "conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)" }}
+              />
+              Custom
+              <input
+                type="color"
+                value={isCustomColor ? bgColor : "#ffffff"}
+                onChange={(e) => onBgColor(e.target.value)}
+                className="sr-only"
+                aria-label="Custom background colour"
+              />
+            </label>
             {bgReady && (
               <span className="ml-auto text-[11px] font-black text-emerald-600">
                 ✓ Done
@@ -141,9 +170,9 @@ export default function AiPhotoPanel({
         )}
 
         <p className="mt-3 text-[10px] leading-4 text-slate-400">
-          AI Face Centre frames the face in the centre for PSC, UPSC, SSC,
-          scholarship and exam uploads. First background removal downloads
-          the AI model once, then it is cached.
+          {hideFaceCentre
+            ? "First background removal downloads the AI model once, then it is cached. Undo brings the original back instantly."
+            : "AI Face Centre frames the face in the centre for UPSC, SSC, scholarship and exam uploads. First background removal downloads the AI model once, then it is cached."}
         </p>
       </div>
     </div>

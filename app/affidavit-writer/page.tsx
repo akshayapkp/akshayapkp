@@ -18,7 +18,8 @@ export default function AffidavitWriterPage() {
     } catch {
       /* StaffToolPage handles the login gate */
     }
-    setSrc(`/affidavit-writer/index.html?shell=1&role=${encodeURIComponent(role)}`);
+    const builder = new URLSearchParams(window.location.search).get("builder") === "1";
+    setSrc(`/affidavit-writer/index.html?shell=1&role=${encodeURIComponent(role)}${builder ? "&builder=1" : ""}`);
   }, []);
 
   return (

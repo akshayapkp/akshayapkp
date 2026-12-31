@@ -9,15 +9,37 @@ import {
   Upload, Type, Eraser, Image as ImageIcon, PenLine, Shapes, Highlighter,
   Undo2, Redo2, Download, Printer, ZoomIn, ZoomOut, Search, Replace,
   Plus, Trash2, ChevronUp, ChevronDown, RotateCw, Link2, FormInput,
+  Maximize, MoveHorizontal,
   MousePointer2, FileText, X, Check, ShieldCheck, Sparkles, ArrowLeft,
 } from "lucide-react";
 import Link from "next/link";
-import { EditItem, EditorPage, ExistingField, uid } from "./types";
+import { EditItem, EditorPage, ExistingField, hasMalayalam, uid } from "./types";
+import { screenFitZoom } from "@/lib/screen-fit";
 
 type Tool = "select" | "text" | "whiteout" | "image" | "sign" | "shape" |
   "highlight" | "underline" | "strikeout" | "draw" | "note" | "link" | "field";
 
-interface TextItem { str: string; x: number; y: number; w: number; h: number; fontSize: number }
+interface TextItem { str: string; x: number; y: number; w: number; h: number; fontSize: number; fontName?: string; garbled?: boolean }
+
+const ML_FONT_STACK = "'PdfEditorMalayalam', 'Noto Sans Malayalam', 'Nirmala UI', sans-serif";
+
+/* Malayalam in many Kerala government PDFs uses legacy 8-bit fonts
+   (ML-TT, ISM, FML, Manorama...) whose text layer extracts as Latin
+   gibberish or private-use codes, and even proper Unicode extracts in
+   visual (shaped) order. Editing that string as-is produces garbage,
+   so detect it and offer a clean retype over a white cover instead. */
+export function isGarbledText(str: string, fontName = ""): boolean {
+  if (/[\uE000-\uF8FF\uFFFD]/.test(str)) return true; // private-use / replacement
+  if (/(^|[^a-z])(ml[-_ ]?tt|ism|fml|manorama|matweb|mlw|revathi|karthika|malayalam[-_ ]?(legacy|old))/i.test(fontName)) return true;
+  // Visual-order Unicode: a word starting with a pre-base vowel sign
+  // (െ േ ൈ) or a bare virama/conjunct fragment is not logical order.
+  if (/(^|\s)[\u0D46\u0D47\u0D48\u0D4D]/.test(str)) return true;
+  if (/(^|\s)\u0D4D\u0D30/.test(str)) return true;
+  // Legacy-encoded Malayalam often surfaces as ASCII soup with
+  // backslashes/carets/tildes inside words.
+  if (/[\\^~`]/.test(str) && !/https?:|www\./.test(str)) return true;
+  return false;
+}
 interface Snapshot { pages: EditorPage[]; edits: EditItem[]; formValues: Record<string, string> }
 
 const TOOLS: { id: Tool; label: string; icon: React.ElementType; hint: string }[] = [
@@ -42,7 +64,8 @@ export default function PdfEditor() {
   const [thumbs, setThumbs] = useState<Record<number, string>>({});
   const [current, setCurrent] = useState(0);
   const [tool, setTool] = useState<Tool>("select");
-  const [zoom, setZoom] = useState(1.15);
+  const [zoom, setZoom] = useState(1);
+  const [fitMode, setFitMode] = useState<"page" | "width" | null>("page");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -72,6 +95,7 @@ export default function PdfEditor() {
   const textItems = useRef<Record<number, TextItem[]>>({});
   const pendingImage = useRef<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<any>(null);
   const [dragBox, setDragBox] = useState<any>(null);
@@ -81,6 +105,54 @@ export default function PdfEditor() {
 
   const page = pages[current];
   const scale = zoom;
+  const dispW = page ? (page.rotate % 180 === 0 ? page.width : page.height) : 595;
+  const dispH = page ? (page.rotate % 180 === 0 ? page.height : page.width) : 842;
+
+  /* Load Noto Sans Malayalam for the preview so edited/added
+     Malayalam shapes correctly even on PCs without a Malayalam font. */
+  useEffect(() => {
+    try {
+      const reg = new FontFace("PdfEditorMalayalam", "url(/fonts/NotoSansMalayalam-Regular.ttf)", { weight: "400 600" });
+      const bold = new FontFace("PdfEditorMalayalam", "url(/fonts/NotoSansMalayalam-Bold.ttf)", { weight: "700 900" });
+      reg.load().then((f) => document.fonts.add(f)).catch(() => {});
+      bold.load().then((f) => document.fonts.add(f)).catch(() => {});
+    } catch { /* system Malayalam font fallback */ }
+  }, []);
+
+  /* Fit page / fit width: scale from the real scroll container.
+     clientWidth/Height are layout px (unaffected by the site
+     screen-fit CSS zoom), so the full page fits at any centre
+     screen size instead of the old fixed 115% + 78vh panel that
+     cut the page bottom off. */
+  const applyFit = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el || !page || !fitMode) return;
+    const cw = Math.max(200, el.clientWidth - 40);
+    const ch = Math.max(200, el.clientHeight - 40);
+    const z = fitMode === "page" ? Math.min(cw / dispW, ch / dispH) : cw / dispW;
+    setZoom(Math.min(2.5, Math.max(0.25, z)));
+  }, [page, fitMode, dispW, dispH]);
+  useEffect(() => { applyFit(); }, [applyFit, fileName]);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => applyFit());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [applyFit, fileName]);
+  /* Ctrl+wheel zoom over the page. */
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const onWheel = (ev: WheelEvent) => {
+      if (!ev.ctrlKey) return;
+      ev.preventDefault();
+      setFitMode(null);
+      setZoom((z) => Math.min(2.5, Math.max(0.25, z + (ev.deltaY < 0 ? 0.1 : -0.1))));
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [fileName]);
   const selected = edits.find((e) => e.id === selectedId) || null;
 
   const snapshot = useCallback((): Snapshot => ({
@@ -137,6 +209,7 @@ export default function PdfEditor() {
           .filter((it: any) => "str" in it && it.str.trim())
           .map((it: any) => {
             const fs = Math.hypot(it.transform[2], it.transform[3]) || it.height || 12;
+            const fontName = `${it.fontName || ""} ${tc.styles?.[it.fontName]?.fontFamily || ""}`;
             return {
               str: it.str,
               x: it.transform[4],
@@ -144,6 +217,8 @@ export default function PdfEditor() {
               w: it.width || it.str.length * fs * 0.55,
               h: fs * 1.25,
               fontSize: Math.round(fs * 10) / 10,
+              fontName,
+              garbled: isGarbledText(it.str, fontName),
             };
           });
       }
@@ -178,7 +253,11 @@ export default function PdfEditor() {
       setPages(pgs); setEdits([]); setCurrent(0); setSelectedId(null);
       history.current = []; future.current = [];
       setFileName(file.name);
-      setStatus(`${doc.numPages} page(s) loaded. Click any text to edit it.`);
+      const garbledCount = Object.values(items).flat().filter((t) => t.garbled).length;
+      setFitMode("page");
+      setStatus(garbledCount
+        ? `${doc.numPages} page(s) loaded. Some Malayalam text uses an old font — click it and retype in Malayalam.`
+        : `${doc.numPages} page(s) loaded. Click any text to edit it.`);
       // thumbnails
       const th: Record<number, string> = {};
       for (let i = 1; i <= doc.numPages; i++) {
@@ -199,21 +278,43 @@ export default function PdfEditor() {
   /* ---------- rendering current page ---------- */
   useEffect(() => {
     let cancelled = false;
+    let task: any = null;
     (async () => {
       if (!pdfDoc.current || !page || page.srcIndex === null || !canvasRef.current) return;
       const pg = await pdfDoc.current.getPage(page.srcIndex + 1);
-      const vp = pg.getViewport({ scale: scale * 1.6, rotation: (pg.rotate + page.rotate) % 360 });
+      if (cancelled || !canvasRef.current) return;
+      /* Bitmap resolution follows the on-screen size: CSS layout px
+         x screen-fit zoom x devicePixelRatio (capped), so the page
+         is sharp and the canvas CSS box always equals the page box. */
+      const renderScale = Math.min(4, scale * screenFitZoom() * (window.devicePixelRatio || 1) * 1.25);
+      const vp = pg.getViewport({ scale: renderScale, rotation: (pg.rotate + page.rotate) % 360 });
       const c = canvasRef.current;
-      c.width = vp.width; c.height = vp.height;
-      if (!cancelled) await pg.render({ canvas: c, viewport: vp } as any).promise;
+      c.width = Math.max(1, Math.round(vp.width));
+      c.height = Math.max(1, Math.round(vp.height));
+      task = pg.render({ canvas: c, viewport: vp } as any);
+      try { await task.promise; } catch { /* cancelled render */ }
     })();
-    return () => { cancelled = true; };
+    return () => { cancelled = true; try { task?.cancel(); } catch { /* noop */ } };
   }, [page, scale, fileName]);
 
   /* ---------- pointer interactions on the page overlay ---------- */
   const toPage = (ev: React.PointerEvent) => {
+    /* getBoundingClientRect is in visual px (site screen-fit CSS
+       zoom applied); dividing by zoom alone put every click/drag
+       ~15-20% off on centre screens. Work from the rect centre and
+       undo the page rotation instead — exact at any zoom. */
     const r = overlayRef.current!.getBoundingClientRect();
-    return { x: (ev.clientX - r.left) / scale, y: (ev.clientY - r.top) / scale };
+    const fit = screenFitZoom();
+    let dx = (ev.clientX - (r.left + r.width / 2)) / fit;
+    let dy = (ev.clientY - (r.top + r.height / 2)) / fit;
+    const rot = ((page?.rotate || 0) % 360 + 360) % 360;
+    if (rot === 90) [dx, dy] = [dy, -dx];
+    else if (rot === 180) [dx, dy] = [-dx, -dy];
+    else if (rot === 270) [dx, dy] = [-dy, dx];
+    return {
+      x: dx / scale + (page ? page.width / 2 : 0),
+      y: dy / scale + (page ? page.height / 2 : 0),
+    };
   };
 
   const addEdit = (e: Omit<EditItem, "id" | "pageId">) => {
@@ -235,6 +336,21 @@ export default function PdfEditor() {
       (e) => e.pageId === page.id && e.cover && Math.abs(e.x - t.x) < 2 && Math.abs(e.y - t.y) < 2
     );
     if (existing) { setSelectedId(existing.id); setInlineEdit({ id: existing.id, value: existing.text || "" }); return; }
+    if (t.garbled) {
+      /* Legacy-font Malayalam: the extracted string is garbage, so
+         cover the original and let staff retype it cleanly in
+         Malayalam (Noto font) at the same place and size. */
+      const item = addEdit({
+        type: "text", x: t.x, y: t.y, w: Math.max(t.w, 60), h: t.h,
+        text: "", fontSize: t.fontSize, fontFamily: optFont, color: optColor,
+        bold: optBold, italic: optItalic, cover: true, coverColor: "#ffffff",
+      });
+      if (item) {
+        setInlineEdit({ id: item.id, value: "" });
+        setStatus("Old-font Malayalam — type the text again in Malayalam here. It will replace the original.");
+      }
+      return;
+    }
     const item = addEdit({
       type: "text", x: t.x, y: t.y, w: Math.max(t.w, 30), h: t.h,
       text: t.str, fontSize: t.fontSize, fontFamily: optFont, color: optColor,
@@ -397,11 +513,18 @@ export default function PdfEditor() {
       try { const r = await fetch(`/fonts/${name}`); return r.ok ? await r.arrayBuffer() : null; }
       catch { return null; }
     };
+    const [mlReg, mlBold] = await Promise.all([
+      fetchFont("NotoSansMalayalam-Regular.ttf"),
+      fetchFont("NotoSansMalayalam-Bold.ttf"),
+    ]);
+    if (!mlReg && edits.some((e) => hasMalayalam(e.text || ""))) {
+      throw new Error("Malayalam font could not be loaded — check the connection and try again.");
+    }
     const bytes = await buildEditedPdf({
       originalBytes: originalBytes.current!.slice(0),
       pages, edits, formValues, existingFields, compress,
-      malayalamFontBytes: await fetchFont("NotoSansMalayalam-Regular.ttf"),
-      malayalamBoldBytes: await fetchFont("NotoSansMalayalam-Bold.ttf"),
+      malayalamFontBytes: mlReg,
+      malayalamBoldBytes: mlBold,
     });
     return new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer],
       { type: "application/pdf" });
@@ -416,7 +539,7 @@ export default function PdfEditor() {
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       setStatus("Edited PDF downloaded. No watermark, no limits.");
-    } catch (err) { console.error(err); setStatus("Download failed — please try again."); }
+    } catch (err) { console.error(err); setStatus(err instanceof Error && err.message ? err.message : "Download failed — please try again."); }
     finally { setBusy(false); }
   };
   const printPdf = async () => {
@@ -457,7 +580,7 @@ export default function PdfEditor() {
 
   if (!fileName) {
     return (
-      <div className="flex min-h-[100dvh] w-full flex-col p-4 sm:p-6">
+      <div className="flex h-full min-h-0 w-full flex-col overflow-auto p-4 sm:p-6">
         <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#17102e] via-[#2a1650] to-[#4c1d95] p-8 text-white shadow-2xl">
           <Link href="/dashboard/tools-hub" className="mb-5 inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/20">
             <ArrowLeft size={15} /> Back to Tools
@@ -494,9 +617,9 @@ export default function PdfEditor() {
   }
 
   return (
-    <div className="min-h-[100dvh] w-full p-3 sm:p-4">
+    <div className="flex h-full min-h-0 w-full flex-col p-3 sm:p-4">
       {/* header bar */}
-      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl bg-gradient-to-r from-[#17102e] via-[#2a1650] to-[#4c1d95] px-4 py-3 text-white shadow-xl">
+      <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2 rounded-2xl bg-gradient-to-r from-[#17102e] via-[#2a1650] to-[#4c1d95] px-4 py-3 text-white shadow-xl">
         <Link href="/dashboard/tools-hub" className={`${btn} bg-white/10 hover:bg-white/20`} title="Back to Tools">
           <ArrowLeft size={15} /> Back to Tools
         </Link>
@@ -509,9 +632,11 @@ export default function PdfEditor() {
         </div>
         <button className={`${btn} bg-white/10 hover:bg-white/20 disabled:opacity-40`} onClick={undo} disabled={!history.current.length}><Undo2 size={15} /> Undo</button>
         <button className={`${btn} bg-white/10 hover:bg-white/20 disabled:opacity-40`} onClick={redo} disabled={!future.current.length}><Redo2 size={15} /> Redo</button>
-        <button className={`${btn} bg-white/10 hover:bg-white/20`} onClick={() => setZoom((z) => Math.max(0.5, z - 0.15))}><ZoomOut size={15} /></button>
-        <span className="text-xs font-bold">{Math.round(zoom * 100)}%</span>
-        <button className={`${btn} bg-white/10 hover:bg-white/20`} onClick={() => setZoom((z) => Math.min(2.5, z + 0.15))}><ZoomIn size={15} /></button>
+        <button className={`${btn} bg-white/10 hover:bg-white/20`} title="Zoom out" onClick={() => { setFitMode(null); setZoom((z) => Math.max(0.25, z - 0.15)); }}><ZoomOut size={15} /></button>
+        <span className="min-w-11 text-center text-xs font-bold">{Math.round(zoom * 100)}%</span>
+        <button className={`${btn} bg-white/10 hover:bg-white/20`} title="Zoom in" onClick={() => { setFitMode(null); setZoom((z) => Math.min(2.5, z + 0.15)); }}><ZoomIn size={15} /></button>
+        <button className={`${btn} ${fitMode === "page" ? "bg-amber-400 text-slate-900" : "bg-white/10 hover:bg-white/20"}`} title="Fit whole page on screen" onClick={() => setFitMode("page")}><Maximize size={15} /> Fit page</button>
+        <button className={`${btn} ${fitMode === "width" ? "bg-amber-400 text-slate-900" : "bg-white/10 hover:bg-white/20"}`} title="Fit page width" onClick={() => setFitMode("width")}><MoveHorizontal size={15} /> Fit width</button>
         <button className={`${btn} bg-white/10 hover:bg-white/20`} onClick={() => setShowFind((s) => !s)}><Search size={15} /> Find</button>
         <label className="flex items-center gap-1.5 text-xs font-semibold" title="Extra: save with object streams (may shrink the file)">
           <input type="checkbox" checked={compress} onChange={(e) => setCompress(e.target.checked)} /> Compress
@@ -526,7 +651,7 @@ export default function PdfEditor() {
       </div>
 
       {showFind && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl bg-white p-3 shadow dark:bg-slate-800">
+        <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2 rounded-2xl bg-white p-3 shadow dark:bg-slate-800">
           <Search size={16} className="text-violet-600" />
           <input value={findText} onChange={(e) => setFindText(e.target.value)} placeholder="Find"
             className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-900" />
@@ -538,9 +663,9 @@ export default function PdfEditor() {
         </div>
       )}
 
-      <div className="flex gap-3">
+      <div className="flex min-h-0 flex-1 gap-3">
         {/* tools */}
-        <div className="flex w-[5.2rem] shrink-0 flex-col items-center gap-1.5 rounded-2xl bg-slate-100/80 p-2 shadow-inner dark:bg-slate-800/80">
+        <div className="flex w-[5.2rem] shrink-0 flex-col items-center gap-1.5 overflow-y-auto rounded-2xl bg-slate-100/80 p-2 shadow-inner dark:bg-slate-800/80">
           {TOOLS.map((t) => (
             <button key={t.id} className={toolBtn(tool === t.id)}
               onClick={() => {
@@ -556,8 +681,8 @@ export default function PdfEditor() {
         </div>
 
         {/* page thumbnails + page ops */}
-        <div className="hidden w-28 shrink-0 flex-col gap-2 md:flex">
-          <div className="max-h-[62vh] space-y-2 overflow-y-auto rounded-2xl bg-slate-100/80 p-2 dark:bg-slate-800/80">
+        <div className="hidden min-h-0 w-28 shrink-0 flex-col gap-2 md:flex">
+          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto rounded-2xl bg-slate-100/80 p-2 dark:bg-slate-800/80">
             {pages.map((p, i) => (
               <button key={p.id} onClick={() => setCurrent(i)}
                 className={`block w-full overflow-hidden rounded-lg border-2 bg-white ${i === current ? "border-violet-600 shadow-lg" : "border-transparent opacity-80 hover:opacity-100"}`}>
@@ -578,10 +703,17 @@ export default function PdfEditor() {
         </div>
 
         {/* canvas */}
-        <div className="min-w-0 flex-1 overflow-auto rounded-2xl bg-slate-200/70 p-4 dark:bg-slate-900/70" style={{ maxHeight: "78vh" }}>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto rounded-2xl bg-slate-200/70 dark:bg-slate-900/70">
+          <div className="flex min-h-full min-w-full p-4">
           {page && (
-            <div className="relative mx-auto bg-white shadow-2xl"
-              style={{ width: page.width * scale, height: page.height * scale }}>
+            <div className="relative m-auto shrink-0 bg-white shadow-2xl"
+              style={{ width: dispW * scale, height: dispH * scale }}>
+            <div className="absolute left-1/2 top-1/2"
+              style={{
+                width: page.width * scale, height: page.height * scale,
+                transform: `translate(-50%, -50%) rotate(${page.rotate}deg)`,
+              }}>
               {page.srcIndex !== null
                 ? <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
                 : <div className="absolute inset-0 flex items-center justify-center text-sm font-bold text-slate-300">Blank page</div>}
@@ -590,10 +722,21 @@ export default function PdfEditor() {
                 onPointerDown={onOverlayDown} onPointerMove={onOverlayMove} onPointerUp={onOverlayUp}>
                 {/* clickable original text */}
                 {tool === "select" && pageText.map((t, i) => (
-                  <div key={i} title="Click to edit this text"
+                  <div key={i}
+                    title={t.garbled ? "Old-font Malayalam — click and retype in Malayalam" : "Click to edit this text"}
                     onClick={(e) => { e.stopPropagation(); onTextItemClick(t); }}
-                    className="absolute rounded-sm hover:bg-violet-400/25 hover:outline hover:outline-1 hover:outline-violet-500"
-                    style={{ left: t.x * scale, top: t.y * scale, width: Math.max(t.w, 14) * scale, height: t.h * scale, cursor: "text" }} />
+                    className={`absolute rounded-sm hover:outline hover:outline-1 ${
+                      t.garbled
+                        ? "bg-amber-400/15 outline-dashed outline-1 outline-amber-500/70 hover:bg-amber-400/30 hover:outline-amber-600"
+                        : "hover:bg-violet-400/25 hover:outline-violet-500"
+                    }`}
+                    style={{
+                      left: t.x * scale,
+                      top: (t.y - t.fontSize * 0.18) * scale,
+                      width: Math.max(t.w, 14) * scale,
+                      height: Math.max(t.h, t.fontSize * 1.45) * scale,
+                      cursor: "text",
+                    }} />
                 ))}
                 {/* existing form fields */}
                 {pageFields.map((f) => (
@@ -638,7 +781,9 @@ export default function PdfEditor() {
                   return (
                     <div className="absolute z-20 flex items-start gap-1"
                       style={{ left: e.x * scale, top: e.y * scale }}>
-                      <textarea autoFocus value={inlineEdit.value} rows={2}
+                      <textarea autoFocus value={inlineEdit.value} rows={2} lang="ml" dir="auto"
+                        placeholder="ഇവിടെ ടൈപ്പ് ചെയ്യൂ / Type here"
+                        onFocus={(ev) => { if (ev.target.value === "Type here" || ev.target.value === "Note") ev.target.select(); }}
                         onChange={(ev) => setInlineEdit({ id: e.id, value: ev.target.value })}
                         onKeyDown={(ev) => {
                           if (ev.key === "Enter" && !ev.shiftKey) {
@@ -646,10 +791,23 @@ export default function PdfEditor() {
                             updateEdit(e.id, { text: inlineEdit.value, w: Math.max(e.w, inlineEdit.value.length * (e.fontSize || 14) * 0.55) });
                             setInlineEdit(null);
                           }
-                          if (ev.key === "Escape") setInlineEdit(null);
+                          if (ev.key === "Escape") {
+                            // Cancelling an empty retype removes the cover again.
+                            if (!inlineEdit.value && !e.text) {
+                              commit({ edits: edits.filter((x) => x.id !== e.id) });
+                              setSelectedId(null);
+                            }
+                            setInlineEdit(null);
+                          }
                         }}
                         className="rounded border-2 border-violet-600 bg-white px-1 shadow-xl outline-none"
-                        style={{ fontSize: (e.fontSize || 14) * scale, width: Math.max(e.w * scale, 180) }} />
+                        style={{
+                          fontSize: Math.max((e.fontSize || 14) * scale, 13),
+                          width: Math.max(e.w * scale, 220),
+                          fontFamily: ML_FONT_STACK,
+                          fontWeight: e.bold ? 700 : 400,
+                          lineHeight: 1.35,
+                        }} />
                       <button className="rounded-full bg-emerald-600 p-1.5 text-white shadow"
                         onClick={() => { updateEdit(e.id, { text: inlineEdit.value }); setInlineEdit(null); }}>
                         <Check size={14} />
@@ -659,13 +817,16 @@ export default function PdfEditor() {
                 })()}
               </div>
             </div>
+            </div>
           )}
-          <p className="mt-3 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">{hint}</p>
-          {status && <p className="mt-1 text-center text-xs font-bold text-violet-700 dark:text-violet-300">{status}</p>}
+          </div>
+        </div>
+          <p className="mt-2 shrink-0 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">{hint}</p>
+          {status && <p className="mt-1 shrink-0 text-center text-xs font-bold text-violet-700 dark:text-violet-300">{status}</p>}
         </div>
 
         {/* options panel */}
-        <div className="hidden w-56 shrink-0 space-y-3 lg:block">
+        <div className="hidden min-h-0 w-56 shrink-0 space-y-3 overflow-y-auto lg:block">
           <div className="rounded-2xl bg-white p-3 shadow dark:bg-slate-800">
             <h3 className="mb-2 text-xs font-black uppercase tracking-wider text-slate-500">Options</h3>
             {(tool === "text" || tool === "select" || tool === "note") && (
@@ -750,7 +911,8 @@ export default function PdfEditor() {
               <h3 className="mb-2 text-xs font-black uppercase tracking-wider text-slate-500">Selected item</h3>
               {(selected.type === "text" || selected.type === "note") && (
                 <div className="space-y-2 text-xs font-semibold">
-                  <textarea value={selected.text || ""} rows={2}
+                  <textarea value={selected.text || ""} rows={2} lang="ml" dir="auto"
+                    style={{ fontFamily: ML_FONT_STACK }}
                     onChange={(e) => updateEdit(selected.id, { text: e.target.value }, false)}
                     onBlur={() => commit({ edits })}
                     className="w-full rounded-lg border border-slate-300 px-2 py-1.5 dark:border-slate-600 dark:bg-slate-900" />
@@ -837,11 +999,14 @@ function EditView({ e, scale, selected, onSelect, onDouble }: {
         <div {...common} style={{
           ...base, height: "auto", minHeight: Math.abs(e.h) * scale,
           background: e.cover ? (e.coverColor || "#fff") : e.type === "note" ? "#fef9c3" : "transparent",
+          boxShadow: e.cover ? `0 0 0 ${Math.max(2, (e.fontSize || 14) * scale * 0.3)}px ${e.coverColor || "#fff"}` : undefined,
           color: e.color || "#111827",
           fontSize: (e.fontSize || 14) * scale,
           fontWeight: e.bold ? 700 : 400,
           fontStyle: e.italic ? "italic" : "normal",
-          fontFamily: e.fontFamily === "Times" ? "Georgia, serif" : e.fontFamily === "Courier" ? "monospace" : "inherit",
+          fontFamily: hasMalayalam(e.text || "")
+            ? ML_FONT_STACK
+            : e.fontFamily === "Times" ? `Georgia, serif, ${ML_FONT_STACK}` : e.fontFamily === "Courier" ? `monospace, ${ML_FONT_STACK}` : `system-ui, sans-serif, ${ML_FONT_STACK}`,
           lineHeight: 1.25, whiteSpace: "pre-wrap", wordBreak: "break-word",
         }}>{e.text}</div>
       );

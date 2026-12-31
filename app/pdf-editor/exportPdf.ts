@@ -53,14 +53,30 @@ export async function buildEditedPdf(input: ExportInput): Promise<Uint8Array> {
     try { mlBold = await doc.embedFont(input.malayalamBoldBytes, { subset: true }); } catch { mlBold = null; }
   }
 
-  const fontFor = async (e: EditItem): Promise<PDFFont> => {
-    if (hasMalayalam(e.text || "") && (mlFont || mlBold)) {
-      return e.bold && mlBold ? mlBold : (mlFont as PDFFont);
-    }
+  const latinFontFor = async (e: EditItem): Promise<PDFFont> => {
     const fam = e.fontFamily || "Helvetica";
     if (fam === "Times") return getStd(e.bold ? "TimesRomanBold" : e.italic ? "TimesRomanItalic" : "TimesRoman");
     if (fam === "Courier") return getStd(e.bold ? "CourierBold" : e.italic ? "CourierOblique" : "Courier");
     return getStd(e.bold ? "HelveticaBold" : e.italic ? "HelveticaOblique" : "Helvetica");
+  };
+  const malayalamFontFor = (e: EditItem): PDFFont | null =>
+    e.bold && mlBold ? mlBold : mlFont;
+
+  /* Split a line into Malayalam / non-Malayalam runs. The bundled
+     Noto Sans Malayalam Bold has NO Latin glyphs, so mixed text drawn
+     in one font came out as boxes for the English part (verified
+     2026-12-30). Latin runs use the chosen standard font instead;
+     digits/punctuation/spaces stay with the surrounding run. */
+  const splitRuns = (line: string): { text: string; malayalam: boolean }[] => {
+    const runs: { text: string; malayalam: boolean }[] = [];
+    for (const ch of line) {
+      const ml = /[\u0D00-\u0D7F]/.test(ch);
+      const neutral = /[\s\d.,:;!?()\[\]{}\/\-–—'"@#%&*+=<>|]/.test(ch);
+      const last = runs[runs.length - 1];
+      if (last && (neutral || last.malayalam === ml)) last.text += ch;
+      else runs.push({ text: ch, malayalam: ml });
+    }
+    return runs;
   };
 
   // Map editor pages to pdf-lib page objects (creating blank pages).
@@ -114,21 +130,57 @@ export async function buildEditedPdf(input: ExportInput): Promise<Uint8Array> {
         break;
       case "text":
       case "note": {
+        const size = e.fontSize || 14;
         if (e.cover || e.type === "note") {
+          /* Pad the cover: the original glyphs' ascenders/descenders
+             poked out above/below a box sized to the text item. */
+          const padY = Math.max(2, size * 0.38);
           page.drawRectangle({
-            x: e.x - 1, y: yb - 1, width: Math.max(e.w, 4) + 2, height: e.h + 2,
+            x: e.x - 2, y: yb - padY, width: Math.max(e.w, 4) + 4, height: e.h + padY * 2,
             color: col(e.type === "note" ? "#fef9c3" : e.coverColor || "#ffffff"),
           });
         }
-        const font = await fontFor(e);
-        const size = e.fontSize || 14;
-        const lines = String(e.text || "").split("\n");
-        lines.forEach((line, i) => {
+        const latin = await latinFontFor(e);
+        const ml = malayalamFontFor(e);
+        const fontOf = (run: { malayalam: boolean }) =>
+          run.malayalam && ml ? ml : latin;
+        const lineWidth = (line: string) =>
+          splitRuns(line).reduce((sum, run) => {
+            try { return sum + fontOf(run).widthOfTextAtSize(run.text, size); }
+            catch { return sum + run.text.length * size * 0.55; }
+          }, 0);
+        /* Wrap to the edit box width like the preview does, instead of
+           running off the page edge. Cover edits keep the original
+           line (box widened in the editor when text grows). */
+        const maxW = Math.max(e.w, 40);
+        const wrapped: string[] = [];
+        for (const raw of String(e.text || "").split("\n")) {
+          if (!raw || lineWidth(raw) <= maxW || e.cover) { wrapped.push(raw); continue; }
+          let cur = "";
+          for (const word of raw.split(/(\s+)/)) {
+            if (cur && lineWidth(cur + word) > maxW) { wrapped.push(cur.trimEnd()); cur = word.trimStart(); }
+            else cur += word;
+          }
+          if (cur) wrapped.push(cur);
+        }
+        wrapped.forEach((line, i) => {
           if (!line) return;
-          page.drawText(line, {
-            x: e.x, y: H - e.y - size - i * size * 1.25 + size * 0.18,
-            size, font, color: c,
-          });
+          let cx = e.x;
+          const baseline = H - e.y - size - i * size * 1.25 + size * 0.18;
+          for (const run of splitRuns(line)) {
+            if (!run.text) continue;
+            const font = fontOf(run);
+            try {
+              page.drawText(run.text, { x: cx, y: baseline, size, font, color: c });
+              cx += font.widthOfTextAtSize(run.text, size);
+            } catch {
+              /* Standard fonts cannot encode Malayalam; if the Noto
+                 font failed to load the caller reports it instead of
+                 silently dropping text — rethrow for Malayalam runs. */
+              if (run.malayalam) throw new Error("Malayalam font could not be loaded — check the connection and try again.");
+              cx += run.text.length * size * 0.55;
+            }
+          }
         });
         break;
       }

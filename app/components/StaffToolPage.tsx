@@ -3,7 +3,7 @@
 /* Shared standalone full-page shell for staff tools (Irfan's rule:
    every tool opens full page — no dashboard sidebar, no popup/modal).
    Same staff gate as /pdf-editor and /aadhaar-enrollment: same-day
-   login session required, cross-tab logout honoured, Petty button
+   login session required, cross-tab logout honoured, Quick button
    present, back button to the dashboard. The tool itself receives
    onBack so its own close/back control returns to the dashboard. */
 

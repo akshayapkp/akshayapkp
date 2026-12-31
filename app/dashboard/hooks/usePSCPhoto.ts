@@ -1,14 +1,26 @@
 "use client";
 
-import { ChangeEvent, useRef, useState } from "react";
+import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { detectFaceBox, type FaceBox } from "../lib/faceCentre";
 import { useBackgroundRemoval } from "./useBackgroundRemoval";
 import { screenFitZoom } from "@/lib/screen-fit";
+import {
+  NO_LIGHTING,
+  applyLightingToCanvas,
+  downloadBlob,
+  encodeJpegInRange,
+  formatKb,
+  lightingIsNeutral,
+  litImageDataUrl,
+  loadImage,
+  type Lighting,
+} from "@/lib/photo-presets";
 
 type Position = { x: number; y: number };
 
 /** Preview card geometry (px) — download is 150x200, same proportions. */
 export const PSC_PREVIEW = { width: 225, height: 300, photoHeight: 247, nameHeight: 27, dateHeight: 26 };
+export const PSC_OUTPUT = { width: 150, height: 200, photoHeight: 165, maxKb: 30 };
 
 let measureCtx: CanvasRenderingContext2D | null = null;
 /** Largest font size (<= baseSize) at which `text` fits `maxWidth`. Never overflows. */
@@ -40,6 +52,14 @@ export function computeFaceFit(face: FaceBox, imgW: number, imgH: number) {
   return { zoom: Math.round(zoom), position: { x: Math.round(cx - cx - s * (px - cx)), y: Math.round(PH * 0.4 - cy - s * (py - cy)) } };
 }
 
+/** Auto-format typed digits as dd-mm-yyyy. */
+export function formatPscDate(value: string): string {
+  const digits = value.replace(/\D/g, "").slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}-${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4)}`;
+}
+
 export function usePSCPhoto() {
   const [photo, setPhoto] = useState<string | null>(null);
   const [fileName, setFileName] = useState("");
@@ -48,13 +68,36 @@ export function usePSCPhoto() {
   const [nameFontSize, setNameFontSize] = useState(14);
   const [dateFontSize, setDateFontSize] = useState(12);
   const [zoom, setZoom] = useState(100);
+  const [rotation, setRotation] = useState(0);
   const [position, setPosition] = useState<Position>({ x: 0, y: 0 });
+  const [lighting, setLighting] = useState<Lighting>(NO_LIGHTING);
   const [faceStatus, setFaceStatus] = useState("");
+  const [result, setResult] = useState("");
+  const [downloading, setDownloading] = useState(false);
   const bg = useBackgroundRemoval(photo);
 
   // Auto-fit: slider is the maximum; long names shrink to stay inside the box.
   const fittedNameFontSize = fitFontSize((applicantName || "NAME").toUpperCase(), PSC_PREVIEW.width - 12, nameFontSize, true);
   const fittedDateFontSize = fitFontSize(photoDate || "DD-MM-YYYY", PSC_PREVIEW.width - 12, dateFontSize, false);
+
+  // Lighting-adjusted preview (same pixel curve as the download).
+  const [litPhoto, setLitPhoto] = useState<string | null>(null);
+  useEffect(() => {
+    const source = bg.effectiveImage;
+    if (!source || lightingIsNeutral(lighting)) {
+      setLitPhoto(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      litImageDataUrl(source, lighting)
+        .then((url) => { if (!cancelled) setLitPhoto(url); })
+        .catch(() => { if (!cancelled) setLitPhoto(null); });
+    }, 120);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [bg.effectiveImage, lighting]);
+
+  const previewImage = litPhoto ?? bg.effectiveImage;
 
   /** In-browser AI face centring. Photo never leaves the computer. */
   const autoCentreFace = async (src?: string) => {
@@ -65,6 +108,7 @@ export function usePSCPhoto() {
       const found = await detectFaceBox(source);
       if (!found) { setFaceStatus("Face not found — use the guide oval and drag/zoom to set it manually."); return; }
       const fit = computeFaceFit(found.box, found.imgW, found.imgH);
+      setRotation(0);
       setZoom(fit.zoom); setPosition(fit.position);
       setFaceStatus("✓ Face centred with AI. Drag or zoom to adjust if needed.");
     } catch { setFaceStatus("AI face centre could not run — check internet for the first model download, or set it manually with the guide."); }
@@ -72,6 +116,13 @@ export function usePSCPhoto() {
 
   const dragging = useRef(false);
   const dragStart = useRef<Position>({ x: 0, y: 0 });
+  const dragOrigin = useRef<Position>({ x: 0, y: 0 });
+
+  const resetPosition = () => {
+    setZoom(100);
+    setRotation(0);
+    setPosition({ x: 0, y: 0 });
+  };
 
   const reset = () => {
     setPhoto(null);
@@ -80,42 +131,36 @@ export function usePSCPhoto() {
     setPhotoDate("");
     setNameFontSize(14);
     setDateFontSize(12);
-    setZoom(100);
-    setPosition({ x: 0, y: 0 });
+    setLighting(NO_LIGHTING);
     setFaceStatus("");
+    setResult("");
+    resetPosition();
     bg.reset();
   };
 
-  const setPhotoFromPerspective = (image: string, name = fileName) => {
-    setPhoto(image);
-    setFileName(name);
-    setZoom(100);
-    setPosition({ x: 0, y: 0 });
-    void autoCentreFace(image);
+  const loadFile = (file: File) => {
+    if (!file.type.startsWith("image/")) return;
+    setFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      if (!result.startsWith("data:image/")) return;
+      setPhoto(result);
+      resetPosition();
+      setResult("");
+      void autoCentreFace(result);
+    };
+    reader.readAsDataURL(file);
   };
 
   const uploadPhoto = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (!file) return;
-
-    setFileName(file.name);
-
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      const result = reader.result as string;
-      setPhoto(result);
-      setZoom(100);
-      setPosition({ x: 0, y: 0 });
-      void autoCentreFace(result);
-    };
-
-    reader.readAsDataURL(file);
+    event.target.value = "";
+    if (file) loadFile(file);
   };
 
   // position is in layout px; mouse deltas are physical px, scaled down
   // by the screen-fit zoom — divide so drag tracks the cursor exactly.
-  const dragOrigin = useRef<Position>({ x: 0, y: 0 });
   const startDrag = (x: number, y: number) => {
     dragging.current = true;
     dragStart.current = { x, y };
@@ -135,156 +180,114 @@ export function usePSCPhoto() {
     dragging.current = false;
   };
 
-  const download = () => {
-    if (!photo) return;
-
-    const image = new Image();
-    image.src = bg.effectiveImage ?? photo;
-
-    image.onload = () => {
+  const download = async () => {
+    if (!photo || downloading) return;
+    setDownloading(true);
+    setResult("");
+    try {
+      const image = await loadImage(bg.effectiveImage ?? photo);
+      const { width, height, photoHeight, maxKb } = PSC_OUTPUT;
       const canvas = document.createElement("canvas");
-      const context = canvas.getContext("2d");
-
-      if (!context) return;
-
-      const width = 150;
-      const height = 200;
-
-      const photoHeight = 165;
-
       canvas.width = width;
       canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) return;
 
       context.fillStyle = "#ffffff";
       context.fillRect(0, 0, width, height);
-      if (bg.ready) { context.fillStyle = bg.backgroundColor; context.fillRect(0, 0, width, photoHeight); }
+      if (bg.ready) {
+        context.fillStyle = bg.backgroundColor;
+        context.fillRect(0, 0, width, photoHeight);
+      }
 
-      /*
-       * Preview photo area is 225px wide.
-       * Download photo area is 150px wide.
-       *
-       * Therefore preview drag position must be converted
-       * from preview pixels to download pixels.
-       */
-      const previewWidth = 225;
-      const positionScale = width / previewWidth;
+      // Photo layer on its own canvas so Lighting touches only the photo,
+      // never the white name/date board.
+      const layer = document.createElement("canvas");
+      layer.width = width;
+      layer.height = photoHeight;
+      const lctx = layer.getContext("2d");
+      if (!lctx) return;
+      const positionScale = width / PSC_PREVIEW.width;
+      const scale = (width / image.naturalWidth) * (zoom / 100);
+      lctx.save();
+      lctx.translate(width / 2, photoHeight / 2);
+      lctx.translate(position.x * positionScale, position.y * positionScale);
+      lctx.scale(scale, scale);
+      lctx.rotate((rotation * Math.PI) / 180);
+      lctx.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
+      lctx.restore();
+      applyLightingToCanvas(layer, lighting);
+      context.drawImage(layer, 0, 0);
 
-      const downloadX = position.x * positionScale;
-      const downloadY = position.y * positionScale;
-
-      context.save();
-
-      context.beginPath();
-      context.rect(0, 0, width, photoHeight);
-      context.clip();
-
-      context.translate(width / 2, photoHeight / 2);
-
-      const scale =
-        (width / image.width) * (zoom / 100);
-
-      context.scale(scale, scale);
-
-      /*
-       * Convert the preview drag position to the
-       * corresponding download position.
-       */
-      context.translate(
-        downloadX / scale,
-        downloadY / scale
-      );
-
-      context.drawImage(
-        image,
-        -image.width / 2,
-        -image.height / 2
-      );
-
-      context.restore();
+      // Black border around the whole card (reference layout).
+      context.strokeStyle = "#000000";
+      context.lineWidth = 2;
+      context.strokeRect(1, 1, width - 2, height - 2);
 
       context.textAlign = "center";
       context.textBaseline = "middle";
-
-      // Applicant name
       context.fillStyle = "#000000";
-      const nameText = (applicantName || "NAME").toUpperCase();
-      context.font = `bold ${fitFontSize(nameText, width - 8, nameFontSize * (width / PSC_PREVIEW.width), true, 4)}px Arial`;
-      context.fillText(nameText, width / 2, 176, width - 8);
+      const nameText = (applicantName || "NAME").trim().toUpperCase();
+      context.font = `bold ${fitFontSize(nameText, width - 10, nameFontSize * positionScale, true, 4)}px Arial`;
+      context.fillText(nameText, width / 2, photoHeight + 9, width - 10);
 
-      // Date
-      // Same dark colour as the applicant name
-      context.fillStyle = "#000000";
       const dateText = photoDate || "DD-MM-YYYY";
-      context.font = `${fitFontSize(dateText, width - 8, dateFontSize * (width / PSC_PREVIEW.width), false, 4)}px Arial`;
-      context.fillText(dateText, width / 2, 192, width - 8);
+      context.font = `${fitFontSize(dateText, width - 10, dateFontSize * positionScale, false, 4)}px Arial`;
+      context.fillText(dateText, width / 2, photoHeight + 25, width - 10);
 
-      let quality = 0.9;
-
-      const save = () => {
-        canvas.toBlob(
-          (blob) => {
-            if (!blob) return;
-
-            if (
-              blob.size > 30 * 1024 &&
-              quality > 0.1
-            ) {
-              quality -= 0.05;
-              save();
-              return;
-            }
-
-            const url = URL.createObjectURL(blob);
-
-            const link = document.createElement("a");
-            link.href = url;
-            link.download = "psc_photo.jpg";
-            link.click();
-
-            URL.revokeObjectURL(url);
-          },
-          "image/jpeg",
-          quality
-        );
-      };
-
-      save();
-    };
+      const encoded = await encodeJpegInRange(canvas, { minKb: 0, maxKb, dpi: 300 });
+      if (!encoded) {
+        setResult("Download failed — please try again.");
+        return;
+      }
+      const slug =
+        applicantName.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") ||
+        "photo";
+      downloadBlob(encoded.blob, `psc-photo-${slug}.jpg`);
+      setResult(
+        `Downloaded psc-photo-${slug}.jpg — 150×200px, ${formatKb(encoded.sizeKb)} KB` +
+          (encoded.withinRange ? " (under 30 KB) ✓" : " — above 30 KB, please retry.")
+      );
+    } catch {
+      setResult("Download failed — please try again.");
+    } finally {
+      setDownloading(false);
+    }
   };
 
   return {
     photo,
     fileName,
-
+    previewImage,
     applicantName,
     setApplicantName,
-
     photoDate,
-    setPhotoDate,
-
+    setPhotoDate: (value: string) => setPhotoDate(formatPscDate(value)),
     nameFontSize,
     setNameFontSize,
-
     dateFontSize,
     setDateFontSize,
-
     zoom,
     setZoom,
+    rotation,
+    setRotation,
+    lighting,
+    setLighting,
     fittedNameFontSize,
     fittedDateFontSize,
     faceStatus,
     autoCentreFace,
-
     position,
-
     uploadPhoto,
-    setPhotoFromPerspective,
+    loadFile,
     startDrag,
     moveDrag,
     stopDrag,
-
     reset,
+    resetPosition,
     download,
+    downloading,
+    result,
     bg,
   };
 }

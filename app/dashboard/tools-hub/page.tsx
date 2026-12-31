@@ -1,25 +1,32 @@
 "use client";
 
-/* Tools page — the dashboard's Quick Launch Tools, moved to their
-   own page (Irfan, 2026-12-29, Step 1 of the dashboard update).
-   Same tools, same order, same destinations, same icons/colours,
-   same NEW badges, and the same Customize Layout drag-rearrange
-   with the same saved-layout storage/migration
-   (app/dashboard/lib/quickTools.ts), so an existing custom order
-   carries over unchanged. Staff theme variables apply via the
-   dashboard shell + dashboard-home styles, light and dark. */
+/* Tools page (Toolbox) — redesigned 2026-12-30 after the reference
+   webadmin#favBlock layout (Irfan's direction): sticky search +
+   category pills with scroll-spy, tinted category sections,
+   portrait illustrated cards, star-to-Favourites (saved on this
+   computer), wide favourite cards. Preserved from before: Feature
+   Permissions filtering, live search, Ctrl+K, tool count, NEW
+   badges (21 days), external-link handling, and Customize Layout
+   drag-rearrange with the same saved-order storage/migration
+   (app/dashboard/lib/quickTools.ts) — dragging now works within
+   and across sections and reorders the one saved list, so an
+   existing custom order carries over unchanged. New registry tools
+   appear automatically (app/dashboard/lib/toolCategories.ts).
+   Scroll container note: the dashboard <main class=
+   "dashboard-content"> scrolls, not the window — sticky toolbar,
+   scroll-margin and the IntersectionObserver root all target it. */
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowUpRight,
+  ArrowRight,
   ExternalLink,
-  FileText,
   Globe,
   GripHorizontal,
   LayoutGrid,
   Save,
   Search,
   Settings,
+  Star,
   X,
 } from "lucide-react";
 import styles from "../dashboard-home.module.css";
@@ -34,47 +41,71 @@ import {
   toolDescriptionFor,
   type QuickLinkItem,
 } from "../lib/quickTools";
+import {
+  TOOL_CATEGORIES,
+  categoryById,
+  gradientForTool,
+  homeCategoryForTool,
+  patternForTool,
+  type ToolCategoryId,
+} from "../lib/toolCategories";
+
+const FAVOURITES_KEY = "tools_hub_favourites_v1";
 
 /* Distinct icon per tool — from the central feature registry, the
    same icon Feature Permissions shows for that tool. Staff-added
    external links keep the globe. */
 function toolIconFor(tool: QuickLinkItem) {
   const permission = toolPermissionForUrl(tool.url);
-  return permission ? featureIcon(registryEntry(permission)?.icon) : Globe;
+  return permission ? featureIcon(registryEntry(permission)?.icon) : undefined;
 }
 
-/* Mouse-follow 3D tilt for tool cards (same as the dashboard panel). */
-function handleToolTilt(event: React.MouseEvent<HTMLAnchorElement>) {
+
+/* Gentle mouse-follow 3D tilt + art highlight (reduced-motion safe). */
+function handleTilt(event: React.MouseEvent<HTMLElement>) {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const el = event.currentTarget;
   const rect = el.getBoundingClientRect();
   const px = (event.clientX - rect.left) / rect.width;
   const py = (event.clientY - rect.top) / rect.height;
-  el.style.setProperty("--ry", `${((px - 0.5) * 13).toFixed(2)}deg`);
-  el.style.setProperty("--rx", `${((0.5 - py) * 11).toFixed(2)}deg`);
+  el.style.setProperty("--ry", `${((px - 0.5) * 9).toFixed(2)}deg`);
+  el.style.setProperty("--rx", `${((0.5 - py) * 8).toFixed(2)}deg`);
   el.style.setProperty("--mx", `${(px * 100).toFixed(1)}%`);
   el.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
 }
+function resetTilt(event: React.MouseEvent<HTMLElement>) {
+  event.currentTarget.style.setProperty("--rx", "0deg");
+  event.currentTarget.style.setProperty("--ry", "0deg");
+}
 
-function resetToolTilt(event: React.MouseEvent<HTMLAnchorElement>) {
-  const el = event.currentTarget;
-  el.style.setProperty("--rx", "0deg");
-  el.style.setProperty("--ry", "0deg");
+interface Section {
+  id: ToolCategoryId;
+  label: string;
+  accent: string;
+  tools: { tool: QuickLinkItem; index: number }[];
 }
 
 export default function ToolsHubPage() {
   const [quickLinks, setQuickLinks] = useState<QuickLinkItem[]>([]);
+  const [favourites, setFavourites] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [isCustomizing, setIsCustomizing] = useState(false);
-  const draggedItemIndex = useRef<number | null>(null);
-  const draggedOverItemIndex = useRef<number | null>(null);
+  const [activeCategory, setActiveCategory] = useState<ToolCategoryId>("favourites");
+  const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [starPopUrl, setStarPopUrl] = useState<string | null>(null);
+  const customizeSnapshot = useRef<QuickLinkItem[] | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const pillsRef = useRef<HTMLDivElement>(null);
+  const sectionRefs = useRef(new Map<ToolCategoryId, HTMLElement>());
+  const spyLockUntil = useRef(0);
+  const hashScrolled = useRef(false);
   const { permissions, role, checking: permissionsChecking } = useFeaturePermissions();
 
   /* Feature Permissions: a tool card shows only when its own switch
      (and the Tools master switch) is ON for this role. Hidden tools
      stay in quickLinks so Customize Layout saving preserves their
-     saved position; search cannot resurrect them. */
+     saved position; search/favourites cannot resurrect them. */
   const allowedTools = useMemo(
     () =>
       quickLinks.filter((tool) => {
@@ -87,10 +118,29 @@ export default function ToolsHubPage() {
 
   useEffect(() => {
     setQuickLinks(loadQuickTools());
+    try {
+      const saved = JSON.parse(localStorage.getItem(FAVOURITES_KEY) || "[]");
+      if (Array.isArray(saved)) setFavourites(saved.filter((u) => typeof u === "string"));
+    } catch {
+      /* corrupted favourites: start empty, never break the page */
+    }
   }, []);
 
-  // Ctrl+K focuses the tool search on this page (Portal Websites
-  // keeps its own Ctrl+K service search on its page).
+  const toggleFavourite = useCallback((url: string) => {
+    setFavourites((prev) => {
+      const next = prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url];
+      try {
+        localStorage.setItem(FAVOURITES_KEY, JSON.stringify(next));
+      } catch {
+        /* storage full/blocked: favourite still applies this visit */
+      }
+      return next;
+    });
+    setStarPopUrl(url);
+    window.setTimeout(() => setStarPopUrl((u) => (u === url ? null : u)), 450);
+  }, []);
+
+  // Ctrl+K focuses the tool search on this page.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
@@ -103,43 +153,260 @@ export default function ToolsHubPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const visibleTools = useMemo(() => {
+  /* Sections: Favourites + New overlay the home categories; every
+     allowed tool appears in its home section, in saved order.
+     Search live-filters every section (duplicates included). */
+  const sections = useMemo<Section[]>(() => {
     const query = searchQuery.trim().toLowerCase();
-    const indexed = allowedTools.map((tool) => ({ tool, index: quickLinks.indexOf(tool) }));
-    if (!query) return indexed;
-    return indexed.filter(
-      ({ tool }) =>
-        tool.name.toLowerCase().includes(query) ||
-        toolDescriptionFor(tool).toLowerCase().includes(query)
+    const indexed = allowedTools
+      .map((tool) => ({ tool, index: quickLinks.indexOf(tool) }))
+      .filter(
+        ({ tool }) =>
+          !query ||
+          tool.name.toLowerCase().includes(query) ||
+          toolDescriptionFor(tool).toLowerCase().includes(query) ||
+          categoryById(homeCategoryForTool(tool)).label.toLowerCase().includes(query)
+      );
+    const favouriteSet = new Set(favourites);
+    return TOOL_CATEGORIES.map((category) => {
+      let tools: Section["tools"];
+      if (category.id === "favourites") {
+        tools = indexed.filter(({ tool }) => favouriteSet.has(tool.url));
+      } else if (category.id === "new") {
+        tools = indexed
+          .filter(({ tool }) => isRecentlyAdded(tool.addedOn))
+          .sort((a, b) => String(b.tool.addedOn).localeCompare(String(a.tool.addedOn)));
+      } else {
+        tools = indexed.filter(({ tool }) => homeCategoryForTool(tool) === category.id);
+      }
+      return { ...category, tools };
+    }).filter(
+      (section) =>
+        section.tools.length > 0 || (section.id === "favourites" && !query)
     );
-  }, [allowedTools, quickLinks, searchQuery]);
+  }, [allowedTools, quickLinks, favourites, searchQuery]);
 
-  const handleDragSort = () => {
-    if (draggedItemIndex.current !== null && draggedOverItemIndex.current !== null) {
-      const newQuickLinks = [...quickLinks];
-      const draggedItemContent = newQuickLinks[draggedItemIndex.current];
-      newQuickLinks.splice(draggedItemIndex.current, 1);
-      newQuickLinks.splice(draggedOverItemIndex.current, 0, draggedItemContent);
-      draggedItemIndex.current = null;
-      draggedOverItemIndex.current = null;
-      setQuickLinks(newQuickLinks);
+  const sectionsKey = sections.map((s) => `${s.id}:${s.tools.length}`).join("|");
+  const anyVisible = sections.some((s) => s.tools.length > 0);
+
+  /* Scroll-spy: highlight the pill of the section under the toolbar.
+     Root is the dashboard scroll container (<main>), found from a
+     section element; falls back to the viewport. */
+  useEffect(() => {
+    const elements = [...sectionRefs.current.values()].filter((el) => el.isConnected);
+    if (!elements.length) return;
+    const root = elements[0].closest(".dashboard-content") as Element | null;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (Date.now() < spyLockUntil.current) return;
+        const hit = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (hit) {
+          const id = hit.target.getAttribute("data-category") as ToolCategoryId | null;
+          if (id) setActiveCategory(id);
+        }
+      },
+      { root, rootMargin: "-110px 0px -62% 0px", threshold: 0 }
+    );
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [sectionsKey]);
+
+  /* Keep the active pill visible in the horizontally scrolling bar
+     (scroll the bar itself only, never the page). */
+  useEffect(() => {
+    const bar = pillsRef.current;
+    const pill = bar?.querySelector<HTMLElement>(`[data-pill="${activeCategory}"]`);
+    if (!bar || !pill) return;
+    bar.scrollTo({
+      left: pill.offsetLeft - bar.clientWidth / 2 + pill.clientWidth / 2,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+  }, [activeCategory]);
+
+  const scrollToCategory = useCallback((id: ToolCategoryId) => {
+    const el = sectionRefs.current.get(id);
+    if (!el) return;
+    setActiveCategory(id);
+    spyLockUntil.current = Date.now() + 1000;
+    el.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "start",
+    });
+    try {
+      history.replaceState(null, "", `#cat-${id}`);
+    } catch {
+      /* hash is a nicety only */
     }
-  };
+  }, []);
 
-  const handleSaveLayout = () => {
-    saveQuickToolsOrder(quickLinks);
-    setIsCustomizing(false);
+  /* Arriving with #cat-<id> (pill click in a previous visit / link):
+     jump to that section once tools are on screen. */
+  useEffect(() => {
+    if (hashScrolled.current || !quickLinks.length) return;
+    hashScrolled.current = true;
+    const match = window.location.hash.match(/^#cat-([a-z]+)$/);
+    if (match && sectionRefs.current.has(match[1] as ToolCategoryId)) {
+      requestAnimationFrame(() => scrollToCategory(match[1] as ToolCategoryId));
+    }
+  }, [quickLinks.length, scrollToCategory]);
+
+  /* Customize Layout: drag any card (Favourites/New duplicates
+     included) onto another; the one saved list reorders, so the
+     saved order — and each section's order inside it — is kept. */
+  const handleDragSort = () => {
+    if (draggingIndex !== null && dragOverIndex !== null && draggingIndex !== dragOverIndex) {
+      const next = [...quickLinks];
+      const [moved] = next.splice(draggingIndex, 1);
+      next.splice(dragOverIndex, 0, moved);
+      setQuickLinks(next);
+    }
+    setDraggingIndex(null);
+    setDragOverIndex(null);
   };
 
   const startCustomizing = () => {
-    // Rearranging works on the full list, so clear any search first.
     setSearchQuery("");
+    customizeSnapshot.current = quickLinks;
     setIsCustomizing(true);
+  };
+  const handleSaveLayout = () => {
+    saveQuickToolsOrder(quickLinks);
+    customizeSnapshot.current = null;
+    setIsCustomizing(false);
+  };
+  const cancelCustomizing = () => {
+    if (customizeSnapshot.current) setQuickLinks(customizeSnapshot.current);
+    customizeSnapshot.current = null;
+    setIsCustomizing(false);
+  };
+
+  const renderArt = (tool: QuickLinkItem, accent: string, wide: boolean) => {
+    const Icon = toolIconFor(tool) || Globe;
+    const [g1, g2] = gradientForTool(tool.bgColor, accent);
+    return (
+      <div
+        className={`${hub.art} ${wide ? hub.favArt : ""}`}
+        style={{ "--g1": g1, "--g2": g2 } as React.CSSProperties}
+        aria-hidden="true"
+      >
+        <span className={`${hub.artPattern} ${hub[`pattern${patternForTool(tool.url)}`]}`} />
+        <span className={hub.artBlob} />
+        <Icon size={104} strokeWidth={1.4} className={hub.artWatermark} />
+        <span className={hub.artIcon} style={{ "--icon-delay": `${(patternForTool(tool.url) * 0.9).toFixed(1)}s` } as React.CSSProperties}>
+          <Icon size={wide ? 27 : 34} strokeWidth={2.1} />
+        </span>
+      </div>
+    );
+  };
+
+  const renderCard = (section: Section, tool: QuickLinkItem, index: number, position: number) => {
+    const isFavourite = favourites.includes(tool.url);
+    const showNew = isRecentlyAdded(tool.addedOn);
+    const [g1, g2] = gradientForTool(tool.bgColor, section.accent);
+    const wide = section.id === "favourites";
+    const dragProps = {
+      draggable: isCustomizing,
+      onDragStart: () => setDraggingIndex(index),
+      onDragEnter: () => setDragOverIndex(index),
+      onDragEnd: handleDragSort,
+      onDragOver: (e: React.DragEvent) => e.preventDefault(),
+      onDrop: (e: React.DragEvent) => e.preventDefault(),
+    };
+    const stateClass = `${draggingIndex === index ? hub.dragging : ""} ${
+      isCustomizing && dragOverIndex === index && draggingIndex !== null && draggingIndex !== index
+        ? hub.dropTarget
+        : ""
+    }`;
+    const star = (
+      <button
+        type="button"
+        draggable={false}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleFavourite(tool.url);
+        }}
+        title={isFavourite ? "Remove from Favourites" : "Add to Favourites"}
+        aria-label={`${isFavourite ? "Remove" : "Add"} ${tool.name} ${isFavourite ? "from" : "to"} Favourites`}
+        aria-pressed={isFavourite}
+        className={`${hub.starBtn} ${isFavourite ? hub.starOn : ""} ${starPopUrl === tool.url ? hub.starPop : ""}`}
+      >
+        <Star size={18} fill={isFavourite ? "currentColor" : "none"} strokeWidth={2.2} />
+      </button>
+    );
+    const linkProps = {
+      href: isCustomizing ? undefined : tool.url,
+      onClick: (e: React.MouseEvent) => {
+        if (isCustomizing) e.preventDefault();
+      },
+      target: tool.isInternal ? "_self" : "_blank",
+      rel: "noopener noreferrer",
+      "aria-label": tool.name,
+    };
+
+    if (wide) {
+      return (
+        <article
+          key={`${section.id}-${tool.url}-${index}`}
+          {...dragProps}
+          onMouseMove={isCustomizing ? undefined : handleTilt}
+          onMouseLeave={resetTilt}
+          className={`${hub.favCard} ${stateClass}`}
+          style={{ "--cat": section.accent, "--g1": g1, "--g2": g2, "--delay": `${Math.min(position, 10) * 50}ms` } as React.CSSProperties}
+        >
+          <a {...linkProps} className={hub.favLink}>
+            {renderArt(tool, section.accent, true)}
+            <span className={hub.favBody}>
+              <span className={hub.favTitle}>
+                {tool.name}
+                {!tool.isInternal && <ExternalLink size={13} className={hub.extIcon} aria-hidden="true" />}
+              </span>
+              <span className={hub.favDesc}>{toolDescriptionFor(tool)}</span>
+              {!isCustomizing && (
+                <span className={hub.openPill}>
+                  Open <ArrowRight size={13} aria-hidden="true" />
+                </span>
+              )}
+            </span>
+          </a>
+          {showNew && <span className={hub.newBadge}>NEW</span>}
+          {isCustomizing && <GripHorizontal size={19} className={hub.grip} aria-hidden="true" />}
+          {star}
+        </article>
+      );
+    }
+
+    return (
+      <article
+        key={`${section.id}-${tool.url}-${index}`}
+        {...dragProps}
+        onMouseMove={isCustomizing ? undefined : handleTilt}
+        onMouseLeave={resetTilt}
+        className={`${hub.card} ${stateClass}`}
+        style={{ "--cat": section.accent, "--g1": g1, "--g2": g2, "--delay": `${Math.min(position, 12) * 45}ms` } as React.CSSProperties}
+      >
+        <a {...linkProps} className={hub.cardLink}>
+          {renderArt(tool, section.accent, false)}
+          <span className={`${hub.cardBody} block`}>
+            <span className={hub.cardTitle}>
+              {tool.name}
+              {!tool.isInternal && <ExternalLink size={13} className={hub.extIcon} aria-hidden="true" />}
+            </span>
+            <span className={hub.cardDesc}>{toolDescriptionFor(tool)}</span>
+          </span>
+        </a>
+        {showNew && <span className={hub.newBadge}>NEW</span>}
+        {isCustomizing && <GripHorizontal size={19} className={hub.grip} aria-hidden="true" />}
+        {star}
+      </article>
+    );
   };
 
   return (
-    <div className={`${styles.root} relative min-h-full overflow-x-hidden bg-transparent p-2 sm:p-3 lg:p-4 xl:p-5`}>
-      <div className="flex flex-col gap-4">
+    <div className={`${styles.root} ${hub.page} relative min-h-full bg-transparent p-2 sm:p-3 lg:p-4 xl:p-5`}>
+      <div className={`flex flex-col gap-4 ${isCustomizing ? hub.customizing : ""}`}>
         <div className={`${hub.hero} ${styles.rise} relative overflow-hidden px-5 py-5 sm:px-7 sm:py-6`}>
           <div className="relative z-10 flex flex-wrap items-center gap-4">
             <span className={styles.panelIcon} aria-hidden="true" style={{ width: 54, height: 54, borderRadius: 18 }}>
@@ -149,8 +416,8 @@ export default function ToolsHubPage() {
               <h2 className="text-2xl font-black tracking-tight sm:text-3xl">Tools</h2>
               <p className={`${hub.heroSub} mt-0.5 text-sm font-semibold`}>
                 {isCustomizing
-                  ? "Drag and drop cards using your mouse to rearrange"
-                  : "All Quick Launch tools in one place — tap a card to open it full page"}
+                  ? "Drag cards to rearrange — order is kept inside every category. Then Save Layout."
+                  : "All tools in one place, by category — tap the star to keep favourites on top"}
               </p>
             </div>
             <span className={`${hub.countChip} rounded-full px-3.5 py-1.5 text-xs font-extrabold`}>
@@ -166,130 +433,152 @@ export default function ToolsHubPage() {
                 Customize Layout
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={handleSaveLayout}
-                className={`${styles.actionButton} flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-md transition hover:bg-emerald-700`}
-              >
-                <Save size={14} />
-                Save Layout
-              </button>
+              <span className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={cancelCustomizing}
+                  className="flex items-center gap-1.5 rounded-xl bg-white/15 px-3.5 py-2 text-xs font-bold text-white backdrop-blur transition hover:bg-white/25"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveLayout}
+                  className={`${styles.actionButton} flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-md transition hover:bg-emerald-700`}
+                >
+                  <Save size={14} />
+                  Save Layout
+                </button>
+              </span>
             )}
           </div>
         </div>
 
-        <div className={`${hub.searchBox} ${styles.rise} relative flex items-center`} style={{ "--delay": "90ms" } as React.CSSProperties}>
-          <Search size={19} className={`${hub.searchIcon} pointer-events-none absolute left-4`} aria-hidden="true" />
-          <input
-            ref={searchRef}
-            type="text"
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Search tools…  (e.g. passport, pdf, resume)"
-            aria-label="Search tools"
-            className={`${hub.searchInput} w-full bg-transparent py-3.5 pl-12 pr-24 text-sm font-semibold outline-none`}
-          />
-          {searchQuery ? (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              aria-label="Clear search"
-              className="absolute right-3 flex h-7 w-7 items-center justify-center rounded-full bg-slate-500/10 text-slate-500 transition hover:bg-slate-500/20 dark:text-slate-300"
-            >
-              <X size={15} />
-            </button>
-          ) : (
-            <span className={`${hub.kbd} pointer-events-none absolute right-3 hidden rounded-md px-2 py-1 text-[10px] font-extrabold sm:block`}>
-              Ctrl+K
-            </span>
-          )}
+        <div className={`${hub.toolbar} ${styles.rise}`} style={{ "--delay": "70ms" } as React.CSSProperties}>
+          <div className={hub.searchBox}>
+            <Search size={18} className={`${hub.searchIcon} pointer-events-none absolute left-3.5`} aria-hidden="true" />
+            <input
+              ref={searchRef}
+              type="text"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Search tools…  (e.g. passport, pdf, resume)"
+              aria-label="Search tools"
+              className={`${hub.searchInput} w-full bg-transparent py-2.5 pl-11 pr-20 text-sm font-semibold outline-none`}
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+                className="absolute right-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-slate-500/10 text-slate-500 transition hover:bg-slate-500/20 dark:text-slate-300"
+              >
+                <X size={15} />
+              </button>
+            ) : (
+              <span className={`${hub.kbd} pointer-events-none absolute right-2.5 hidden rounded-md px-2 py-1 text-[10px] font-extrabold sm:block`}>
+                Ctrl+K
+              </span>
+            )}
+          </div>
+          <nav ref={pillsRef} className={hub.pills} aria-label="Tool categories">
+            {sections.map((section) => (
+              <button
+                key={section.id}
+                type="button"
+                data-pill={section.id}
+                onClick={() => scrollToCategory(section.id)}
+                aria-current={activeCategory === section.id ? "true" : undefined}
+                className={`${hub.pill} ${activeCategory === section.id ? hub.pillActive : ""}`}
+                style={{ "--cat": section.accent } as React.CSSProperties}
+              >
+                <span className={hub.pillDot} aria-hidden="true" />
+                {section.label}
+                <span className={hub.pillCount}>{section.tools.length}</span>
+              </button>
+            ))}
+            {isCustomizing && (
+              <button
+                type="button"
+                onClick={handleSaveLayout}
+                className="flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white shadow-md transition hover:bg-emerald-700"
+              >
+                <Save size={14} /> Save Layout
+              </button>
+            )}
+          </nav>
         </div>
 
         {permissionsChecking ? (
           <div className={`${hub.empty} px-5 py-12 text-center`}>
             <p className="text-base font-bold">Loading tools…</p>
           </div>
-        ) : visibleTools.length === 0 ? (
+        ) : !anyVisible ? (
           <div className={`${hub.empty} px-5 py-12 text-center`}>
-            <p className="text-base font-bold">{searchQuery.trim() ? <>No tools match “{searchQuery.trim()}”</> : "No tools are enabled for your role"}</p>
-            <p className="mt-1 text-sm">{searchQuery.trim() ? "Try a shorter word — for example “photo”, “pdf” or “aadhaar”." : "Ask admin to enable tools for your role in Feature Permissions."}</p>
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              className="mt-4 rounded-xl bg-gradient-to-br from-violet-600 to-fuchsia-600 px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:brightness-110"
-            >
-              Show all tools
-            </button>
+            <p className="text-base font-bold">
+              {searchQuery.trim() ? <>No tools match “{searchQuery.trim()}”</> : "No tools are enabled for your role"}
+            </p>
+            <p className="mt-1 text-sm">
+              {searchQuery.trim()
+                ? "Try a shorter word — for example “photo”, “pdf” or “aadhaar”."
+                : "Ask admin to enable tools for your role in Feature Permissions."}
+            </p>
+            {searchQuery.trim() && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="mt-4 rounded-xl bg-gradient-to-br from-violet-600 to-fuchsia-600 px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:brightness-110"
+              >
+                Show all tools
+              </button>
+            )}
           </div>
         ) : (
-          <div className={`${styles.toolGrid} grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4`}>
-            {visibleTools.map(({ tool, index }) => {
-              // Every internal tool is a standalone full-page route;
-              // tiles simply follow their href.
-              const showNewBadge = isRecentlyAdded(tool.addedOn);
-              return (
-                <div
-                  key={`${tool.id}-${index}`}
-                  draggable={isCustomizing}
-                  onDragStart={() => (draggedItemIndex.current = index)}
-                  onDragEnter={() => (draggedOverItemIndex.current = index)}
-                  onDragEnd={handleDragSort}
-                  onDragOver={(e) => e.preventDefault()}
-                  className={`${styles.toolWrap} relative flex flex-col ${isCustomizing ? "cursor-grab active:cursor-grabbing" : ""}`}
-                  style={{ "--delay": `${140 + index * 45}ms` } as React.CSSProperties}
-                >
-                  {showNewBadge && (
-                    <span className="pointer-events-none absolute -right-1.5 -top-1.5 z-10 rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-slate-900 shadow-[0_4px_12px_rgba(245,158,11,0.4)]">
-                      New
-                    </span>
-                  )}
-                  <a
-                    href={isCustomizing ? undefined : tool.url}
-                    onClick={(e) => {
-                      if (isCustomizing) e.preventDefault();
-                    }}
-                    target={tool.isInternal ? "_self" : "_blank"}
-                    rel="noopener noreferrer"
-                    onMouseMove={isCustomizing ? undefined : handleToolTilt}
-                    onMouseLeave={resetToolTilt}
-                    aria-label={tool.name}
-                    className={`${styles.toolCard} flex h-[10.25rem] flex-col justify-between p-4 bg-gradient-to-br ${
-                      tool.bgColor || "from-indigo-500 to-violet-600"
-                    } text-white ${
-                      isCustomizing ? "ring-2 ring-blue-400 ring-offset-2 opacity-95" : ""
-                    }`}
-                    style={{ animationDelay: `${(index % 10) * 45}ms` }}
-                  >
-                    <div className="relative z-10 flex justify-between items-start">
-                      <span className={styles.iconChip} aria-hidden="true" style={{ "--icon-delay": `${index * 0.37}s` } as React.CSSProperties}>
-                        {React.createElement(toolIconFor(tool), { size: 24, strokeWidth: 2.2 })}
-                      </span>
-                      {isCustomizing ? (
-                        <GripHorizontal size={20} className="text-white/80" />
-                      ) : (
-                        !tool.isInternal && <ExternalLink size={16} className="opacity-75" />
-                      )}
-                    </div>
-                    <div className={`${styles.toolText} relative z-10 pr-6`}>
-                      <span className="text-base font-bold block leading-tight line-clamp-2">{tool.name}</span>
-                      <span className={`${hub.desc} mt-1 block text-xs font-medium leading-snug line-clamp-2`}>
-                        {toolDescriptionFor(tool)}
-                      </span>
-                    </div>
-                    {!isCustomizing && (
-                      <ArrowUpRight size={19} className={`${styles.toolArrow} absolute bottom-3.5 right-3.5 z-10`} aria-hidden="true" />
-                    )}
-                  </a>
+          sections.map((section) => (
+            <section
+              key={section.id}
+              id={`cat-${section.id}`}
+              data-category={section.id}
+              ref={(el) => {
+                if (el) sectionRefs.current.set(section.id, el);
+                else sectionRefs.current.delete(section.id);
+              }}
+              className={hub.section}
+              style={{ "--cat": section.accent } as React.CSSProperties}
+              aria-label={`${section.label} tools`}
+            >
+              <div className={hub.sectionHead}>
+                <span className={hub.sectionDot} aria-hidden="true" />
+                <h3 className={hub.sectionTitle}>{section.label}</h3>
+                <span className={hub.sectionCount}>{section.tools.length}</span>
+                {section.id === "favourites" && section.tools.length > 0 && (
+                  <span className={hub.sectionHint}>saved on this computer</span>
+                )}
+                {section.id === "new" && <span className={hub.sectionHint}>added in the last 21 days</span>}
+              </div>
+              {section.id === "favourites" && section.tools.length === 0 ? (
+                <div className={hub.favEmpty} style={{ "--cat": section.accent } as React.CSSProperties}>
+                  <Star size={22} className="shrink-0 text-amber-500" aria-hidden="true" />
+                  <span>
+                    No favourites yet — tap the <strong>star</strong> on any tool card and it will stay here on
+                    top, on this computer.
+                  </span>
                 </div>
-              );
-            })}
-          </div>
+              ) : (
+                <div className={section.id === "favourites" ? hub.favGrid : hub.grid}>
+                  {section.tools.map(({ tool, index }, position) => renderCard(section, tool, index, position))}
+                </div>
+              )}
+            </section>
+          ))
         )}
 
-        <p className="flex items-center gap-1.5 px-1 text-xs font-semibold text-slate-400 dark:text-slate-500">
-          <FileText size={13} aria-hidden="true" />
-          Tip: use Customize Layout to arrange these tools in your own order — your saved order is kept.
-          {hiddenCount > 0 && <> {hiddenCount} tool{hiddenCount === 1 ? " is" : "s are"} hidden by Feature Permissions for your role.</>}
+        <p className="px-1 text-xs font-semibold text-slate-400 dark:text-slate-500">
+          Tip: star a tool to pin it in Favourites, and use Customize Layout to arrange tools in your own order —
+          your saved order is kept.
+          {hiddenCount > 0 && (
+            <> {hiddenCount} tool{hiddenCount === 1 ? " is" : "s are"} hidden by Feature Permissions for your role.</>
+          )}
         </p>
       </div>
     </div>

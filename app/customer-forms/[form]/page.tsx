@@ -160,7 +160,13 @@ function SignaturePad({ value, onChange }: { value: string; onChange: (v: string
   );
 }
 
-export default function CustomerFormWizard() {
+export default function CustomerFormPage() {
+  const params = useParams<{ form: string }>();
+  if (params.form === "custom-form") return <CustomFormWizard />;
+  return <CustomerFormWizard />;
+}
+
+function CustomerFormWizard() {
   const params = useParams<{ form: string }>();
   const search = useSearchParams();
   const token = search.get("t") || "";
@@ -515,5 +521,211 @@ function Message({ title, sub }: { title: string; sub: string }) {
       <h2 className="text-xl font-extrabold leading-snug text-slate-900">{title}</h2>
       <p className="mt-3 text-slate-500">{sub}</p>
     </div>
+  );
+}
+
+/* ---------- Visual Form Builder customer wizard (/customer-forms/custom-form) ----------
+   Same one-time-link model as the built-in forms: each generated link is
+   separate, single-use, 24h expiry; staff generate a fresh link for the
+   next customer. Malayalam step-by-step, NO mandatory fields, signature
+   optional. Field definitions come from the link snapshot server-side;
+   background page images are never sent to the customer. */
+interface CustomFieldDef {
+  id: string; labelMl: string; labelEn: string;
+  type: "text" | "textarea" | "date" | "number" | "tick" | "signature";
+}
+interface CustomFormDef { id: string; title: string; sub: string; fields: CustomFieldDef[] }
+
+function CustomFormWizard() {
+  const search = useSearchParams();
+  const token = search.get("t") || "";
+  const [state, setState] = useState<"loading" | "valid" | "used" | "expired" | "invalid" | "done">("loading");
+  const [form, setForm] = useState<CustomFormDef | null>(null);
+  const [step, setStep] = useState(0);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [error, setError] = useState("");
+  const [translit, setTranslit] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [reference, setReference] = useState("");
+
+  useEffect(() => {
+    if (!token) { setState("invalid"); return; }
+    fetch(`/api/customer-forms?t=${encodeURIComponent(token)}`, { cache: "no-store" })
+      .then(r => r.json())
+      .then(j => {
+        if (j.formType !== "custom-form" || !j.customForm) { setState("invalid"); return; }
+        setForm(j.customForm);
+        setState(j.state);
+      })
+      .catch(() => setState("invalid"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (state === "loading") return <Shell><div className="flex items-center justify-center gap-2 py-16 text-violet-700"><LoaderCircle className="animate-spin" /> ലോഡ് ചെയ്യുന്നു…</div></Shell>;
+  if (state === "used" || state === "expired" || state === "invalid" || !form) {
+    return <Shell><Message
+      title="ഈ ലിങ്ക് ഉപയോഗിച്ചു കഴിഞ്ഞു അല്ലെങ്കിൽ കാലാവധി കഴിഞ്ഞു"
+      sub="This form link is expired or already used. പുതിയ ലിങ്കിനായി അക്ഷയ പൂക്കിപ്പറമ്പുമായി ബന്ധപ്പെടുക / Please contact AKSHAYA POOKIPARAMB for a new link." /></Shell>;
+  }
+  if (state === "done") {
+    return <Shell>
+      <div className="py-8 text-center">
+        <CheckCircle2 size={64} className="mx-auto text-emerald-500" />
+        <h2 className="mt-4 text-2xl font-extrabold text-slate-900">വിജയകരമായി സമർപ്പിച്ചു!</h2>
+        <p className="mt-2 text-slate-600">നിങ്ങളുടെ {form.title} ഫോം അക്ഷയ പൂക്കിപ്പറമ്പിൽ ലഭിച്ചു.</p>
+        <div className="mx-auto mt-5 max-w-xs rounded-2xl bg-violet-50 px-4 py-3">
+          <div className="text-xs font-bold uppercase tracking-wide text-violet-500">റഫറൻസ് നമ്പർ / Reference</div>
+          <div className="text-xl font-black text-violet-900" data-testid="reference">{reference}</div>
+        </div>
+        <p className="mt-4 text-sm text-slate-500">ഈ നമ്പർ സൂക്ഷിക്കുക. സെന്ററിൽ വരുമ്പോൾ പറയുക.</p>
+      </div>
+    </Shell>;
+  }
+
+  const total = form.fields.length + 1; // + review
+  const current = form.fields[Math.min(step, form.fields.length - 1)];
+  const isReview = step >= form.fields.length;
+  const set = (id: string, v: string) => { setValues(d => ({ ...d, [id]: v })); setError(""); };
+
+  const submit = async () => {
+    setBusy(true); setError("");
+    try {
+      const r = await fetch("/api/customer-forms", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "submit", token, data: { values } }),
+      });
+      const j = await r.json();
+      if (!r.ok) {
+        if (j.state === "used" || j.state === "expired") { setState(j.state); return; }
+        throw new Error(j.error || "സമർപ്പിക്കാനായില്ല");
+      }
+      setReference(j.reference);
+      setState("done");
+    } catch (e: any) {
+      setError(e.message || "സമർപ്പിക്കാനായില്ല. വീണ്ടും ശ്രമിക്കുക.");
+    } finally { setBusy(false); }
+  };
+
+  const reviewValue = (f: CustomFieldDef) => {
+    const v = values[f.id] || "";
+    if (f.type === "signature") return v ? "ഒപ്പ് നൽകിയിട്ടുണ്ട് ✓" : "ഒപ്പില്ല — print എടുത്ത് കൈകൊണ്ട് ഒപ്പിടാം";
+    if (f.type === "tick") return v === "yes" ? "അതെ ✓" : "—";
+    if (f.type === "date" && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
+      const [y, m, d] = v.split("-"); return `${d}-${m}-${y}`;
+    }
+    return v || "—";
+  };
+
+  return (
+    <Shell>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <h1 className="text-lg font-extrabold text-slate-900">{form.title}</h1>
+        <button type="button" onClick={() => setTranslit(v => !v)}
+          className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${translit ? "bg-violet-600 text-white" : "bg-slate-200 text-slate-600"}`}>
+          മലയാളം ടൈപ്പിംഗ്: {translit ? "ON" : "OFF"}
+        </button>
+      </div>
+      {form.sub && <p className="mb-2 text-sm text-slate-500">{form.sub}</p>}
+      <div className="mb-1 flex items-center justify-between text-sm font-semibold text-violet-700">
+        <span>ഘട്ടം {step + 1} / {total}</span>
+      </div>
+      <div className="mb-6 h-2.5 overflow-hidden rounded-full bg-violet-100">
+        <div className="h-full rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-500 transition-all duration-300"
+          style={{ width: `${((step + 1) / total) * 100}%` }} />
+      </div>
+
+      {step === 0 && (
+        <p className="mb-5 rounded-xl bg-violet-50 px-4 py-3 text-sm font-semibold text-violet-700">
+          എല്ലാ ചോദ്യങ്ങളും optional ആണ് — അറിയാത്തവ ഒഴിച്ചിട്ട് “തുടരുക” അമർത്താം.
+          (Every question is optional — leave anything blank and press Continue.)
+        </p>
+      )}
+
+      {!isReview && current && (
+        <>
+          <h2 className="mb-1 text-2xl font-extrabold leading-snug text-slate-900">{current.labelMl}</h2>
+          {current.labelEn && <p className="mb-5 text-sm text-slate-400">{current.labelEn}</p>}
+
+          {current.type === "text" && (
+            <TranslitInput value={values[current.id] || ""} onChange={v => set(current.id, v)}
+              placeholder="ഇവിടെ നൽകുക" enabled={translit} />
+          )}
+          {current.type === "textarea" && (
+            <textarea value={values[current.id] || ""} rows={4} placeholder="ഇവിടെ നൽകുക"
+              onChange={e => set(current.id, e.target.value)}
+              className="w-full rounded-2xl border-2 border-violet-200 bg-white px-4 py-4 text-lg outline-none focus:border-violet-500" />
+          )}
+          {current.type === "number" && (
+            <input value={values[current.id] || ""} inputMode="tel" placeholder="ഇവിടെ നൽകുക"
+              onChange={e => set(current.id, e.target.value.replace(/[^0-9+.\- ]/g, "").slice(0, 30))}
+              className="w-full rounded-2xl border-2 border-violet-200 bg-white px-4 py-4 text-lg outline-none focus:border-violet-500" />
+          )}
+          {current.type === "date" && (
+            <input type="date" value={values[current.id] || ""}
+              onChange={e => set(current.id, e.target.value)}
+              className="w-full rounded-2xl border-2 border-violet-200 bg-white px-4 py-4 text-lg outline-none focus:border-violet-500" />
+          )}
+          {current.type === "tick" && (
+            <div className="grid grid-cols-2 gap-3">
+              {[["yes", "അതെ ✓"], ["", "അല്ല"]].map(([v, label]) => (
+                <button key={label} type="button" onClick={() => set(current.id, v)}
+                  className={`rounded-2xl border-2 px-4 py-5 text-xl font-extrabold transition ${(values[current.id] || "") === v
+                    ? "border-violet-600 bg-violet-600 text-white" : "border-violet-200 bg-white text-slate-700"}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {current.type === "signature" && (
+            <>
+              <SignaturePad value={values[current.id] || ""} onChange={v => set(current.id, v)} />
+              <p className="mt-3 rounded-xl bg-violet-50 px-4 py-3 text-sm font-semibold text-violet-700">
+                ഒപ്പിടാൻ പറ്റില്ലെങ്കിൽ ഒഴിച്ചിട്ട് തുടരുക അമർത്താം — print എടുത്ത് കൈകൊണ്ട് ഒപ്പിട്ടാൽ മതി.
+                (Signature is optional — you can sign by hand on the printout.)
+              </p>
+            </>
+          )}
+        </>
+      )}
+
+      {isReview && (
+        <>
+          <h2 className="mb-1 text-2xl font-extrabold leading-snug text-slate-900">വിവരങ്ങൾ പരിശോധിക്കുക</h2>
+          <p className="mb-5 text-sm text-slate-400">Review</p>
+          <div className="overflow-hidden rounded-2xl border border-violet-100">
+            {form.fields.map((f, i) => (
+              <button key={f.id} type="button" onClick={() => setStep(i)}
+                className="flex w-full items-start justify-between gap-3 border-b border-violet-50 bg-white px-4 py-3 text-left last:border-0">
+                <span className="shrink-0 text-sm font-bold text-slate-500">{f.labelMl}</span>
+                <span className="text-right font-semibold text-slate-800">{reviewValue(f)}</span>
+              </button>
+            ))}
+            <p className="bg-violet-50 px-4 py-2 text-xs text-violet-700">തിരുത്താൻ ആ വരിയിൽ തൊടുക. ഉറപ്പാക്കിയ ശേഷം സമർപ്പിക്കുക.</p>
+          </div>
+        </>
+      )}
+
+      {error && <p className="mt-4 rounded-xl bg-rose-50 px-4 py-3 font-semibold text-rose-600" role="alert">{error}</p>}
+
+      <div className="mt-7 flex gap-3">
+        {step > 0 && (
+          <button type="button" onClick={() => { setError(""); setStep(s => s - 1); }}
+            className="flex items-center gap-1 rounded-2xl border-2 border-slate-200 bg-white px-5 py-4 text-lg font-extrabold text-slate-600">
+            <ChevronLeft size={20} /> പിന്നോട്ട്
+          </button>
+        )}
+        {!isReview ? (
+          <button type="button" onClick={() => { setStep(s => Math.min(s + 1, total - 1)); window.scrollTo({ top: 0 }); }}
+            className="flex-1 rounded-2xl bg-emerald-600 px-5 py-4 text-lg font-extrabold text-white shadow-lg shadow-emerald-200 active:bg-emerald-700">
+            തുടരുക →
+          </button>
+        ) : (
+          <button type="button" onClick={submit} disabled={busy}
+            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-5 py-4 text-lg font-extrabold text-white shadow-lg shadow-emerald-200 disabled:opacity-50">
+            {busy ? <LoaderCircle className="animate-spin" size={20} /> : <Send size={19} />} സമർപ്പിക്കുക
+          </button>
+        )}
+      </div>
+    </Shell>
   );
 }
