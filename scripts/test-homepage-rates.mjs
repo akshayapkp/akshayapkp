@@ -91,18 +91,35 @@ check("autofill never overwrites manual typing", () => {
   assert.equal(autoFillValue("My Town", "", ""), "My Town");
 });
 
-check("wiring: homepage only, registry auto-appear, no dashboard/TV", () => {
+check("wiring: compact homepage strip, PIN only in explicit-PIN tool", () => {
   const page = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
   assert.ok(page.includes("<HomeRates />"));
-  assert.ok(page.includes("<PincodeHelper"));
+  // Irfan 2026-12-31: no PIN facility on the customer homepage or in
+  // Customer Forms — only where a tool explicitly asks for a pincode.
+  assert.ok(!page.includes("PincodeHelper"), "homepage booking must not show PIN helper");
+  assert.ok(!page.includes("pincode-core"), "homepage must not import PIN lookup");
   const registry = readFileSync(new URL("../lib/site-features.ts", import.meta.url), "utf8");
   assert.ok(registry.includes('permissionName: "Homepage Rates"'));
   assert.ok(registry.includes("/dashboard/settings/homepage-rates"));
   const forms = readFileSync(new URL("../app/customer-forms/[form]/page.tsx", import.meta.url), "utf8");
-  assert.ok(forms.includes("PincodeHelper"));
+  assert.ok(!forms.includes("PincodeHelper"), "customer forms must not show PIN helper");
+  assert.ok(!forms.includes("pincode-core"), "customer forms must not import PIN lookup");
   const aadhaar = readFileSync(new URL("../app/dashboard/tools/AadhaarEnrollmentTool.tsx", import.meta.url), "utf8");
-  assert.ok(aadhaar.includes("lookupPincode"));
+  assert.ok(aadhaar.includes("lookupPincode"), "Aadhaar explicit PIN field keeps autofill");
   assert.ok(!aadhaar.includes("api.postalpincode.in/pincode/"), "browser must use proxy only");
+});
+
+check("compact strip: slim chips, no big cards/heading", () => {
+  const tsx = readFileSync(new URL("../app/components/HomeRates.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../app/components/HomeRates.module.css", import.meta.url), "utf8");
+  assert.ok(tsx.includes("styles.strip") && tsx.includes("styles.chip"));
+  assert.ok(!tsx.includes("styles.card") && !tsx.includes("styles.grid") && !tsx.includes("<h2>"), "no big cards or section heading");
+  assert.ok(css.includes("overflow-x:auto"), "chips scroll sideways on small screens");
+  assert.ok(!/padding:(2[0-9]|3[0-9])px/.test(css), "section padding stays slim");
+  // all values still present
+  for (const needle of ["perGram22k", "perPavan22k", "ഏകദേശം", "ബോർഡ് നിരക്ക്", "currency.rates.map", "tempC", "conditionMl", "rainChance"]) {
+    assert.ok(tsx.includes(needle), `strip keeps ${needle}`);
+  }
 });
 
 console.log(`\n${passed} checks passed`);

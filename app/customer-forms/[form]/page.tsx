@@ -10,8 +10,6 @@ import {
 } from "../forms";
 import { buildCustomerFormPdf } from "../pdf";
 import { filterSuggestions, type SuggestionListName } from "../suggestions";
-import PincodeHelper from "@/app/components/PincodeHelper";
-import { autoFillValue } from "@/lib/pincode-core";
 
 /** Malayalam transliteration input: English typing -> suggestion chips while
  *  typing, space converts to the top suggestion. Consistent for all forms. */
@@ -174,7 +172,6 @@ export default function CustomerFormWizard() {
   const [data, setData] = useState<FormData>(() => (form ? emptyData(form) : {}));
   const [error, setError] = useState("");
   const [translit, setTranslit] = useState(true);
-  const autoAddressRef = useRef("");
   const [busy, setBusy] = useState(false);
   const [reference, setReference] = useState("");
 
@@ -300,15 +297,6 @@ export default function CustomerFormWizard() {
             enabled={translit && !!current.translit} inputMode={current.inputMode}
             maxDigits={digitCapFor(current) ?? undefined}
             type={current.type === "tel" ? "tel" : "text"} />
-          {current.key === "address" && (
-            <div className="mt-3">
-              <PincodeHelper onFound={(line) => {
-                const next = autoFillValue(String(data.address || ""), autoAddressRef.current, line);
-                if (next === line) autoAddressRef.current = line;
-                if (next !== data.address) set("address", next);
-              }} />
-            </div>
-          )}
           {current.suggestions && (
             <SuggestionChips list={current.suggestions} value={data[current.key] || ""}
               onPick={v => set(current.key, v)} />

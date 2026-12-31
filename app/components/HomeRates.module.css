@@ -1,27 +1,18 @@
-.section{padding:34px 0 10px}
+/* Compact rates strip: one slim chip row, minimal vertical space,
+   sits inside the existing homepage design without changing it. */
+.section{padding:12px 0 2px}
 .container{width:min(1180px,calc(100% - 40px));margin:auto}
-.heading{text-align:center;margin-bottom:20px}
-.heading span{color:var(--home-primary,#0b5cad);font-size:13px;font-weight:900;text-transform:uppercase;letter-spacing:.12em}
-.heading h2{margin:8px 0 0;font-size:clamp(24px,3.4vw,32px);letter-spacing:-.03em;color:var(--home-ink,#10233f)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:15px}
-.card{border:1px solid var(--home-border,#dbe6f3);border-radius:20px;background:var(--home-card,#fff);padding:20px;box-shadow:0 10px 28px rgba(8,28,58,.06)}
-.card header{display:flex;align-items:center;gap:9px;color:var(--home-primary,#0b5cad)}
-.card header h3{margin:0;font-size:16px;color:var(--home-ink,#10233f)}
-.goldCard{background:linear-gradient(145deg,#fff8e6,var(--home-card,#fff) 55%)}
-.bigRow{display:flex;gap:26px;margin:16px 0 6px;flex-wrap:wrap}
-.bigRow small{display:block;font-size:13px;font-weight:800;color:var(--home-muted,#5b6c84)}
-.bigRow strong{font-size:27px;color:var(--home-ink,#10233f);letter-spacing:-.02em}
-.bigRow strong.condition{font-size:20px}
-.currencyList{list-style:none;margin:12px 0 6px;padding:0;display:grid;gap:8px}
-.currencyList li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:1px dashed var(--home-border,#e3ecf6);padding-bottom:7px}
-.currencyList li:last-child{border-bottom:0;padding-bottom:0}
-.currencyList span{font-size:14px;color:var(--home-muted,#40536e);font-weight:700}
-.currencyList em{font-style:normal;font-size:11px;font-weight:900;letter-spacing:.06em;color:var(--home-primary,#0b5cad)}
-.currencyList strong{font-size:16px;color:var(--home-ink,#10233f)}
-.rain{margin:10px 0 0;font-size:15px;color:var(--home-ink,#10233f)}
-.note{margin:12px 0 0;font-size:12.5px;line-height:1.55;color:var(--home-muted,#64748b)}
-:global(html.dark) .card{background:#132238;border-color:#24405f;box-shadow:none}
-:global(html.dark) .goldCard{background:linear-gradient(145deg,#2b2410,#132238 60%)}
-:global(html.dark) .heading h2,:global(html.dark) .card header h3,:global(html.dark) .bigRow strong,:global(html.dark) .currencyList strong,:global(html.dark) .rain{color:#eef4fc}
-:global(html.dark) .currencyList li{border-color:#24405f}
-@media(max-width:620px){.container{width:calc(100% - 26px)}.section{padding:26px 0 6px}.bigRow strong{font-size:24px}}
+.strip{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:2px 1px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.strip::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid var(--home-border,#dbe6f3);border-radius:999px;background:var(--home-card,#fff);padding:5px 8px;font-size:12.5px;color:var(--home-ink,#10233f);box-shadow:0 3px 10px rgba(8,28,58,.05)}
+.chip svg{color:var(--home-primary,#0b5cad)}
+.chip strong{font-weight:800;letter-spacing:-.01em}
+.chip em{font-style:normal;font-size:10.5px;font-weight:800;color:var(--home-muted,#64748b)}
+.label{font-size:11.5px;font-weight:900;letter-spacing:.03em;color:var(--home-muted,#5b6c84)}
+.sep{color:var(--home-muted,#94a7bd)}
+.goldChip{background:linear-gradient(120deg,#fff6dd,var(--home-card,#fff) 70%);border-color:#ecd9a0}
+.goldChip svg{color:#b8860b}
+:global(html.dark) .chip{background:#132238;border-color:#24405f;color:#eef4fc;box-shadow:none}
+:global(html.dark) .goldChip{background:linear-gradient(120deg,#2b2410,#132238 70%);border-color:#5a4a1c}
+:global(html.dark) .label,:global(html.dark) .chip em{color:#9db4cc}
+@media(max-width:620px){.container{width:calc(100% - 26px)}.section{padding:10px 0 0}.chip{font-size:12.5px;padding:5px 9px}}
