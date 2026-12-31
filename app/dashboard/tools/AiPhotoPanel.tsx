@@ -24,6 +24,7 @@ interface AiPhotoPanelProps {
   /** Hide the face-centre button (e.g. signature work). Default: shown. */
   hideFaceCentre?: boolean;
   title?: string;
+  faceButtonLabel?: string;
 }
 
 /** Shared AI actions for Photo Studio: face centre + background removal. */
@@ -42,6 +43,7 @@ export default function AiPhotoPanel({
   bgReady,
   hideFaceCentre = false,
   title = "AI Tools",
+  faceButtonLabel = "AI Face Centre",
 }: AiPhotoPanelProps) {
   const isCustomColor = !BG_COLORS.some(([color]) => color === bgColor);
   return (
@@ -65,7 +67,7 @@ export default function AiPhotoPanel({
             onClick={onFaceCentre}
             className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-3 text-sm font-black text-white shadow-lg shadow-violet-500/25 transition-all hover:-translate-y-0.5 hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <ScanFace size={18} /> AI Face Centre
+            <ScanFace size={18} /> {faceButtonLabel}
           </button>
           )}
 

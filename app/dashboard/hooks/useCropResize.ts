@@ -1,10 +1,12 @@
 "use client";
 
 import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { detectFaceBox } from "../lib/faceCentre";
+import { detectFaceBox, type FaceBox } from "../lib/faceCentre";
 import { useBackgroundRemoval } from "./useBackgroundRemoval";
 import {
   PHOTO_PRESETS,
+  assessFaceInCrop,
+  computePresetFaceFit,
   downloadBlob,
   encodeJpegInRange,
   formatKb,
@@ -65,8 +67,18 @@ export function useCropResize() {
   const [sigProcessing, setSigProcessing] = useState(false);
 
   const [faceStatus, setFaceStatus] = useState("");
+  const [faceInfo, setFaceInfo] = useState<{ box: FaceBox; imgW: number; imgH: number } | null>(null);
+  const detectAndFitRef = useRef<(src: string, fit: boolean) => Promise<void>>(async () => undefined);
   const [result, setResult] = useState("");
   const [downloading, setDownloading] = useState(false);
+
+  const preset = presetById(presetId);
+  const modeRef = useRef(mode);
+  const presetRef = useRef(preset);
+  useEffect(() => {
+    modeRef.current = mode;
+    presetRef.current = preset;
+  }, [mode, preset]);
 
   const outW = Math.max(1, Math.round(parseFloat(width) || 800));
   const outH = Math.max(1, Math.round(parseFloat(height) || 600));
@@ -151,6 +163,12 @@ export function useCropResize() {
       resetAdjustments();
       bg.reset();
       setProcessedSignature(null);
+      setFaceInfo(null);
+      // Photo mode: detect the face straight away so the live badge
+      // works; exam presets also auto-fit the crop to their target.
+      if (modeRef.current === "photo") {
+        void detectAndFitRef.current(dataUrl, presetRef.current.id !== "custom");
+      }
     },
     // bg.reset is stable enough for this reset-on-upload use.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -230,12 +248,20 @@ export function useCropResize() {
     setZoomState(100);
     setCenter({ x: 0.5, y: 0.5 });
     setResult("");
+    // Exam photo preset + photo already loaded: frame the face for it.
+    if (preset.kind === "photo" && image) {
+      if (faceInfo) fitFaceToPreset(faceInfo, preset);
+      else void detectAndFit(image, true, preset);
+    }
   };
 
   /** Manual Photo/Signature toggle: keep fields, switch the working mode. */
   const setMode = (next: PhotoKind) => {
     setModeState(next);
     setResult("");
+    if (next === "photo" && image && !faceInfo) {
+      void detectAndFit(image, preset.id !== "custom");
+    }
   };
 
   /** Editing a field after a preset keeps the preset name but frees values. */
@@ -244,35 +270,62 @@ export function useCropResize() {
     setResult("");
   };
 
-  /** AI face centre: frame the crop box around the detected face. */
-  const autoCentreFace = async () => {
-    if (!image) return;
+  /** Frame the crop around a known face at this preset's target size. */
+  const fitFaceToPreset = (
+    found: { box: FaceBox; imgW: number; imgH: number },
+    forPreset = preset,
+    useRatio = forPreset.width / forPreset.height
+  ) => {
+    const target = forPreset.faceTarget ?? presetById("custom").faceTarget;
+    if (!target) return;
+    const fit = computePresetFaceFit(found.box, found.imgW, found.imgH, useRatio, target);
+    setRotation(0);
+    setZoomState(fit.zoom);
+    setCenter(fit.center);
+    setFaceStatus(
+      fit.sourceHeadMayBeCut
+        ? "Face fitted, but the head may be cut in the original photo — use a photo with space above the head if possible."
+        : `✓ Face fitted for ${forPreset.label} (${target.label}). Drag or zoom to adjust if needed.`
+    );
+  };
+
+  /** Detect the face (badge + optional auto-fit). Photo never leaves the PC. */
+  const detectAndFit = async (src: string, fit: boolean, forPreset = preset) => {
     try {
-      setFaceStatus("Detecting face…");
-      const found = await detectFaceBox(image);
+      if (fit) setFaceStatus("Detecting face…");
+      const found = await detectFaceBox(src);
       if (!found) {
+        setFaceInfo(null);
         setFaceStatus("Face not found — drag the crop box and zoom to set it manually.");
         return;
       }
-      const { box, imgW, imgH } = found;
-      setRotation(0);
-      // Face height = 52% of crop height, face centre at 40% from crop top.
-      const targetCropH = clamp(box.height / 0.52 / imgH, 0.05, 1);
-      const targetCropW = (targetCropH * ratio) / (imgW / imgH);
-      const maxW = Math.min(1, ratio / (imgW / imgH));
-      const nextZoom = clamp(Math.round((maxW / Math.max(targetCropW, 0.01)) * 100), 100, 400);
-      const w = maxW * (100 / nextZoom);
-      const h = (w * (imgW / imgH)) / ratio;
-      setZoomState(nextZoom);
-      setCenter({
-        x: clamp((box.x + box.width / 2) / imgW, w / 2, 1 - w / 2),
-        y: clamp((box.y + box.height / 2) / imgH + 0.1 * h, h / 2, 1 - h / 2),
-      });
-      setFaceStatus("✓ Face centred with AI. Drag or zoom to adjust if needed.");
+      setFaceInfo(found);
+      if (fit) fitFaceToPreset(found, forPreset);
     } catch {
+      setFaceInfo(null);
       setFaceStatus("AI face centre could not run — check internet for the first model download, or set it manually.");
     }
   };
+  useEffect(() => {
+    detectAndFitRef.current = (src, fit) => detectAndFit(src, fit);
+  });
+
+  /** Fit face button: re-detect (fresh photo/bg) and frame for the preset. */
+  const autoCentreFace = async () => {
+    if (!image) return;
+    if (faceInfo) {
+      fitFaceToPreset(faceInfo, preset, ratio);
+      return;
+    }
+    await detectAndFit(image, true);
+  };
+
+  // Live PSC-style badge: face centred / right size / head inside crop.
+  // Signature presets never get a face badge.
+  const faceCheck =
+    mode === "photo" && faceInfo && preset.faceTarget
+      ? assessFaceInCrop(faceInfo.box, faceInfo.imgW, faceInfo.imgH, crop, preset.faceTarget, rotation)
+      : null;
 
   const download = async () => {
     if (!effectiveImage || downloading) return;
@@ -341,12 +394,20 @@ export function useCropResize() {
         setResult("Download failed — please try again.");
         return;
       }
-      downloadBlob(encoded.blob, `${mode}-${outW}x${outH}.jpg`);
+      const filename =
+        preset.filename ??
+        (preset.liveOnly
+          ? `${preset.id}-legacy-${outW}x${outH}.jpg`
+          : `${mode}-${outW}x${outH}.jpg`);
+      downloadBlob(encoded.blob, filename);
       setResult(
-        `Downloaded at ${outW}×${outH}px, ${dpiValue} DPI, ${formatKb(encoded.sizeKb)} KB` +
+        `Downloaded ${filename} at ${outW}×${outH}px, ${dpiValue} DPI, ${formatKb(encoded.sizeKb)} KB` +
           (encoded.withinRange
             ? " (within target range) ✓"
-            : ` — outside the ${minKb}–${maxKb} KB range; try a larger Max KB.`)
+            : ` — outside the ${minKb}–${maxKb} KB range; try a larger Max KB.`) +
+          (preset.liveOnly
+            ? " Reminder: this portal takes the photo live in the form — this file is legacy size only."
+            : "")
       );
     } catch {
       setResult("Download failed — please try again.");
@@ -360,6 +421,7 @@ export function useCropResize() {
     setImageName("");
     resetAdjustments();
     bg.reset();
+    setFaceInfo(null);
     setSigRemoveBg(false);
     setSigInk("original");
     setProcessedSignature(null);
@@ -369,6 +431,7 @@ export function useCropResize() {
     mode,
     setMode,
     presets: PHOTO_PRESETS,
+    preset,
     presetId,
     applyPreset,
     width,
@@ -410,6 +473,7 @@ export function useCropResize() {
     setSigInk,
     sigProcessing,
     faceStatus,
+    faceCheck,
     autoCentreFace,
     result,
     downloading,
