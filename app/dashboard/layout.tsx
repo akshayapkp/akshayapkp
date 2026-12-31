@@ -4,11 +4,10 @@ import React, { useState, useEffect, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import {
   LogOut,
-  PanelLeftClose,
-  PanelLeftOpen,
+  ChevronLeft,
+  ChevronRight,
   Settings2,
   Menu,
-  X,
 } from "lucide-react";
 import { featureIcon } from "@/app/components/feature-icons";
 import { sidebarFeatures } from "@/lib/site-features";
@@ -724,10 +723,11 @@ export default function DashboardLayout({
         )}
       </div>
 
-      {/* THE one desktop collapse/expand control (2026-12-30): the
-          duplicate PanelLeftClose beside the dark-mode toggle and
-          the duplicate expand button inside the rail were removed.
-          Mobile keeps its own drawer close (X) in the sidebar head. */}
+      {/* THE one desktop collapse/expand control: a small circle
+          with a small arrow at the top edge of the sidebar
+          (Irfan 2026-12-31 — no X mark). Open: left arrow, click
+          collapses to the rail; collapsed: right arrow, click
+          opens it back. Mobile drawer closes via backdrop/menu. */}
       <button
         type="button"
         aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
@@ -735,12 +735,12 @@ export default function DashboardLayout({
         aria-controls="dashboard-sidebar"
         title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
         onClick={toggleSidebarArrow}
-        className={`${shell.toggleArrow} fixed top-[22px] z-[70] hidden h-9 w-9 items-center justify-center rounded-full active:scale-90 md:flex ${sidebarOpen ? "left-[278px]" : "left-[62px]"}`}
+        className={`${shell.toggleArrow} fixed top-[26px] z-[70] hidden h-8 w-8 items-center justify-center rounded-full active:scale-90 md:flex ${sidebarOpen ? "left-[280px]" : "left-[64px]"}`}
       >
         {sidebarOpen ? (
-          <PanelLeftClose size={16} strokeWidth={2.4} />
+          <ChevronLeft size={16} strokeWidth={2.6} />
         ) : (
-          <PanelLeftOpen size={16} strokeWidth={2.4} />
+          <ChevronRight size={16} strokeWidth={2.6} />
         )}
       </button>
 
@@ -779,20 +779,6 @@ export default function DashboardLayout({
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5">
-                {/* Mobile drawer close only. Desktop collapse is the
-                    single edge button (toggleArrow) — the duplicate
-                    collapse beside the dark-mode toggle was removed. */}
-                <button
-                  type="button"
-                  onClick={() => setSidebarOpen(false)}
-                  aria-label="Close navigation"
-                  title="Close navigation"
-                  className={`${shell.iconButton} md:hidden`}
-                >
-                  <X size={16} />
-                </button>
-              </div>
             </div>
 
             <nav
