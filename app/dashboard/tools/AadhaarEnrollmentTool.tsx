@@ -15,6 +15,7 @@ import {
   Trash2,
 } from "lucide-react";
 import RectCropDialog from "../components/RectCropDialog";
+import { autoFillValue, lookupPincode } from "@/lib/pincode-core";
 
 const TEMPLATE_URL = "/aadhaar-template.pdf";
 
@@ -127,70 +128,14 @@ const toOffices = (raw: any[], district = "", state = ""): PinOffice[] =>
  * itself is sent — no customer details.
  */
 async function lookupPin(pin: string): Promise<PinResult | null> {
-  // Same-site proxy first (reliable from the centre PC), then direct APIs.
-  try {
-    const res = await fetch(`/api/pincode?pin=${pin}`, {
-      signal: AbortSignal.timeout(12000),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data?.postOffices) && data.postOffices.length > 0) {
-        return {
-          postOffices: toOffices(data.postOffices, String(data.district || ""), String(data.state || "")),
-          district: String(data.district || ""),
-          state: String(data.state || ""),
-          source: String(data.source || "PIN directory"),
-        };
-      }
-    }
-  } catch {
-    /* fall through to direct APIs */
-  }
-  try {
-    const res = await fetch(`https://api.postalpincode.in/pincode/${pin}`, {
-      signal: AbortSignal.timeout(8000),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      const offices = data?.[0]?.PostOffice;
-      if (Array.isArray(offices) && offices.length > 0) {
-        return {
-          postOffices: toOffices(offices.map((o: any) => ({ name: o.Name, district: o.District, state: o.State }))),
-          district: String(offices[0].District || ""),
-          state: String(offices[0].State || ""),
-          source: "India Post",
-        };
-      }
-    }
-  } catch {
-    /* fall through to fallback */
-  }
-  try {
-    const res = await fetch(`https://api.zippopotam.us/in/${pin}`, {
-      signal: AbortSignal.timeout(8000),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      const places = Array.isArray(data?.places) ? data.places : [];
-      if (places.length > 0) {
-        return {
-          postOffices: toOffices(
-            places.map((p: any) => ({
-              name: String(p["place name"] || "").replace(/\s+(B\.O|S\.O|H\.O)$/i, "").trim(),
-              district: "",
-              state: p.state,
-            }))
-          ),
-          district: "",
-          state: String(places[0].state || ""),
-          source: "PIN directory",
-        };
-      }
-    }
-  } catch {
-    /* offline — manual entry */
-  }
-  return null;
+  const result = await lookupPincode(pin);
+  if (!result) return null;
+  return {
+    postOffices: toOffices(result.postOffices, result.district, result.state),
+    district: result.district,
+    state: result.state,
+    source: result.source,
+  };
 }
 
 /** Normalise the staff-cropped photo to the certificate box size. */
@@ -256,7 +201,7 @@ export default function AadhaarEnrollmentTool({ onBack }: { onBack?: () => void 
   // Selecting a Post Office fills District + State (uppercase), like
   // AkshayaHub — but never wipes values staff typed themselves unless
   // they are empty or were auto-filled by an earlier selection.
-  const autoFilled = useRef<{ district: string; state1: string }>({ district: "", state1: "" });
+  const autoFilled = useRef<{ district: string; state1: string; village: string }>({ district: "", state1: "", village: "" });
   const onSelectPostOffice = useCallback(
     (selected: string) => {
       const office = postOfficeOptions.find(
@@ -311,15 +256,33 @@ export default function AadhaarEnrollmentTool({ onBack }: { onBack?: () => void 
       setManualPostOffice(false);
       setPinStatus("found");
       setPinNote(`${result.source}: ${options.length} post office(s) കിട്ടി — ഒന്ന് തിരഞ്ഞെടുക്കൂ.`);
-      // Like AkshayaHub, District/State fill when a Post Office is
-      // selected (see onSelectPostOffice), not from the PIN alone.
-      // Keep a still-valid earlier selection; otherwise ask to choose.
-      setValues((prev) => ({
-        ...prev,
-        postOffice: options.some((o) => o.name.toUpperCase().slice(0, 17) === prev.postOffice)
-          ? prev.postOffice
-          : "",
-      }));
+      // District/State auto-fill from the PIN (manual values kept);
+      // Post Office selection can still refine them. Keep a
+      // still-valid earlier selection; otherwise ask to choose.
+      setValues((prev) => {
+        const next = {
+          ...prev,
+          postOffice: options.some((o) => o.name.toUpperCase().slice(0, 17) === prev.postOffice)
+            ? prev.postOffice
+            : "",
+        };
+        // PIN alone fills District/State (same for every office in the
+        // PIN); Village fills only when the PIN has one post office.
+        // Staff-typed values are never overwritten.
+        if (result.district) {
+          next.district = autoFillValue(prev.district, autoFilled.current.district, result.district.toUpperCase().slice(0, 17));
+          if (next.district !== prev.district) autoFilled.current.district = next.district;
+        }
+        if (result.state) {
+          next.state1 = autoFillValue(prev.state1, autoFilled.current.state1, result.state.toUpperCase().slice(0, 17));
+          if (next.state1 !== prev.state1) autoFilled.current.state1 = next.state1;
+        }
+        if (options.length === 1) {
+          next.village = autoFillValue(prev.village, autoFilled.current.village, options[0].name.toUpperCase().slice(0, 23));
+          if (next.village !== prev.village) autoFilled.current.village = next.village;
+        }
+        return next;
+      });
       setPdfStale(true);
     });
     return () => { cancelled = true; };

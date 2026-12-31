@@ -18,6 +18,9 @@ import HeroAurora from "./HeroAurora";
 import { AnimationToggle, FestivalBadge, FestivalCardDecor, FestivalConfetti, FestivalGarland, FestivalSparkles, useFestivalState } from "./FestivalCelebration";
 import InteractiveFestivalParticles from "./InteractiveFestivalParticles";
 import HomeNotices from "./components/HomeNotices";
+import HomeRates from "./components/HomeRates";
+import PincodeHelper from "./components/PincodeHelper";
+import { autoFillValue } from "@/lib/pincode-core";
 import { toPng } from "html-to-image";
 import { Printer } from "lucide-react";
 
@@ -711,8 +714,22 @@ export default function HomePage() {
     setSelected(null);
   }
 
+  const autoAddressRef = useRef("");
   function field(label: string, key: FieldKey, type = "text", placeholder = "") {
     if (!flow?.fields.includes(key)) return null;
+    if (key === "address") {
+      return (
+        <div className={styles.formField} key={key}>
+          <span>{label}</span>
+          <input type={type} value={form[key]} placeholder={placeholder} onChange={e => setForm(v => ({ ...v, [key]: e.target.value }))}/>
+          <PincodeHelper onFound={(line) => setForm(v => {
+            const next = autoFillValue(v.address, autoAddressRef.current, line);
+            if (next === line) autoAddressRef.current = line;
+            return { ...v, address: next };
+          })} />
+        </div>
+      );
+    }
     return <label className={styles.formField}><span>{label}</span><input type={type} value={form[key]} placeholder={placeholder} onChange={e => setForm(v => ({ ...v, [key]: e.target.value }))}/></label>;
   }
 
@@ -967,6 +984,8 @@ export default function HomePage() {
     </section>
 
     <HomeNotices />
+
+    <HomeRates />
 
     <section className={styles.updatesSection}>
       <div className={styles.container}>
