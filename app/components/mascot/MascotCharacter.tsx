@@ -29,6 +29,10 @@ const VARIANT: Record<MascotCharacterId, Mascot3DVariant> = {
   kseb3d: "kseb",
   farmer3d: "farmer",
   student3d: "student",
+  postman3d: "postman",
+  firefighter3d: "firefighter",
+  nurse3d: "nurse",
+  naadan3d: "naadan",
 };
 
 /** Still thumbnail of each 3D avatar (Settings cards + game holes). */
@@ -41,6 +45,10 @@ export const MASCOT_THUMBNAIL: Record<MascotCharacterId, string> = {
   kseb3d: "/mascot/kseb3d-wave.webp",
   farmer3d: "/mascot/farmer3d-wave.webp",
   student3d: "/mascot/student3d-wave.webp",
+  postman3d: "/mascot/postman3d-wave.webp",
+  firefighter3d: "/mascot/firefighter3d-wave.webp",
+  nurse3d: "/mascot/nurse3d-wave.webp",
+  naadan3d: "/mascot/naadan3d-wave.webp",
 };
 
 export default function MascotCharacter({

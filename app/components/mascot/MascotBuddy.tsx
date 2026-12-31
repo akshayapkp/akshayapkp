@@ -61,6 +61,10 @@ import {
   type MascotWaterInterval,
 } from "@/lib/mascot-buddy";
 import { screenFitZoom } from "@/lib/screen-fit";
+import {
+  isEveningSmartTime,
+  shouldAnnounceNotifications,
+} from "@/lib/mascot-smart-comments";
 import { useFeatureAccess } from "@/app/components/FeatureGate";
 import {
   loadUserPreferences,
@@ -498,9 +502,9 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
 
   /* ---------------- staff reminders ---------------- */
   const reminderWalkIn = useCallback(
-    async (line: string, after?: string) => {
-      if (modeRef.current === "customer" || busyRef.current || gameOpenRef.current) return;
-      if (!optionsRef.current.enabled || document.hidden) return;
+    async (line: string, after?: string): Promise<boolean> => {
+      if (modeRef.current === "customer" || busyRef.current || gameOpenRef.current) return false;
+      if (!optionsRef.current.enabled || document.hidden) return false;
       busyRef.current = true;
       const my = ++actRef.current;
       if (timers.current.wander) window.clearTimeout(timers.current.wander);
@@ -508,28 +512,115 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
       say(line, 5200);
       if (!motionOffRef.current) {
         await exitTo(randomSide(), 900);
-        if (my !== actRef.current) return;
+        if (my !== actRef.current) return true;
         await wait(160 + Math.random() * 260);
         await enterFrom(randomSide(), 760);
-        if (my !== actRef.current) return;
+        if (my !== actRef.current) return true;
       }
       setPose("jump", "happy");
       say(line, 4200);
       spawnHearts(3);
       await wait(2600);
-      if (my !== actRef.current) return;
+      if (my !== actRef.current) return true;
       if (after) {
         setPose("wave", "happy");
         say(after, 2200);
         await wait(1700);
-        if (my !== actRef.current) return;
+        if (my !== actRef.current) return true;
       }
       setPose("idle", "normal");
       busyRef.current = false;
       schedule();
+      return true;
     },
     [applyCharacter, baseCharacter, enterFrom, exitTo, say, schedule, setPose, spawnHearts]
   );
+
+  /* ---------------- smart comments (staff only) ----------------
+   * Deterministic numbers from /api/mascot-smart-comments (own
+   * login only; admin all-staff). Login once per session, evening
+   * once per day, notifications only when the unread count grows.
+   * Never in customer/login mode — the API also requires a staff
+   * session. Bubble stays comment-only, entry side stays random. */
+  const smartUser = useCallback((): string => {
+    try {
+      const user = JSON.parse(localStorage.getItem("loggedInUser") || "{}");
+      return String(user?.username || "");
+    } catch {
+      return "";
+    }
+  }, []);
+
+  const fetchSmart = useCallback(
+    async (kind: "login" | "evening" | "notification" | "count") => {
+      const user = smartUser();
+      let hidden = "";
+      try {
+        const ids = JSON.parse(
+          localStorage.getItem(`hidden_notifications_${user || "Admin User"}`) || "[]"
+        );
+        if (Array.isArray(ids)) hidden = ids.filter((x) => Number.isFinite(Number(x))).join(",");
+      } catch { /* ignore */ }
+      const res = await fetch(
+        `/api/mascot-smart-comments?kind=${kind}${hidden ? `&hidden=${hidden}` : ""}`,
+        { cache: "no-store" }
+      );
+      if (!res.ok) return null;
+      const data = await res.json().catch(() => null);
+      return data?.ok ? data : null;
+    },
+    [smartUser]
+  );
+
+  const rememberNotifCount = useCallback(
+    (count: number) => {
+      try {
+        const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+        localStorage.setItem(
+          `mascot-smart-notif-${smartUser()}`,
+          JSON.stringify({ date: today, count })
+        );
+      } catch { /* ignore */ }
+    },
+    [smartUser]
+  );
+
+  /* Speak smart lines via the random-side walk-in; retry while busy. */
+  const speakSmart = useCallback(
+    (lines: string[]) => {
+      const clean = lines.filter(Boolean).slice(0, 2);
+      if (!clean.length) return;
+      let tries = 0;
+      const attempt = () => {
+        if (modeRef.current !== "staff" || !optionsRef.current.smartComments) return;
+        void reminderWalkIn(clean[0], clean[1]).then((spoke) => {
+          if (!spoke && ++tries < 8) window.setTimeout(attempt, 4000);
+        });
+      };
+      attempt();
+    },
+    [reminderWalkIn]
+  );
+
+  const smartLoginDone = useRef(false);
+  const maybeSmartLogin = useCallback(async () => {
+    if (modeRef.current !== "staff" || smartLoginDone.current) return;
+    if (!optionsRef.current.smartComments || !optionsRef.current.enabled) return;
+    const key = `mascot-smart-login-${smartUser()}`;
+    try {
+      if (sessionStorage.getItem(key)) { smartLoginDone.current = true; return; }
+    } catch { /* ignore */ }
+    smartLoginDone.current = true;
+    try {
+      const data = await fetchSmart("login");
+      if (!data) return;
+      try { sessionStorage.setItem(key, "1"); } catch { /* ignore */ }
+      if (typeof data.numbers?.unreadNotifications === "number") {
+        rememberNotifCount(data.numbers.unreadNotifications);
+      }
+      if (Array.isArray(data.lines)) speakSmart(data.lines);
+    } catch { /* silent: template numbers unavailable = no comment */ }
+  }, [fetchSmart, rememberNotifCount, smartUser, speakSmart]);
 
   const armWaterRef = useRef<() => void>(() => {});
   const armWater = useCallback(() => {
@@ -568,17 +659,83 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
           return true;
         }
       };
+      if (
+        mode === "staff" &&
+        optionsRef.current.smartComments &&
+        isEveningSmartTime(mins)
+      ) {
+        const key = `mascot-smart-evening-${smartUser()}`;
+        let said = "";
+        try { said = localStorage.getItem(key) || ""; } catch { /* ignore */ }
+        if (said !== today) {
+          try { localStorage.setItem(key, today); } catch { /* ignore */ }
+          void fetchSmart("evening")
+            .then((data) => {
+              if (data && Array.isArray(data.lines)) speakSmart(data.lines);
+              else { try { localStorage.removeItem(key); } catch { /* ignore */ } }
+            })
+            .catch(() => { try { localStorage.removeItem(key); } catch { /* ignore */ } });
+          return;
+        }
+      }
       if (mode === "staff" && mins >= 13 * 60 && mins < 13 * 60 + 20 && once("mascot-lunch")) {
         void reminderWalkIn("ഉച്ചയായി! ഭക്ഷണം കഴിച്ചോ? 🍛", "ഭക്ഷണം കഴിഞ്ഞ് ഉഷാറായി ജോലി ചെയ്യാം! 💪");
       } else if (mode === "staff" && mins >= 16 * 60 + 30 && mins < 16 * 60 + 50 && once("mascot-tea")) {
         void reminderWalkIn("4:30 ആയി! ചായ കുടിച്ചോ? ☕", "ചായ കഴിഞ്ഞ് ബാക്കി ജോലി തീർക്കാം! ✨");
       }
     };
+    check();
     timers.current.minute = window.setInterval(check, 60 * 1000);
     return () => {
       if (timers.current.minute) window.clearInterval(timers.current.minute);
     };
-  }, [mode, reminderWalkIn]);
+  }, [mode, reminderWalkIn, fetchSmart, smartUser, speakSmart]);
+
+  /* Notification smart comment: poll the bell count (staff only);
+   * speak only when it grows since last seen today. */
+  useEffect(() => {
+    if (mode !== "staff") return;
+    let cancelled = false;
+    const poll = async () => {
+      if (cancelled || document.hidden) return;
+      if (!optionsRef.current.smartComments || !optionsRef.current.enabled) return;
+      try {
+        const data = await fetchSmart("count");
+        if (!data || cancelled) return;
+        const next = Number(data.numbers?.unreadNotifications);
+        if (!Number.isFinite(next)) return;
+        const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+        let prev: number | null = null;
+        try {
+          const stored = JSON.parse(
+            localStorage.getItem(`mascot-smart-notif-${smartUser()}`) || "null"
+          );
+          if (stored?.date === today && Number.isFinite(Number(stored.count))) {
+            prev = Number(stored.count);
+          }
+        } catch { /* ignore */ }
+        rememberNotifCount(next);
+        if (shouldAnnounceNotifications(prev, next)) {
+          const spoken = await fetchSmart("notification");
+          if (spoken && Array.isArray(spoken.lines)) speakSmart(spoken.lines);
+        }
+      } catch { /* silent */ }
+    };
+    const first = window.setTimeout(poll, 20000);
+    const iv = window.setInterval(poll, 90000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(first);
+      window.clearInterval(iv);
+    };
+  }, [mode, fetchSmart, rememberNotifCount, smartUser, speakSmart]);
+
+  /* Login/dashboard arrival smart comment (once per session). */
+  useEffect(() => {
+    if (mode !== "staff" || !options.enabled || !options.smartComments) return;
+    const t = window.setTimeout(() => void maybeSmartLogin(), 6000);
+    return () => window.clearTimeout(t);
+  }, [mode, options.enabled, options.smartComments, maybeSmartLogin]);
 
   /* ---------------- settings + personal loading ---------------- */
   useEffect(() => {
@@ -1191,6 +1348,19 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
                 <option value="high">കൂടുതൽ</option>
               </select>
             </div>
+            {mode === "staff" ? (
+              <div className={styles.panelRow}>
+                <span>🧠 Smart comments</span>
+                <label className={styles.switch}>
+                  <input
+                    type="checkbox"
+                    checked={options.smartComments}
+                    onChange={(e) => savePersonal({ smartComments: e.target.checked })}
+                  />
+                  <i />
+                </label>
+              </div>
+            ) : null}
             {mode === "staff" ? (
               <div className={styles.panelRow}>
                 <span>💧 വെള്ളം ഓർമ്മ</span>

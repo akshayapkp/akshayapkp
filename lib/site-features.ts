@@ -264,8 +264,9 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
     description: "Cash Counter page (direct link only — not a Tools page card).", defaults: ON,
     routes: ["/cash-counter"] }),
   f({ id: "58", permissionName: "Mascot Buddy", group: "Extra Features", icon: "heart-handshake",
-    description: "Mascot Buddy (അക്ഷയ ചേച്ചി) on staff pages — she walks in with water/food/tea reminders and reacts to login/logout time. OFF hides her for that role on staff pages. The customer homepage mascot and her mini-game are public and never locked by this; character/timing settings stay admin-only.",
+    description: "Mascot Buddy (3D അക്ഷയ ചേച്ചി) on staff pages — she walks in with water/food/tea reminders, reacts to login/logout time, and smart-comments own pending credit, new notifications and evening service charge + bonus (admin: all-staff summary; never on the customer homepage). OFF hides her for that role on staff pages. The customer homepage mascot and her mini-game are public and never locked by this; character/timing settings stay admin-only.",
     defaults: ON,
+    aiConnections: [{ toolId: "mascot-buddy", label: "Mascot Buddy smart comments", kind: "text", help: "Optional AI wording for the mascot's staff smart comments (credit / notifications / evening bonus). Numbers always come from site data; without a key she speaks the ready-made Malayalam line." }],
     settingsCard: { key: "mascot-buddy", title: "Mascot Buddy — 3D അക്ഷയ ചേച്ചി", desc: "Character (3D ചേച്ചി / Mixed / fixed), customer + staff choice, centre open/close time, on/off, size, frequency and water reminder", sub: "Open mascot settings", tone: "rose", group: "Website", order: 6, action: "route:/dashboard/settings/mascot-buddy" } }),
 
   // ---- Settings & Admin ------------------------------------------------

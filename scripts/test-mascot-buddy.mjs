@@ -117,8 +117,8 @@ check("idle action: random incl. dance/wave/sit; sleep staff-only", () => {
 });
 
 /* ---- customer notes: exact voice, topics, no staff reminders ---- */
-check("17 customer notes in the ഇതുവരെ…എടുത്തില്ലേ voice", () => {
-  assert.equal(CUSTOMER_NOTES.length, 17);
+check("21 customer notes in the ഇതുവരെ…എടുത്തില്ലേ voice", () => {
+  assert.equal(CUSTOMER_NOTES.length, 21);
   const joined = CUSTOMER_NOTES.map((n) => n.text).join(" ");
   for (const must of ["ആധാർ photo മാറ്റാൻ സുവർണ്ണ അവസരം", "പഞ്ചായത്ത് നികുതിയും വില്ലേജ് നികുതിയും",
     "KSEB bill", "വെള്ളത്തിന്റെ bill", "പോലീസ് ക്ലിയറൻസ്", "ആരോഗ്യ ഇൻഷുറൻസ്", "PAN card", "പാസ്പോർട്ട്"])
@@ -137,6 +137,14 @@ check("note-topic mapping: aadhaar/police/health/kseb→3D avatars, else Chechi"
   assert.equal(TOPIC_CHARACTER.kseb, "kseb3d");
   assert.equal(TOPIC_CHARACTER.farmer, "farmer3d");
   assert.equal(TOPIC_CHARACTER.student, "student3d");
+  assert.equal(TOPIC_CHARACTER.postal, "postman3d");
+  assert.equal(TOPIC_CHARACTER.fire, "firefighter3d");
+  assert.equal(TOPIC_CHARACTER.nurse, "nurse3d");
+  assert.equal(TOPIC_CHARACTER.health, "doctor3d");
+  assert.equal(TOPIC_CHARACTER.naadan, "naadan3d");
+  const postalNotes = CUSTOMER_NOTES.filter((n) => n.topic === "postal");
+  assert.equal(postalNotes.length, 2, "passport + postman delivery");
+  assert.ok(postalNotes.some((n) => n.text.includes("postman കൊണ്ടുവരും")));
   assert.equal(TOPIC_CHARACTER.general, "chechi3d");
   const mixed = { ...DEFAULT_MASCOT_SETTINGS, characterMode: "mixed" };
   for (const note of CUSTOMER_NOTES) {
@@ -177,12 +185,17 @@ check("character resolution: 3D Chechi default / mixed / fixed per area", () => 
   assert.equal(is3DCharacter("kseb3d"), true);
   assert.equal(is3DCharacter("farmer3d"), true);
   assert.equal(is3DCharacter("student3d"), true);
+  assert.equal(is3DCharacter("postman3d"), true);
+  assert.equal(is3DCharacter("firefighter3d"), true);
+  assert.equal(is3DCharacter("nurse3d"), true);
+  assert.equal(is3DCharacter("naadan3d"), true);
 });
 
-check("library: exactly the 8 true-3D avatars, no old SVG characters", () => {
+check("library: exactly the 12 true-3D avatars, no old SVG characters", () => {
   assert.deepEqual(MASCOT_CHARACTER_IDS, [
     "chechi3d", "aadhaar3d", "akku3d", "police3d",
-    "doctor3d", "kseb3d", "farmer3d", "student3d",
+    "doctor3d", "kseb3d", "farmer3d", "student3d", "postman3d",
+    "firefighter3d", "nurse3d", "naadan3d",
   ]);
   assert.deepEqual(Object.keys(MASCOT_CHARACTERS), MASCOT_CHARACTER_IDS);
   for (const old of ["chechi", "akku", "udai", "police", "doctor"])
@@ -341,7 +354,7 @@ check("personal pref + effective options: personal wins, admin master OFF wins a
   );
   const s = DEFAULT_MASCOT_SETTINGS;
   assert.deepEqual(effectiveMascotOptions(s, null),
-    { enabled: true, size: "normal", frequency: "normal", waterInterval: 60 });
+    { enabled: true, size: "normal", frequency: "normal", waterInterval: 60, smartComments: true });
   assert.equal(effectiveMascotOptions(s, { enabled: false }).enabled, false);
   assert.equal(effectiveMascotOptions(s, { size: "large" }).size, "large");
   assert.equal(

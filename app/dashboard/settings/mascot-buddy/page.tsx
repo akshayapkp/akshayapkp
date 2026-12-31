@@ -45,6 +45,10 @@ const AREA_OPTIONS: Array<{ value: MascotAreaChoice; label: string }> = [
   { value: "kseb3d", label: "✨ 3D KSEB സാർ (drag ചെയ്ത് തിരിക്കാം)" },
   { value: "farmer3d", label: "✨ 3D കർഷകൻ (drag ചെയ്ത് തിരിക്കാം)" },
   { value: "student3d", label: "✨ 3D വിദ്യാർത്ഥിനി (drag ചെയ്ത് തിരിക്കാം)" },
+  { value: "postman3d", label: "✨ 3D പോസ്റ്റ്മാൻ (drag ചെയ്ത് തിരിക്കാം)" },
+  { value: "firefighter3d", label: "✨ 3D ഫയർഫോഴ്സ് സാർ (drag ചെയ്ത് തിരിക്കാം)" },
+  { value: "nurse3d", label: "✨ 3D നഴ്സ് ചേച്ചി (drag ചെയ്ത് തിരിക്കാം)" },
+  { value: "naadan3d", label: "✨ 3D നാടൻ ചേട്ടൻ (drag ചെയ്ത് തിരിക്കാം)" },
   { value: "mixed", label: "🎭 Mixed (വിഷയം അനുസരിച്ച്)" },
 ];
 
@@ -305,7 +309,7 @@ export default function MascotBuddySettingsPage() {
         <p className="mt-3 text-[13px] font-medium leading-relaxed text-slate-500 dark:text-slate-400">
           Mixed-ൽ: ആധാർ note → <b>3D ആധാർ കുട്ടി</b> · പോലീസ് ക്ലിയറൻസ് → <b>3D പോലീസ് സാർ</b> ·
           ആരോഗ്യ ഇൻഷുറൻസ് → <b>3D ഡോക്ടർ</b> · KSEB bill → <b>3D KSEB സാർ</b> ·
-          കർഷക സഹായം → <b>3D കർഷകൻ</b> · scholarship → <b>3D വിദ്യാർത്ഥിനി</b> · ബാക്കി എല്ലാം → <b>തിരഞ്ഞെടുത്ത main character</b>.
+          കർഷക സഹായം → <b>3D കർഷകൻ</b> · scholarship → <b>3D വിദ്യാർത്ഥിനി</b> · passport/തപാൽ → <b>3D പോസ്റ്റ്മാൻ</b> · fire സുരക്ഷ → <b>3D ഫയർഫോഴ്സ് സാർ</b> · ഇൻഷുറൻസ് → <b>3D നഴ്സ് ചേച്ചി</b> · നാടൻ fun → <b>3D നാടൻ ചേട്ടൻ</b> · ബാക്കി എല്ലാം → <b>തിരഞ്ഞെടുത്ത main character</b>.
           Staff ഓർമ്മകൾ (വെള്ളം/ഭക്ഷണം/ചായ) തിരഞ്ഞെടുത്ത staff character തന്നെ പറയും.
         </p>
       </section>
@@ -338,6 +342,14 @@ export default function MascotBuddySettingsPage() {
               checked={settings.enabled}
               onChange={(v) => patch({ enabled: v })}
               label="Mascot on/off (everyone)"
+            />
+          </div>
+          <div className="flex items-end justify-between gap-3 pb-1">
+            <span className={labelClass}>🧠 Smart comments (staff)</span>
+            <Toggle
+              checked={settings.smartComments}
+              onChange={(v) => patch({ smartComments: v })}
+              label="Smart comments on/off (everyone)"
             />
           </div>
           <label className={labelClass}>
@@ -378,6 +390,12 @@ export default function MascotBuddySettingsPage() {
           </label>
         </div>
         <p className="mt-3 text-[13px] font-medium leading-relaxed text-slate-500 dark:text-slate-400">
+          Smart comments: staff login ചെയ്യുമ്പോൾ അവരുടെ സ്വന്തം pending credit-ഉം പുതിയ
+          notification-ഉം, വൈകുന്നേരം 5 മണിക്ക് അന്നത്തെ service charge-ഉം bonus-ഉം (5%)
+          ചേച്ചി പറയും. Admin-ന് എല്ലാ staff-ഉം കൂടിയുള്ള summary. Customer homepage-ൽ
+          ഇത് ഒരിക്കലും വരില്ല. AI വാക്കുകൾ മാറ്റണമെങ്കിൽ Settings → Connections-ൽ
+          &ldquo;Mascot Buddy smart comments&rdquo;-ന് key കൊടുക്കാം; ഇല്ലെങ്കിൽ
+          ready-made Malayalam വാചകം തന്നെ പറയും, സംഖ്യകൾ ഒരിക്കലും AI ഉണ്ടാക്കില്ല.
           Staff login വൈകിയാൽ ചേച്ചി ശാസിക്കും, കൃത്യസമയത്താണെങ്കിൽ അഭിനന്ദിക്കും.
           നേരത്തെ logout ചെയ്താൽ &ldquo;നേരത്തെ പോകുകയാണോ?&rdquo; എന്ന് ചോദിക്കും.
           ഓരോ staff-നും അവരുടെ panel-ൽ മാത്രം on/off, വലിപ്പം, വെള്ളം ഓർമ്മ എന്നിവ
@@ -418,6 +436,14 @@ export default function MascotBuddySettingsPage() {
               checked={personal.enabled !== false}
               onChange={(v) => void savePersonal({ enabled: v })}
               label="Mascot on my panel"
+            />
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span className={labelClass}>🧠 എന്റെ smart comments</span>
+            <Toggle
+              checked={personal.smartComments !== false}
+              onChange={(v) => void savePersonal({ smartComments: v })}
+              label="Smart comments on my panel"
             />
           </div>
           <label className={labelClass}>

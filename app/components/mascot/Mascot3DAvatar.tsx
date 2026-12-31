@@ -35,7 +35,8 @@ export interface MascotOrbitRef {
 }
 
 export type Mascot3DVariant =
-  | "chechi" | "aadhaar" | "akku" | "police" | "doctor" | "kseb" | "farmer" | "student";
+  | "chechi" | "aadhaar" | "akku" | "police" | "doctor" | "kseb" | "farmer" | "student"
+  | "postman" | "firefighter" | "nurse" | "naadan";
 
 interface Props {
   variant: Mascot3DVariant;
@@ -929,8 +930,12 @@ function billTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function buildAdult(variant: "police" | "doctor" | "kseb"): Rig {
+function buildAdult(variant: "police" | "doctor" | "kseb" | "postman" | "firefighter" | "nurse" | "naadan"): Rig {
   const isPolice = variant === "police";
+  const isPostman = variant === "postman";
+  const isFire = variant === "firefighter";
+  const isNurse = variant === "nurse";
+  const isNaadan = variant === "naadan";
   const isDoctor = variant === "doctor";
   const skin = new THREE.MeshStandardMaterial({ color: 0xe8ac72, roughness: 0.55 });
   const skinDark = new THREE.MeshStandardMaterial({ color: 0xd99a63, roughness: 0.6 });
@@ -947,9 +952,19 @@ function buildAdult(variant: "police" | "doctor" | "kseb"): Rig {
   const black = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.45 });
   const gold = new THREE.MeshStandardMaterial({ color: 0xf5b53f, roughness: 0.3, metalness: 0.8 });
   const silver = new THREE.MeshStandardMaterial({ color: 0xc8ccd2, roughness: 0.3, metalness: 0.7 });
-  const shirtMat = isPolice ? khaki : isDoctor ? teal : navy;
-  const pantsMat = isPolice ? khaki : navy;
-  const sleeveMat = isDoctor ? coatMat : shirtMat;
+  const orangeMat = new THREE.MeshStandardMaterial({ color: 0xf06414, roughness: 0.58 });
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 });
+  const creamMat = new THREE.MeshStandardMaterial({ color: 0xf5ead2, roughness: 0.7 });
+  const shirtMat = isPolice || isPostman ? khaki
+    : isFire ? orangeMat
+    : isNurse || isNaadan ? whiteMat
+    : isDoctor ? teal : navy;
+  const pantsMat = isPolice || isPostman ? khaki
+    : isFire ? orangeMat
+    : isNurse ? whiteMat
+    : isNaadan ? skinDark
+    : navy;
+  const sleeveMat = isDoctor ? coatMat : isNaadan ? skin : shirtMat;
 
   const root = new THREE.Group();
   const body = new THREE.Group();
@@ -973,12 +988,26 @@ function buildAdult(variant: "police" | "doctor" | "kseb"): Rig {
     const shin = mesh(new THREE.CylinderGeometry(0.068, 0.058, 0.42, 18), pantsMat, 0, -0.66, 0);
     shin.scale.set(1, 1, 0.88);
     leg.add(thigh, shin);
+    if (isFire) {
+      const band = mesh(new THREE.CylinderGeometry(0.064, 0.062, 0.055, 18),
+        new THREE.MeshStandardMaterial({ color: 0xd7dde3, roughness: 0.35, metalness: 0.4 }), 0, -0.78, 0);
+      band.scale.set(1, 1, 0.88);
+      const bandEdge = mesh(new THREE.CylinderGeometry(0.065, 0.063, 0.014, 18),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 }), 0, -0.745, 0);
+      bandEdge.scale.set(1, 1, 0.88);
+      leg.add(band, bandEdge);
+    }
     const foot = new THREE.Group();
     foot.position.set(0, -0.885, 0.03);
-    const sole = mesh(new THREE.BoxGeometry(0.115, 0.032, 0.24), black, 0, -0.028, 0.02);
-    const upper = mesh(new THREE.SphereGeometry(0.064, 18, 14), black, 0, 0, 0.015);
+    const shoeMat = isNurse ? whiteMat : isNaadan ? brown : black;
+    const sole = mesh(new THREE.BoxGeometry(0.115, 0.032, 0.24), shoeMat, 0, -0.028, 0.02);
+    const upper = mesh(new THREE.SphereGeometry(0.064, 18, 14), isNaadan ? skin : shoeMat, 0, 0, 0.015);
     upper.scale.set(0.92, 0.62, 1.7);
     foot.add(sole, upper);
+    if (isNaadan) {
+      const strap = mesh(new THREE.BoxGeometry(0.1, 0.016, 0.05), brown, 0, 0.028, 0.055);
+      foot.add(strap);
+    }
     leg.add(foot);
     body.add(leg);
     return { leg, foot };
@@ -999,13 +1028,15 @@ function buildAdult(variant: "police" | "doctor" | "kseb"): Rig {
   body.add(torso);
   body.add(mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.1, 16), skinDark, 0, 1.42, 0));
 
-  /* belt */
-  const belt = mesh(new THREE.TorusGeometry(0.205, 0.028, 10, 40), isPolice ? brown : black, 0, 0.93, 0);
-  belt.rotation.x = Math.PI / 2;
-  belt.scale.set(1.12, 0.84, 1);
-  body.add(belt);
-  const buckle = mesh(new THREE.BoxGeometry(0.07, 0.05, 0.016), isPolice ? gold : silver, 0, 0.93, 0.178);
-  body.add(buckle);
+  /* belt (nurse/naadan wear none) */
+  if (!isNurse && !isNaadan) {
+    const belt = mesh(new THREE.TorusGeometry(0.205, 0.028, 10, 40), isPolice || isPostman ? brown : black, 0, 0.93, 0);
+    belt.rotation.x = Math.PI / 2;
+    belt.scale.set(1.12, 0.84, 1);
+    body.add(belt);
+    const buckle = mesh(new THREE.BoxGeometry(0.07, 0.05, 0.016), isPolice ? gold : silver, 0, 0.93, 0.178);
+    body.add(buckle);
+  }
 
   const sway = new THREE.Group();
   const prop = new THREE.Group();
@@ -1036,6 +1067,192 @@ function buildAdult(variant: "police" | "doctor" | "kseb"): Rig {
     const badgeDot = mesh(new THREE.CircleGeometry(0.016, 12), gold, -0.3, 1.24, 0.048);
     badgeDot.rotation.y = -1.15;
     body.add(badgeDot);
+  }
+
+  if (isPostman) {
+    // khaki shirt pockets + buttons + khaki epaulettes (sheet look)
+    for (const s of [-1, 1] as const) {
+      const pocket = mesh(new THREE.BoxGeometry(0.095, 0.11, 0.018), khakiDark, 0.105 * s, 1.13, 0.165);
+      pocket.rotation.y = -0.18 * s;
+      body.add(pocket);
+      const flap = mesh(new THREE.BoxGeometry(0.1, 0.035, 0.02), khaki, 0.105 * s, 1.195, 0.168);
+      flap.rotation.y = -0.18 * s;
+      body.add(flap);
+      const epaulette = mesh(new THREE.BoxGeometry(0.13, 0.018, 0.07), khakiDark, 0.215 * s, 1.365, 0);
+      epaulette.rotation.z = -0.16 * s;
+      body.add(epaulette);
+    }
+    for (let i = 0; i < 4; i++) {
+      body.add(mesh(new THREE.SphereGeometry(0.009, 8, 6), khakiDark, 0, 1.3 - i * 0.09, 0.182 - i * 0.004));
+    }
+    /* Red-brown satchel: cross-body strap (right shoulder → left hip)
+       + bag with flap and brass buckle. Bag rides the sway group so
+       it bounces gently while walking. */
+    const leather = new THREE.MeshStandardMaterial({ color: 0x9a3b26, roughness: 0.48 });
+    const leatherDark = new THREE.MeshStandardMaterial({ color: 0x6e2a1a, roughness: 0.52 });
+    const strapCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.17, 1.38, 0.1),
+      new THREE.Vector3(0.1, 1.22, 0.185),
+      new THREE.Vector3(-0.02, 1.08, 0.2),
+      new THREE.Vector3(-0.16, 0.95, 0.16),
+      new THREE.Vector3(-0.27, 0.86, 0.08),
+    ]);
+    const strap = new THREE.Mesh(new THREE.TubeGeometry(strapCurve, 32, 0.026, 8), leatherDark);
+    strap.scale.set(1, 1, 0.45);
+    body.add(strap);
+    const strapBack = new THREE.Mesh(
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0.17, 1.38, -0.08),
+          new THREE.Vector3(0.05, 1.15, -0.19),
+          new THREE.Vector3(-0.14, 0.97, -0.16),
+          new THREE.Vector3(-0.27, 0.86, -0.06),
+        ]),
+        32, 0.026, 8
+      ),
+      leatherDark
+    );
+    strapBack.scale.set(1, 1, 0.45);
+    body.add(strapBack);
+    sway.position.set(-0.27, 0.86, 0.02);
+    const bag = mesh(new THREE.BoxGeometry(0.21, 0.24, 0.1), leather, 0, -0.15, 0);
+    bag.rotation.z = 0.05;
+    const bagFlap = mesh(new THREE.BoxGeometry(0.215, 0.13, 0.105), leatherDark, 0, -0.075, 0.004);
+    bagFlap.rotation.z = 0.05;
+    const bagBuckle = mesh(new THREE.BoxGeometry(0.045, 0.06, 0.02), gold, 0, -0.16, 0.058);
+    const bagStrapTab = mesh(new THREE.BoxGeometry(0.04, 0.09, 0.016), leatherDark, 0, -0.13, 0.052);
+    sway.add(bag, bagFlap, bagBuckle, bagStrapTab);
+    body.add(sway);
+    /* Cream envelope in hand (prop: hides for two-hand poses) */
+    const envelope = new THREE.Group();
+    const envMat = new THREE.MeshStandardMaterial({ color: 0xf3e3c2, roughness: 0.75 });
+    const envBody = mesh(new THREE.BoxGeometry(0.24, 0.16, 0.012), envMat, 0, 0, 0);
+    const envFlap = mesh(new THREE.ConeGeometry(0.085, 0.09, 4), envMat, 0, 0.035, 0.009);
+    envFlap.rotation.set(0, Math.PI / 4, Math.PI);
+    envFlap.scale.set(1.42, 1, 0.12);
+    const stamp = mesh(new THREE.BoxGeometry(0.035, 0.042, 0.004),
+      new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.6 }), 0.088, 0.05, 0.009);
+    envelope.add(envBody, envFlap, stamp);
+    envelope.position.set(0.3, 1.02, 0.17);
+    envelope.rotation.set(-0.1, -0.3, -0.08);
+    prop.add(envelope);
+    body.add(prop);
+  }
+
+  if (isFire) {
+    // orange turnout suit: silver/yellow reflective bands + pockets
+    const refl = new THREE.MeshStandardMaterial({ color: 0xd7dde3, roughness: 0.35, metalness: 0.4 });
+    const reflEdge = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
+    for (const y of [1.12, 0.97]) {
+      const band = mesh(new THREE.TorusGeometry(0.215, 0.026, 10, 40), refl, 0, y, 0);
+      band.rotation.x = Math.PI / 2;
+      band.scale.set(1.12, 0.84, 1);
+      const edge = mesh(new THREE.TorusGeometry(0.216, 0.008, 8, 40), reflEdge, 0, y + 0.03, 0);
+      edge.rotation.x = Math.PI / 2;
+      edge.scale.set(1.12, 0.84, 1);
+      body.add(band, edge);
+    }
+    for (const s of [-1, 1] as const) {
+      const pocket = mesh(new THREE.BoxGeometry(0.095, 0.11, 0.018),
+        new THREE.MeshStandardMaterial({ color: 0xd9540d, roughness: 0.6 }), 0.105 * s, 1.26, 0.16);
+      pocket.rotation.y = -0.18 * s;
+      body.add(pocket);
+    }
+    /* Red fire extinguisher prop at the side */
+    const ext = new THREE.Group();
+    const tank = mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.24, 20),
+      new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.3, clearcoat: 0.5 }), 0, 0, 0);
+    const tankTop = mesh(new THREE.SphereGeometry(0.055, 20, 12),
+      new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.3, clearcoat: 0.5 }), 0, 0.12, 0);
+    tankTop.scale.set(1, 0.55, 1);
+    const nozzle = mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.07, 10), black, 0.03, 0.17, 0);
+    nozzle.rotation.z = -0.5;
+    const handle = mesh(new THREE.BoxGeometry(0.09, 0.014, 0.02), silver, 0, 0.185, 0);
+    const hose = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0.16, 0.02),
+        new THREE.Vector3(0.07, 0.1, 0.05),
+        new THREE.Vector3(0.075, -0.02, 0.045),
+      ]), 16, 0.011, 8), black);
+    const label = mesh(new THREE.BoxGeometry(0.07, 0.09, 0.006), whiteMat, 0, 0.01, 0.053);
+    ext.add(tank, tankTop, nozzle, handle, hose, label);
+    ext.position.set(-0.34, 0.78, 0.1);
+    ext.rotation.z = 0.06;
+    prop.add(ext);
+    body.add(prop);
+  }
+
+  if (isNurse) {
+    // white uniform, teal trim, stethoscope, clipboard prop
+    const tealTrim = new THREE.MeshStandardMaterial({ color: 0x0e7c86, roughness: 0.55 });
+    for (const s of [-1, 1] as const) {
+      const pocketLine = mesh(new THREE.BoxGeometry(0.09, 0.014, 0.012), tealTrim, 0.1 * s, 1.02, 0.172);
+      pocketLine.rotation.y = -0.18 * s;
+      body.add(pocketLine);
+    }
+    const tubeCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.09, 1.4, 0.06),
+      new THREE.Vector3(-0.13, 1.22, 0.15),
+      new THREE.Vector3(-0.1, 1.06, 0.185),
+      new THREE.Vector3(0.02, 1.0, 0.2),
+      new THREE.Vector3(0.11, 1.08, 0.185),
+      new THREE.Vector3(0.13, 1.24, 0.15),
+      new THREE.Vector3(0.09, 1.4, 0.06),
+    ]);
+    body.add(new THREE.Mesh(
+      new THREE.TubeGeometry(tubeCurve, 40, 0.011, 8),
+      new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.45 })
+    ));
+    const chestPiece = mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.018, 20),
+      new THREE.MeshStandardMaterial({ color: 0x0e7c86, roughness: 0.35 }), 0.115, 1.13, 0.195);
+    chestPiece.rotation.x = Math.PI / 2.3;
+    body.add(chestPiece);
+    const board = mesh(new THREE.BoxGeometry(0.19, 0.26, 0.014),
+      new THREE.MeshStandardMaterial({ color: 0xb8c4cc, roughness: 0.45 }), 0, 0, 0);
+    const paper = mesh(new THREE.BoxGeometry(0.165, 0.23, 0.006), whiteMat, 0, -0.005, 0.01);
+    const clip = mesh(new THREE.BoxGeometry(0.07, 0.03, 0.02), silver, 0, 0.125, 0.012);
+    const crossV = mesh(new THREE.BoxGeometry(0.018, 0.055, 0.004),
+      new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 }), 0, 0.07, 0.015);
+    const crossH = mesh(new THREE.BoxGeometry(0.055, 0.018, 0.004),
+      new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 }), 0, 0.07, 0.015);
+    prop.add(board, paper, clip, crossV, crossH);
+    prop.position.set(0.32, 0.95, 0.13);
+    prop.rotation.set(-0.1, -0.35, -0.08);
+    body.add(prop);
+  }
+
+  if (isNaadan) {
+    /* Cream mundu folded to the knee (sway part) + front fold + knot */
+    const munduProfile: Array<[number, number]> = [
+      [0.235, 0.52], [0.23, 0.68], [0.222, 0.84], [0.215, 0.95],
+    ];
+    const mundu = mesh(
+      new THREE.LatheGeometry(munduProfile.map(([r, y]) => new THREE.Vector2(r, y)), 40),
+      new THREE.MeshStandardMaterial({ map: munduTexture(), roughness: 0.7 })
+    );
+    mundu.scale.set(1.12, 1, 0.86);
+    sway.add(mundu);
+    const fold = mesh(new THREE.BoxGeometry(0.09, 0.42, 0.02), creamMat, 0.02, 0.73, 0.185);
+    fold.rotation.x = 0.05;
+    sway.add(fold);
+    const foldStripe = mesh(new THREE.BoxGeometry(0.012, 0.42, 0.022),
+      new THREE.MeshStandardMaterial({ color: 0x6b5a3e, roughness: 0.6 }), 0.055, 0.73, 0.186);
+    sway.add(foldStripe);
+    body.add(sway);
+    /* Towel over the left shoulder with gold border */
+    const towel = mesh(new THREE.BoxGeometry(0.13, 0.34, 0.024), creamMat, -0.17, 1.22, 0.1);
+    towel.rotation.set(0.06, 0.25, 0.08);
+    const towelBack = mesh(new THREE.BoxGeometry(0.13, 0.3, 0.024), creamMat, -0.18, 1.24, -0.1);
+    towelBack.rotation.set(-0.06, -0.25, 0.08);
+    const towelStripe = mesh(new THREE.BoxGeometry(0.132, 0.03, 0.026), gold, -0.17, 1.08, 0.102);
+    towelStripe.rotation.copy(towel.rotation);
+    body.add(towel, towelBack, towelStripe);
+    /* Gold chain + pendant */
+    const chain = mesh(new THREE.TorusGeometry(0.085, 0.008, 8, 32), gold, 0, 1.3, 0.09);
+    chain.rotation.x = 0.5;
+    const pendant = mesh(new THREE.SphereGeometry(0.026, 16, 12), gold, 0, 1.19, 0.175);
+    pendant.scale.set(0.85, 1.2, 0.55);
+    body.add(chain, pendant);
   }
 
   if (variant === "kseb") {
@@ -1143,16 +1360,30 @@ function buildAdult(variant: "police" | "doctor" | "kseb"): Rig {
     sh.position.set(0.245 * side, 1.31, 0.01);
     const sleeve = mesh(new THREE.CapsuleGeometry(0.068, 0.1, 6, 14), sleeveMat, 0, -0.06, 0);
     const upper = mesh(new THREE.CapsuleGeometry(0.05, 0.14, 6, 14),
-      isDoctor ? coatMat : skin, 0, -0.15, 0);
+      isDoctor ? coatMat : isFire ? orangeMat : skin, 0, -0.15, 0);
     sh.add(sleeve, upper);
+    if (isFire || isNurse) {
+      const cuff = mesh(new THREE.CylinderGeometry(0.056, 0.058, 0.04, 16),
+        isFire
+          ? new THREE.MeshStandardMaterial({ color: 0xd7dde3, roughness: 0.35, metalness: 0.4 })
+          : new THREE.MeshStandardMaterial({ color: 0x0e7c86, roughness: 0.55 }),
+        0, -0.13, 0);
+      sh.add(cuff);
+    }
     const el = new THREE.Group();
     el.position.set(0, -0.26, 0);
-    const fore = mesh(new THREE.CapsuleGeometry(0.044, 0.14, 6, 14), skin, 0, -0.095, 0);
-    const hand = mesh(new THREE.SphereGeometry(0.048, 16, 12), skin, 0, -0.23, 0.004);
+    const fore = mesh(new THREE.CapsuleGeometry(0.044, 0.14, 6, 14),
+      isFire ? orangeMat : skin, 0, -0.095, 0);
+    const hand = mesh(new THREE.SphereGeometry(0.048, 16, 12), isFire ? black : skin, 0, -0.23, 0.004);
     hand.scale.set(0.85, 1.15, 0.55);
     el.add(fore, hand);
+    if (isNaadan) {
+      const bangle = mesh(new THREE.TorusGeometry(0.05, 0.011, 8, 24), gold, 0, -0.19, 0);
+      bangle.rotation.x = Math.PI / 2;
+      el.add(bangle);
+    }
     if (side === 1) {
-      const thumb = mesh(new THREE.CapsuleGeometry(0.015, 0.045, 4, 10), skin, -0.034, -0.2, 0.02);
+      const thumb = mesh(new THREE.CapsuleGeometry(0.015, 0.045, 4, 10), isFire ? black : skin, -0.034, -0.2, 0.02);
       thumb.rotation.z = 0.5;
       el.add(thumb);
     }
@@ -1189,14 +1420,75 @@ function buildAdult(variant: "police" | "doctor" | "kseb"): Rig {
     chinSkin.scale.set(0.95, 0.82, 0.85);
     head.add(chinSkin);
   }
-  // mustache (police + KSEB)
-  if (!isDoctor) {
+  // mustache (police + KSEB + postman + firefighter + naadan)
+  if (!isDoctor && !isNurse) {
     for (const s of [-1, 1] as const) {
       const mo = mesh(new THREE.CapsuleGeometry(0.013, 0.045, 4, 10), hairMat, 0.032 * s, 0.068, 0.152);
       mo.rotation.z = Math.PI / 2.25 * s;
       mo.rotation.y = -0.3 * s;
       head.add(mo);
     }
+  }
+  if (isNaadan) {
+    // beard along the jaw + red tilak
+    const beard = mesh(new THREE.SphereGeometry(0.145, 28, 20), hairMat, 0, -0.01, 0.03);
+    beard.scale.set(0.92, 0.72, 0.9);
+    head.add(beard);
+    const chinSkin = mesh(new THREE.SphereGeometry(0.105, 24, 18), skin, 0, 0.055, 0.09);
+    chinSkin.scale.set(0.95, 0.82, 0.85);
+    head.add(chinSkin);
+    const sweep = mesh(new THREE.SphereGeometry(0.14, 24, 18), hairMat, 0, 0.27, 0.03);
+    sweep.scale.set(1.05, 0.6, 0.95);
+    head.add(sweep);
+    const tilak = mesh(new THREE.ConeGeometry(0.011, 0.045, 10),
+      new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 }), 0, 0.225, 0.152);
+    tilak.rotation.x = 0.25;
+    head.add(tilak);
+  }
+  if (isNurse) {
+    // hair bun at the back
+    const bun = mesh(new THREE.SphereGeometry(0.085, 20, 16), hairMat, 0, 0.14, -0.14);
+    head.add(bun);
+    for (const s of [-1, 1] as const) {
+      head.add(mesh(new THREE.SphereGeometry(0.009, 8, 6), gold, 0.145 * s, 0.055, 0.01));
+    }
+  }
+  if (isFire) {
+    // yellow fire helmet: dome + wide brim + red badge
+    const helmetMat = new THREE.MeshPhysicalMaterial({
+      color: 0xfacc15, roughness: 0.28, clearcoat: 0.6,
+    });
+    const dome = mesh(new THREE.SphereGeometry(0.19, 36, 24, 0, Math.PI * 2, 0, Math.PI * 0.58), helmetMat, 0, 0.175, -0.01);
+    dome.scale.set(0.98, 1.08, 1.04);
+    head.add(dome);
+    const brim = mesh(new THREE.CylinderGeometry(0.225, 0.235, 0.018, 36), helmetMat, 0, 0.19, -0.015);
+    brim.scale.set(1, 1, 1.08);
+    head.add(brim);
+    const ridge = mesh(new THREE.BoxGeometry(0.05, 0.04, 0.26), helmetMat, 0, 0.36, -0.01);
+    head.add(ridge);
+    const badge = mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.014, 6),
+      new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 }), 0, 0.27, 0.165);
+    badge.rotation.x = Math.PI / 2 - 0.15;
+    head.add(badge);
+    const badgeDot = mesh(new THREE.SphereGeometry(0.016, 12, 10), whiteMat, 0, 0.27, 0.175);
+    head.add(badgeDot);
+  }
+  if (isNurse) {
+    // white nurse cap with red cross, tilted
+    const cap = new THREE.Group();
+    const capBody = mesh(new THREE.CylinderGeometry(0.145, 0.16, 0.09, 28, 1, false, -0.4, Math.PI + 0.8), whiteMat, 0, 0, 0);
+    capBody.scale.set(1, 1, 0.92);
+    cap.add(capBody);
+    const capTop = mesh(new THREE.SphereGeometry(0.15, 28, 14), whiteMat, 0, 0.04, 0);
+    capTop.scale.set(1, 0.45, 0.92);
+    cap.add(capTop);
+    const crossMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 });
+    const crossV = mesh(new THREE.BoxGeometry(0.02, 0.06, 0.01), crossMat, 0, 0.01, 0.145);
+    const crossH = mesh(new THREE.BoxGeometry(0.06, 0.02, 0.01), crossMat, 0, 0.01, 0.145);
+    cap.add(crossV, crossH);
+    cap.position.set(0, 0.3, 0.01);
+    cap.rotation.x = -0.14;
+    head.add(cap);
   }
   if (isPolice) {
     // peaked cap: khaki crown, navy band, black peak, gold emblem
@@ -1217,6 +1509,25 @@ function buildAdult(variant: "police" | "doctor" | "kseb"): Rig {
     emblem.rotation.x = 0.15;
     head.add(emblem);
     head.add(mesh(new THREE.SphereGeometry(0.013, 10, 8), gold, 0, 0.305, 0.158));
+  }
+  if (isPostman) {
+    // peaked cap: khaki crown, black band + peak, round gold badge
+    const crown = mesh(new THREE.CylinderGeometry(0.19, 0.168, 0.115, 32), khaki, 0, 0.305, -0.01);
+    crown.scale.set(1, 1, 0.96);
+    crown.rotation.x = -0.06;
+    head.add(crown);
+    const capTop = mesh(new THREE.SphereGeometry(0.19, 32, 16), khaki, 0, 0.342, -0.012);
+    capTop.scale.set(1, 0.42, 0.96);
+    head.add(capTop);
+    const band = mesh(new THREE.CylinderGeometry(0.17, 0.168, 0.045, 32), black, 0, 0.248, -0.008);
+    band.scale.set(1, 1, 0.96);
+    head.add(band);
+    const peak = mesh(new THREE.CylinderGeometry(0.172, 0.172, 0.014, 32, 1, false, -0.7, 1.4), black, 0, 0.224, 0.012);
+    peak.scale.set(1, 1, 1.28);
+    head.add(peak);
+    const badge = mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.012, 24), gold, 0, 0.292, 0.162);
+    badge.rotation.x = Math.PI / 2 - 0.1;
+    head.add(badge);
   }
   if (variant === "kseb") {
     // blue safety helmet: dome + brim + ridge
@@ -1902,6 +2213,10 @@ const FALLBACK_SRC: Record<Mascot3DVariant, string> = {
   kseb: "/mascot/kseb3d-wave.webp",
   farmer: "/mascot/farmer3d-wave.webp",
   student: "/mascot/student3d-wave.webp",
+  postman: "/mascot/postman3d-wave.webp",
+  firefighter: "/mascot/firefighter3d-wave.webp",
+  nurse: "/mascot/nurse3d-wave.webp",
+  naadan: "/mascot/naadan3d-wave.webp",
 };
 const VARIANT_LABEL: Record<Mascot3DVariant, string> = {
   chechi: "3D ചേച്ചി",
@@ -1912,6 +2227,10 @@ const VARIANT_LABEL: Record<Mascot3DVariant, string> = {
   kseb: "3D KSEB സാർ",
   farmer: "3D കർഷകൻ",
   student: "3D വിദ്യാർത്ഥിനി",
+  postman: "3D പോസ്റ്റ്മാൻ",
+  firefighter: "3D ഫയർഫോഴ്സ് സാർ",
+  nurse: "3D നഴ്സ് ചേച്ചി",
+  naadan: "3D നാടൻ ചേട്ടൻ",
 };
 
 /* ---------------- component ---------------- */
