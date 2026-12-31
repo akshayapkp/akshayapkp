@@ -30,7 +30,8 @@ const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "ut
 
 check("aurora blobs do not multiply into a saturated panel", () => {
   assert.doesNotMatch(aurora, /globalCompositeOperation = "multiply"/);
-  assert.match(aurora, /maskImage:/);
+  assert.match(aurora, /position: "fixed"/, "aurora is full-screen, not hero-box scoped");
+  assert.doesNotMatch(aurora, /parentElement/, "no hero parent confinement");
   assert.match(aurora, /0\.52 \+ i \* 0\.07/); // wide feathered blobs
 });
 
@@ -59,6 +60,18 @@ check("chips stay inside screen incl. parallax at 390/683/1366/1536/1920", () =>
   assert.match(css, /\.heroChipTwo \{ right: max\(7%, 30px\);/);
   assert.match(css, /\.heroChipTwo \{ right: max\(3%, 26px\); top: 7%; \}/);
   assert.doesNotMatch(css, /--par-x, 0\) \* (20|24|26)px/);
+});
+
+
+check("mouse-follow animation works over the whole screen, never box-cut", () => {
+  const particles = readFileSync(new URL("../app/InteractiveFestivalParticles.tsx", import.meta.url), "utf8");
+  assert.match(aurora, /position: "fixed"/);
+  assert.match(aurora, /window\.innerWidth/);
+  assert.match(aurora, /zIndex: 15/, "above cards, below header z-20/modals/mascot");
+  assert.match(aurora, /akshaya-animation/, "respects Animation OFF");
+  assert.match(particles, /position: surface === "home" \? "fixed" : "absolute"/);
+  assert.match(particles, /zIndex: surface === "home" \? 16 : 2/);
+  assert.match(particles, /surface === "home"\) return \{ x: clientX, y: clientY, inside: true \}/);
 });
 
 console.log(`\n${passed} checks passed`);

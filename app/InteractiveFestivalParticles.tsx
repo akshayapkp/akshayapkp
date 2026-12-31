@@ -14,8 +14,10 @@ import type { FestivalState } from "./FestivalCelebration";
  *
  * Respects the ✕ dismiss, the floating Animation ON/OFF toggle, the staff
  * Auto/Off toggle and ?festival= previews (all via FestivalState), plus
- * prefers-reduced-motion (no layer at all). Canvas is confined to its
- * (relative, overflow-hidden) parent, pointer-events:none, low opacity,
+ * prefers-reduced-motion (no layer at all). Homepage canvas is a
+ * FULL-SCREEN fixed layer (Irfan, 2026-12-31: mouse trail was cut at
+ * the hero box edge); dashboard stays confined to its banner parent.
+ * Pointer-events:none, low opacity,
  * particle-capped, DPR-capped, paused offscreen / when the tab is hidden.
  * Listeners are passive: scrolling and clicks are never blocked.
  */
@@ -84,9 +86,14 @@ export default function InteractiveFestivalParticles({
     let w = 0;
     let h = 0;
     const resize = () => {
-      const r = parent.getBoundingClientRect();
-      w = Math.max(1, r.width);
-      h = Math.max(1, r.height);
+      if (surface === "home") {
+        w = Math.max(1, window.innerWidth);
+        h = Math.max(1, window.innerHeight);
+      } else {
+        const r = parent.getBoundingClientRect();
+        w = Math.max(1, r.width);
+        h = Math.max(1, r.height);
+      }
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
     };
@@ -139,6 +146,7 @@ export default function InteractiveFestivalParticles({
     };
 
     const toLocal = (clientX: number, clientY: number) => {
+      if (surface === "home") return { x: clientX, y: clientY, inside: true };
       const r = canvas.getBoundingClientRect();
       return { x: clientX - r.left, y: clientY - r.top, inside: clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom };
     };
@@ -390,11 +398,12 @@ export default function InteractiveFestivalParticles({
       },
       { threshold: 0.02 },
     );
-    io.observe(parent);
+    if (surface !== "home") io.observe(parent);
     const onVis = () => (document.hidden ? stop() : start());
     document.addEventListener("visibilitychange", onVis);
     const ro = new ResizeObserver(resize);
-    ro.observe(parent);
+    if (surface !== "home") ro.observe(parent);
+    window.addEventListener("resize", resize);
     canvas.dataset.particleCount = String(particles.length);
     start();
 
@@ -402,6 +411,7 @@ export default function InteractiveFestivalParticles({
       stop();
       io.disconnect();
       ro.disconnect();
+      window.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerdown", onDown);
@@ -418,12 +428,12 @@ export default function InteractiveFestivalParticles({
       data-interactive-particles={variant}
       data-surface={surface}
       style={{
-        position: "absolute",
+        position: surface === "home" ? "fixed" : "absolute",
         inset: 0,
         width: "100%",
         height: "100%",
         pointerEvents: "none",
-        zIndex: surface === "home" ? 1 : 2,
+        zIndex: surface === "home" ? 16 : 2,
       }}
     />
   );

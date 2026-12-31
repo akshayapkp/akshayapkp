@@ -1,10 +1,16 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
- * Liquid cursor reveal + light particle assembly for the homepage hero
+ * Liquid cursor reveal + light particle assembly for the homepage
  * (inspired by reel effects 01 + 02, kept customer-friendly).
+ *
+ * FULL-SCREEN fixed layer (Irfan, 2026-12-31): the mouse-follow
+ * animation was confined to the hero box and visibly cut at its
+ * right/bottom edges. It now follows the cursor over the whole
+ * screen/page, pointer-events none, above cards, below header
+ * (z-20), modals and the mascot.
  *
  * A soft aurora of teal / mint / gold / coral ink follows the pointer
  * (or finger) with lerped smoothing, and ~130 sparkle particles drift
@@ -20,13 +26,36 @@ const INKS = [
   [56, 189, 248], // sky
 ] as const;
 
+function animationOffNow(): boolean {
+  try {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
+    if (localStorage.getItem("akshaya-animation") === "off") return true;
+    if (document.documentElement.dataset.animIntensity === "off") return true;
+  } catch { /* ignore */ }
+  return false;
+}
+
 export default function HeroAurora() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [off, setOff] = useState(false);
 
   useEffect(() => {
+    const sync = () => setOff(animationOffNow());
+    sync();
+    window.addEventListener("storage", sync);
+    window.addEventListener("akshaya-appearance-change", sync);
+    window.addEventListener("akshaya-festival-theme-change", sync);
+    return () => {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("akshaya-appearance-change", sync);
+      window.removeEventListener("akshaya-festival-theme-change", sync);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (off) return;
     const canvas = canvasRef.current;
-    const parent = canvas?.parentElement;
-    if (!canvas || !parent) return;
+    if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
@@ -65,9 +94,8 @@ export default function HeroAurora() {
     };
 
     const resize = () => {
-      const rect = parent.getBoundingClientRect();
-      width = Math.max(1, rect.width);
-      height = Math.max(1, rect.height);
+      width = Math.max(1, window.innerWidth);
+      height = Math.max(1, window.innerHeight);
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
@@ -160,13 +188,8 @@ export default function HeroAurora() {
     };
 
     const onPointerMove = (event: PointerEvent) => {
-      const rect = parent.getBoundingClientRect();
-      if (
-        event.clientX < rect.left || event.clientX > rect.right ||
-        event.clientY < rect.top || event.clientY > rect.bottom
-      ) return;
-      targetX = event.clientX - rect.left;
-      targetY = event.clientY - rect.top;
+      targetX = event.clientX;
+      targetY = event.clientY;
       hasPointer = true;
       lastPointerAt = performance.now();
       start();
@@ -175,19 +198,11 @@ export default function HeroAurora() {
     const onReducedChange = () => { stop(); start(); };
 
     resize();
-    const resizeObserver = new ResizeObserver(() => {
+    const onResize = () => {
       resize();
       if (reduced.matches) draw(performance.now());
-    });
-    resizeObserver.observe(parent);
-    const viewObserver = new IntersectionObserver(
-      (entries) => {
-        visible = entries[0]?.isIntersecting ?? true;
-        if (visible) start(); else stop();
-      },
-      { threshold: 0.02 },
-    );
-    viewObserver.observe(parent);
+    };
+    window.addEventListener("resize", onResize);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     document.addEventListener("visibilitychange", onVisibility);
     reduced.addEventListener("change", onReducedChange);
@@ -196,30 +211,26 @@ export default function HeroAurora() {
     return () => {
       disposed = true;
       stop();
-      resizeObserver.disconnect();
-      viewObserver.disconnect();
+      window.removeEventListener("resize", onResize);
       window.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("visibilitychange", onVisibility);
       reduced.removeEventListener("change", onReducedChange);
     };
-  }, []);
+  }, [off]);
 
+  if (off) return null;
   return (
     <canvas
       ref={canvasRef}
       aria-hidden="true"
       data-hero-aurora="true"
       style={{
-        position: "absolute",
+        position: "fixed",
         inset: 0,
-        zIndex: 0,
+        width: "100%",
+        height: "100%",
+        zIndex: 15,
         pointerEvents: "none",
-        // Feather every canvas edge so the animation layer can never
-        // end at a visible straight box edge inside the hero.
-        WebkitMaskImage:
-          "radial-gradient(ellipse 92% 92% at 50% 50%, #000 55%, transparent 98%)",
-        maskImage:
-          "radial-gradient(ellipse 92% 92% at 50% 50%, #000 55%, transparent 98%)",
       }}
     />
   );
