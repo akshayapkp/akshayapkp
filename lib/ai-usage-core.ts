@@ -39,6 +39,10 @@ export const PROVIDER_BALANCE_LINK: Record<
     url: "https://build.nvidia.com/settings/api-keys",
     label: "See account / limits at NVIDIA ↗ · Limit കാണാൻ ഇവിടെ click ചെയ്യൂ",
   },
+  kilo: {
+    url: "https://app.kilo.ai/profile",
+    label: "See balance / usage ↗ · Balance കാണാൻ ഇവിടെ click ചെയ്യൂ",
+  },
   custom: null,
 };
 
@@ -85,7 +89,7 @@ const num = (v: unknown): number =>
 
 /** Token usage from a provider response body, when it returns one.
  *  Gemini: usageMetadata; Claude: usage.input/output_tokens;
- *  OpenAI-compatible (ChatGPT/Groq/NVIDIA/Custom + OpenAI images):
+ *  OpenAI-compatible (ChatGPT/Groq/NVIDIA/Kilo/Custom + OpenAI images):
  *  usage.prompt/completion/total_tokens (images: input/output). */
 export function extractTokenUsage(provider: AiProviderId, data: unknown): TokenUsage {
   const d = (data ?? {}) as Record<string, any>;
@@ -170,7 +174,7 @@ export function parseRateLimitHeaders(
       headerValue(headers, "anthropic-ratelimit-tokens-reset");
     if (reset && !Number.isNaN(Date.parse(reset))) resetAt = new Date(reset).toISOString();
   } else {
-    // OpenAI-compatible: ChatGPT, Groq, NVIDIA, Custom.
+    // OpenAI-compatible: ChatGPT, Groq, NVIDIA, Kilo, Custom.
     remainingRequests = headerNum(headerValue(headers, "x-ratelimit-remaining-requests"));
     remainingTokens = headerNum(headerValue(headers, "x-ratelimit-remaining-tokens"));
     const resetRaw =
@@ -248,6 +252,8 @@ export function nextMidnightInZone(now: Date, timeZone: string): Date {
 export function nextDailyReset(provider: AiProviderId, now: Date = new Date()): Date | null {
   if (provider === "gemini") return nextMidnightInZone(now, "America/Los_Angeles");
   if (provider === "groq") return nextMidnightInZone(now, "UTC");
+  // Kilo free limit is hourly/per-IP, not a daily reset — null here;
+  // the UI says so honestly instead of promising a reset time.
   return null;
 }
 

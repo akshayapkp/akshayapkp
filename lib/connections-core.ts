@@ -7,12 +7,19 @@
 
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 
-export type AiProviderId = "gemini" | "openai" | "claude" | "groq" | "nvidia" | "custom";
+export type AiProviderId = "gemini" | "openai" | "claude" | "groq" | "nvidia" | "kilo" | "custom";
 
 /** NVIDIA NIM (testing only): fixed OpenAI-compatible endpoint.
  *  Free trial for evaluation — never the main/default AI. */
 export const NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
 export const NVIDIA_DEFAULT_MODEL = "meta/llama-3.3-70b-instruct";
+
+/** Kilo Gateway (testing only): fixed OpenAI-compatible endpoint.
+ *  Free models (:free ids + kilo-auto/free) work keyless/anonymous
+ *  per official docs; an optional account key may also be saved.
+ *  Never the main/default AI. */
+export const KILO_BASE_URL = "https://ai-gateway.kilo.ai/api/v1";
+export const KILO_DEFAULT_MODEL = "kilo-auto/free";
 
 /** Admin-defined OpenAI-compatible provider (e.g. a company-given
  *  endpoint). Non-secret: safe to show in Settings status. */
@@ -28,6 +35,7 @@ export const AI_PROVIDER_LABEL: Record<AiProviderId, string> = {
   claude: "Claude (Anthropic)",
   groq: "Groq",
   nvidia: "NVIDIA (Testing)",
+  kilo: "Kilo (Testing)",
   custom: "Custom AI",
 };
 
@@ -54,6 +62,10 @@ export const GROQ_USED_IN = [
 export const NVIDIA_USED_IN = [
   "Testing only — give it to ONE text tool below after Test passes",
   "Never the main AI (Gemini stays main); poster picture cannot use NVIDIA",
+];
+export const KILO_USED_IN = [
+  "Testing only — free models, key vendaathe test cheyyaam (no key needed)",
+  "Never the main AI (Gemini stays main); poster picture cannot use Kilo",
 ];
 export const CUSTOM_USED_IN = [
   "Text tools when Custom AI is chosen as main AI",
@@ -85,6 +97,11 @@ export function validateApiKeyFormat(provider: AiProviderId, raw: unknown): stri
   if (key.length < 20) return null;
   if (provider === "nvidia") {
     if (!key.startsWith("nvapi-")) return null;
+    if (!/^[A-Za-z0-9._-]+$/.test(key)) return null;
+    return key;
+  }
+  if (provider === "kilo") {
+    // Optional account key: kilo_pat_… / kilo_bot_… / legacy JWT.
     if (!/^[A-Za-z0-9._-]+$/.test(key)) return null;
     return key;
   }
@@ -243,6 +260,9 @@ export function resolveTextAi(input: {
   /** Accepted for completeness but NEVER resolved here: NVIDIA is
    *  testing-only, per-tool only, never main/default/fallback. */
   nvidiaStored?: string | null;
+  /** Accepted for completeness but NEVER resolved here: Kilo is
+   *  testing-only, per-tool only, never main/default/fallback. */
+  kiloStored?: string | null;
   customStored?: string | null;
   customConfig?: CustomAiConfig | null;
 }): ResolvedAiKey | null {
@@ -356,6 +376,21 @@ export async function testAiConnection(
               redirect: "error",
               signal: AbortSignal.timeout(20000),
             })
+        : provider === "kilo"
+          ? await fetchFn(KILO_BASE_URL + "/chat/completions", {
+              method: "POST",
+              headers: { "Content-Type": "application/json",
+                ...(apiKey ? { Authorization: "Bearer " + apiKey } : {}) },
+              body: JSON.stringify({
+                model: options?.model?.trim() || KILO_DEFAULT_MODEL,
+                messages: [{ role: "user", content: "Reply with OK" }],
+                max_tokens: 5,
+                temperature: 0,
+              }),
+              cache: "no-store",
+              redirect: "error",
+              signal: AbortSignal.timeout(20000),
+            })
         : provider === "groq"
           ? await fetchFn("https://api.groq.com/openai/v1/models", {
               method: "GET",
@@ -390,7 +425,7 @@ export async function testAiConnection(
       // NVIDIA's test is a real chat call — keep its usage body so
       // token counts can be tracked; other tests are model lists.
       let usageData: unknown = null;
-      if (provider === "nvidia") { try { usageData = await response.json(); } catch { /* ignore */ } }
+      if (provider === "nvidia" || provider === "kilo") { try { usageData = await response.json(); } catch { /* ignore */ } }
       return { ok: true, status: response.status, reason: "ok", rateLimitHeaders, usageData, message: label + " connection is working. · Key work ചെയ്യുന്നുണ്ട് ✅" };
     }
     // Read provider error text only to classify (model vs quota);
@@ -399,13 +434,17 @@ export async function testAiConnection(
     try { detail = JSON.stringify(await response.json()).toLowerCase(); } catch { /* ignore */ }
     if (response.status === 401 || response.status === 403)
       return { ok: false, status: response.status, reason: "rejected", rateLimitHeaders, usageData: null,
-        message: label + " rejected this key — it may be wrong, deleted/revoked, or the account has no API access. · ഈ key ശരിയല്ല അല്ലെങ്കിൽ delete/revoke ആയതാണ്. പുതിയ key ഉണ്ടാക്കി paste ചെയ്യൂ." };
+        message: provider === "kilo"
+          ? "Kilo rejected this key — remove it and test keyless (free models need no key), or paste a fresh key from app.kilo.ai/profile. · Key ശരിയല്ല. Key remove ചെയ്ത് key vendaathe test ചെയ്യൂ, അല്ലെങ്കിൽ പുതിയ key paste ചെയ്യൂ."
+          : label + " rejected this key — it may be wrong, deleted/revoked, or the account has no API access. · ഈ key ശരിയല്ല അല്ലെങ്കിൽ delete/revoke ആയതാണ്. പുതിയ key ഉണ്ടാക്കി paste ചെയ്യൂ." };
     if (response.status === 429 || response.status === 402 || detail.includes("quota") || detail.includes("rate limit") || detail.includes("too many requests") || detail.includes("insufficient_quota") || detail.includes("billing"))
       return { ok: false, status: response.status, reason: "quota", rateLimitHeaders, usageData: null,
-        message: label + " credit/quota finished for this key. Add credits, wait for the free limit to reset, or use another account's key. · ഈ key-യുടെ credit/limit തീർന്നു. Credit ചേർക്കൂ, അല്ലെങ്കിൽ മറ്റൊരു account-ന്റെ key select ചെയ്യൂ." };
+        message: provider === "kilo"
+          ? "Kilo free limit reached for now (free models are limited per hour). Wait a little and Test again, or try another free model. · Kilo free limit ഇപ്പോൾ തീർന്നു — കുറച്ച് wait ചെയ്ത് വീണ്ടും Test ചെയ്യൂ."
+          : label + " credit/quota finished for this key. Add credits, wait for the free limit to reset, or use another account's key. · ഈ key-യുടെ credit/limit തീർന്നു. Credit ചേർക്കൂ, അല്ലെങ്കിൽ മറ്റൊരു account-ന്റെ key select ചെയ്യൂ." };
     if (response.status === 404 || (response.status === 400 && detail.includes("model")) || detail.includes("model not found") || detail.includes("unknown model"))
       return { ok: false, status: response.status, reason: "model", rateLimitHeaders, usageData: null,
-        message: label + " model is not available for this account/key. Check the model name" + (provider === "nvidia" ? " — copy the exact model ID from build.nvidia.com" : "") + " or use another key/model. · ഈ account-ന് ഈ model കിട്ടില്ല. Model name check ചെയ്യൂ അല്ലെങ്കിൽ വേറെ key/model ഉപയോഗിക്കൂ." };
+        message: label + " model is not available for this account/key. Check the model name" + (provider === "nvidia" ? " — copy the exact model ID from build.nvidia.com" : provider === "kilo" ? " — copy an exact free model ID (ending :free, or kilo-auto/free) from kilo.ai/models" : "") + " or use another key/model. · ഈ account-ന് ഈ model കിട്ടില്ല. Model name check ചെയ്യൂ അല്ലെങ്കിൽ വേറെ key/model ഉപയോഗിക്കൂ." };
     return { ok: false, status: response.status, reason: "other", rateLimitHeaders, usageData: null,
       message: label + " test did not pass. Try again; if it keeps failing, make a new key. · Test pass ആയില്ല. വീണ്ടും try ചെയ്യൂ; എന്നിട്ടും ആയില്ലെങ്കിൽ പുതിയ key ഉണ്ടാക്കൂ." };
   } catch {
@@ -439,7 +478,10 @@ export function resolveToolAi(input: {
   toolCustom?: CustomAiConfig | null;
   main: ResolvedAiKey | null;
 }): ToolAiResolution | null {
-  const providers: AiProviderId[] = ["gemini", "openai", "claude", "groq", "nvidia", "custom"];
+  const providers: AiProviderId[] = ["gemini", "openai", "claude", "groq", "nvidia", "kilo", "custom"];
+  // Kilo free models work keyless: explicit keyless mode, this tool only.
+  if (input.toolMode === "keyless" && input.toolProvider === "kilo")
+    return { provider: "kilo", apiKey: "", source: "tool" };
   if (
     input.toolMode === "own" &&
     input.toolKey &&
@@ -479,6 +521,6 @@ export function savedKeyRowId(provider: AiProviderId, keyId: string): string {
   return "key:" + provider + ":" + keyId;
 }
 export function parseSavedKeyRowId(id: string): { provider: AiProviderId; keyId: string } | null {
-  const m = /^key:(gemini|openai|claude|groq|nvidia|custom):([A-Za-z0-9-]{6,64})$/.exec(id);
+  const m = /^key:(gemini|openai|claude|groq|nvidia|kilo|custom):([A-Za-z0-9-]{6,64})$/.exec(id);
   return m ? { provider: m[1] as AiProviderId, keyId: m[2] } : null;
 }

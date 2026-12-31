@@ -35,6 +35,7 @@ const DUMMY_OPENAI = "sk-dummykeyfortestsonly1234567890";
 const DUMMY_CLAUDE = "sk-ant-DummyClaudeKeyForTestsOnly1234567890";
 const DUMMY_GROQ = "gsk_DummyGroqKeyForTestsOnly1234567890";
 const DUMMY_NVIDIA = "nvapi-DummyNvidiaKeyForTestsOnly1234567890";
+const DUMMY_KILO = "kilo_pat_DummyKiloKeyForTestsOnly1234567890";
 const DUMMY_CUSTOM = "dummy-custom-key-for-tests-1234567890";
 const DUMMY_CUSTOM_CONFIG = {
   name: "Company AI (dummy)",
@@ -58,6 +59,8 @@ check("key format validation", () => {
   assert.equal(validateApiKeyFormat("groq", DUMMY_OPENAI), null);
   assert.equal(validateApiKeyFormat("nvidia", DUMMY_NVIDIA), DUMMY_NVIDIA);
   assert.equal(validateApiKeyFormat("nvidia", DUMMY_OPENAI), null);
+  assert.equal(validateApiKeyFormat("kilo", DUMMY_KILO), DUMMY_KILO);
+  assert.equal(validateApiKeyFormat("kilo", "has spaces in this dummy key value"), null);
   assert.equal(validateApiKeyFormat("custom", DUMMY_CUSTOM), DUMMY_CUSTOM);
   assert.equal(validateApiKeyFormat("custom", "short"), null);
   assert.equal(validateApiKeyFormat("custom", "has spaces in key"), null);
@@ -367,7 +370,7 @@ check("groq + custom per-tool resolution; poster picture rejects them", () => {
   const poster = readFileSync("lib/ai-poster-server.ts", "utf8");
   assert.match(poster, /provider !== "gemini" && provider !== "openai"/);
   const page = readFileSync("app/dashboard/settings/connections/page.tsx", "utf8");
-  assert.match(page, /Claude, Groq, NVIDIA and Custom AI cannot draw pictures/);
+  assert.match(page, /Claude, Groq, NVIDIA, Kilo and Custom AI cannot draw pictures/);
   assert.match(page, /console\.groq\.com\/keys/);
   assert.match(page, /100 requests a day per model/);
   assert.match(page, /Custom AI — other company/);
@@ -492,7 +495,7 @@ check("nvidia testing: never main/default, per-tool only", () => {
   assert.match(server, /nvidiaTextModel/);
   assert.match(server, /meta\/llama-3\.3-70b-instruct|NVIDIA_DEFAULT_MODEL/);
   const route = readFileSync("app/api/connections/route.ts", "utf8");
-  assert.match(route, /NVIDIA is testing-only and cannot be main AI/);
+  assert.match(route, /testing-only and cannot be main AI/);
   assert.match(route, /set-nvidia-model/);
   const text = readFileSync("lib/ai-text-server.ts", "utf8");
   assert.match(text, /integrate\.api\.nvidia\.com\/v1\/chat\/completions/);
@@ -531,6 +534,70 @@ await check("nvidia test connection (mock): tiny chat completion + plain errors"
   const network = await testAiConnection("nvidia", DUMMY_NVIDIA, async () => { throw new Error("down"); });
   assert.equal(network.reason, "network");
   for (const r of [rejected, quota, model, network]) assert.ok(!JSON.stringify(r).includes(DUMMY_NVIDIA));
+});
+
+check("kilo testing: never main/default, keyless per-tool only", () => {
+  const main = { provider: "gemini", apiKey: "main-g", source: "stored" };
+  assert.deepEqual(
+    resolveTextAi({ preference: "kilo", geminiServer: "server-g", kiloStored: "stored-kilo" }),
+    { provider: "gemini", apiKey: "server-g", source: "server" });
+  assert.equal(resolveTextAi({ preference: "kilo", kiloStored: "stored-kilo" }), null);
+  assert.equal(resolveTextAi({ preference: "gemini", kiloStored: "stored-kilo" }), null);
+  // Keyless per-tool resolution + own saved key both work for one tool.
+  assert.deepEqual(resolveToolAi({ toolMode: "keyless", toolProvider: "kilo", toolKey: null, main }),
+    { provider: "kilo", apiKey: "", source: "tool" });
+  assert.deepEqual(resolveToolAi({ toolMode: "own", toolProvider: "kilo", toolKey: "tool-kilo", main }),
+    { provider: "kilo", apiKey: "tool-kilo", source: "tool" });
+  assert.deepEqual(resolveToolAi({ toolMode: "main", toolProvider: "kilo", toolKey: "tool-kilo", main }), main);
+  assert.deepEqual(parseSavedKeyRowId(savedKeyRowId("kilo", "abc123-def456")), { provider: "kilo", keyId: "abc123-def456" });
+  const server = readFileSync("lib/connections-server.ts", "utf8");
+  assert.match(server, /provider === "custom" \|\| provider === "nvidia" \|\| provider === "kilo"/);
+  assert.match(server, /kiloTextModel/);
+  assert.match(server, /keyless/);
+  const route = readFileSync("app/api/connections/route.ts", "utf8");
+  assert.match(route, /testing-only and cannot be main AI/);
+  assert.match(route, /set-kilo-model/);
+  assert.match(route, /kilo: true/);
+  const text = readFileSync("lib/ai-text-server.ts", "utf8");
+  assert.match(text, /ai-gateway\.kilo\.ai\/api\/v1\/chat\/completions/);
+  const page = readFileSync("app/dashboard/settings/connections/page.tsx", "utf8");
+  assert.match(page, /Kilo \(Testing\) — free models/);
+  assert.match(page, /https:\/\/app\.kilo\.ai\/profile/);
+  assert.match(page, /key vendaathe test cheyyaam/);
+  assert.match(page, /Kilo \(testing\)/);
+  assert.match(page, /Use Kilo free — no key/);
+  const mainChooser = page.slice(page.indexOf("Main AI for text tools"), page.indexOf("Each tool separately"));
+  assert.ok(!mainChooser.includes('"kilo"'), "kilo must not be a main-AI choice");
+  // Poster picture choices stay Gemini/ChatGPT only.
+  assert.match(page, /tool\.kind === "image"\s*\? \(\["gemini", "openai"\] as const\)/);
+});
+
+await check("kilo test connection (mock): keyless tiny chat + plain errors", async () => {
+  const seen = [];
+  const mockOk = async (url, init) => { seen.push({ url, init }); return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: "OK" } }], usage: { prompt_tokens: 3, completion_tokens: 1, total_tokens: 4 } }) }; };
+  const ok = await testAiConnection("kilo", "", mockOk);
+  assert.equal(ok.ok, true); assert.equal(ok.reason, "ok");
+  assert.equal(seen[0].url, "https://ai-gateway.kilo.ai/api/v1/chat/completions");
+  assert.equal(seen[0].init.headers.Authorization, undefined, "keyless: no auth header");
+  const body = JSON.parse(seen[0].init.body);
+  assert.equal(body.model, "kilo-auto/free");
+  assert.ok(body.max_tokens <= 5);
+  assert.equal(ok.usageData.usage.total_tokens, 4);
+  const seen2 = [];
+  const okKey = await testAiConnection("kilo", DUMMY_KILO, async (url, init) => { seen2.push(init); return { ok: true, status: 200, json: async () => ({}) }; }, null, { model: "some/model:free" });
+  assert.equal(okKey.ok, true);
+  assert.equal(seen2[0].headers.Authorization, "Bearer " + DUMMY_KILO);
+  assert.equal(JSON.parse(seen2[0].body).model, "some/model:free");
+  const mock = (status, b) => async () => ({ ok: false, status, json: async () => b });
+  const rejected = await testAiConnection("kilo", DUMMY_KILO, mock(401, {}));
+  assert.equal(rejected.reason, "rejected"); assert.match(rejected.message, /keyless/); assert.ok(!rejected.message.includes("401"));
+  const quota = await testAiConnection("kilo", "", mock(429, {}));
+  assert.equal(quota.reason, "quota"); assert.match(quota.message, /wait/i);
+  const model = await testAiConnection("kilo", "", mock(404, { error: { message: "model not found" } }));
+  assert.equal(model.reason, "model"); assert.match(model.message, /:free/);
+  const network = await testAiConnection("kilo", "", async () => { throw new Error("down"); });
+  assert.equal(network.reason, "network");
+  for (const r of [rejected, quota, model, network]) assert.ok(!JSON.stringify(r).includes(DUMMY_KILO));
 });
 
 console.log(`\n${passed} checks passed`);

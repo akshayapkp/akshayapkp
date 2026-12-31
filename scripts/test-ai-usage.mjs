@@ -128,6 +128,7 @@ check("daily reset computation: Gemini Pacific, Groq UTC, others none", () => {
   assert.equal(nextDailyReset("openai", now), null);
   assert.equal(nextDailyReset("claude", now), null);
   assert.equal(nextDailyReset("nvidia", now), null);
+  assert.equal(nextDailyReset("kilo", now), null); // hourly, not daily
   assert.equal(nextDailyReset("custom", now), null);
 });
 
@@ -213,6 +214,23 @@ check("tracking wired into every AI call path, fire-and-forget", () => {
   // No prompt/content fields in the stored event shape.
   const core = readFileSync(new URL("../lib/ai-usage-core.ts", import.meta.url), "utf8");
   assert.ok(!/prompt:|content:|responseText/.test(core), "no content stored");
+});
+
+check("kilo usage card auto-appears with counting + balance link", () => {
+  let u = emptyProviderUsage();
+  u = applyUsageEvent(u, ev({ provider: "kilo", model: "kilo-auto/free", keyHint: "" }));
+  const summaries = buildUsageSummaries({ kilo: u }, { kilo: true }, new Date("2026-12-31T04:30:00Z"));
+  const kilo = summaries.find((x) => x.provider === "kilo");
+  assert.ok(kilo, "kilo summary present via registry");
+  assert.equal(kilo.label, "Kilo (Testing)");
+  assert.equal(kilo.today.requests, 1);
+  assert.equal(kilo.month.tokensTotal, 150);
+  assert.equal(kilo.status, "working");
+  assert.equal(kilo.balanceLink.url, "https://app.kilo.ai/profile");
+  assert.match(kilo.balanceLink.label, /Balance/);
+  assert.equal(kilo.nextResetAt, null);
+  assert.deepEqual(extractTokenUsage("kilo", { usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 } }),
+    { tokensIn: 10, tokensOut: 2, tokensTotal: 12 });
 });
 
 console.log(`\n${passed} checks passed`);
