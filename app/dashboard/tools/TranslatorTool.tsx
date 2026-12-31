@@ -428,9 +428,9 @@ export default function TranslatorTool({ onClose, standalone = false }: { onClos
       </div>
 
       <div className={standalone
-        ? "relative flex h-full min-h-0 w-full max-w-6xl flex-col overflow-hidden"
+        ? "relative flex h-full min-h-0 w-full max-w-[1500px] flex-col overflow-hidden"
         : "premium-enter relative flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-white/80 bg-white/95 shadow-[0_30px_100px_rgba(15,23,42,0.28)] backdrop-blur-2xl dark:border-slate-700 dark:bg-slate-900/95"}>
-        <div className="relative shrink-0 overflow-hidden bg-gradient-to-br from-indigo-700 via-teal-700 to-amber-600 px-4 py-4 text-white shadow-lg sm:px-6 sm:py-5">
+        <div className="relative shrink-0 overflow-hidden bg-gradient-to-br from-indigo-700 via-teal-700 to-amber-600 px-4 py-3 text-white shadow-lg sm:px-6 sm:py-3.5">
           <div className="premium-shimmer pointer-events-none absolute inset-0" aria-hidden="true" />
           <div className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-white/15 blur-2xl" aria-hidden="true" />
           <div className="relative flex items-center justify-between gap-3">
@@ -457,8 +457,8 @@ export default function TranslatorTool({ onClose, standalone = false }: { onClos
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
-          <div className="premium-enter mb-4 rounded-3xl border border-white/70 bg-white/85 p-3 shadow-[0_14px_40px_rgba(30,41,82,0.10)] backdrop-blur dark:border-slate-700/70 dark:bg-slate-900/85 sm:p-4">
+        <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+          <div className="premium-enter mb-3 rounded-3xl border border-white/70 bg-white/85 p-3 shadow-[0_14px_40px_rgba(30,41,82,0.10)] backdrop-blur dark:border-slate-700/70 dark:bg-slate-900/85 sm:p-4">
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               {langSelect(source, pickSource, "From language")}
               <button
@@ -505,7 +505,7 @@ export default function TranslatorTool({ onClose, standalone = false }: { onClos
             </div>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-3 lg:grid-cols-2">
             <section className="premium-enter flex flex-col overflow-hidden rounded-3xl border border-white/70 bg-white/90 shadow-[0_14px_40px_rgba(30,41,82,0.10)] dark:border-slate-700/70 dark:bg-slate-900/90" aria-label="Text to translate">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5 dark:border-slate-800">
                 <b className="text-sm text-slate-800 dark:text-white">{source === "Malayalam" ? "മലയാളം" : "English"}</b>
@@ -531,7 +531,7 @@ export default function TranslatorTool({ onClose, standalone = false }: { onClos
                 onChange={(e) => changeInput(e.target.value)}
                 onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") run("translate", input); }}
                 placeholder={source === "English" ? "Type or paste English text here… (Ctrl+Enter to translate)" : "മലയാളം ഇവിടെ ടൈപ്പ് ചെയ്യുകയോ പേസ്റ്റ് ചെയ്യുകയോ ചെയ്യുക…"}
-                className="min-h-[170px] w-full flex-1 resize-y border-0 bg-transparent p-4 text-[15px] leading-7 text-slate-800 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500 lg:min-h-[260px]"
+                className="min-h-[170px] w-full flex-1 resize-y border-0 bg-transparent p-4 text-[15px] leading-7 text-slate-800 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500 lg:min-h-[185px]"
               />
               <div className="border-t border-slate-100 px-4 py-2 dark:border-slate-800">
                 <div className="flex justify-between text-[11px] font-semibold text-slate-400 dark:text-slate-500">
@@ -573,7 +573,7 @@ export default function TranslatorTool({ onClose, standalone = false }: { onClos
               </div>
               <div
                 aria-live="polite"
-                className={`min-h-[170px] flex-1 whitespace-pre-wrap p-4 text-[15px] leading-7 text-slate-800 transition-opacity dark:text-slate-100 lg:min-h-[260px] ${loading && output ? "opacity-50" : ""}`}
+                className={`min-h-[170px] flex-1 whitespace-pre-wrap p-4 text-[15px] leading-7 text-slate-800 transition-opacity dark:text-slate-100 lg:min-h-[185px] ${loading && output ? "opacity-50" : ""}`}
               >
                 {output || (loading
                   ? <span className="flex h-full min-h-[140px] items-center justify-center gap-2 text-sm font-semibold text-slate-400 dark:text-slate-500"><Loader2 size={18} className="animate-spin" /> Processing…</span>
@@ -602,7 +602,7 @@ export default function TranslatorTool({ onClose, standalone = false }: { onClos
               </p>
             </div>
 
-            <div className="mb-2 mt-5 flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <div className="mb-2 mt-4 flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
               <WandSparkles size={14} className="text-indigo-500" /> AI Writing Help — Tone &amp; Polish
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -612,7 +612,7 @@ export default function TranslatorTool({ onClose, standalone = false }: { onClos
                   type="button"
                   onClick={() => run(action, input)}
                   disabled={loading || !hasInput}
-                  className="group rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-left transition hover:-translate-y-0.5 hover:border-indigo-300 hover:bg-indigo-50 hover:shadow-md active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-indigo-500/50 dark:hover:bg-slate-800"
+                  className="group rounded-2xl border border-slate-200 bg-white px-3 py-2 text-left transition hover:-translate-y-0.5 hover:border-indigo-300 hover:bg-indigo-50 hover:shadow-md active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-indigo-500/50 dark:hover:bg-slate-800"
                 >
                   <span className="flex items-center gap-1.5 text-xs font-extrabold text-slate-700 dark:text-slate-100">
                     <span className="text-indigo-600 transition group-hover:scale-110 dark:text-indigo-300">

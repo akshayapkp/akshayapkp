@@ -18,7 +18,7 @@ check("root fills stage and scrolls internally instead of clipping", () => {
 });
 
 check("home is a flex column, card grid stretches to fill (no blank, no cut)", () => {
-  assert.match(brk, /mx-auto flex min-h-full max-w-5xl flex-col/);
+  assert.match(brk, /mx-auto flex min-h-full w-full max-w-\[1400px\] flex-col/);
   assert.match(brk, /ace-fade flex flex-1 flex-col/);
   assert.match(brk, /mt-4 grid flex-1 auto-rows-fr gap-3 sm:grid-cols-2/);
 });

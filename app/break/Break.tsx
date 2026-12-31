@@ -111,7 +111,7 @@ export default function Break() {
         .ace-canvas-tall { width: min(360px, 100%, calc((100dvh - 330px) * 0.75)); height: auto; }
       `}</style>
 
-      <div className="mx-auto flex min-h-full max-w-5xl flex-col">
+      <div className="mx-auto flex min-h-full w-full max-w-[1400px] flex-col">
         {view.type === "home" && (
           <div className="ace-fade flex flex-1 flex-col">
             <div className="text-center">
@@ -146,9 +146,9 @@ export default function Break() {
                       {cat.id === "quiz" ? "10 questions" : `${cat.games.length} games`}
                     </span>
                   </div>
-                  <div className="mt-3 flex flex-wrap gap-1.5">
+                  <div className="mt-4 flex flex-wrap gap-2">
                     {cat.games.map((g) => (
-                      <span key={g.id} className="rounded-full bg-slate-800 px-2.5 py-1 text-xs text-slate-300 ring-1 ring-slate-700">
+                      <span key={g.id} className="rounded-full bg-slate-800 px-3 py-1.5 text-sm text-slate-300 ring-1 ring-slate-700">
                         {g.emoji} {g.name}
                       </span>
                     ))}

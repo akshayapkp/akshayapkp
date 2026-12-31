@@ -17,7 +17,7 @@ export default function CashCounterTool({
   return (
     <div className="staff-fill min-h-0 w-full overflow-y-auto bg-gradient-to-br from-slate-100 via-white to-blue-50 p-3 sm:p-5">
 
-      <div className="staff-fill-main mx-auto flex w-full max-w-6xl flex-col rounded-[30px] border border-white/80 bg-white/95 shadow-[0_30px_100px_rgba(15,23,42,0.28)] backdrop-blur-2xl">
+      <div className="staff-fill-main mx-auto flex w-full max-w-[1500px] flex-col rounded-[30px] border border-white/80 bg-white/95 shadow-[0_30px_100px_rgba(15,23,42,0.28)] backdrop-blur-2xl">
 
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200/70 bg-white/85 px-4 py-4 backdrop-blur-xl sm:px-6">
 
@@ -78,7 +78,7 @@ export default function CashCounterTool({
                   className="group premium-tilt flex flex-col items-center justify-between space-y-2 rounded-2xl border border-slate-200/80 bg-slate-50/75 p-3 text-center shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-emerald-200 hover:bg-white hover:shadow-[0_12px_30px_rgba(15,23,42,0.09)]"
                 >
 
-                  <span className="font-extrabold text-slate-800 text-sm">
+                  <span className="font-extrabold text-slate-800 text-lg">
                     ₹{denom}
                   </span>
 
@@ -97,10 +97,10 @@ export default function CashCounterTool({
                         e.target.value
                       )
                     }
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white text-center text-sm font-bold shadow-inner outline-none transition-all focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10"
+                    className="h-12 w-full rounded-xl border border-slate-200 bg-white text-center text-base font-bold shadow-inner outline-none transition-all focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10"
                   />
 
-                  <span className="text-[11px] font-semibold text-slate-400">
+                  <span className="text-xs font-semibold text-slate-400">
                     = ₹{subtotal}
                   </span>
 
@@ -121,7 +121,7 @@ export default function CashCounterTool({
                 Summary Details
               </h4>
 
-              <div className="mt-4 flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-sm">
+              <div className="mt-4 flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-4 text-base shadow-sm">
 
                 <span className="text-sm text-slate-600">
                   Total Notes
@@ -133,7 +133,7 @@ export default function CashCounterTool({
 
               </div>
 
-              <div className="mt-3 flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-sm">
+              <div className="mt-3 flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-4 text-base shadow-sm">
 
                 <span className="text-sm text-slate-600">
                   Total Amount
@@ -153,7 +153,7 @@ export default function CashCounterTool({
                 Grand Total
               </p>
 
-              <h2 className="mt-1 text-3xl font-black tracking-tight sm:text-4xl">
+              <h2 className="mt-1 text-4xl font-black tracking-tight sm:text-6xl">
                 ₹{cash.grandTotal}
               </h2>
 
