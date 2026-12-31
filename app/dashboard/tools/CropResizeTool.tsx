@@ -357,6 +357,23 @@ export default function CropResizeTool({
                 </div>
               )}
 
+              {tool.image && tool.faceCheck && (
+                <div
+                  role="status"
+                  className={`absolute left-3 top-3 z-10 max-w-[75%] rounded-2xl px-3 py-2 text-[11px] font-black leading-4 shadow-lg backdrop-blur ${
+                    tool.faceCheck.ok
+                      ? "bg-emerald-500/90 text-white"
+                      : "bg-amber-400/95 text-amber-950"
+                  }`}
+                >
+                  {tool.faceCheck.hint}
+                  {tool.preset.faceTarget && (
+                    <span className="block text-[10px] font-bold opacity-90">
+                      {tool.preset.label}: {tool.preset.faceTarget.label}
+                    </span>
+                  )}
+                </div>
+              )}
               {tool.image && (
                 <div className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-bold text-slate-200 backdrop-blur">
                   Drag crop box • Handles resize (ratio locked) • Mouse wheel zooms
@@ -393,7 +410,7 @@ export default function CropResizeTool({
                       .filter((p) => p.kind === "photo")
                       .map((p) => (
                         <option key={p.id} value={p.id}>
-                          {p.label} — {p.width}×{p.height}px, max {p.maxKb} KB
+                          {p.label} — {p.width}×{p.height}px, {p.minKb > 0 ? `${p.minKb}–${p.maxKb}` : `max ${p.maxKb}`} KB
                         </option>
                       ))}
                   </optgroup>
@@ -402,7 +419,7 @@ export default function CropResizeTool({
                       .filter((p) => p.kind === "signature")
                       .map((p) => (
                         <option key={p.id} value={p.id}>
-                          {p.label} — {p.width}×{p.height}px, max {p.maxKb} KB
+                          {p.label} — {p.width}×{p.height}px, {p.minKb > 0 ? `${p.minKb}–${p.maxKb}` : `max ${p.maxKb}`} KB
                         </option>
                       ))}
                   </optgroup>
@@ -411,6 +428,39 @@ export default function CropResizeTool({
                   </optgroup>
                 </select>
               </label>
+              {tool.preset.guidance && (
+                <div
+                  role="note"
+                  className={`mt-2 rounded-2xl px-3 py-2 text-[11px] font-bold leading-4 ring-1 ${
+                    tool.preset.guidanceAlert
+                      ? "bg-amber-50 text-amber-900 ring-amber-300"
+                      : "bg-indigo-50 text-indigo-900 ring-indigo-200"
+                  }`}
+                >
+                  {tool.preset.guidanceAlert ? "⚠ " : ""}
+                  {tool.preset.guidance}
+                  <span className="mt-1 flex flex-wrap gap-1">
+                    {[
+                      tool.preset.background,
+                      `${tool.preset.dpi} DPI`,
+                      tool.preset.minKb > 0
+                        ? `${tool.preset.minKb}–${tool.preset.maxKb} KB`
+                        : `max ${tool.preset.maxKb} KB`,
+                      tool.preset.faceTarget?.label,
+                      tool.preset.filename ? `File: ${tool.preset.filename}` : null,
+                    ]
+                      .filter(Boolean)
+                      .map((chip) => (
+                        <span
+                          key={chip as string}
+                          className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-black ring-1 ring-black/5"
+                        >
+                          {chip}
+                        </span>
+                      ))}
+                  </span>
+                </div>
+              )}
               <p className="mt-1.5 text-[11px] font-medium text-slate-400">
                 Picking a signature preset switches to Signature mode (and photo
                 presets to Photo). All fields below stay editable.
@@ -500,6 +550,7 @@ export default function CropResizeTool({
               <AiPhotoPanel
                 hasPhoto={Boolean(tool.image)}
                 faceStatus={tool.faceStatus}
+                faceButtonLabel="Fit face (AI)"
                 onFaceCentre={() => void tool.autoCentreFace()}
                 bgEnabled={tool.bg.enabled}
                 onToggleBg={tool.bg.setEnabled}
@@ -582,7 +633,8 @@ export default function CropResizeTool({
               <p
                 role="status"
                 className={`rounded-2xl px-4 py-3 text-sm font-black ${
-                  tool.result.includes("within target range")
+                  tool.result.includes("within target range") &&
+                  !tool.result.includes("Reminder:")
                     ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
                     : "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
                 }`}
@@ -601,7 +653,9 @@ export default function CropResizeTool({
                 <Download size={17} />
                 {tool.downloading
                   ? "Preparing download…"
-                  : `Download ${tool.outW}×${tool.outH}px JPG`}
+                  : tool.preset.liveOnly
+                    ? `Download legacy ${tool.outW}×${tool.outH}px JPG (live capture in form)`
+                    : `Download ${tool.outW}×${tool.outH}px JPG`}
               </button>
               <div className="grid grid-cols-2 gap-2">
                 <button

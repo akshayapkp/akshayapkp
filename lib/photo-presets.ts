@@ -9,6 +9,22 @@
 
 export type PhotoKind = "photo" | "signature";
 
+/**
+ * Face-size target for a portrait preset, PSC-style. `faceHeightRatio`
+ * is the detected face box (forehead–chin) height as a fraction of the
+ * crop height. Official "face covers 75–80% of the photo" rules count
+ * the full head incl. hair/ears, so they translate to a smaller
+ * face-box ratio here (full head ≈ face box + 40% headroom allowance):
+ * 75% head ≈ 0.54 face box, 80% head ≈ 0.57 face box.
+ */
+export interface FaceTarget {
+  faceHeightRatio: number;
+  minFaceHeightRatio: number;
+  maxFaceHeightRatio: number;
+  /** Short human label, e.g. "Face ≥75% of photo, ears visible". */
+  label: string;
+}
+
 export interface PhotoPreset {
   id: string;
   label: string;
@@ -20,27 +36,347 @@ export interface PhotoPreset {
   minKb: number;
   maxKb: number;
   dpi: number;
+  /** Official-rule note shown in Photo Studio when this preset is picked. */
+  guidance?: string;
+  /** Show guidance as an amber warning (live-capture / triple signature). */
+  guidanceAlert?: boolean;
+  /** Required background, e.g. "White background". */
+  background?: string;
+  /** Photo presets only — signature presets never get a face badge. */
+  faceTarget?: FaceTarget;
+  /** Exact download filename the portal expects, when it has one. */
+  filename?: string;
+  /**
+   * Photo is taken live inside the official form — there is no file
+   * upload. The preset only keeps the legacy size for old/other forms
+   * and must be labelled as such so staff do not export by mistake.
+   */
+  liveOnly?: boolean;
 }
 
-/** Exact reference presets (all 300 DPI; fields stay editable after picking). */
+const face = (
+  faceHeightRatio: number,
+  minFaceHeightRatio: number,
+  maxFaceHeightRatio: number,
+  label: string
+): FaceTarget => ({ faceHeightRatio, minFaceHeightRatio, maxFaceHeightRatio, label });
+
+/**
+ * Official exam/document presets, researched 31 Dec 2026 (UPSC portal
+ * instructions, SSC CGL 2026 notice, Protean/UTI PAN, Sarathi Parivahan,
+ * NTA NEET 2026 / JEE Main 2027 bulletins, IBPS CRP PO 2026, RRB CEN).
+ * Fields stay editable after picking. No preset adds a name/date band —
+ * none of these portals currently wants one.
+ */
 export const PHOTO_PRESETS: PhotoPreset[] = [
-  { id: "custom", label: "Custom", kind: "custom", width: 800, height: 600, minKb: 20, maxKb: 200, dpi: 300 },
-  { id: "uti-pan-photo", label: "UTI PAN Photo", kind: "photo", width: 213, height: 213, minKb: 0, maxKb: 30, dpi: 300 },
-  { id: "uti-pan-signature", label: "UTI PAN Signature", kind: "signature", width: 400, height: 200, minKb: 0, maxKb: 30, dpi: 300 },
-  { id: "nsdl-pan-photo", label: "NSDL PAN Photo", kind: "photo", width: 213, height: 213, minKb: 0, maxKb: 50, dpi: 300 },
-  { id: "nsdl-pan-signature", label: "NSDL PAN Signature", kind: "signature", width: 400, height: 200, minKb: 0, maxKb: 50, dpi: 300 },
-  { id: "upsc-photo", label: "UPSC Photo", kind: "photo", width: 350, height: 350, minKb: 20, maxKb: 300, dpi: 300 },
-  { id: "upsc-signature", label: "UPSC Signature", kind: "signature", width: 350, height: 350, minKb: 20, maxKb: 300, dpi: 300 },
-  { id: "dl-photo", label: "Driving Licence Photo", kind: "photo", width: 300, height: 300, minKb: 0, maxKb: 100, dpi: 300 },
-  { id: "dl-signature", label: "Driving Licence Signature", kind: "signature", width: 400, height: 200, minKb: 0, maxKb: 50, dpi: 300 },
-  { id: "ssc-photo", label: "SSC Photo", kind: "photo", width: 200, height: 230, minKb: 20, maxKb: 50, dpi: 300 },
-  { id: "ssc-signature", label: "SSC Signature", kind: "signature", width: 140, height: 60, minKb: 10, maxKb: 20, dpi: 300 },
-  { id: "rrb-photo", label: "Railway RRB Photo", kind: "photo", width: 320, height: 240, minKb: 20, maxKb: 50, dpi: 300 },
-  { id: "rrb-signature", label: "Railway RRB Signature", kind: "signature", width: 320, height: 240, minKb: 10, maxKb: 40, dpi: 300 },
+  {
+    id: "custom", label: "Custom", kind: "custom", width: 800, height: 600,
+    minKb: 20, maxKb: 200, dpi: 300,
+    guidance: "Set Width, Height, Min/Max KB and DPI as the portal asks.",
+    faceTarget: face(0.46, 0.38, 0.55, "Face centred, full head inside frame"),
+  },
+  {
+    id: "uti-pan-photo", label: "UTI PAN Photo", kind: "photo", width: 213, height: 213,
+    minKb: 0, maxKb: 30, dpi: 300, background: "White background",
+    guidance: "Colour photo, white background, under 30 KB. No name/date on the photo.",
+    faceTarget: face(0.52, 0.44, 0.6, "Face centred, full head inside frame"),
+  },
+  {
+    id: "uti-pan-signature", label: "UTI PAN Signature", kind: "signature", width: 400, height: 200,
+    minKb: 0, maxKb: 60, dpi: 600, background: "White paper",
+    guidance: "Black ink on white paper, black-and-white scan, under 60 KB.",
+  },
+  {
+    id: "nsdl-pan-photo", label: "Protean (NSDL) PAN Photo", kind: "photo", width: 197, height: 276,
+    minKb: 0, maxKb: 20, dpi: 200, background: "White background",
+    guidance: "2.5 × 3.5 cm at 200 DPI, max 20 KB (passes e-Sign and DSC), white background. No name/date.",
+    faceTarget: face(0.46, 0.38, 0.55, "Face centred, full head inside frame"),
+  },
+  {
+    id: "nsdl-pan-signature", label: "Protean (NSDL) PAN Signature", kind: "signature", width: 354, height: 157,
+    minKb: 0, maxKb: 10, dpi: 200, background: "White paper",
+    guidance: "Black ink on white paper, max 10 KB — keep the signature bold and fill the frame.",
+  },
+  {
+    id: "upsc-photo", label: "UPSC Photo", kind: "photo", width: 413, height: 531,
+    minKb: 20, maxKb: 200, dpi: 300, background: "Plain white background",
+    filename: "photo.jpg",
+    guidance:
+      "Plain white background, face at least 75% of the photo, ears visible. No name/date on the photo. A live photo is also taken in the form and must match this photo.",
+    faceTarget: face(0.54, 0.48, 0.62, "Face ≥75% of photo, ears visible"),
+  },
+  {
+    id: "upsc-signature", label: "UPSC Signature (3 signatures)", kind: "signature", width: 400, height: 500,
+    minKb: 20, maxKb: 100, dpi: 300, background: "Plain white paper",
+    filename: "signature.jpg", guidanceAlert: true,
+    guidance:
+      "THREE signatures, one below another, in a single image. Black ink on plain white paper. One signature only will be rejected.",
+  },
+  {
+    id: "dl-photo", label: "Driving Licence Photo", kind: "photo", width: 420, height: 525,
+    minKb: 10, maxKb: 20, dpi: 300, background: "Light / white background",
+    guidance: "Light or white background, 10–20 KB. No name/date on the photo.",
+    faceTarget: face(0.5, 0.42, 0.58, "Face centred, full head inside frame"),
+  },
+  {
+    id: "dl-signature", label: "Driving Licence Signature", kind: "signature", width: 256, height: 64,
+    minKb: 10, maxKb: 20, dpi: 300, background: "White paper",
+    guidance: "Black pen on white paper, 10–20 KB. Sign wide to fill this short frame.",
+  },
+  {
+    id: "ssc-photo", label: "SSC Photo — LIVE capture (legacy size)", kind: "photo", width: 200, height: 230,
+    minKb: 20, maxKb: 50, dpi: 300, background: "Plain background",
+    liveOnly: true, guidanceAlert: true,
+    guidance:
+      "SSC takes the photo LIVE inside the form — there is no photo file to upload. Plain background, no cap/mask/spectacles, and never photograph a printed photo. This legacy size is only for old/other forms.",
+    faceTarget: face(0.5, 0.42, 0.58, "Face centred, full head inside frame"),
+  },
+  {
+    id: "ssc-signature", label: "SSC Signature", kind: "signature", width: 709, height: 236,
+    minKb: 10, maxKb: 20, dpi: 300, background: "White paper",
+    guidance: "6 × 2 cm at 300 DPI, 10–20 KB. Black/dark ink on white paper, signature filling at least 80% of the frame.",
+  },
+  {
+    id: "rrb-photo", label: "Railway RRB Photo — LIVE capture (legacy, verify CEN)", kind: "photo", width: 350, height: 450,
+    minKb: 20, maxKb: 50, dpi: 300, background: "White background",
+    liveOnly: true, guidanceAlert: true,
+    guidance:
+      "RRB takes the photo LIVE inside the CEN form — white background, dark dress, head at least 50% of the frame, no cap/mask/glasses. This legacy 350×450 file is only if the current CEN asks for an upload — verify the CEN first.",
+    faceTarget: face(0.46, 0.36, 0.55, "Head ≥50% of frame, dark dress"),
+  },
+  {
+    id: "rrb-signature", label: "Railway RRB Signature", kind: "signature", width: 350, height: 200,
+    minKb: 30, maxKb: 49, dpi: 300, background: "White paper",
+    guidance: "Black ink on white paper, 30–49 KB, centred. Running hand only — capital letters are rejected.",
+  },
+  {
+    id: "neet-photo", label: "NEET Photo", kind: "photo", width: 413, height: 531,
+    minKb: 10, maxKb: 200, dpi: 300, background: "White background",
+    guidance:
+      "Recent photo, white background, face about 80% of the photo incl. ears, no mask. Colour or black-and-white. Spectacles only if worn regularly. No name/date on the photo.",
+    faceTarget: face(0.57, 0.5, 0.64, "Face ~80% of photo incl. ears"),
+  },
+  {
+    id: "neet-signature", label: "NEET Signature", kind: "signature", width: 350, height: 150,
+    minKb: 10, maxKb: 100, dpi: 300, background: "White paper",
+    guidance: "Black ink on white paper, 10–100 KB.",
+  },
+  {
+    id: "jee-photo", label: "JEE Main Photo", kind: "photo", width: 413, height: 531,
+    minKb: 10, maxKb: 200, dpi: 300, background: "White background",
+    guidance:
+      "Colour photo only, white background, face about 80% of the photo incl. ears. No name/date on the photo.",
+    faceTarget: face(0.57, 0.5, 0.64, "Face ~80% of photo incl. ears"),
+  },
+  {
+    id: "jee-signature", label: "JEE Main Signature", kind: "signature", width: 350, height: 150,
+    minKb: 10, maxKb: 100, dpi: 300, background: "White paper",
+    guidance: "Black ink on white paper, 10–100 KB.",
+  },
+  {
+    id: "ibps-photo", label: "IBPS Photo", kind: "photo", width: 200, height: 230,
+    minKb: 20, maxKb: 50, dpi: 300, background: "Light / white background",
+    guidance: "Light or white background, 20–50 KB. No cap, hat or dark glasses.",
+    faceTarget: face(0.5, 0.42, 0.58, "Face centred, full head inside frame"),
+  },
+  {
+    id: "ibps-signature", label: "IBPS Signature", kind: "signature", width: 140, height: 60,
+    minKb: 10, maxKb: 20, dpi: 300, background: "White paper",
+    guidance: "Black ink on white paper, 10–20 KB. Signature in running hand, not capital letters.",
+  },
 ];
 
 export function presetById(id: string): PhotoPreset {
   return PHOTO_PRESETS.find((p) => p.id === id) ?? PHOTO_PRESETS[0];
+}
+
+/* ------------------------------------------------------------------ */
+/* Face fit / live face check (PSC-style, shared by Photo Studio)      */
+/* ------------------------------------------------------------------ */
+
+export interface FaceBoxLike {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Crop rectangle as fractions of the (unrotated) image. */
+export interface CropFractions {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Headroom allowance, same as the PSC tool: hair/hijab extends about
+ * 40% of the face-box height above the detected forehead, and the
+ * estimated head top is anchored 4% below the crop top so the full
+ * head stays inside the frame.
+ */
+export const FACE_HEADROOM = {
+  headAboveFaceRatio: 0.4,
+  headTopMarginRatio: 0.04,
+} as const;
+
+const clampNum = (n: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, n));
+
+/** Face-centre height (fraction of crop) a perfect fit aims for. */
+export function faceCentreYRatio(target: FaceTarget): number {
+  return (
+    FACE_HEADROOM.headTopMarginRatio +
+    target.faceHeightRatio * (FACE_HEADROOM.headAboveFaceRatio + 0.5)
+  );
+}
+
+export interface FaceFitResult {
+  /** Crop centre as image fractions — feed straight into Photo Studio. */
+  center: { x: number; y: number };
+  /** Photo Studio zoom (100 = largest ratio-locked crop, max 400). */
+  zoom: number;
+  crop: CropFractions;
+  /** Head may already be cut in the source photo itself. */
+  sourceHeadMayBeCut: boolean;
+}
+
+/**
+ * Crop centre + zoom that frames `face` at the preset's target size,
+ * centred, with the full head (hair/hijab allowance) inside the frame.
+ * `ratio` is output width/height. Rotation must be 0 for this geometry.
+ */
+export function computePresetFaceFit(
+  face: FaceBoxLike,
+  imgW: number,
+  imgH: number,
+  ratio: number,
+  target: FaceTarget
+): FaceFitResult {
+  const bboxAspect = imgW / imgH;
+  const maxCropW = Math.min(1, ratio / bboxAspect);
+  const desiredCropH = face.height / imgH / target.faceHeightRatio;
+  const desiredCropW = (desiredCropH * ratio) / bboxAspect;
+  const zoom = clampNum(Math.round((maxCropW / Math.max(desiredCropW, 0.01)) * 100), 100, 400);
+  const cropW = maxCropW * (100 / zoom);
+  const cropH = (cropW * bboxAspect) / ratio;
+
+  const estHeadTopSrcY = face.y - FACE_HEADROOM.headAboveFaceRatio * face.height;
+  const sourceHeadMayBeCut = estHeadTopSrcY < -0.2 * face.height;
+  const anchorFracY = Math.max(0, estHeadTopSrcY) / imgH;
+  const center = {
+    x: clampNum((face.x + face.width / 2) / imgW, cropW / 2, 1 - cropW / 2),
+    y: clampNum(
+      anchorFracY - FACE_HEADROOM.headTopMarginRatio * cropH + cropH / 2,
+      cropH / 2,
+      1 - cropH / 2
+    ),
+  };
+  return {
+    center,
+    zoom,
+    crop: { x: center.x - cropW / 2, y: center.y - cropH / 2, w: cropW, h: cropH },
+    sourceHeadMayBeCut,
+  };
+}
+
+export interface FaceCheck {
+  ok: boolean;
+  centred: boolean;
+  sizeOk: boolean;
+  headOk: boolean;
+  /** Face-box height as a fraction of crop height right now. */
+  faceHeightRatio: number;
+  /** Estimated head top / chin as fractions of crop height. */
+  headTopRatio: number;
+  chinRatio: number;
+  hint: string;
+}
+
+/**
+ * Live PSC-style badge check: is the detected face centred, the right
+ * size for this preset, and the full head inside the crop right now?
+ * A cut head is never shown green. `rotation` ≠ 0 makes the fractions
+ * meaningless, so it asks for a straight photo instead of guessing.
+ */
+export function assessFaceInCrop(
+  face: FaceBoxLike,
+  imgW: number,
+  imgH: number,
+  crop: CropFractions,
+  target: FaceTarget,
+  rotation = 0
+): FaceCheck {
+  const faceHeightRatio = face.height / imgH / crop.h;
+  if (Math.abs(rotation) > 3) {
+    return {
+      ok: false, centred: false, sizeOk: false, headOk: false, faceHeightRatio,
+      headTopRatio: 0, chinRatio: 1,
+      hint: "Straighten the photo (Rotate 0°) for the face check",
+    };
+  }
+  const fx = ((face.x + face.width / 2) / imgW - crop.x) / crop.w;
+  const fy = ((face.y + face.height / 2) / imgH - crop.y) / crop.h;
+  const dx = fx - 0.5;
+  const dy = fy - faceCentreYRatio(target);
+  const centred = Math.abs(dx) <= 0.06 && Math.abs(dy) <= 0.06;
+  const sizeOk =
+    faceHeightRatio >= target.minFaceHeightRatio &&
+    faceHeightRatio <= target.maxFaceHeightRatio;
+  const headTopY = fy - faceHeightRatio * (FACE_HEADROOM.headAboveFaceRatio + 0.5);
+  const chinY = fy + faceHeightRatio / 2;
+  const sourceHeadMayBeCut =
+    face.y - FACE_HEADROOM.headAboveFaceRatio * face.height < -0.2 * face.height;
+  const headOk = headTopY >= 0.015 && chinY <= 0.92 && !sourceHeadMayBeCut;
+  const hint =
+    headTopY < 0.015
+      ? "Head is cut — zoom out or move crop box up"
+      : sourceHeadMayBeCut
+        ? "Head may be cut in original photo — use a photo with space above the head"
+        : faceHeightRatio > target.maxFaceHeightRatio
+          ? // Too big also throws the centre off (e.g. landscape crop of a
+            // portrait photo) — zooming out is the fix, not moving.
+            "Face is big for this preset — zoom out a little, or tap Fit face"
+          : !centred &&
+              ((dx < -0.06 && crop.x <= 0.001) ||
+                (dx > 0.06 && crop.x + crop.w >= 0.999) ||
+                (dy < -0.06 && crop.y <= 0.001) ||
+                (dy > 0.06 && crop.y + crop.h >= 0.999))
+            ? // Crop already at the photo edge — moving cannot centre it.
+              "Face is near the edge of the photo — zoom in, or use a photo with the face more central"
+            : !centred
+              ? `Face not centred — move crop box ${dx > 0 ? "right" : "left"}${Math.abs(dy) > 0.06 ? ` and ${dy > 0 ? "down" : "up"}` : ""}, or tap Fit face`
+            : !sizeOk
+              ? "Face centred — zoom in a little (face is small for this preset)"
+              : "✓ Face is centred";
+  return {
+    ok: centred && sizeOk && headOk, centred, sizeOk, headOk, faceHeightRatio,
+    headTopRatio: headTopY, chinRatio: chinY, hint,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* KB range safety margin                                              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Encode cap sits this far below Max KB (PSC 28.9-style pattern) so a
+ * file reported as e.g. "20.0 KB" never rounds over a portal's hard
+ * limit. Never caps below Min KB.
+ */
+export const KB_SAFETY_MARGIN_KB = 0.3;
+
+export function encodeCapKb(minKb: number, maxKb: number): number {
+  if (!(maxKb > 0)) return maxKb;
+  return Math.max(minKb, maxKb - KB_SAFETY_MARGIN_KB);
+}
+
+/** Bytes to pad up to when below Min — a hair over Min, never over Max. */
+export function padTargetBytes(minKb: number, maxKb: number): number {
+  const minBytes = Math.max(0, minKb) * 1024;
+  const wanted = Math.ceil(minBytes) + 64;
+  if (!(maxKb > 0)) return wanted;
+  return Math.max(Math.ceil(minBytes), Math.min(wanted, Math.floor(maxKb * 1024)));
 }
 
 /* ------------------------------------------------------------------ */
@@ -318,6 +654,10 @@ export async function encodeJpegInRange(
 ): Promise<JpegExportResult | null> {
   const minBytes = Math.max(0, opts.minKb) * 1024;
   const maxBytes = opts.maxKb > 0 ? opts.maxKb * 1024 : Infinity;
+  // Search against Max minus the safety margin, so the downloaded file
+  // sits safely under the portal limit (never below Min, see encodeCapKb).
+  const capBytes =
+    opts.maxKb > 0 ? encodeCapKb(Math.max(0, opts.minKb), opts.maxKb) * 1024 : Infinity;
   const dpi = opts.dpi ?? 300;
 
   const encode = async (quality: number): Promise<Blob | null> => {
@@ -329,8 +669,8 @@ export async function encodeJpegInRange(
   if (!best) return null;
   let bestQuality = 0.98;
 
-  if (best.size > maxBytes) {
-    // Highest quality whose file still fits under Max.
+  if (best.size > capBytes) {
+    // Highest quality whose file still fits under the safety cap.
     let lo = 0.02, hi = 0.98;
     let fitted: Blob | null = null;
     let fittedQuality = lo;
@@ -338,7 +678,7 @@ export async function encodeJpegInRange(
       const mid = (lo + hi) / 2;
       const blob = await encode(mid);
       if (!blob) break;
-      if (blob.size <= maxBytes) {
+      if (blob.size <= capBytes) {
         fitted = blob;
         fittedQuality = mid;
         lo = mid;
@@ -356,7 +696,7 @@ export async function encodeJpegInRange(
   }
 
   if (best.size < minBytes) {
-    best = await padJpegToMinBytes(best, Math.ceil(minBytes) + 64);
+    best = await padJpegToMinBytes(best, padTargetBytes(opts.minKb, opts.maxKb));
   }
 
   return {
