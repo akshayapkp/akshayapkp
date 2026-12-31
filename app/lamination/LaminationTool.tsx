@@ -6,6 +6,9 @@
  *
  * Upload a file and the type is auto-detected (PDF text + file
  * name) and its preset applied; staff can change the type.
+ * Separate Front / Back upload zones pair two scanned side files
+ * (JPEG/PNG/PDF each) into one fitted card; a single PDF keeps
+ * automatic front+back extraction.
  * Password PDFs: file name is tried as password first, then a
  * password box is shown. Custom presets: crop once, save under a
  * name, matching files auto-apply it next time (saved on this
@@ -15,18 +18,21 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowLeftRight, Check, Crop, Download, FileUp, KeyRound, Layers,
-  Loader2, Move, Plus, Printer, RotateCw, Save, ScanLine, Scissors,
-  Sparkles, Trash2, Wand2, X,
+  ArrowLeftRight, Check, Crop, Download, FileUp, ImageUp, KeyRound,
+  Layers, Loader2, Move, Plus, Printer, RotateCw, Save, ScanLine,
+  Scissors, Sparkles, Trash2, Wand2, X,
 } from "lucide-react";
 import {
   A4, CARD_PRESETS, CUSTOM_PRESET_KEY, PVC, cardBoxes, clampOffsetMm,
   clampRect, cutMarkSegments, detectCardType, extractRects, foldLines,
   isPdfPasswordError, layoutSheets, matchCustomPreset,
   openWithPasswordFlow, parseCustomPresets, presetById, pvcDrawRect,
-  removeCustomPreset, serializeCustomPresets, sideHeightMm, sizeLabel,
+  removeCustomPreset, removeSeparateSide, separateLayoutPreset,
+  separatePairStatus, serializeCustomPresets, setSeparateSide,
+  sideFileKind, sideHeightMm, sizeLabel,
   snapOffsetMm, trimToContent, upsertCustomPreset,
   type CardTypeId, type CustomPreset, type Placement, type Rect,
+  type SeparatePair, type SideName,
 } from "./laminationCore";
 
 interface PageImg { src: string; w: number; h: number }
@@ -49,6 +55,10 @@ interface Card {
   /** Drag offset on the A4 sheet, mm (front+back move as one pair). */
   offsetMm: { x: number; y: number };
   text: string;
+  /** Built from separate Front/Back file uploads (scanned sides),
+   *  not one auto-extracted PDF. Pair holds the side file names. */
+  separate: boolean;
+  pair: SeparatePair;
 }
 
 let seq = 0;
@@ -197,7 +207,17 @@ export default function LaminationTool() {
   const fileRef = useRef<HTMLInputElement>(null);
   const backFileRef = useRef<HTMLInputElement>(null);
   const backTargetRef = useRef<string | null>(null);
+  const frontSideRef = useRef<HTMLInputElement>(null);
+  const backSideRef = useRef<HTMLInputElement>(null);
+  const replaceSideRef = useRef<HTMLInputElement>(null);
+  const replaceTargetRef = useRef<{ cardId: string; side: SideName } | null>(null);
+  /** Back file uploaded before any front — pairs with the next front. */
+  const [pendingBack, setPendingBack] = useState<{
+    fileName: string; page: PageImg; crop: Rect; text: string;
+    kind: "pdf" | "image"; pageCount: number;
+  } | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [sideDragOver, setSideDragOver] = useState<SideName | null>(null);
   const [cutMarks, setCutMarks] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -214,7 +234,9 @@ export default function LaminationTool() {
   };
 
   const layout = useMemo(() => layoutSheets(cards.map((c) => {
-    const preset = presetById(c.typeId);
+    const preset = c.separate
+      ? separateLayoutPreset(presetById(c.typeId))
+      : presetById(c.typeId);
     const page = c.pages[c.frontPage] || c.pages[0];
     const cropAspect = page
       ? (c.frontCrop.w * page.w) / Math.max(1, c.frontCrop.h * page.h)
@@ -237,7 +259,8 @@ export default function LaminationTool() {
       const next: Record<string, string> = {};
       for (const card of cards) {
         for (const side of ["front", "back", "strip"] as const) {
-          if (side === "strip" && presetById(card.typeId).layout !== "single-strip") continue;
+          if (side === "strip" &&
+            (card.separate || presetById(card.typeId).layout !== "single-strip")) continue;
           if (side === "back" && card.backPage === null && !card.mirrorBack) continue;
           const canvas = await sideCanvas(card, side, 640);
           next[`${card.id}:${side}`] = canvas.toDataURL("image/jpeg", 0.88);
@@ -347,6 +370,7 @@ export default function LaminationTool() {
       orientation: custom ? custom.orientation : "horizontal",
       mirrorBack: backPage === null && preset.mirrorSinglePage && pages.length === 1,
       blankBack: false, offsetMm: { x: 0, y: 0 }, text,
+      separate: false, pair: { front: null, back: null },
     };
   }, [presets]);
 
@@ -388,6 +412,191 @@ export default function LaminationTool() {
     setBusy("");
   }, [loadPdf, loadImageFile]);
 
+  /* ---------- separate Front / Back upload (scanned sides) ---------- */
+
+  /** Load one side file (PDF first page, or image) with password flow. */
+  const loadSideFile = useCallback(async (file: File) => {
+    const kind = sideFileKind(file.name, file.type);
+    const { pages, text } = kind === "pdf"
+      ? await loadPdf(file) : await loadImageFile(file);
+    return { kind, pages, text, page: pages[0], pageCount: pages.length };
+  }, [loadPdf, loadImageFile]);
+
+  /** New card from a separate front file (+ back file dropped with
+   *  it, or a pending back uploaded earlier). */
+  const addSeparateFront = useCallback(async (file: File, backFile?: File) => {
+    setMessage("");
+    setBusy(`Reading front ${file.name}…`);
+    try {
+      const side = await loadSideFile(file);
+      const custom = matchCustomPreset({ text: side.text, fileName: file.name }, presets);
+      const detected = detectCardType({
+        text: side.text, fileName: file.name, pageCount: 1,
+        pageAspect: side.page.w / side.page.h,
+      });
+      const typeId = custom ? custom.baseType : detected.type;
+      const preset = presetById(typeId);
+      const frontCrop = custom?.frontCrop
+        ? clampRect(custom.frontCrop)
+        : await trimPage(side.page, { x: 0, y: 0, w: 1, h: 1 });
+      const pages = [side.page];
+      let backPage: number | null = null;
+      let backCrop: Rect = { x: 0, y: 0, w: 1, h: 1 };
+      let pair: SeparatePair = setSeparateSide(
+        { front: null, back: null }, "front",
+        { fileName: file.name, kind: side.kind, pageCount: side.pageCount });
+      if (backFile) {
+        const backSide = await loadSideFile(backFile);
+        pages.push(backSide.page);
+        backPage = 1;
+        backCrop = await trimPage(backSide.page, { x: 0, y: 0, w: 1, h: 1 });
+        pair = setSeparateSide(pair, "back", {
+          fileName: backFile.name, kind: backSide.kind,
+          pageCount: backSide.pageCount,
+        });
+      } else if (pendingBack) {
+        pages.push(pendingBack.page);
+        backPage = 1;
+        backCrop = pendingBack.crop;
+        pair = setSeparateSide(pair, "back", {
+          fileName: pendingBack.fileName, kind: pendingBack.kind,
+          pageCount: pendingBack.pageCount,
+        });
+        setPendingBack(null);
+      }
+      const card: Card = {
+        id: uid(), fileName: file.name, typeId,
+        customName: custom ? custom.name : null,
+        detectedLabel: custom
+          ? `Saved preset “${custom.name}” applied`
+          : detected.confidence === "low"
+            ? "Separate front — type not sure, Misc / PVC (change if needed)"
+            : `Separate front — detected: ${preset.label} (${detected.reason})`,
+        pages, frontPage: 0, backPage, frontCrop, backCrop,
+        border: custom ? custom.border : true,
+        orientation: custom ? custom.orientation : "horizontal",
+        mirrorBack: false, blankBack: false,
+        offsetMm: { x: 0, y: 0 }, text: side.text,
+        separate: true, pair,
+      };
+      setCards((prev) => [...prev, card]);
+      setMessage(backPage !== null
+        ? "Front + back paired ✓ — check crop, then print."
+        : "Front added ✓ — now upload the back side, or keep front only / blank back.");
+      if (side.pageCount > 1) {
+        setMessage(`Front added from page 1 of ${file.name}. Upload the back side separately.`);
+      }
+    } catch (err) {
+      setMessage(err instanceof Error && err.message === "password-cancelled"
+        ? `${file.name} skipped — password not given.`
+        : `Could not read ${file.name}. Please check the file.`);
+    }
+    setBusy("");
+  }, [loadSideFile, presets, pendingBack]);
+
+  /** Attach a back file to the latest separate card waiting for one;
+   *  if none is waiting, hold it as pending back for the next front. */
+  const addSeparateBack = useCallback(async (file: File) => {
+    setMessage("");
+    setBusy(`Reading back ${file.name}…`);
+    try {
+      const side = await loadSideFile(file);
+      const crop = await trimPage(side.page, { x: 0, y: 0, w: 1, h: 1 });
+      const waiting = [...cards].reverse().find((c) =>
+        c.separate && separatePairStatus(c.pair) === "front-only" &&
+        !c.blankBack && !c.mirrorBack);
+      if (!waiting) {
+        setPendingBack({
+          fileName: file.name, page: side.page, crop, text: side.text,
+          kind: side.kind, pageCount: side.pageCount,
+        });
+        setMessage("Back ready ✓ — now upload the front side to pair them.");
+      } else {
+        setCards((prev) => prev.map((c) => c.id === waiting.id ? {
+          ...c,
+          pages: [...c.pages, side.page],
+          backPage: c.pages.length,
+          backCrop: crop, mirrorBack: false, blankBack: false,
+          pair: setSeparateSide(c.pair, "back", {
+            fileName: file.name, kind: side.kind, pageCount: side.pageCount,
+          }),
+        } : c));
+        setMessage("Front + back paired ✓ — check crop, then print.");
+      }
+    } catch (err) {
+      setMessage(err instanceof Error && err.message === "password-cancelled"
+        ? `${file.name} skipped — password not given.`
+        : `Could not read ${file.name}. Please check the file.`);
+    }
+    setBusy("");
+  }, [loadSideFile, cards]);
+
+  /** Drop handling for the Front/Back zones: one file = that side;
+   *  two files dropped together pair as front + back. */
+  const dropSeparate = useCallback(async (side: SideName, files: FileList | File[]) => {
+    const list = Array.from(files);
+    if (!list.length) return;
+    if (list.length >= 2) {
+      await addSeparateFront(list[0], list[1]);
+      return;
+    }
+    if (side === "front") await addSeparateFront(list[0]);
+    else await addSeparateBack(list[0]);
+  }, [addSeparateFront, addSeparateBack]);
+
+  /** Replace one side file of a separate card (front or back). */
+  const replaceSideFile = useCallback(async (
+    cardId: string, side: SideName, file: File,
+  ) => {
+    setBusy(`Reading ${side} ${file.name}…`);
+    try {
+      const loaded = await loadSideFile(file);
+      const crop = await trimPage(loaded.page, { x: 0, y: 0, w: 1, h: 1 });
+      setCards((prev) => prev.map((c) => {
+        if (c.id !== cardId) return c;
+        const pages = [...c.pages];
+        const info = { fileName: file.name, kind: loaded.kind, pageCount: loaded.pageCount };
+        if (side === "front") {
+          pages[c.frontPage] = loaded.page;
+          return { ...c, pages, frontCrop: crop, fileName: file.name,
+            pair: setSeparateSide(c.pair, "front", info) };
+        }
+        if (c.backPage !== null) pages[c.backPage] = loaded.page;
+        else pages.push(loaded.page);
+        return { ...c, pages, backCrop: crop,
+          backPage: c.backPage !== null ? c.backPage : c.pages.length,
+          mirrorBack: false, blankBack: false,
+          pair: setSeparateSide(c.pair, "back", info) };
+      }));
+      setMessage(`${side === "front" ? "Front" : "Back"} replaced with ${file.name} ✓`);
+    } catch {
+      setMessage(`Could not read ${file.name}.`);
+    }
+    setBusy("");
+  }, [loadSideFile]);
+
+  /** Remove one side: back removal = front-only; front removal
+   *  promotes the back to front (or removes the card if no back). */
+  const removeSide = (card: Card, side: SideName) => {
+    if (side === "front" && card.backPage === null) {
+      setCards((prev) => prev.filter((c) => c.id !== card.id));
+      return;
+    }
+    if (side === "back") {
+      patchCard(card.id, {
+        backPage: null, mirrorBack: false, blankBack: false,
+        pair: removeSeparateSide(card.pair, "back"),
+      });
+      return;
+    }
+    patchCard(card.id, {
+      frontPage: card.backPage!, frontCrop: card.backCrop,
+      fileName: card.pair.back?.fileName || card.fileName,
+      backPage: null, mirrorBack: false, blankBack: false,
+      pair: removeSeparateSide(card.pair, "front"),
+    });
+  };
+
   const loadDummies = useCallback(async () => {
     setBusy("Loading dummy samples…");
     const samples: { name: string; pages: PageImg[]; text: string }[] = [
@@ -412,6 +621,21 @@ export default function LaminationTool() {
     setMessage("Dummy samples loaded — detection and layout can be tried safely.");
   }, [buildCard]);
 
+  /** Dummy separate scanned sides (two JPEG files) for try-out. */
+  const loadDummySeparate = async () => {
+    const toFile = async (page: PageImg, name: string) => {
+      const blob = await (await fetch(page.src)).blob();
+      return new File([blob], name, { type: "image/jpeg" });
+    };
+    const front = await toFile(
+      dummyPage("Scanned FRONT — SAMPLE", ["Name: DUMMY PERSON", "Card No: 0000 0000"]),
+      "dummy-scan-front.jpg");
+    const back = await toFile(
+      dummyPage("Scanned BACK — SAMPLE", ["Address: DUMMY", "Valid till: 00-00-0000"]),
+      "dummy-scan-back.jpg");
+    await addSeparateFront(front, back);
+  };
+
   /* ---------- card edits ---------- */
 
   const patchCard = (id: string, patch: Partial<Card>) =>
@@ -419,6 +643,15 @@ export default function LaminationTool() {
 
   const changeType = async (card: Card, typeId: CardTypeId) => {
     const preset = presetById(typeId);
+    if (card.separate) {
+      // Separate front/back files: keep both sides and their crops,
+      // only the size/type changes.
+      patchCard(card.id, {
+        typeId, customName: null,
+        detectedLabel: `Set by staff: ${preset.label} (separate front/back)`,
+      });
+      return;
+    }
     const regions = extractRects(preset);
     const frontCrop = await trimPage(card.pages[0], regions.front);
     let backPage: number | null = null;
@@ -454,6 +687,7 @@ export default function LaminationTool() {
       backCrop: card.backPage !== null ? card.backCrop : null,
       border: card.border,
       orientation: card.orientation,
+      // eslint-disable-next-line react-hooks/purity -- event handler, not render
       createdAt: existing?.createdAt || Date.now(),
     }));
     patchCard(card.id, { customName: saveForm.name.trim() });
@@ -663,10 +897,94 @@ export default function LaminationTool() {
             onChange={(e) => { if (e.target.files) void addFiles(e.target.files); e.target.value = ""; }} />
         </div>
 
+        {/* Separate scanned sides: front file + back file */}
+        <div className="lam-rise">
+          <div className="flex items-center gap-3" aria-hidden>
+            <span className="h-px flex-1 bg-slate-300/70 dark:bg-white/15" />
+            <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              or separate sides — scanned front &amp; back
+            </span>
+            <span className="h-px flex-1 bg-slate-300/70 dark:bg-white/15" />
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {(["front", "back"] as const).map((side) => {
+              const waitingCard = side === "back"
+                ? [...cards].reverse().find((c) =>
+                    c.separate && separatePairStatus(c.pair) === "front-only" &&
+                    !c.blankBack && !c.mirrorBack)
+                : undefined;
+              const ready = side === "back" && pendingBack;
+              return (
+                <div key={side} role="button" tabIndex={0}
+                  aria-label={`Upload ${side} side file`}
+                  onClick={() => (side === "front" ? frontSideRef : backSideRef).current?.click()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      (side === "front" ? frontSideRef : backSideRef).current?.click();
+                    }
+                  }}
+                  onDragOver={(e) => { e.preventDefault(); setSideDragOver(side); }}
+                  onDragLeave={() => setSideDragOver(null)}
+                  onDrop={(e) => {
+                    e.preventDefault(); setSideDragOver(null);
+                    void dropSeparate(side, e.dataTransfer.files);
+                  }}
+                  className={`cursor-pointer rounded-3xl border-2 border-dashed p-4 text-center transition ${
+                    sideDragOver === side
+                      ? "border-teal-500 bg-teal-100/70 dark:bg-teal-500/20"
+                      : ready
+                        ? "border-teal-400 bg-teal-50 dark:border-teal-500/50 dark:bg-teal-500/10"
+                        : "border-teal-300 bg-white/80 hover:border-teal-400 hover:bg-white dark:border-teal-500/40 dark:bg-white/5 dark:hover:bg-white/10"}`}>
+                  <ImageUp className="mx-auto text-teal-600 dark:text-teal-400" size={28} />
+                  <p className="mt-1.5 text-sm font-black capitalize text-slate-800 dark:text-white">
+                    Upload {side}
+                  </p>
+                  <p className="mt-0.5 truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    {ready
+                      ? `Back ready: ${pendingBack.fileName} — upload front`
+                      : waitingCard
+                        ? `Pairs with front: ${waitingCard.pair.front?.fileName}`
+                        : side === "front"
+                          ? "Scanned front JPG/PNG/PDF"
+                          : "Scanned back JPG/PNG/PDF"}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+          <input ref={frontSideRef} type="file" accept=".pdf,image/jpeg,image/png"
+            className="hidden" aria-label="Front side file"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void addSeparateFront(f);
+              e.target.value = "";
+            }} />
+          <input ref={backSideRef} type="file" accept=".pdf,image/jpeg,image/png"
+            className="hidden" aria-label="Back side file"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void addSeparateBack(f);
+              e.target.value = "";
+            }} />
+          {pendingBack && (
+            <p className="mt-2 flex flex-wrap items-center gap-2 rounded-2xl bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800 ring-1 ring-teal-200 dark:bg-teal-500/10 dark:text-teal-200 dark:ring-teal-500/30">
+              Back side ready: {pendingBack.fileName} — upload the front to pair them.
+              <button type="button" onClick={() => setPendingBack(null)}
+                className="ml-auto inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-extrabold text-rose-600 ring-1 ring-rose-200 transition hover:bg-rose-50 dark:bg-white/10 dark:ring-rose-500/30">
+                <X size={12} /> Remove back
+              </button>
+            </p>
+          )}
+        </div>
+
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => void loadDummies()}
             className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-extrabold text-indigo-700 ring-1 ring-indigo-200 transition hover:bg-indigo-50 dark:bg-white/10 dark:text-indigo-200 dark:ring-white/15">
             <Sparkles size={14} /> Load dummy samples
+          </button>
+          <button type="button" onClick={() => void loadDummySeparate()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-extrabold text-teal-700 ring-1 ring-teal-200 transition hover:bg-teal-50 dark:bg-white/10 dark:text-teal-200 dark:ring-white/15">
+            <ImageUp size={14} /> Dummy front + back images
           </button>
           <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
             {cards.length} card{cards.length === 1 ? "" : "s"} · {layout.sheetCount} A4 sheet{layout.sheetCount === 1 ? "" : "s"}
@@ -725,6 +1043,7 @@ export default function LaminationTool() {
 
         {cards.map((card, idx) => {
           const preset = presetById(card.typeId);
+          const isStrip = preset.layout === "strip" || card.separate;
           const page = card.pages[card.frontPage] || card.pages[0];
           const aspect = page ? (card.frontCrop.w * page.w) / Math.max(1, card.frontCrop.h * page.h) : 1.6;
           const sideH = sideHeightMm(preset,
@@ -771,23 +1090,58 @@ export default function LaminationTool() {
               <p className="mt-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                 {preset.hint} Final size:{" "}
                 <strong className="text-slate-700 dark:text-slate-200">
-                  {preset.layout === "single-strip"
+                  {preset.layout === "single-strip" && !card.separate
                     ? sizeLabel(preset.sideWmm * 2, sideH)
                     : `${sizeLabel(preset.sideWmm, sideH)} per side`}
                 </strong>
               </p>
 
+              {card.separate && (
+                <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+                  {(["front", "back"] as const).map((side) => {
+                    const info = card.pair[side];
+                    return (
+                      <div key={side}
+                        className="flex items-center gap-1.5 rounded-2xl bg-teal-50 px-2.5 py-1.5 ring-1 ring-teal-100 dark:bg-teal-500/10 dark:ring-teal-500/20">
+                        <span className="shrink-0 rounded-full bg-teal-600 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white">
+                          {side}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-[11px] font-bold text-teal-900 dark:text-teal-100"
+                          title={info?.fileName}>
+                          {info ? info.fileName : "No back yet — upload back above"}
+                        </span>
+                        <button type="button"
+                          onClick={() => {
+                            replaceTargetRef.current = { cardId: card.id, side };
+                            replaceSideRef.current?.click();
+                          }}
+                          className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[10px] font-extrabold text-teal-700 ring-1 ring-teal-200 transition hover:bg-teal-100 dark:bg-white/10 dark:text-teal-200 dark:ring-teal-500/30">
+                          {info ? "Replace" : "Upload"}
+                        </button>
+                        {info && (
+                          <button type="button" aria-label={`Remove ${side} side`}
+                            onClick={() => removeSide(card, side)}
+                            className="shrink-0 rounded-full bg-white p-1 text-rose-500 ring-1 ring-rose-200 transition hover:bg-rose-50 dark:bg-white/10 dark:ring-rose-500/30">
+                            <X size={11} />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 <Toggle label="Border" on={card.border}
                   onClick={() => patchCard(card.id, { border: !card.border })} />
-                {preset.layout === "strip" && (
+                {isStrip && (
                   <Toggle label={card.orientation === "vertical" ? "Vertical" : "Horizontal"}
                     on={card.orientation === "vertical"}
                     onClick={() => patchCard(card.id, {
                       orientation: card.orientation === "vertical" ? "horizontal" : "vertical",
                     })} />
                 )}
-                {preset.layout === "strip" && card.backPage === null && (
+                {isStrip && card.backPage === null && (
                   <>
                     <Toggle label="Mirror back" on={card.mirrorBack}
                       onClick={() => patchCard(card.id, { mirrorBack: !card.mirrorBack, blankBack: false })} />
@@ -822,7 +1176,7 @@ export default function LaminationTool() {
                 <SmallButton onClick={() => void downloadPvc(card, "front")}>
                   <Download size={13} /> PVC JPG Front
                 </SmallButton>
-                {(card.backPage !== null || card.mirrorBack) && preset.layout === "strip" && (
+                {(card.backPage !== null || card.mirrorBack) && isStrip && (
                   <SmallButton onClick={() => void downloadPvc(card, "back")}>
                     <Download size={13} /> PVC JPG Back
                   </SmallButton>
@@ -866,6 +1220,14 @@ export default function LaminationTool() {
           onChange={(e) => {
             const file = e.target.files?.[0];
             if (file && backTargetRef.current) void addBackFile(backTargetRef.current, file);
+            e.target.value = "";
+          }} />
+        <input ref={replaceSideRef} type="file" accept=".pdf,image/jpeg,image/png"
+          className="hidden" aria-label="Replace side file"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            const target = replaceTargetRef.current;
+            if (file && target) void replaceSideFile(target.cardId, target.side, file);
             e.target.value = "";
           }} />
 

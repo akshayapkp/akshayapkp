@@ -3,12 +3,13 @@
 import assert from "node:assert";
 import {
   CARD_PRESETS, cardBoxes, clampOffsetMm, clampRect, cutMarkSegments,
-  detectCardType, extractRects, fileNameStem, foldLines,
-  isPdfPasswordError, layoutSheets, matchCustomPreset, miscSideHeightMm,
-  openWithPasswordFlow, parseCustomPresets, presetById, pvcDrawRect,
-  removeCustomPreset, serializeCustomPresets, sizeLabel, snapOffsetMm,
-  trimToContent,
-  upsertCustomPreset,
+  detectCardType, emptySeparatePair, extractRects, fileNameStem,
+  foldLines, isPdfPasswordError, layoutSheets, matchCustomPreset,
+  miscSideHeightMm, openWithPasswordFlow, parseCustomPresets,
+  presetById, pvcDrawRect, removeCustomPreset, removeSeparateSide,
+  separateLayoutPreset, separatePairStatus, serializeCustomPresets,
+  setSeparateSide, sideFileKind, sizeLabel, snapOffsetMm,
+  trimToContent, upsertCustomPreset,
 } from "../app/lamination/laminationCore.ts";
 
 let passed = 0;
@@ -283,6 +284,78 @@ check("cut marks: 8 light ticks outside pair corners, clipped to sheet", () => {
   assert.ok(segs.every((g) =>
     Math.max(g.x1Mm, g.x2Mm) <= 15 || Math.min(g.x1Mm, g.x2Mm) >= 195 ||
     Math.max(g.y1Mm, g.y2Mm) <= 10 || Math.min(g.y1Mm, g.y2Mm) >= 67.1));
+});
+
+/* ---- separate Front / Back upload pairing ---- */
+const side = (fileName, kind, pageCount = 1) => ({ fileName, kind, pageCount });
+check("separate image front + image back pair into one card", () => {
+  let pair = emptySeparatePair();
+  assert.equal(separatePairStatus(pair), "empty");
+  pair = setSeparateSide(pair, "front", side("scan-front.jpg", "image"));
+  assert.equal(separatePairStatus(pair), "front-only");
+  pair = setSeparateSide(pair, "back", side("scan-back.jpg", "image"));
+  assert.equal(separatePairStatus(pair), "paired");
+  assert.deepEqual([pair.front.fileName, pair.back.fileName],
+    ["scan-front.jpg", "scan-back.jpg"]);
+});
+check("separate PDF front + image back pair; back-first is back-only", () => {
+  let pair = setSeparateSide(emptySeparatePair(), "back",
+    side("back.png", "image"));
+  assert.equal(separatePairStatus(pair), "back-only");
+  pair = setSeparateSide(pair, "front", side("front.pdf", "pdf", 2));
+  assert.equal(separatePairStatus(pair), "paired");
+  assert.equal(pair.front.kind, "pdf");
+});
+check("sideFileKind: pdf by extension/mime, else image", () => {
+  assert.equal(sideFileKind("card.PDF"), "pdf");
+  assert.equal(sideFileKind("card", "application/pdf"), "pdf");
+  assert.equal(sideFileKind("scan.jpg", "image/jpeg"), "image");
+  assert.equal(sideFileKind("scan.png"), "image");
+});
+check("replace side swaps only that side file", () => {
+  let pair = setSeparateSide(emptySeparatePair(), "front",
+    side("old-front.jpg", "image"));
+  pair = setSeparateSide(pair, "back", side("back.jpg", "image"));
+  pair = setSeparateSide(pair, "front", side("new-front.jpg", "image"));
+  assert.deepEqual([pair.front.fileName, pair.back.fileName],
+    ["new-front.jpg", "back.jpg"]);
+  pair = setSeparateSide(pair, "back", side("new-back.pdf", "pdf"));
+  assert.deepEqual([pair.front.fileName, pair.back.fileName],
+    ["new-front.jpg", "new-back.pdf"]);
+});
+check("remove back = front-only (back optional/blank); remove front promotes back", () => {
+  let pair = setSeparateSide(emptySeparatePair(), "front",
+    side("front.jpg", "image"));
+  pair = setSeparateSide(pair, "back", side("back.jpg", "image"));
+  assert.equal(separatePairStatus(removeSeparateSide(pair, "back")), "front-only");
+  const promoted = removeSeparateSide(pair, "front");
+  assert.equal(separatePairStatus(promoted), "front-only");
+  assert.equal(promoted.front.fileName, "back.jpg");
+  assert.equal(promoted.back, null);
+});
+check("separate layout: eAadhaar/UHID become fitted strip pair, size kept", () => {
+  const aadhaar = separateLayoutPreset(presetById("aadhaar"));
+  assert.deepEqual([aadhaar.layout, aadhaar.sideWmm, aadhaar.sideHmm],
+    ["strip", 90, 56.3]);
+  const uhid = separateLayoutPreset(presetById("uhid"));
+  assert.deepEqual([uhid.layout, uhid.sideWmm, uhid.sideHmm], ["strip", 90, 54.4]);
+  assert.equal(separateLayoutPreset(presetById("dl")), presetById("dl"));
+  // paired separate card lays out front+back with one fold line
+  const { placements } = layoutSheets([{
+    id: "s", preset: aadhaar, frontAspect: 1.6, hasBack: true,
+    orientation: "horizontal",
+  }]);
+  assert.deepEqual(placements.map((p) => p.side), ["front", "back"]);
+  assert.equal(placements[1].xMm, placements[0].xMm + 90);
+  assert.equal(foldLines(placements).length, 1);
+});
+check("separate front-only (back missing) places single side, no fold line", () => {
+  const { placements } = layoutSheets([{
+    id: "s", preset: separateLayoutPreset(presetById("misc")),
+    frontAspect: 1.6, hasBack: false, orientation: "horizontal",
+  }]);
+  assert.equal(placements.length, 1);
+  assert.equal(foldLines(placements).length, 0);
 });
 
 console.log(`\n${passed} lamination tests passed`);

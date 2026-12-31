@@ -633,6 +633,68 @@ export function foldLines(placements: Placement[]): FoldLine[] {
   return lines;
 }
 
+/* ------------------------------------------------------------------ */
+/* Separate Front / Back upload (scanned sides as two files)           */
+/* ------------------------------------------------------------------ */
+
+export type SideName = "front" | "back";
+
+export interface SeparateSideInfo {
+  fileName: string;
+  kind: "pdf" | "image";
+  pageCount: number;
+}
+
+/** Front/back pairing state for one card made from two separate
+ *  files (e.g. scanned JPEG front + scanned JPEG back). A single
+ *  PDF keeps the automatic front+back extraction instead. */
+export interface SeparatePair {
+  front: SeparateSideInfo | null;
+  back: SeparateSideInfo | null;
+}
+
+export const emptySeparatePair = (): SeparatePair => ({ front: null, back: null });
+
+export function sideFileKind(fileName: string, mimeType = ""): "pdf" | "image" {
+  return /\.pdf$/i.test(fileName) || mimeType === "application/pdf"
+    ? "pdf" : "image";
+}
+
+/** Add or replace one side of a separate pair (image+image,
+ *  PDF front + image back, etc. all pair the same way). */
+export function setSeparateSide(
+  pair: SeparatePair, side: SideName, info: SeparateSideInfo,
+): SeparatePair {
+  return { ...pair, [side]: info };
+}
+
+/** Remove one side. Removing the front promotes the back to front
+ *  (the card still has one side, awaiting a new back); removing the
+ *  back leaves a front-only card (back optional / blank / mirror). */
+export function removeSeparateSide(pair: SeparatePair, side: SideName): SeparatePair {
+  if (side === "back") return { ...pair, back: null };
+  return { front: pair.back, back: null };
+}
+
+export function separatePairStatus(
+  pair: SeparatePair,
+): "empty" | "front-only" | "back-only" | "paired" {
+  if (pair.front && pair.back) return "paired";
+  if (pair.front) return "front-only";
+  if (pair.back) return "back-only";
+  return "empty";
+}
+
+/** Layout preset for a card built from separate front/back files:
+ *  always a fitted front+back strip pair (fold line between), even
+ *  for types whose single-file layout is a combined strip (eAadhaar)
+ *  or a grid (UHID) — the side size stays the type's own size. */
+export function separateLayoutPreset(preset: CardPreset): CardPreset {
+  return preset.layout === "strip"
+    ? preset
+    : { ...preset, layout: "strip", extract: "pages" };
+}
+
 export interface CutSegment {
   cardId: string; sheet: number;
   x1Mm: number; y1Mm: number; x2Mm: number; y2Mm: number;
