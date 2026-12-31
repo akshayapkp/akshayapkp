@@ -9,6 +9,8 @@ import { readFileSync } from "node:fs";
 import {
   CUSTOMER_NOTES,
   DEFAULT_MASCOT_SETTINGS,
+  MASCOT_CHARACTERS,
+  MASCOT_CHARACTER_IDS,
   TOPIC_CHARACTER,
   characterForNote,
   clickRunTarget,
@@ -19,6 +21,7 @@ import {
   istMinutes,
   jitter,
   loginTiming,
+  migrateMascotCharacterId,
   logoutTiming,
   mascotModeForPath,
   parseTimeToMinutes,
@@ -114,8 +117,8 @@ check("idle action: random incl. dance/wave/sit; sleep staff-only", () => {
 });
 
 /* ---- customer notes: exact voice, topics, no staff reminders ---- */
-check("17 customer notes in the ഇതുവരെ…എടുത്തില്ലേ voice", () => {
-  assert.equal(CUSTOMER_NOTES.length, 17);
+check("21 customer notes in the ഇതുവരെ…എടുത്തില്ലേ voice", () => {
+  assert.equal(CUSTOMER_NOTES.length, 21);
   const joined = CUSTOMER_NOTES.map((n) => n.text).join(" ");
   for (const must of ["ആധാർ photo മാറ്റാൻ സുവർണ്ണ അവസരം", "പഞ്ചായത്ത് നികുതിയും വില്ലേജ് നികുതിയും",
     "KSEB bill", "വെള്ളത്തിന്റെ bill", "പോലീസ് ക്ലിയറൻസ്", "ആരോഗ്യ ഇൻഷുറൻസ്", "PAN card", "പാസ്പോർട്ട്"])
@@ -134,7 +137,15 @@ check("note-topic mapping: aadhaar/police/health/kseb→3D avatars, else Chechi"
   assert.equal(TOPIC_CHARACTER.kseb, "kseb3d");
   assert.equal(TOPIC_CHARACTER.farmer, "farmer3d");
   assert.equal(TOPIC_CHARACTER.student, "student3d");
-  assert.equal(TOPIC_CHARACTER.general, "chechi");
+  assert.equal(TOPIC_CHARACTER.postal, "postman3d");
+  assert.equal(TOPIC_CHARACTER.fire, "firefighter3d");
+  assert.equal(TOPIC_CHARACTER.nurse, "nurse3d");
+  assert.equal(TOPIC_CHARACTER.health, "doctor3d");
+  assert.equal(TOPIC_CHARACTER.naadan, "naadan3d");
+  const postalNotes = CUSTOMER_NOTES.filter((n) => n.topic === "postal");
+  assert.equal(postalNotes.length, 2, "passport + postman delivery");
+  assert.ok(postalNotes.some((n) => n.text.includes("postman കൊണ്ടുവരും")));
+  assert.equal(TOPIC_CHARACTER.general, "chechi3d");
   const mixed = { ...DEFAULT_MASCOT_SETTINGS, characterMode: "mixed" };
   for (const note of CUSTOMER_NOTES) {
     assert.equal(characterForNote(mixed, note), TOPIC_CHARACTER[note.topic], note.text);
@@ -144,20 +155,23 @@ check("note-topic mapping: aadhaar/police/health/kseb→3D avatars, else Chechi"
   assert.ok(aadhaarNotes.every((n) => n.text.includes("ആധാർ")));
 });
 
-check("character resolution: chechi default / mixed / fixed per area", () => {
+check("character resolution: 3D Chechi default / mixed / fixed per area", () => {
   const d = DEFAULT_MASCOT_SETTINGS;
-  assert.equal(resolveAreaCharacter(d, "customer"), "chechi");
-  assert.equal(resolveAreaCharacter(d, "staff"), "chechi");
-  const mixed = { ...d, characterMode: "mixed", staffCharacter: "akku" };
+  assert.equal(d.characterMode, "chechi3d");
+  assert.equal(d.customerCharacter, "chechi3d");
+  assert.equal(d.staffCharacter, "chechi3d");
+  assert.equal(resolveAreaCharacter(d, "customer"), "chechi3d");
+  assert.equal(resolveAreaCharacter(d, "staff"), "chechi3d");
+  const mixed = { ...d, characterMode: "mixed", staffCharacter: "akku3d" };
   assert.equal(resolveAreaCharacter(mixed, "customer"), "mixed");
-  assert.equal(resolveAreaCharacter(mixed, "staff"), "akku");
+  assert.equal(resolveAreaCharacter(mixed, "staff"), "akku3d");
   const mixedStaffMixed = { ...d, characterMode: "mixed", staffCharacter: "mixed" };
-  assert.equal(resolveAreaCharacter(mixedStaffMixed, "staff"), "chechi");
-  const fixed = { ...d, characterMode: "fixed", customerCharacter: "doctor", staffCharacter: "police" };
-  assert.equal(resolveAreaCharacter(fixed, "customer"), "doctor");
-  assert.equal(resolveAreaCharacter(fixed, "staff"), "police");
-  // Fixed Chechi ignores a stray note topic.
-  assert.equal(characterForNote(d, CUSTOMER_NOTES.find((n) => n.topic === "police")), "chechi");
+  assert.equal(resolveAreaCharacter(mixedStaffMixed, "staff"), "chechi3d");
+  const fixed = { ...d, characterMode: "fixed", customerCharacter: "doctor3d", staffCharacter: "police3d" };
+  assert.equal(resolveAreaCharacter(fixed, "customer"), "doctor3d");
+  assert.equal(resolveAreaCharacter(fixed, "staff"), "police3d");
+  // Default 3D Chechi ignores a stray note topic.
+  assert.equal(characterForNote(d, CUSTOMER_NOTES.find((n) => n.topic === "police")), "chechi3d");
   // Mixed: general notes use the selected main character (incl. 3D Chechi),
   // Aadhaar notes always bring the 3D Aadhaar kid.
   const mixed3d = { ...d, characterMode: "mixed", customerCharacter: "chechi3d" };
@@ -171,8 +185,65 @@ check("character resolution: chechi default / mixed / fixed per area", () => {
   assert.equal(is3DCharacter("kseb3d"), true);
   assert.equal(is3DCharacter("farmer3d"), true);
   assert.equal(is3DCharacter("student3d"), true);
-  assert.equal(is3DCharacter("chechi"), false);
-  assert.equal(is3DCharacter("udai"), false);
+  assert.equal(is3DCharacter("postman3d"), true);
+  assert.equal(is3DCharacter("firefighter3d"), true);
+  assert.equal(is3DCharacter("nurse3d"), true);
+  assert.equal(is3DCharacter("naadan3d"), true);
+});
+
+check("library: exactly the 12 true-3D avatars, no old SVG characters", () => {
+  assert.deepEqual(MASCOT_CHARACTER_IDS, [
+    "chechi3d", "aadhaar3d", "akku3d", "police3d",
+    "doctor3d", "kseb3d", "farmer3d", "student3d", "postman3d",
+    "firefighter3d", "nurse3d", "naadan3d",
+  ]);
+  assert.deepEqual(Object.keys(MASCOT_CHARACTERS), MASCOT_CHARACTER_IDS);
+  for (const old of ["chechi", "akku", "udai", "police", "doctor"])
+    assert.ok(!MASCOT_CHARACTER_IDS.includes(old), `${old} removed`);
+  assert.ok(MASCOT_CHARACTER_IDS.every((id) => is3DCharacter(id)));
+  // Settings page offers only the 8 + Mixed; mode default is 3D Chechi.
+  const page = readFileSync("app/dashboard/settings/mascot-buddy/page.tsx", "utf8");
+  for (const old of ['value: "chechi"', 'value: "akku"', 'value: "udai"', 'value: "police"', 'value: "doctor"'])
+    assert.ok(!page.includes(old), `settings has no ${old}`);
+  assert.ok(page.includes('value: "chechi3d", title: "✨ 3D ചേച്ചി മാത്രം"'), "default mode named 3D Chechi");
+  // SVG rig code is gone; game/settings thumbnails are the 3D stills.
+  const rig = readFileSync("app/components/mascot/MascotCharacter.tsx", "utf8");
+  assert.ok(!/<svg|function Chechi|function Akku|function Udai/.test(rig), "no SVG rigs left");
+  assert.ok(rig.includes("MASCOT_THUMBNAIL"), "3D thumbnails for cards/game");
+});
+
+check("migration: saved old SVG selections become their 3D twin", () => {
+  const cases = {
+    chechi: "chechi3d", akku: "akku3d", udai: "aadhaar3d",
+    police: "police3d", doctor: "doctor3d",
+  };
+  for (const [old, next] of Object.entries(cases)) {
+    assert.equal(migrateMascotCharacterId(old), next, old);
+    const clean = sanitizeMascotSettings({
+      characterMode: "fixed", customerCharacter: old, staffCharacter: old,
+    });
+    assert.equal(clean.customerCharacter, next, `customer ${old}`);
+    assert.equal(clean.staffCharacter, next, `staff ${old}`);
+  }
+  // Current 3D ids pass through; junk falls back, never breaks.
+  for (const id of MASCOT_CHARACTER_IDS) assert.equal(migrateMascotCharacterId(id), id);
+  assert.equal(migrateMascotCharacterId("bogus"), null);
+  assert.equal(migrateMascotCharacterId(null), null);
+  assert.equal(migrateMascotCharacterId(undefined), null);
+  // Old saved mode "chechi" (SVG Chechi only) → 3D Chechi mode,
+  // and a full old-shape saved settings object loads clean.
+  const oldSaved = sanitizeMascotSettings({
+    enabled: true, characterMode: "chechi",
+    customerCharacter: "chechi", staffCharacter: "udai",
+    openTime: "10:00", closeTime: "17:30",
+    size: "normal", frequency: "normal", waterInterval: 60,
+  });
+  assert.equal(oldSaved.characterMode, "chechi3d");
+  assert.equal(oldSaved.customerCharacter, "chechi3d");
+  assert.equal(oldSaved.staffCharacter, "aadhaar3d");
+  assert.equal(resolveAreaCharacter(oldSaved, "customer"), "chechi3d");
+  // Mixed choice itself is untouched by migration.
+  assert.equal(sanitizeMascotSettings({ customerCharacter: "mixed" }).customerCharacter, "mixed");
 });
 
 /* ---- login/logout timing vs centre open 10:00 / close 17:30 ---- */
@@ -257,7 +328,7 @@ check("settings sanitizer: defaults + invalid values rejected", () => {
   assert.equal(clean.enabled, false);
   assert.equal(clean.characterMode, "mixed");
   assert.equal(clean.customerCharacter, "mixed");
-  assert.equal(clean.staffCharacter, "chechi");
+  assert.equal(clean.staffCharacter, "chechi3d");
   assert.equal(clean.openTime, "10:00");
   assert.equal(clean.closeTime, "18:00");
   assert.equal(clean.size, "normal");
@@ -283,7 +354,7 @@ check("personal pref + effective options: personal wins, admin master OFF wins a
   );
   const s = DEFAULT_MASCOT_SETTINGS;
   assert.deepEqual(effectiveMascotOptions(s, null),
-    { enabled: true, size: "normal", frequency: "normal", waterInterval: 60 });
+    { enabled: true, size: "normal", frequency: "normal", waterInterval: 60, smartComments: true });
   assert.equal(effectiveMascotOptions(s, { enabled: false }).enabled, false);
   assert.equal(effectiveMascotOptions(s, { size: "large" }).size, "large");
   assert.equal(

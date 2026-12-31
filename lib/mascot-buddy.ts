@@ -24,17 +24,21 @@
  */
 
 export type MascotMode = "customer" | "login" | "staff";
+/* Only the true-3D avatars (Irfan, 2026-12-31): the old SVG
+ * characters were removed from the library; saved selections using
+ * their ids migrate to the matching 3D avatar (see
+ * migrateMascotCharacterId). */
 export type MascotCharacterId =
-  | "chechi" | "chechi3d" | "akku" | "akku3d" | "udai" | "aadhaar3d"
-  | "police" | "police3d" | "doctor" | "doctor3d" | "kseb3d"
-  | "farmer3d" | "student3d";
+  | "chechi3d" | "aadhaar3d" | "akku3d" | "police3d" | "doctor3d"
+  | "kseb3d" | "farmer3d" | "student3d" | "postman3d"
+  | "firefighter3d" | "nurse3d" | "naadan3d";
 export type MascotState =
   | "idle" | "walk" | "run" | "wave" | "namaste" | "jump" | "laugh"
   | "cry" | "dizzy" | "dance" | "sit" | "sleep" | "drag" | "scold";
 export type MascotFace =
   | "normal" | "happy" | "laugh" | "cry" | "dizzy" | "love" | "sleep" | "wow" | "scold";
 export type MascotAreaChoice = MascotCharacterId | "mixed";
-export type MascotCharacterMode = "chechi" | "mixed" | "fixed";
+export type MascotCharacterMode = "chechi3d" | "mixed" | "fixed";
 export type MascotSize = "small" | "normal" | "large";
 export type MascotFrequency = "low" | "normal" | "high";
 export type MascotWaterInterval = 0 | 30 | 60; // minutes; 0 = off
@@ -51,18 +55,22 @@ export interface MascotSettings {
   size: MascotSize;
   frequency: MascotFrequency;
   waterInterval: MascotWaterInterval;
+  /** Staff smart comments (credit / notifications / evening bonus).
+   *  Admin common switch; staff-only, never customer homepage. */
+  smartComments: boolean;
 }
 
 export const DEFAULT_MASCOT_SETTINGS: MascotSettings = {
   enabled: true,
-  characterMode: "chechi",
-  customerCharacter: "chechi",
-  staffCharacter: "chechi",
+  characterMode: "chechi3d",
+  customerCharacter: "chechi3d",
+  staffCharacter: "chechi3d",
   openTime: "10:00",
   closeTime: "17:30",
   size: "normal",
   frequency: "normal",
   waterInterval: 60,
+  smartComments: true,
 };
 
 /** Per-login / per-visitor override. Undefined field = use common. */
@@ -71,40 +79,53 @@ export interface MascotPersonalPref {
   size?: MascotSize;
   frequency?: MascotFrequency;
   waterInterval?: MascotWaterInterval;
+  /** Own-panel smart comments on/off (under the admin common switch). */
+  smartComments?: boolean;
 }
 
 export const MASCOT_CHARACTERS: Record<
   MascotCharacterId,
   { name: string; label: string; desc: string; accusative: string; withName: string }
 > = {
-  chechi: { name: "അക്ഷയ ചേച്ചി", label: "🙏 അക്ഷയ ചേച്ചി", desc: "നീല സാരി, സ്വർണ്ണ കര — main character", accusative: "ചേച്ചിയെ", withName: "ചേച്ചിയൊപ്പം" },
   chechi3d: { name: "3D ചേച്ചി", label: "✨ 3D ചേച്ചി", desc: "ശരിക്കും 3D — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "ചേച്ചിയെ", withName: "ചേച്ചിയൊപ്പം" },
-  akku: { name: "അക്കു", label: "🧢 അക്കു കുട്ടി", desc: "കളിക്കാൻ ഇഷ്ടമുള്ള കുട്ടി", accusative: "അക്കുവിനെ", withName: "അക്കുവിനൊപ്പം" },
-  akku3d: { name: "3D അക്കു", label: "✨ 3D അക്കു", desc: "മഞ്ഞ polo, teal shorts — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "അക്കുവിനെ", withName: "അക്കുവിനൊപ്പം" },
-  udai: { name: "ഉദയ്", label: "🪪 ഉദയ്", desc: "ആധാർ കൂട്ടുകാരൻ (fingerprint badge)", accusative: "ഉദയിനെ", withName: "ഉദയിനൊപ്പം" },
   aadhaar3d: { name: "3D ആധാർ കുട്ടി", label: "✨ 3D ആധാർ കുട്ടി", desc: "സൂര്യ headband, fingerprint tee — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "ആധാർ കുട്ടിയെ", withName: "ആധാർ കുട്ടിയൊപ്പം" },
-  police: { name: "പോലീസ് സാർ", label: "👮 പോലീസ് സാർ", desc: "പോലീസ് ക്ലിയറൻസ് സഹായി", accusative: "പോലീസ് സാറിനെ", withName: "പോലീസ് സാറിനൊപ്പം" },
+  akku3d: { name: "3D അക്കു", label: "✨ 3D അക്കു", desc: "മഞ്ഞ polo, teal shorts — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "അക്കുവിനെ", withName: "അക്കുവിനൊപ്പം" },
   police3d: { name: "3D പോലീസ് സാർ", label: "✨ 3D പോലീസ് സാർ", desc: "ഖാക്കി യൂണിഫോം, cap — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "പോലീസ് സാറിനെ", withName: "പോലീസ് സാറിനൊപ്പം" },
-  doctor: { name: "ഡോക്ടർ", label: "🩺 ഡോക്ടർ", desc: "ആരോഗ്യ സഹായി", accusative: "ഡോക്ടറെ", withName: "ഡോക്ടറൊപ്പം" },
   doctor3d: { name: "3D ഡോക്ടർ", label: "✨ 3D ഡോക്ടർ", desc: "വെള്ള coat, stethoscope — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "ഡോക്ടറെ", withName: "ഡോക്ടറൊപ്പം" },
   kseb3d: { name: "3D KSEB സാർ", label: "✨ 3D KSEB സാർ", desc: "നീല helmet, മഞ്ഞ vest, bill — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "KSEB സാറിനെ", withName: "KSEB സാറിനൊപ്പം" },
   farmer3d: { name: "3D കർഷകൻ", label: "✨ 3D കർഷകൻ", desc: "വൈക്കോൽ തൊപ്പി, മുണ്ട്, പഴക്കുല — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "കർഷകനെ", withName: "കർഷകനൊപ്പം" },
   student3d: { name: "3D വിദ്യാർത്ഥിനി", label: "✨ 3D വിദ്യാർത്ഥിനി", desc: "യൂണിഫോം, ചുവന്ന bag, പുസ്തകങ്ങൾ — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "വിദ്യാർത്ഥിനിയെ", withName: "വിദ്യാർത്ഥിനിയൊപ്പം" },
+  postman3d: { name: "3D പോസ്റ്റ്മാൻ", label: "✨ 3D പോസ്റ്റ്മാൻ", desc: "ഖാക്കി യൂണിഫോം, ചുവന്ന satchel, കത്ത് — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "പോസ്റ്റ്മാനെ", withName: "പോസ്റ്റ്മാനൊപ്പം" },
+  firefighter3d: { name: "3D ഫയർഫോഴ്സ് സാർ", label: "✨ 3D ഫയർഫോഴ്സ് സാർ", desc: "ഓറഞ്ച് യൂണിഫോം, മഞ്ഞ helmet, extinguisher — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "ഫയർഫോഴ്സ് സാറിനെ", withName: "ഫയർഫോഴ്സ് സാറിനൊപ്പം" },
+  nurse3d: { name: "3D നഴ്സ് ചേച്ചി", label: "✨ 3D നഴ്സ് ചേച്ചി", desc: "വെള്ള യൂണിഫോം, red-cross cap, stethoscope — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "നഴ്സ് ചേച്ചിയെ", withName: "നഴ്സ് ചേച്ചിയൊപ്പം" },
+  naadan3d: { name: "3D നാടൻ ചേട്ടൻ", label: "✨ 3D നാടൻ ചേട്ടൻ", desc: "ബനിയൻ, മുണ്ട്, തോർത്ത്, സ്വർണ്ണമാല — drag ചെയ്ത് 360° തിരിക്കാം", accusative: "നാടൻ ചേട്ടനെ", withName: "നാടൻ ചേട്ടനൊപ്പം" },
 };
 
 export const MASCOT_CHARACTER_IDS = Object.keys(MASCOT_CHARACTERS) as MascotCharacterId[];
 
-/** True-3D avatars (three.js, drag to rotate 360°) vs SVG rigs. */
-export function is3DCharacter(
-  id: MascotCharacterId
-): id is
-  | "chechi3d" | "aadhaar3d" | "akku3d" | "police3d" | "doctor3d" | "kseb3d"
-  | "farmer3d" | "student3d" {
-  return (
-    id === "chechi3d" || id === "aadhaar3d" || id === "akku3d" ||
-    id === "police3d" || id === "doctor3d" || id === "kseb3d" ||
-    id === "farmer3d" || id === "student3d"
-  );
+/** Every library character is a true-3D avatar (three.js, drag 360°). */
+export function is3DCharacter(id: MascotCharacterId): id is MascotCharacterId {
+  return MASCOT_CHARACTER_IDS.includes(id);
+}
+
+/** Old SVG character ids → their 3D replacement (saved settings). */
+export const LEGACY_MASCOT_CHARACTER_IDS: Record<string, MascotCharacterId> = {
+  chechi: "chechi3d",
+  akku: "akku3d",
+  udai: "aadhaar3d",
+  police: "police3d",
+  doctor: "doctor3d",
+};
+
+/**
+ * A stored character id (shared settings, localStorage cache,
+ * per-login) → current 3D id. Old SVG ids migrate to their 3D
+ * twin; unknown values return null so callers fall back to default.
+ */
+export function migrateMascotCharacterId(value: unknown): MascotCharacterId | null {
+  const id = String(value ?? "");
+  if ((MASCOT_CHARACTER_IDS as string[]).includes(id)) return id as MascotCharacterId;
+  return LEGACY_MASCOT_CHARACTER_IDS[id] ?? null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -114,7 +135,7 @@ export function is3DCharacter(
 /* ------------------------------------------------------------------ */
 
 export type MascotNoteTopic =
-  | "aadhaar" | "police" | "health" | "kseb" | "farmer" | "student" | "general";
+  | "aadhaar" | "police" | "health" | "nurse" | "kseb" | "farmer" | "student" | "postal" | "fire" | "naadan" | "general";
 
 export interface MascotNote {
   text: string;
@@ -123,7 +144,7 @@ export interface MascotNote {
 
 export const CUSTOMER_NOTES: MascotNote[] = [
   { topic: "aadhaar", text: "നിങ്ങൾ ഇതുവരെ ആധാർ പുതുക്കിയില്ലേ? മറന്നുപോയോ? പുതുക്കിയില്ലെങ്കിൽ ഞങ്ങൾ സഹായിക്കാം! 🪪" },
-  { topic: "general", text: "നിങ്ങൾ ഇതുവരെ പാസ്പോർട്ട് എടുത്തില്ലേ? മറന്നുപോയോ? എടുത്തില്ലെങ്കിൽ ഞങ്ങൾ സഹായിക്കാം! ✈️" },
+  { topic: "postal", text: "നിങ്ങൾ ഇതുവരെ പാസ്പോർട്ട് എടുത്തില്ലേ? മറന്നുപോയോ? എടുത്തില്ലെങ്കിൽ ഞങ്ങൾ സഹായിക്കാം! ✈️" },
   { topic: "general", text: "നിങ്ങൾക്ക് PAN card ഇതുവരെ എടുത്തില്ലേ? എടുത്തില്ലെങ്കിൽ ഞങ്ങൾ സഹായിക്കാം! 🪪" },
   { topic: "general", text: "നിങ്ങൾ ഇതുവരെ വോട്ടർ ID എടുത്തില്ലേ? മറന്നുപോയോ? എടുത്തില്ലെങ്കിൽ ഞങ്ങൾ സഹായിക്കാം! 🗳️" },
   { topic: "general", text: "റേഷൻ കാർഡിൽ കുട്ടിയുടെ പേര് ഇതുവരെ ചേർത്തില്ലേ? മറന്നുപോയോ? ചേർത്തില്ലെങ്കിൽ ഞങ്ങൾ സഹായിക്കാം! 🍚" },
@@ -136,8 +157,12 @@ export const CUSTOMER_NOTES: MascotNote[] = [
   { topic: "kseb", text: "KSEB bill അടയ്ക്കാൻ മറന്നോ? അക്ഷയ വഴി അടയ്ക്കാം! 💡" },
   { topic: "general", text: "വെള്ളത്തിന്റെ bill അടയ്ക്കാനുണ്ടോ? അതും ഇവിടെ അടയ്ക്കാം! 💧" },
   { topic: "police", text: "പോലീസ് ക്ലിയറൻസ് സർട്ടിഫിക്കറ്റ് ഇതുവരെ എടുത്തില്ലേ? മറന്നുപോയോ? എടുത്തില്ലെങ്കിൽ ഞങ്ങൾ സഹായിക്കാം! 👮" },
-  { topic: "health", text: "ആരോഗ്യ ഇൻഷുറൻസ് ഇതുവരെ എടുത്തില്ലേ? മറന്നുപോയോ? ചികിത്സാ സഹായത്തിന് ഞങ്ങൾ സഹായിക്കാം! 🩺" },
+  { topic: "nurse", text: "ആരോഗ്യ ഇൻഷുറൻസ് ഇതുവരെ എടുത്തില്ലേ? മറന്നുപോയോ? ചികിത്സാ സഹായത്തിന് ഞങ്ങൾ സഹായിക്കാം! 🩺" },
+  { topic: "health", text: "വയസ്സായവർക്കുള്ള pension-ഉം ചികിത്സാ സഹായവും ഇതുവരെ അപേക്ഷിച്ചില്ലേ? ഞങ്ങൾ സഹായിക്കാം! 🏥" },
   { topic: "farmer", text: "കർഷകർക്ക് PM-KISAN സഹായം ഇതുവരെ കിട്ടിയില്ലേ? മറന്നുപോയോ? അപേക്ഷിക്കാൻ ഞങ്ങൾ സഹായിക്കാം! 🌾" },
+  { topic: "postal", text: "Passport / Aadhaar തപാലിൽ വീട്ടിൽ എത്തും, postman കൊണ്ടുവരും! 📮 അപേക്ഷിക്കാൻ ഞങ്ങൾ സഹായിക്കാം!" },
+  { topic: "fire", text: "വീട്ടിൽ fire extinguisher ഉണ്ടോ? 🔥 സുരക്ഷയ്ക്ക് നല്ലതാണ് — license / NOC കാര്യങ്ങൾക്ക് ഞങ്ങൾ സഹായിക്കാം!" },
+  { topic: "naadan", text: "നാടൻ ചേട്ടൻ പറയുന്നു: രേഖകൾ എല്ലാം ready ആക്കി വെക്കൂ, ജോലി വേഗം തീരും! 😄" },
   { topic: "general", text: "സംശയം ഉണ്ടോ? WhatsApp-ൽ ചോദിക്കൂ, ഞങ്ങൾ സഹായിക്കാം! 💬" },
 ];
 
@@ -149,7 +174,11 @@ export const TOPIC_CHARACTER: Record<MascotNoteTopic, MascotCharacterId> = {
   kseb: "kseb3d",
   farmer: "farmer3d",
   student: "student3d",
-  general: "chechi",
+  postal: "postman3d",
+  nurse: "nurse3d",
+  fire: "firefighter3d",
+  naadan: "naadan3d",
+  general: "chechi3d",
 };
 
 /* ------------------------------------------------------------------ */
@@ -318,7 +347,7 @@ export function mascotModeForPath(pathname: string, loggedIn: boolean): MascotMo
 /* ------------------------------------------------------------------ */
 
 /**
- * The character for an area. "chechi" mode = Chechi everywhere
+ * The character for an area. "chechi3d" mode = 3D Chechi everywhere
  * (default). "mixed" = customer swaps by note topic (staff keeps
  * their chosen character; staff reminders stay Chechi-voiced unless a
  * fixed staff character is chosen). "fixed" = per-area choice, where
@@ -329,11 +358,11 @@ export function resolveAreaCharacter(
   settings: MascotSettings,
   area: "customer" | "staff"
 ): MascotAreaChoice {
-  if (settings.characterMode === "chechi") return "chechi";
+  if (settings.characterMode === "chechi3d") return "chechi3d";
   const choice = area === "customer" ? settings.customerCharacter : settings.staffCharacter;
   if (settings.characterMode === "mixed") {
     if (area === "customer") return "mixed";
-    return choice === "mixed" ? "chechi" : choice;
+    return choice === "mixed" ? "chechi3d" : choice;
   }
   return choice;
 }
@@ -467,7 +496,12 @@ export function clockLineKey(nowMinutes: number): "morning" | "lunch" | "tea" | 
 /* ------------------------------------------------------------------ */
 
 const CHARACTER_IDS = new Set<string>(MASCOT_CHARACTER_IDS);
-const AREA_CHOICES = new Set<string>([...MASCOT_CHARACTER_IDS, "mixed"]);
+
+/** Stored area choice → current choice, migrating old SVG ids. */
+function cleanAreaChoice(value: unknown, fallback: MascotAreaChoice): MascotAreaChoice {
+  if (value === "mixed") return "mixed";
+  return migrateMascotCharacterId(value) ?? fallback;
+}
 
 function cleanTime(value: unknown, fallback: string): string {
   return typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
@@ -494,19 +528,17 @@ export function sanitizeMascotSettings(value: unknown): MascotSettings {
   const d = DEFAULT_MASCOT_SETTINGS;
   return {
     enabled: r.enabled !== false,
+    // Old saved mode "chechi" (SVG Chechi only) → "chechi3d".
     characterMode:
-      r.characterMode === "mixed" || r.characterMode === "fixed" ? r.characterMode : "chechi",
-    customerCharacter: AREA_CHOICES.has(String(r.customerCharacter))
-      ? (r.customerCharacter as MascotAreaChoice)
-      : d.customerCharacter,
-    staffCharacter: AREA_CHOICES.has(String(r.staffCharacter))
-      ? (r.staffCharacter as MascotAreaChoice)
-      : d.staffCharacter,
+      r.characterMode === "mixed" || r.characterMode === "fixed" ? r.characterMode : "chechi3d",
+    customerCharacter: cleanAreaChoice(r.customerCharacter, d.customerCharacter),
+    staffCharacter: cleanAreaChoice(r.staffCharacter, d.staffCharacter),
     openTime: cleanTime(r.openTime, d.openTime),
     closeTime: cleanTime(r.closeTime, d.closeTime),
     size: cleanSize(r.size) ?? d.size,
     frequency: cleanFrequency(r.frequency) ?? d.frequency,
     waterInterval: cleanWater(r.waterInterval) ?? d.waterInterval,
+    smartComments: r.smartComments !== false,
   };
 }
 
@@ -522,6 +554,7 @@ export function sanitizeMascotPersonalPref(value: unknown): MascotPersonalPref |
   if (frequency) out.frequency = frequency;
   const water = cleanWater(r.waterInterval);
   if (water !== undefined) out.waterInterval = water;
+  if (typeof r.smartComments === "boolean") out.smartComments = r.smartComments;
   return Object.keys(out).length ? out : null;
 }
 
@@ -533,13 +566,15 @@ export function isMascotCharacterId(value: unknown): value is MascotCharacterId 
 export function effectiveMascotOptions(
   settings: MascotSettings,
   personal: MascotPersonalPref | null | undefined
-): { enabled: boolean; size: MascotSize; frequency: MascotFrequency; waterInterval: MascotWaterInterval } {
+): { enabled: boolean; size: MascotSize; frequency: MascotFrequency; waterInterval: MascotWaterInterval; smartComments: boolean } {
   return {
     // Admin master OFF wins over everything; personal OFF hides own panel.
     enabled: settings.enabled && personal?.enabled !== false,
     size: personal?.size ?? settings.size,
     frequency: personal?.frequency ?? settings.frequency,
     waterInterval: personal?.waterInterval ?? settings.waterInterval,
+    // Admin common OFF = no smart comments for anyone; own OFF = own panel only.
+    smartComments: settings.smartComments && personal?.smartComments !== false,
   };
 }
 

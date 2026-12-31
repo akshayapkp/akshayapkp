@@ -5,7 +5,11 @@
  * character pops up. Best score is per-visitor localStorage. */
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { MASCOT_CHARACTERS, type MascotCharacterId } from "@/lib/mascot-buddy";
+import {
+  MASCOT_CHARACTERS,
+  MASCOT_CHARACTER_IDS,
+  type MascotCharacterId,
+} from "@/lib/mascot-buddy";
 import { MascotMini } from "./MascotCharacter";
 import styles from "./mascot.module.css";
 
@@ -37,10 +41,11 @@ export default function MascotGame({
   const [upSpot, setUpSpot] = useState(-1);
   const [golden, setGolden] = useState(false);
   const [ended, setEnded] = useState(false);
+  const [selected, setSelected] = useState<MascotCharacterId>(character);
   const stateRef = useRef({ playing: false, score: 0, upSpot: -1, golden: false });
   const popTimer = useRef<number | null>(null);
   const tickTimer = useRef<number | null>(null);
-  const meta = MASCOT_CHARACTERS[character];
+  const meta = MASCOT_CHARACTERS[selected];
 
   useEffect(() => {
     try {
@@ -162,6 +167,30 @@ export default function MascotGame({
               ? `${meta.name} dance ചെയ്യുന്നു! 💃`
               : `${meta.name} ഒളിച്ചിരിക്കുകയാണ്… തുടങ്ങാൻ തയ്യാറാണോ? 😄`}
         </div>
+        {!playing ? (
+          <div
+            aria-label="Game character തിരഞ്ഞെടുക്കൂ"
+            style={{ display: "flex", flexWrap: "wrap", gap: 6, justifyContent: "center", margin: "10px 0 2px" }}
+          >
+            {MASCOT_CHARACTER_IDS.map((cid) => (
+              <button
+                key={cid}
+                type="button"
+                title={MASCOT_CHARACTERS[cid].label}
+                aria-label={MASCOT_CHARACTERS[cid].label}
+                aria-pressed={selected === cid}
+                onClick={() => setSelected(cid)}
+                style={{
+                  width: 44, height: 52, padding: 2, cursor: "pointer",
+                  borderRadius: 12, background: selected === cid ? "#ede9fe" : "#fff",
+                  border: selected === cid ? "2.5px solid #7c3aed" : "2px solid #e3d9f7",
+                }}
+              >
+                <MascotMini character={cid} />
+              </button>
+            ))}
+          </div>
+        ) : null}
         <div className={styles.gameArena}>
           {Array.from({ length: 9 }, (_, i) => (
             <div key={i} className={styles.spot}>
@@ -175,7 +204,7 @@ export default function MascotGame({
                   hit(i);
                 }}
               >
-                <MascotMini character={character} golden={upSpot === i && golden} />
+                <MascotMini character={selected} golden={upSpot === i && golden} />
                 {upSpot === i && golden ? <span className={styles.pts}>+3</span> : null}
               </button>
               <div className={styles.bush} aria-hidden="true">🌿🌿🌿</div>
