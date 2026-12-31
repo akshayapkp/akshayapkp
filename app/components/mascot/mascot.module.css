@@ -1,8 +1,11 @@
 /* Mascot Buddy — അക്ഷയ ചേച്ചി. Ported from the approved demo.
    Wrapper is pointer-events:none (never blocks buttons); only the
-   character body + tiny controls take pointer events. z-index 45:
-   above page content, below sidebar toggles (70), floating Quick /
-   chatbot buttons (90), modals and toasts (9999). print:hidden. */
+   character body + tiny controls take pointer events. z-index 85
+   (Irfan 2026-12-31, head was hidden behind homepage cards): above
+   ALL page content/cards/sections, sticky header, category menus
+   (80), sidebar toggle (70) and mobile action bar (60); still below
+   floating Quick/chatbot buttons (90+), true modals (100+) and
+   toasts (9999). print:hidden. */
 
 .root {
   position: fixed;
@@ -10,7 +13,7 @@
   bottom: 4px;
   width: 132px;
   height: 168px;
-  z-index: 45;
+  z-index: 85;
   pointer-events: none;
   will-change: transform;
   transition: opacity 0.4s;

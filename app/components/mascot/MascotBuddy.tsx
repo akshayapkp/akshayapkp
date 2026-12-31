@@ -1213,7 +1213,7 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
           position: "fixed",
           left: 14,
           bottom: 14,
-          zIndex: 45,
+          zIndex: 85,
           width: 44,
           height: 44,
           borderRadius: "50%",

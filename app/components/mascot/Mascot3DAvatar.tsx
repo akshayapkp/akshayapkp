@@ -2266,11 +2266,11 @@ export default function Mascot3DAvatar({ variant, state, face, active, motionOff
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(31, 132 / 168, 0.1, 20);
     if (variant === "aadhaar" || variant === "akku") {
-      camera.position.set(0, 0.9, 3.3);
-      camera.lookAt(0, 0.82, 0);
+      camera.position.set(0, 0.88, 3.5);
+      camera.lookAt(0, 0.8, 0);
     } else {
-      camera.position.set(0, 0.96, 3.5);
-      camera.lookAt(0, 0.88, 0);
+      camera.position.set(0, 0.94, 3.7);
+      camera.lookAt(0, 0.86, 0);
     }
 
     scene.add(new THREE.HemisphereLight(0xfff6e8, 0x4a3a7a, 0.8));
