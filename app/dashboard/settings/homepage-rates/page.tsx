@@ -114,6 +114,8 @@ export default function HomepageRatesSettingsPage() {
         <p className="text-xs leading-5 text-slate-400">
           ഒരു field മാത്രം നിറച്ചാൽ മതി — മറ്റേത് automatic ആയി കണക്കാക്കും.
           രണ്ടും ഒഴിച്ചിട്ടാൽ homepage-ൽ ഏകദേശ നിരക്ക് (automatic) കാണിക്കും.
+          ബോർഡ് നിരക്ക് ആ തീയതിയിൽ മാത്രമേ കാണിക്കൂ — അടുത്ത ദിവസം മുതൽ
+          automatic ഏകദേശ നിരക്ക് തന്നെ വരും, പഴയ നിരക്ക് കിടക്കില്ല.
         </p>
 
         {rates?.gold && (

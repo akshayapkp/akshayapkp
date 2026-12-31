@@ -78,6 +78,11 @@ export async function PUT(request: Request) {
   try {
     const body = await request.json();
     const settings = sanitizeRatesSettings(body?.settings);
+    /* Board rate is for one day only: stamp today (IST) if admin typed
+     * a rate without a date, so it auto-expires to the estimate. */
+    if ((settings.manualGoldPerGram > 0 || settings.manualGoldPerPavan > 0) && !settings.manualGoldDate) {
+      settings.manualGoldDate = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    }
     const { error } = await db.from("akshaya_shared_records").upsert(
       {
         storage_key: STORAGE_KEY,

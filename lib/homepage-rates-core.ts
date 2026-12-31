@@ -145,11 +145,18 @@ export function goldEstimate(spotUsdOz: number, usdInr: number, date: string): G
   };
 }
 
-/** Admin board rate wins over the estimate, always. */
-export function resolveGold(settings: HomepageRatesSettings, estimate: GoldData | null): GoldData | null {
+/** Admin board rate wins over the estimate — but ONLY on its date
+ *  (today, Asia/Kolkata). Kerala board rate changes daily, so a typed
+ *  rate must never sit stale on the homepage: from the next day the
+ *  automatic estimate takes over again, no manual clearing needed. */
+export function resolveGold(
+  settings: HomepageRatesSettings,
+  estimate: GoldData | null,
+  today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })
+): GoldData | null {
   const perGram = settings.manualGoldPerGram;
   const perPavan = settings.manualGoldPerPavan;
-  if (perGram > 0 || perPavan > 0) {
+  if ((perGram > 0 || perPavan > 0) && settings.manualGoldDate === today) {
     return {
       perGram22k: perGram > 0 ? Math.round(perGram) : Math.round(perPavan / 8),
       perPavan22k: perPavan > 0 ? Math.round(perPavan) : Math.round(perGram * 8),

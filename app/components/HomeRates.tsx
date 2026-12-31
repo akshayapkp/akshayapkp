@@ -22,15 +22,20 @@ export default function HomeRates({ previewRates }: { previewRates?: HomepageRat
   useEffect(() => {
     if (previewRates) return;
     let cancelled = false;
-    fetch("/api/homepage-rates")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!cancelled && data?.settings?.enabled !== false && data?.rates) {
-          setRates(data.rates as HomepageRates);
-        }
-      })
-      .catch(() => { /* hide gracefully */ });
-    return () => { cancelled = true; };
+    const load = () => {
+      fetch("/api/homepage-rates")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!cancelled && data?.settings?.enabled !== false && data?.rates) {
+            setRates(data.rates as HomepageRates);
+          }
+        })
+        .catch(() => { /* keep last shown rates */ });
+    };
+    load();
+    /* Keep an open homepage fresh: weather cache is 30 min server-side. */
+    const timer = setInterval(load, 30 * 60 * 1000);
+    return () => { cancelled = true; clearInterval(timer); };
   }, [previewRates]);
 
   if (!rates || (!rates.gold && !rates.currency && !rates.weather)) return null;

@@ -43,12 +43,20 @@ check("gold estimate math oz->gram->pavan with 22K factor", () => {
 
 check("manual Kerala board rate overrides estimate; one field derives other", () => {
   const est = goldEstimate(3110.34768, 90, "2026-12-31");
-  const board = resolveGold(sanitizeRatesSettings({ manualGoldPerPavan: 90000, manualGoldDate: "2026-12-31" }), est);
+  const board = resolveGold(sanitizeRatesSettings({ manualGoldPerPavan: 90000, manualGoldDate: "2026-12-31" }), est, "2026-12-31");
   assert.equal(board.kind, "board");
   assert.equal(board.perPavan22k, 90000);
   assert.equal(board.perGram22k, 11250);
-  assert.equal(resolveGold(sanitizeRatesSettings({}), est).kind, "estimate");
-  assert.equal(resolveGold(sanitizeRatesSettings({ manualGoldPerGram: -5 }), null), null);
+  assert.equal(resolveGold(sanitizeRatesSettings({}), est, "2026-12-31").kind, "estimate");
+  assert.equal(resolveGold(sanitizeRatesSettings({ manualGoldPerGram: -5 }), null, "2026-12-31"), null);
+});
+
+check("board rate auto-expires next day; automatic estimate returns", () => {
+  const est = goldEstimate(3110.34768, 90, "2027-01-01");
+  const stale = sanitizeRatesSettings({ manualGoldPerPavan: 90000, manualGoldDate: "2026-12-31" });
+  assert.equal(resolveGold(stale, est, "2027-01-01").kind, "estimate");
+  const undated = sanitizeRatesSettings({ manualGoldPerPavan: 90000 });
+  assert.equal(resolveGold(undated, est, "2027-01-01").kind, "estimate");
 });
 
 check("settings sanitize: enabled default on, bad values dropped", () => {
