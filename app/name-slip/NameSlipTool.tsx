@@ -822,8 +822,8 @@ export default function NameSlipTool() {
 
   const labelClass = "text-[11px] font-extrabold uppercase tracking-wider text-slate-500";
   const inputClass =
-    "mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-pink-500 focus:ring-2 focus:ring-pink-200";
-  const cardClass = "rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200";
+    "mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-semibold text-slate-800 outline-none focus:border-pink-500 focus:ring-2 focus:ring-pink-200";
+  const cardClass = "rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200";
 
   const field = (
     label: string,
@@ -844,11 +844,11 @@ export default function NameSlipTool() {
   );
 
   return (
-    <div className="h-full overflow-y-auto bg-gradient-to-br from-pink-50 via-amber-50 to-sky-50">
-      <div className="mx-auto max-w-7xl p-4">
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(340px,0.8fr)]">
+    <div className="h-full overflow-y-auto bg-gradient-to-br from-pink-50 via-amber-50 to-sky-50 lg:overflow-hidden">
+      <div className="mx-auto h-full w-full max-w-none p-3">
+        <div className="grid h-full min-h-0 gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(380px,0.85fr)]">
           {/* --------------------------- preview + gallery --------------------------- */}
-          <div className="flex flex-col gap-4">
+          <div className="flex min-h-0 flex-col gap-3 lg:overflow-y-auto lg:pr-1">
             <section className={cardClass}>
               <div className="mb-2 flex flex-wrap items-baseline gap-2">
                 <h2 className="text-sm font-black text-slate-800">
@@ -865,7 +865,7 @@ export default function NameSlipTool() {
                 onPointerDown={onPointerDown}
                 onPointerMove={onPointerMove}
                 onPointerUp={() => (dragRef.current = null)}
-                className={`w-full rounded-xl shadow ring-1 ring-slate-200 ${
+                className={`mx-auto block h-auto max-h-[54vh] w-auto max-w-full rounded-xl shadow ring-1 ring-slate-200 ${
                   photoImg ? "cursor-grab touch-none active:cursor-grabbing" : ""
                 }`}
               />
@@ -903,7 +903,7 @@ export default function NameSlipTool() {
                   ))}
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
                 {visibleTemplates.map((tpl) => (
                   <button
                     key={tpl.id}
@@ -940,9 +940,9 @@ export default function NameSlipTool() {
           </div>
 
           {/* ------------------------------- editor ------------------------------- */}
-          <div className="flex flex-col gap-4">
+          <div className="flex min-h-0 flex-col gap-3 lg:overflow-y-auto lg:pr-1">
             <section className={cardClass}>
-              <h2 className="mb-3 text-sm font-black text-slate-800">Photo &amp; details</h2>
+              <h2 className="mb-2 text-sm font-black text-slate-800">Photo &amp; details</h2>
               <div className="flex items-center gap-3">
                 <label className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-pink-300 bg-pink-50 px-3 py-3 text-sm font-extrabold text-pink-700 transition hover:bg-pink-100">
                   <ImagePlus size={18} />
@@ -997,7 +997,7 @@ export default function NameSlipTool() {
                 </label>
               )}
 
-              <div className="mt-3 grid grid-cols-2 gap-3">
+              <div className="mt-2 grid grid-cols-2 gap-2">
                 {field("Student name", "name", "e.g. Aisha Fathima", "col-span-2")}
                 {field("Std / Class", "std", "e.g. 5")}
                 {field("Division", "division", "e.g. B")}
@@ -1013,8 +1013,8 @@ export default function NameSlipTool() {
             </section>
 
             <section className={cardClass}>
-              <h2 className="mb-3 text-sm font-black text-slate-800">Style</h2>
-              <div className="grid grid-cols-2 gap-3">
+              <h2 className="mb-2 text-sm font-black text-slate-800">Style</h2>
+              <div className="grid grid-cols-2 gap-2">
                 <label className={labelClass}>
                   Font
                   <select
@@ -1071,14 +1071,14 @@ export default function NameSlipTool() {
               </div>
             </section>
 
-            <section className={cardClass}>
-              <h2 className="mb-3 text-sm font-black text-slate-800">Print sheet (A4)</h2>
+            <section className={`${cardClass} lg:sticky lg:bottom-0 lg:z-10 lg:shadow-lg`}>
+              <h2 className="mb-2 text-sm font-black text-slate-800">Print sheet (A4)</h2>
               <div className="flex items-start gap-4">
                 <canvas
                   ref={sheetThumbRef}
                   width={496}
                   height={702}
-                  className="w-28 shrink-0 rounded-lg shadow ring-1 ring-slate-200"
+                  className="w-24 shrink-0 rounded-lg shadow ring-1 ring-slate-200"
                 />
                 <div className="min-w-0 flex-1">
                   <p className={labelClass}>Slips per A4 sheet</p>
@@ -1112,7 +1112,7 @@ export default function NameSlipTool() {
                   </p>
                 </div>
               </div>
-              <div className="mt-4 grid grid-cols-3 gap-2">
+              <div className="mt-3 grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={downloadPng}

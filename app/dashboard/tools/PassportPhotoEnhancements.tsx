@@ -372,8 +372,8 @@ export default function PassportPhotoEnhancements({ onSizeChange,
   };
 
   return (
-    <section className="rounded-3xl border border-indigo-100/80 bg-white/85 p-4 dark:border-slate-700 dark:bg-slate-900/70 shadow-[0_22px_54px_rgba(79,70,229,0.12)] backdrop-blur-xl sm:p-6">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <section className="flex h-full min-h-0 flex-col rounded-3xl border border-indigo-100/80 bg-white/85 p-3 dark:border-slate-700 dark:bg-slate-900/70 shadow-[0_22px_54px_rgba(79,70,229,0.12)] backdrop-blur-xl sm:p-4">
+      <div className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-black text-slate-900">Passport Photo Creator</h2>
           <p className="mt-1 text-xs text-slate-500">Passport photos and print-ready photo sheets — photo stays on this computer</p>
@@ -384,13 +384,13 @@ export default function PassportPhotoEnhancements({ onSizeChange,
         </div>
       </div>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="min-w-0">
-          <div className="mb-3 flex items-center gap-1 rounded-xl bg-indigo-100/60 p-1 dark:bg-slate-800">
+      <div className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="flex min-h-0 min-w-0 flex-col">
+          <div className="mb-2 flex shrink-0 items-center gap-1 rounded-xl bg-indigo-100/60 p-1 dark:bg-slate-800">
             <button type="button" onClick={() => setActiveTab("photo")} className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-bold transition ${activeTab === "photo" ? "bg-white/85 text-slate-900 shadow-sm dark:bg-slate-900" : "text-slate-500"}`}>Photo</button>
             <button type="button" onClick={() => setActiveTab("sheet")} className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-bold transition ${activeTab === "sheet" ? "bg-white/85 text-slate-900 shadow-sm dark:bg-slate-900" : "text-slate-500"}`}>Print Sheet</button>
           </div>
-          <div className="flex min-h-[520px] flex-col rounded-2xl border border-indigo-100 bg-indigo-50/70 p-3 dark:border-slate-700 dark:bg-slate-900/60 sm:p-5">
+          <div className="flex min-h-[320px] flex-1 flex-col rounded-2xl border border-indigo-100 bg-indigo-50/70 p-3 dark:border-slate-700 dark:bg-slate-900/60 sm:p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-black text-slate-900">{activeTab === "photo" ? "Photo Preview" : "Print Sheet Preview"}</h3>
@@ -400,10 +400,10 @@ export default function PassportPhotoEnhancements({ onSizeChange,
             </div>
             {image ? (
               <div className="flex flex-1 items-center justify-center overflow-auto rounded-xl bg-indigo-100/70 p-3 dark:bg-slate-800/60">
-                <canvas ref={previewRef} className="h-auto max-h-[650px] max-w-full border border-indigo-200 bg-white/85 shadow-[0_18px_45px_rgba(79,70,229,0.16)]" style={transparentBackground && activeTab === "photo" ? { backgroundImage: "repeating-conic-gradient(#cbd5e1 0% 25%, #ffffff 0% 50%)", backgroundSize: "16px 16px" } : undefined} />
+                <canvas ref={previewRef} className="h-auto max-h-full max-w-full border border-indigo-200 bg-white/85 shadow-[0_18px_45px_rgba(79,70,229,0.16)]" style={transparentBackground && activeTab === "photo" ? { backgroundImage: "repeating-conic-gradient(#cbd5e1 0% 25%, #ffffff 0% 50%)", backgroundSize: "16px 16px" } : undefined} />
               </div>
             ) : (
-              <button type="button" onClick={onChoosePhoto} className="flex min-h-[430px] flex-1 flex-col items-center justify-center rounded-xl border-2 border-dashed border-indigo-200 bg-white/85 px-6 dark:border-slate-600 dark:bg-slate-900/60 text-center hover:border-indigo-400">
+              <button type="button" onClick={onChoosePhoto} className="flex min-h-0 flex-1 flex-col items-center justify-center rounded-xl border-2 border-dashed border-indigo-200 bg-white/85 px-6 dark:border-slate-600 dark:bg-slate-900/60 text-center hover:border-indigo-400">
                 <FileImage size={48} className="mb-4 text-indigo-400" />
                 <span className="text-base font-bold text-slate-900">Upload your photo</span>
                 <span className="mt-2 max-w-sm text-sm text-slate-500">Choose a photo to open the crop tool and start creating your passport photo.</span>
@@ -433,7 +433,7 @@ export default function PassportPhotoEnhancements({ onSizeChange,
           {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-xs text-red-700">{error}</p>}
         </div>
 
-        <aside className="min-w-0 space-y-3">
+        <aside className="min-h-0 min-w-0 space-y-2 overflow-y-auto pr-1">
           {enhancePanel}
           <details open className="group rounded-2xl border border-indigo-100 bg-white/85">
             <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3.5 text-sm font-black text-slate-900">Photo Size <span className="text-indigo-400 transition group-open:rotate-180">⌄</span></summary>

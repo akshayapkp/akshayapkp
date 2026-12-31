@@ -214,18 +214,18 @@ export default function CropResizeTool({
       <div
         className={
           standalone
-            ? "flex h-full min-h-0 w-full flex-col overflow-y-auto bg-white"
+            ? "flex h-full min-h-0 w-full flex-col overflow-hidden bg-white"
             : "premium-enter my-4 flex max-h-[95vh] w-full max-w-6xl flex-col overflow-y-auto rounded-[30px] border border-white/80 bg-white/95 shadow-[0_30px_100px_rgba(15,23,42,0.28)] backdrop-blur-2xl"
         }
       >
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-violet-700 via-fuchsia-600 to-indigo-600 px-5 py-5 text-white shadow-lg sm:px-7">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-violet-700 via-fuchsia-600 to-indigo-600 px-5 py-3 text-white shadow-lg sm:px-6">
           <div className="flex items-center gap-3">
             <div className="premium-tilt hidden rounded-2xl bg-white/15 p-2.5 ring-1 ring-white/20 sm:flex">
               <Crop size={20} />
             </div>
             <div>
-              <h3 className="flex items-center gap-1.5 text-2xl font-black tracking-tight">
+              <h3 className="flex items-center gap-1.5 text-xl font-black tracking-tight">
                 Photo Studio <Sparkles size={16} className="text-amber-200" />
               </h3>
               <p className="text-xs font-medium text-indigo-50/90">
@@ -251,12 +251,12 @@ export default function CropResizeTool({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 p-4 sm:p-5 lg:grid-cols-12 lg:gap-5 lg:p-6">
+        <div className={`grid grid-cols-1 gap-4 p-3 sm:p-4 lg:grid-cols-12 lg:gap-4 ${standalone ? "min-h-0 flex-1 lg:grid-rows-[minmax(0,1fr)]" : ""}`}>
           {/* Stage */}
-          <section className="lg:col-span-7">
+          <section className={`lg:col-span-7 ${standalone ? "flex min-h-0 flex-col overflow-hidden" : ""}`}>
             <div
               ref={stageRef}
-              className="relative flex h-[520px] items-center justify-center overflow-hidden rounded-3xl bg-slate-950 shadow-inner"
+              className={`relative flex items-center justify-center overflow-hidden rounded-3xl bg-slate-950 shadow-inner ${standalone ? "min-h-0 flex-1" : "h-[520px]"}`}
               onWheel={(e) => {
                 if (!tool.image) return;
                 tool.setZoom(tool.zoom + (e.deltaY < 0 ? 10 : -10));
@@ -371,7 +371,7 @@ export default function CropResizeTool({
               )}
             </div>
 
-            <p className="mt-3 flex items-center gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-800">
+            <p className="mt-2 flex shrink-0 items-center gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-1.5 text-[11px] font-bold text-emerald-800">
               <ShieldCheck size={16} className="shrink-0" />
               Privacy: your {tool.mode} is processed only in this browser — it is
               never uploaded, saved on a server, or kept in history.
@@ -379,8 +379,8 @@ export default function CropResizeTool({
           </section>
 
           {/* Controls */}
-          <section className="space-y-4 lg:col-span-5">
-            <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+          <section className={`space-y-3 lg:col-span-5 ${standalone ? "min-h-0 overflow-y-auto pr-1" : ""}`}>
+            <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
               <label className="block">
                 <span className={labelClass}>Preset</span>
                 <select

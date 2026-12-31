@@ -711,16 +711,16 @@ export default function CouplePhotoTool() {
   const sizePercent = Math.round(person.heightFrac * 100);
 
   const cardClass =
-    "rounded-2xl bg-white/95 p-4 shadow-lg shadow-blue-950/10 ring-1 ring-white/60";
+    "rounded-2xl bg-white/95 p-3 shadow-lg shadow-blue-950/10 ring-1 ring-white/60";
   const labelClass = "text-[11px] font-extrabold uppercase tracking-wider text-slate-500";
   const inputClass =
     "w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200";
 
   return (
-    <div className="h-full overflow-y-auto bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-800">
-      <div className="mx-auto grid max-w-7xl gap-4 p-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)]">
+    <div className="h-full overflow-y-auto bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-800 lg:overflow-hidden">
+      <div className="mx-auto grid w-full max-w-none gap-3 p-3 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1.05fr)_minmax(420px,0.95fr)]">
         {/* ------------------------------ preview ------------------------------ */}
-        <section className="rounded-3xl bg-white/95 p-4 shadow-xl shadow-blue-950/20">
+        <section className="flex min-h-0 flex-col rounded-3xl bg-white/95 p-3 shadow-xl shadow-blue-950/20">
           <div className="mb-3 flex items-center gap-2">
             {(
               [
@@ -768,10 +768,10 @@ export default function CouplePhotoTool() {
               {sheetMade ? (
                 <canvas
                   ref={sheetPreviewRef}
-                  className="mx-auto max-h-[70vh] w-auto max-w-full rounded-xl ring-1 ring-slate-200"
+                  className="mx-auto max-h-[58vh] w-auto max-w-full rounded-xl ring-1 ring-slate-200"
                 />
               ) : (
-                <div className="flex aspect-[210/297] max-h-[70vh] w-full items-center justify-center rounded-xl bg-slate-50 text-sm font-semibold text-slate-400 ring-1 ring-slate-200">
+                <div className="mx-auto flex aspect-[210/297] max-h-[58vh] w-full items-center justify-center rounded-xl bg-slate-50 text-sm font-semibold text-slate-400 ring-1 ring-slate-200">
                   Set the print options in step 4, then “Make the sheet”.
                 </div>
               )}
@@ -786,7 +786,7 @@ export default function CouplePhotoTool() {
             </>
           )}
 
-          <p className="mt-3 rounded-xl bg-blue-50 px-3 py-2 text-xs font-semibold leading-relaxed text-blue-900">
+          <p className="mt-auto rounded-xl bg-blue-50 px-3 py-2 text-xs font-semibold leading-relaxed text-blue-900">
             🔒 Photos never leave this device. The AI models download once
             (about 10–30 MB) and are then cached in the browser. Nothing is
             saved to any server or history.
@@ -799,7 +799,7 @@ export default function CouplePhotoTool() {
         </section>
 
         {/* ------------------------------ controls ----------------------------- */}
-        <div className="flex flex-col gap-4">
+        <div className="flex min-h-0 flex-col gap-3 lg:overflow-y-auto lg:pr-1">
           {/* 1 — two photos */}
           <section className={cardClass}>
             <h2 className="mb-3 flex items-center gap-2 text-sm font-black text-slate-800">
