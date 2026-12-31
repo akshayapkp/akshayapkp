@@ -10,7 +10,7 @@ import {
   Undo2, Redo2, Download, Printer, ZoomIn, ZoomOut, Search, Replace,
   Plus, Trash2, ChevronUp, ChevronDown, RotateCw, Link2, FormInput,
   Maximize, MoveHorizontal,
-  MousePointer2, FileText, X, Check, ShieldCheck, Sparkles, ArrowLeft,
+  MousePointer2, FileText, X, Check, ShieldCheck, Sparkles, ArrowLeft, Loader2,
 } from "lucide-react";
 import Link from "next/link";
 import { EditItem, EditorPage, ExistingField, hasMalayalam, uid } from "./types";
@@ -55,6 +55,27 @@ const TOOLS: { id: Tool; label: string; icon: React.ElementType; hint: string }[
   { id: "field", label: "Form field", icon: FormInput, hint: "Click on the page to place a new form field." },
 ];
 
+/* pdf.js is a large chunk (library + 1.3MB worker). Loading it only
+   after a file is attached made the first open feel stuck, so it is
+   preloaded as soon as the tool page opens and cached for the session. */
+let pdfjsPromise: Promise<any> | null = null;
+function loadPdfjs(): Promise<any> {
+  if (!pdfjsPromise) {
+    pdfjsPromise = import("pdfjs-dist").then((pdfjs) => {
+      pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+        "pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url
+      ).toString();
+      return pdfjs;
+    });
+  }
+  return pdfjsPromise;
+}
+const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+const idleYield = () => new Promise<void>((r) => {
+  const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, o?: any) => void);
+  if (ric) ric(() => r(), { timeout: 300 }); else setTimeout(r, 30);
+});
+
 export default function PdfEditor() {
   const [fileName, setFileName] = useState("");
   const [pages, setPages] = useState<EditorPage[]>([]);
@@ -75,6 +96,13 @@ export default function PdfEditor() {
   const [replaceText, setReplaceText] = useState("");
   const [showSign, setShowSign] = useState(false);
   const [inlineEdit, setInlineEdit] = useState<{ id: string; value: string } | null>(null);
+  /* Loading overlay: shown the moment a file is attached, with a
+     spinning circle + stage message, until the first page is painted
+     in the editor. Then it disappears on its own. */
+  const [loading, setLoading] = useState<{ ml: string; en: string; detail?: string } | null>(null);
+  const [passwordAsk, setPasswordAsk] = useState<{ wrong: boolean } | null>(null);
+  const [passwordValue, setPasswordValue] = useState("");
+  const [, setTextVersion] = useState(0);
 
   // tool options
   const [optSize, setOptSize] = useState(14);
@@ -99,6 +127,9 @@ export default function PdfEditor() {
   const overlayRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<any>(null);
   const [dragBox, setDragBox] = useState<any>(null);
+  const loadGen = useRef(0);
+  const pendingPasswordFile = useRef<File | null>(null);
+  const firstPaintDone = useRef(false);
   const history = useRef<Snapshot[]>([]);
   const future = useRef<Snapshot[]>([]);
   const [, forceHist] = useState(0);
@@ -111,12 +142,16 @@ export default function PdfEditor() {
   /* Load Noto Sans Malayalam for the preview so edited/added
      Malayalam shapes correctly even on PCs without a Malayalam font. */
   useEffect(() => {
+    // Preload pdf.js + worker in the background while staff pick a file,
+    // so attaching a PDF does not wait for the library download/parse.
+    const t = setTimeout(() => { loadPdfjs().catch(() => {}); }, 250);
     try {
       const reg = new FontFace("PdfEditorMalayalam", "url(/fonts/NotoSansMalayalam-Regular.ttf)", { weight: "400 600" });
       const bold = new FontFace("PdfEditorMalayalam", "url(/fonts/NotoSansMalayalam-Bold.ttf)", { weight: "700 900" });
       reg.load().then((f) => document.fonts.add(f)).catch(() => {});
       bold.load().then((f) => document.fonts.add(f)).catch(() => {});
     } catch { /* system Malayalam font fallback */ }
+    return () => clearTimeout(t);
   }, []);
 
   /* Fit page / fit width: scale from the real scroll container.
@@ -186,55 +221,75 @@ export default function PdfEditor() {
     setSelectedId(null); forceHist((n) => n + 1);
   };
 
-  /* ---------- loading ---------- */
-  const loadFile = async (file: File) => {
-    setBusy(true); setStatus("Opening PDF…");
+  /* ---------- loading ----------
+     Fast path (Irfan 2026-12-31): the edit page must appear quickly.
+     Old code extracted text from EVERY page, parsed the whole file
+     again with pdf-lib for form fields, and rendered every thumbnail
+     (PNG) before the screen became usable — on a many-page or scanned
+     PDF the upload screen just sat there with no spinner.
+     Now: spinner immediately, first page first (size + text), editor
+     opens, and text/thumbnails/form fields for the rest load in the
+     background with yields so the page never freezes. */
+  const extractText = async (doc: any, srcIndex: number, pageHeight: number): Promise<TextItem[]> => {
+    const pg = await doc.getPage(srcIndex + 1);
+    const tc = await pg.getTextContent();
+    return tc.items
+      .filter((it: any) => "str" in it && it.str.trim())
+      .map((it: any) => {
+        const fs = Math.hypot(it.transform[2], it.transform[3]) || it.height || 12;
+        const fontName = `${it.fontName || ""} ${tc.styles?.[it.fontName]?.fontFamily || ""}`;
+        return {
+          str: it.str,
+          x: it.transform[4],
+          y: pageHeight - it.transform[5] - fs,
+          w: it.width || it.str.length * fs * 0.55,
+          h: fs * 1.25,
+          fontSize: Math.round(fs * 10) / 10,
+          fontName,
+          garbled: isGarbledText(it.str, fontName),
+        };
+      });
+  };
+
+  const ensureText = useCallback(async (srcIndex: number) => {
+    const doc = pdfDoc.current;
+    if (!doc || textItems.current[srcIndex]) return;
+    const gen = loadGen.current;
     try {
-      const buf = await file.arrayBuffer();
-      originalBytes.current = buf;
-      const pdfjs = await import("pdfjs-dist");
-      pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-        "pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url
-      ).toString();
-      const doc = await pdfjs.getDocument({ data: buf.slice(0) }).promise;
-      pdfDoc.current = doc;
-      const pgs: EditorPage[] = [];
-      const items: Record<number, TextItem[]> = {};
-      for (let i = 1; i <= doc.numPages; i++) {
-        const pg = await doc.getPage(i);
-        const vp = pg.getViewport({ scale: 1 });
-        pgs.push({ id: uid(), srcIndex: i - 1, width: vp.width, height: vp.height, rotate: 0 });
-        const tc = await pg.getTextContent();
-        items[i - 1] = tc.items
-          .filter((it: any) => "str" in it && it.str.trim())
-          .map((it: any) => {
-            const fs = Math.hypot(it.transform[2], it.transform[3]) || it.height || 12;
-            const fontName = `${it.fontName || ""} ${tc.styles?.[it.fontName]?.fontFamily || ""}`;
-            return {
-              str: it.str,
-              x: it.transform[4],
-              y: vp.height - it.transform[5] - fs,
-              w: it.width || it.str.length * fs * 0.55,
-              h: fs * 1.25,
-              fontSize: Math.round(fs * 10) / 10,
-              fontName,
-              garbled: isGarbledText(it.str, fontName),
-            };
-          });
-      }
-      textItems.current = items;
-      // existing form fields via pdf-lib
-      const fields: ExistingField[] = [];
+      const pg = await doc.getPage(srcIndex + 1);
+      const vp = pg.getViewport({ scale: 1 });
+      const items = await extractText(doc, srcIndex, vp.height);
+      if (gen !== loadGen.current) return;
+      textItems.current[srcIndex] = items;
+      setTextVersion((n) => n + 1);
+    } catch { /* text layer optional for this page */ }
+  }, []);
+
+  const ensureAllText = useCallback(async () => {
+    const doc = pdfDoc.current;
+    if (!doc) return;
+    for (let i = 0; i < doc.numPages; i++) {
+      if (!textItems.current[i]) await ensureText(i);
+    }
+  }, [ensureText]);
+
+  /* Background work after the editor is already usable: remaining
+     pages' text, form fields, thumbnails (JPEG, one by one with
+     idle yields, current page's neighbours first). */
+  const loadInBackground = (gen: number, doc: any, buf: ArrayBuffer, pgs: EditorPage[]) => {
+    (async () => {
+      // form fields via pdf-lib (full re-parse — keep it off the fast path)
       try {
         const { PDFDocument, PDFTextField, PDFCheckBox, PDFDropdown } = await import("pdf-lib");
         const lib = await PDFDocument.load(buf.slice(0), { ignoreEncryption: true });
+        const fields: ExistingField[] = [];
         const libPages = lib.getPages();
         for (const f of lib.getForm().getFields()) {
           const widgets = (f as any).acroField?.getWidgets?.() || [];
           for (const w of widgets) {
             const rect = w.getRectangle();
             const pref = w.P?.();
-            const srcIndex = libPages.findIndex((p) => pref && p.ref === pref);
+            const srcIndex = libPages.findIndex((pg) => pref && pg.ref === pref);
             const idx = srcIndex >= 0 ? srcIndex : 0;
             const ph = pgs[idx]?.height || 842;
             fields.push({
@@ -247,31 +302,120 @@ export default function PdfEditor() {
             });
           }
         }
+        if (gen === loadGen.current && fields.length) {
+          setExistingFields(fields);
+          setFormValues(Object.fromEntries(fields.map((f) => [f.name, f.value])));
+        }
       } catch { /* no form */ }
-      setExistingFields(fields);
-      setFormValues(Object.fromEntries(fields.map((f) => [f.name, f.value])));
+    })();
+    (async () => {
+      const order = Array.from({ length: doc.numPages }, (_, i) => i)
+        .sort((a, b) => Math.abs(a - 0) - Math.abs(b - 0));
+      for (const i of order) {
+        if (gen !== loadGen.current) return;
+        if (!textItems.current[i]) await ensureText(i);
+        await idleYield();
+      }
+      if (gen !== loadGen.current) return;
+      const garbledCount = Object.values(textItems.current).flat().filter((t) => t.garbled).length;
+      if (garbledCount) {
+        setStatus(`${doc.numPages} page(s) loaded. Some Malayalam text uses an old font — click it and retype in Malayalam.`);
+      }
+    })();
+    (async () => {
+      for (let i = 1; i <= doc.numPages; i++) {
+        if (gen !== loadGen.current) return;
+        try {
+          const pg = await doc.getPage(i);
+          const vp = pg.getViewport({ scale: 0.18 });
+          const c = document.createElement("canvas");
+          c.width = Math.max(1, Math.round(vp.width));
+          c.height = Math.max(1, Math.round(vp.height));
+          await pg.render({ canvas: c, viewport: vp } as any).promise;
+          if (gen !== loadGen.current) return;
+          const url = c.toDataURL("image/jpeg", 0.72);
+          setThumbs((prev) => ({ ...prev, [i - 1]: url }));
+        } catch { /* thumbnail optional */ }
+        await idleYield();
+      }
+    })();
+  };
+
+  const loadFile = async (file: File, password?: string) => {
+    const gen = ++loadGen.current;
+    firstPaintDone.current = false;
+    setBusy(true);
+    setPasswordAsk(null);
+    setLoading({ ml: "PDF തുറക്കുന്നു…", en: "Opening PDF…", detail: file.name });
+    setStatus("Opening PDF…");
+    await nextFrame(); // let the spinner paint before any heavy work
+    try {
+      const buf = await file.arrayBuffer();
+      if (gen !== loadGen.current) return;
+      originalBytes.current = buf;
+      const pdfjs = await loadPdfjs();
+      let doc: any;
+      try {
+        doc = await pdfjs.getDocument({ data: buf.slice(0), password: password || undefined }).promise;
+      } catch (err: any) {
+        if (err?.name === "PasswordException" || /password/i.test(String(err?.message || ""))) {
+          pendingPasswordFile.current = file;
+          setLoading(null);
+          setPasswordValue("");
+          setPasswordAsk({ wrong: Boolean(password) });
+          setStatus(password
+            ? "Password തെറ്റാണ്. വീണ്ടും ശ്രമിക്കൂ. / Wrong password — please try again."
+            : "ഈ PDF-ന് password ഉണ്ട്. / This PDF is password-protected.");
+          return;
+        }
+        throw err;
+      }
+      if (gen !== loadGen.current) return;
+      pdfDoc.current = doc;
+      setLoading({
+        ml: "Edit page ready ആക്കുന്നു…", en: "Preparing edit page…",
+        detail: `${file.name} · ${doc.numPages} page(s)`,
+      });
+      await nextFrame();
+      // First page first: size + text, so click-edit works immediately.
+      const first = await doc.getPage(1);
+      const firstVp = first.getViewport({ scale: 1 });
+      const pgs: EditorPage[] = Array.from({ length: doc.numPages }, (_, i) => ({
+        id: uid(), srcIndex: i, width: firstVp.width, height: firstVp.height, rotate: 0,
+      }));
+      textItems.current = {};
+      try { textItems.current[0] = await extractText(doc, 0, firstVp.height); } catch { /* scanned */ }
+      if (gen !== loadGen.current) return;
+      setExistingFields([]); setFormValues({});
+      setThumbs({});
       setPages(pgs); setEdits([]); setCurrent(0); setSelectedId(null);
       history.current = []; future.current = [];
-      setFileName(file.name);
-      const garbledCount = Object.values(items).flat().filter((t) => t.garbled).length;
       setFitMode("page");
-      setStatus(garbledCount
-        ? `${doc.numPages} page(s) loaded. Some Malayalam text uses an old font — click it and retype in Malayalam.`
-        : `${doc.numPages} page(s) loaded. Click any text to edit it.`);
-      // thumbnails
-      const th: Record<number, string> = {};
-      for (let i = 1; i <= doc.numPages; i++) {
-        const pg = await doc.getPage(i);
-        const vp = pg.getViewport({ scale: 0.22 });
-        const c = document.createElement("canvas");
-        c.width = vp.width; c.height = vp.height;
-        await pg.render({ canvas: c, viewport: vp } as any).promise;
-        th[i - 1] = c.toDataURL("image/png");
-      }
-      setThumbs(th);
+      setFileName(file.name);
+      setStatus(`${doc.numPages} page(s) loaded. Click any text to edit it.`);
+      // Correct any pages whose size differs from page 1, in background.
+      (async () => {
+        const fixed = [...pgs];
+        let changed = false;
+        for (let i = 2; i <= doc.numPages; i++) {
+          if (gen !== loadGen.current) return;
+          try {
+            const vp = (await doc.getPage(i)).getViewport({ scale: 1 });
+            if (Math.abs(vp.width - fixed[i - 1].width) > 1 || Math.abs(vp.height - fixed[i - 1].height) > 1) {
+              fixed[i - 1] = { ...fixed[i - 1], width: vp.width, height: vp.height };
+              changed = true;
+            }
+          } catch { /* keep page-1 size */ }
+        }
+        if (changed && gen === loadGen.current) setPages(fixed);
+      })();
+      loadInBackground(gen, doc, buf, pgs);
+      // Safety: never leave the spinner up if first paint somehow stalls.
+      setTimeout(() => { if (gen === loadGen.current) setLoading(null); }, 15000);
     } catch (err) {
       console.error(err);
-      setStatus("Could not open this PDF. It may be password-protected or damaged.");
+      setLoading(null);
+      setStatus("ഈ PDF തുറക്കാൻ കഴിഞ്ഞില്ല. File കേടായതാകാം. / Could not open this PDF — it may be damaged.");
     } finally { setBusy(false); }
   };
 
@@ -286,16 +430,27 @@ export default function PdfEditor() {
       /* Bitmap resolution follows the on-screen size: CSS layout px
          x screen-fit zoom x devicePixelRatio (capped), so the page
          is sharp and the canvas CSS box always equals the page box. */
-      const renderScale = Math.min(4, scale * screenFitZoom() * (window.devicePixelRatio || 1) * 1.25);
+      const renderScale = Math.min(3, scale * screenFitZoom() * (window.devicePixelRatio || 1) * 1.15);
       const vp = pg.getViewport({ scale: renderScale, rotation: (pg.rotate + page.rotate) % 360 });
       const c = canvasRef.current;
       c.width = Math.max(1, Math.round(vp.width));
       c.height = Math.max(1, Math.round(vp.height));
       task = pg.render({ canvas: c, viewport: vp } as any);
-      try { await task.promise; } catch { /* cancelled render */ }
+      try {
+        await task.promise;
+        if (!cancelled && !firstPaintDone.current) {
+          firstPaintDone.current = true;
+          setLoading(null); // edit page is ready — spinner goes away on its own
+        }
+      } catch { /* cancelled render */ }
     })();
     return () => { cancelled = true; try { task?.cancel(); } catch { /* noop */ } };
   }, [page, scale, fileName]);
+
+  /* Text layer for the page being viewed, loaded on demand. */
+  useEffect(() => {
+    if (page && page.srcIndex !== null) ensureText(page.srcIndex);
+  }, [page, ensureText]);
 
   /* ---------- pointer interactions on the page overlay ---------- */
   const toPage = (ev: React.PointerEvent) => {
@@ -460,8 +615,10 @@ export default function PdfEditor() {
     }
     return n;
   };
-  const replaceAll = () => {
+  const replaceAll = async () => {
     if (!findText) return;
+    setStatus("എല്ലാ page-ഉം പരിശോധിക്കുന്നു… / Checking all pages…");
+    await ensureAllText();
     const next = [...edits];
     let n = 0;
     for (const p of pages) {
@@ -578,6 +735,51 @@ export default function PdfEditor() {
         : "bg-white/70 text-slate-700 hover:bg-white dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/20"
     }`;
 
+
+  const loadingOverlay = loading && (
+    <div data-testid="pdf-loading" role="status" aria-live="polite"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]">
+      <div className="flex w-full max-w-sm flex-col items-center rounded-3xl bg-white px-8 py-9 text-center shadow-2xl dark:bg-slate-800">
+        <Loader2 size={52} className="animate-spin text-violet-600 dark:text-violet-300" />
+        <p className="mt-5 text-lg font-black text-slate-900 dark:text-white">{loading.ml}</p>
+        <p className="mt-1 text-sm font-semibold text-slate-500 dark:text-slate-300">{loading.en}</p>
+        {loading.detail && <p className="mt-3 max-w-full truncate text-xs font-semibold text-violet-700 dark:text-violet-300">{loading.detail}</p>}
+        <div className="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-violet-100 dark:bg-slate-700">
+          <div className="h-full w-1/3 animate-pulse rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-500" />
+        </div>
+      </div>
+    </div>
+  );
+  const passwordPrompt = passwordAsk && (
+    <div data-testid="pdf-password" className="fixed inset-0 z-[71] flex items-center justify-center bg-slate-950/55 p-4">
+      <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl dark:bg-slate-800">
+        <h3 className="text-base font-black text-slate-900 dark:text-white">Password വേണം / Password needed</h3>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">
+          {passwordAsk.wrong
+            ? "Password തെറ്റാണ്. വീണ്ടും അടിക്കൂ. / Wrong password — please try again."
+            : "ഈ PDF password protected ആണ്. Password അടിക്കൂ. / This PDF is password-protected. Enter the password."}
+        </p>
+        <input type="password" autoFocus value={passwordValue}
+          onChange={(e) => setPasswordValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && pendingPasswordFile.current) loadFile(pendingPasswordFile.current, passwordValue);
+          }}
+          placeholder="Password"
+          className="mt-4 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm dark:border-slate-600 dark:bg-slate-900" />
+        <div className="mt-4 flex gap-2">
+          <button className="flex-1 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-2.5 text-sm font-black text-white"
+            onClick={() => pendingPasswordFile.current && loadFile(pendingPasswordFile.current, passwordValue)}>
+            തുറക്കൂ / Open
+          </button>
+          <button className="rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+            onClick={() => { setPasswordAsk(null); pendingPasswordFile.current = null; }}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
   if (!fileName) {
     return (
       <div className="flex h-full min-h-[100dvh] w-full flex-col overflow-auto p-4 sm:p-6">
@@ -612,12 +814,16 @@ export default function PdfEditor() {
           </p>
           {status && <p className="mt-3 text-sm font-semibold text-amber-200">{status}</p>}
         </div>
+        {loadingOverlay}
+        {passwordPrompt}
       </div>
     );
   }
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col p-3 sm:p-4">
+      {loadingOverlay}
+      {passwordPrompt}
       {/* header bar */}
       <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2 rounded-2xl bg-gradient-to-r from-[#17102e] via-[#2a1650] to-[#4c1d95] px-4 py-3 text-white shadow-xl">
         <Link href="/dashboard/tools-hub" className={`${btn} bg-white/10 hover:bg-white/20`} title="Back to Tools">
@@ -637,7 +843,7 @@ export default function PdfEditor() {
         <button className={`${btn} bg-white/10 hover:bg-white/20`} title="Zoom in" onClick={() => { setFitMode(null); setZoom((z) => Math.min(2.5, z + 0.15)); }}><ZoomIn size={15} /></button>
         <button className={`${btn} ${fitMode === "page" ? "bg-amber-400 text-slate-900" : "bg-white/10 hover:bg-white/20"}`} title="Fit whole page on screen" onClick={() => setFitMode("page")}><Maximize size={15} /> Fit page</button>
         <button className={`${btn} ${fitMode === "width" ? "bg-amber-400 text-slate-900" : "bg-white/10 hover:bg-white/20"}`} title="Fit page width" onClick={() => setFitMode("width")}><MoveHorizontal size={15} /> Fit width</button>
-        <button className={`${btn} bg-white/10 hover:bg-white/20`} onClick={() => setShowFind((s) => !s)}><Search size={15} /> Find</button>
+        <button className={`${btn} bg-white/10 hover:bg-white/20`} onClick={() => { setShowFind((s) => !s); ensureAllText(); }}><Search size={15} /> Find</button>
         <label className="flex items-center gap-1.5 text-xs font-semibold" title="Extra: save with object streams (may shrink the file)">
           <input type="checkbox" checked={compress} onChange={(e) => setCompress(e.target.checked)} /> Compress
         </label>
@@ -645,7 +851,7 @@ export default function PdfEditor() {
         <button className={`${btn} bg-gradient-to-r from-amber-400 to-orange-500 !px-4 !py-2 text-slate-900 shadow-lg hover:brightness-110`} onClick={download} disabled={busy}>
           <Download size={16} /> {busy ? "Working…" : "Apply & Download"}
         </button>
-        <button className={`${btn} bg-white/10 hover:bg-white/20`} onClick={() => { setFileName(""); setPages([]); setEdits([]); setStatus(""); }}>
+        <button className={`${btn} bg-white/10 hover:bg-white/20`} onClick={() => { loadGen.current++; setFileName(""); setPages([]); setEdits([]); setThumbs({}); setExistingFields([]); setFormValues({}); textItems.current = {}; pdfDoc.current = null; setLoading(null); setStatus(""); }}>
           <X size={15} /> New file
         </button>
       </div>
