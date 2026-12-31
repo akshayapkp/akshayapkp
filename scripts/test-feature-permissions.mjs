@@ -121,11 +121,11 @@ const TOOL_NAMES = ["SSLC Percentage","Photo Studio","Passport Size","Translator
   "Affidavit & Form Writer","Application Writer","Aadhaar Enrollment",
   "Portal Websites","Aadhaar Name Check","PDF Editor","Document Auto Crop",
   "Status Center","DP Creator","AI Poster","PDF Signer","Customer Screen Share",
-  "PDF Tools","JPG Tool","PSC Photo","Couple Photo","Name Slip","Break"];
+  "PDF Tools","JPG Tool","PSC Photo","Couple Photo","Name Slip","Break","Lamination & PVC"];
 
-check("round2: all 26 tools + extras in catalog, defaults preserve access", () => {
+check("round2: all 27 tools + extras in catalog, defaults preserve access", () => {
   const merged = mergePermissions(oldSaved); // round-1 saved rows only
-  assert.equal(merged.length, 65); // jan1 59 + 6 reference tools (merged 2026-12-31)
+  assert.equal(merged.length, 66); // jan1 59 + 6 reference tools + Lamination & PVC (2026-12-31)
   for (const name of TOOL_NAMES) {
     const item = merged.find((i) => i.featureName === name);
     assert.ok(item, name);
@@ -194,7 +194,7 @@ check("future-proof: registering a dummy new tool auto-creates its toggle", () =
   assert.ok(toggle, "toggle auto-created from registry entry");
   assert.deepEqual([toggle.accountantAccess, toggle.staffAccess, toggle.onlineStaffAccess],
     [true, true, true]);
-  assert.equal(toolFeatures([...FEATURE_REGISTRY, dummy]).length, 27);
+  assert.equal(toolFeatures([...FEATURE_REGISTRY, dummy]).length, 28); // 27 tools + dummy
 });
 
 check("future-proof guard: every staff route is registered or public", () => {
@@ -213,7 +213,7 @@ check("future-proof guard: every staff route is registered or public", () => {
     assert.ok(PERMISSION_CATALOG.some((c) => c.featureName === item.permissionName), item.permissionName);
   assert.equal(sidebarFeatures().length, 16);
   assert.equal(settingsCardFeatures().length, 20); // jan1 19 + Form Builder card (merged 2026-12-31)
-  assert.equal(toolFeatures().length, 26);
+  assert.equal(toolFeatures().length, 27); // + Lamination & PVC (2026-12-31)
 });
 
 console.log(`\n${passed} checks passed (round 2 included)`);
@@ -241,7 +241,7 @@ check("round3: all settings have an icon card in Settings, grouped", () => {
   const groups = [...new Set(cards.map((c) => c.settingsCard.group))];
   assert.deepEqual(groups, ["Website", "Staff & Access", "Services & Print"]);
   // Catalog grew only by Connections (admin-only default OFF).
-  assert.equal(PERMISSION_CATALOG.length, 65);
+  assert.equal(PERMISSION_CATALOG.length, 66); // + Lamination & PVC (2026-12-31)
   const merged = mergePermissions(oldSaved);
   for (const n of ["Attendance QR", "Print Station", "Service Management"])
     assert.deepEqual(
