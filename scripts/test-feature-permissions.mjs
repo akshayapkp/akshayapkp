@@ -294,4 +294,29 @@ check("round3: QR + Print settings moved, not duplicated", () => {
   assert.ok(settings.includes("settingsCardFeatures()"));
 });
 
+// Visitors Count: admin-only by default (Irfan 2026-12-31); admin can
+// grant a role later in Feature Permissions.
+check("visitors count: OFF for all non-admin roles by default, grantable", () => {
+  const base = mergePermissions(null);
+  const row = base.find((i) => i.featureName === "Visitors Count");
+  assert.ok(row, "Visitors Count listed in Feature Permissions");
+  assert.deepEqual(
+    [row.accountantAccess, row.staffAccess, row.onlineStaffAccess],
+    [false, false, false]);
+  assert.equal(hasFeatureAccess(base, "Visitors Count", "admin"), true);
+  for (const role of ["accountant", "staff", "onlineStaff"])
+    assert.equal(hasFeatureAccess(base, "Visitors Count", role), false, role);
+  // Direct URLs map to the permission (layout path gate blocks staff).
+  assert.equal(permissionForPath("/dashboard/visitors"), "Visitors Count");
+  assert.equal(permissionForPath("/dashboard/settings/visitors-count"), "Visitors Count");
+  // Homepage stays public, never gated.
+  assert.equal(permissionForPath("/"), null);
+  // Admin ticks Staff ON -> that role sees card/page, others still OFF.
+  const granted = base.map((i) => i.featureName === "Visitors Count"
+    ? { ...i, staffAccess: true } : i);
+  assert.equal(hasFeatureAccess(granted, "Visitors Count", "staff"), true);
+  assert.equal(hasFeatureAccess(granted, "Visitors Count", "accountant"), false);
+  assert.equal(hasFeatureAccess(granted, "Visitors Count", "onlineStaff"), false);
+});
+
 console.log(`\n${passed} checks passed (round 3 included)`);
