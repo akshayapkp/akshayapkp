@@ -2245,6 +2245,20 @@ export default function Mascot3DAvatar({ variant, state, face, active, motionOff
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return;
+    // Pre-check WebGL support: constructing THREE.WebGLRenderer on a
+    // WebGL-less browser logs console errors before throwing (the
+    // "3 Issues" dev-overlay badge in demo captures). Fall back to the
+    // still image silently instead.
+    try {
+      const probe = document.createElement("canvas");
+      if (!probe.getContext("webgl2") && !probe.getContext("webgl")) {
+        setFailed(true);
+        return;
+      }
+    } catch {
+      setFailed(true);
+      return;
+    }
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
