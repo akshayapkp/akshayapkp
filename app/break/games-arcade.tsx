@@ -150,7 +150,7 @@ export function SnakeGame() {
       <div className="relative mx-auto w-fit max-w-full">
         <canvas
           ref={canvasRef} width={SN * SC} height={SN * SC}
-          className="max-w-full rounded-2xl border border-slate-700 touch-none"
+          className="ace-canvas-square max-w-full rounded-2xl border border-slate-700 touch-none"
           onTouchStart={(e) => {
             touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
           }}
@@ -523,7 +523,7 @@ export function FlappyGame() {
       <div className="relative mx-auto w-fit max-w-full">
         <canvas
           ref={canvasRef} width={FW} height={FH}
-          className="max-w-full cursor-pointer touch-none rounded-2xl border border-slate-700"
+          className="ace-canvas-tall max-w-full cursor-pointer touch-none rounded-2xl border border-slate-700"
           onPointerDown={(e) => { e.preventDefault(); flap(); }}
         />
         {status === "idle" && (

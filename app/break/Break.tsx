@@ -97,7 +97,7 @@ export default function Break() {
   const totalGames = CATEGORIES.reduce((n, c) => n + c.games.length, 0);
 
   return (
-    <div className="min-h-full bg-gradient-to-b from-[#0a1128] via-[#0d1b3e] to-[#0a1128] px-4 py-8 text-white sm:px-8">
+    <div className="h-full overflow-y-auto bg-gradient-to-b from-[#0a1128] via-[#0d1b3e] to-[#0a1128] px-4 py-4 text-white sm:px-8">
       <style>{`
         @keyframes ace-fade { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
         @keyframes ace-pop { 0% { transform: scale(0.6); opacity: 0; } 60% { transform: scale(1.12); } 100% { transform: scale(1); opacity: 1; } }
@@ -107,55 +107,60 @@ export default function Break() {
         .ace-pop { animation: ace-pop .3s ease both; }
         .ace-shake { animation: ace-shake .35s ease both; }
         .ace-float { animation: ace-float 3s ease-in-out infinite; }
+        .ace-canvas-square { width: min(400px, 100%, calc(100dvh - 330px)); height: auto; }
+        .ace-canvas-tall { width: min(360px, 100%, calc((100dvh - 330px) * 0.75)); height: auto; }
       `}</style>
 
-      <div className="mx-auto max-w-5xl">
+      <div className="mx-auto flex min-h-full max-w-5xl flex-col">
         {view.type === "home" && (
-          <div className="ace-fade">
+          <div className="ace-fade flex flex-1 flex-col">
             <div className="text-center">
-              <div className="ace-float text-6xl sm:text-7xl">☕</div>
-              <h1 className="mt-3 bg-gradient-to-r from-blue-300 via-cyan-200 to-violet-300 bg-clip-text text-5xl font-black tracking-tight text-transparent sm:text-6xl">
-                BREAK
-              </h1>
-              <p className="mt-2 text-lg text-slate-300">Take a 2-minute break 🎮</p>
-              <p className="mt-1 text-sm text-slate-400">
-                {totalGames} games · best scores saved on this computer
+              <div className="flex items-center justify-center gap-3">
+                <span className="ace-float text-5xl">☕</span>
+                <h1 className="bg-gradient-to-r from-blue-300 via-cyan-200 to-violet-300 bg-clip-text text-5xl font-black tracking-tight text-transparent">
+                  BREAK
+                </h1>
+              </div>
+              <p className="mt-1 text-sm text-slate-300">
+                Take a 2-minute break 🎮 · {totalGames} games · best scores saved on this computer
               </p>
             </div>
 
-            <div className="mt-10 grid gap-4 sm:grid-cols-2">
+            <div className="mt-4 grid flex-1 auto-rows-fr gap-3 sm:grid-cols-2">
               {CATEGORIES.map((cat, i) => (
                 <button
                   key={cat.id} type="button"
                   onClick={() => setView({ type: "category", cat })}
-                  className={`ace-fade group rounded-3xl border border-slate-700/80 bg-slate-900/70 p-6 text-left shadow-xl transition hover:-translate-y-1 hover:bg-slate-800/80 hover:shadow-2xl hover:ring-2 ${cat.ring}`}
+                  className={`ace-fade group flex flex-col rounded-3xl border border-slate-700/80 bg-slate-900/70 p-4 text-left shadow-xl transition hover:-translate-y-1 hover:bg-slate-800/80 hover:shadow-2xl hover:ring-2 ${cat.ring}`}
                   style={{ animationDelay: `${i * 90}ms` }}
                 >
-                  <div className="flex items-start justify-between">
-                    <span className={`flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br text-4xl shadow-lg ${cat.gradient}`}>
+                  <div className="flex items-center gap-3">
+                    <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-3xl shadow-lg ${cat.gradient}`}>
                       {cat.emoji}
                     </span>
-                    <span className="rounded-full bg-slate-800 px-3 py-1 text-sm font-bold text-slate-300 ring-1 ring-slate-600">
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-2xl font-black leading-tight">{cat.name}</span>
+                      <span className="block text-sm text-slate-400">{cat.desc}</span>
+                    </span>
+                    <span className="shrink-0 rounded-full bg-slate-800 px-3 py-1 text-sm font-bold text-slate-300 ring-1 ring-slate-600">
                       {cat.id === "quiz" ? "10 questions" : `${cat.games.length} games`}
                     </span>
                   </div>
-                  <div className="mt-4 text-2xl font-black">{cat.name}</div>
-                  <div className="mt-1 text-sm text-slate-400">{cat.desc}</div>
-                  <div className="mt-4 flex flex-wrap gap-1.5">
+                  <div className="mt-3 flex flex-wrap gap-1.5">
                     {cat.games.map((g) => (
                       <span key={g.id} className="rounded-full bg-slate-800 px-2.5 py-1 text-xs text-slate-300 ring-1 ring-slate-700">
                         {g.emoji} {g.name}
                       </span>
                     ))}
                   </div>
-                  <div className="mt-4 font-bold text-blue-300 transition group-hover:translate-x-1">
+                  <div className="mt-auto pt-3 font-bold text-blue-300 transition group-hover:translate-x-1">
                     Play →
                   </div>
                 </button>
               ))}
             </div>
 
-            <p className="mt-8 text-center text-xs text-slate-500">
+            <p className="mt-3 text-center text-xs text-slate-500">
               AKSHAYA POOKIPARAMB · Staff break zone — no scores leave this computer
             </p>
           </div>
@@ -169,28 +174,28 @@ export default function Break() {
             >
               ← All Categories
             </button>
-            <div className="mt-6 flex items-center gap-4">
-              <span className={`flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br text-4xl shadow-lg ${view.cat.gradient}`}>
+            <div className="mt-4 flex items-center gap-3">
+              <span className={`flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br text-3xl shadow-lg ${view.cat.gradient}`}>
                 {view.cat.emoji}
               </span>
               <div>
-                <h2 className="text-3xl font-black sm:text-4xl">{view.cat.name}</h2>
+                <h2 className="text-3xl font-black">{view.cat.name}</h2>
                 <p className="text-slate-400">{view.cat.desc}</p>
               </div>
             </div>
 
-            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {view.cat.games.map((game, i) => (
                 <button
                   key={game.id} type="button"
                   onClick={() => setView({ type: "game", cat: view.cat, game })}
-                  className={`ace-fade group rounded-3xl border border-slate-700/80 bg-slate-900/70 p-5 text-left shadow-lg transition hover:-translate-y-1 hover:bg-slate-800/80 hover:shadow-2xl hover:ring-2 ${view.cat.ring}`}
+                  className={`ace-fade group rounded-3xl border border-slate-700/80 bg-slate-900/70 p-4 text-left shadow-lg transition hover:-translate-y-1 hover:bg-slate-800/80 hover:shadow-2xl hover:ring-2 ${view.cat.ring}`}
                   style={{ animationDelay: `${i * 70}ms` }}
                 >
-                  <div className="text-5xl transition group-hover:scale-110">{game.emoji}</div>
-                  <div className="mt-3 text-xl font-black">{game.name}</div>
-                  <div className="mt-1 min-h-10 text-sm text-slate-400">{game.desc}</div>
-                  <div className="mt-3 flex items-center justify-between">
+                  <div className="text-4xl transition group-hover:scale-110">{game.emoji}</div>
+                  <div className="mt-2 text-xl font-black">{game.name}</div>
+                  <div className="mt-1 text-sm text-slate-400">{game.desc}</div>
+                  <div className="mt-2 flex items-center justify-between">
                     <span className="rounded-full bg-slate-800 px-3 py-1 text-xs font-bold text-amber-300 ring-1 ring-slate-600">
                       🏆 Best: {bests[game.id] !== undefined ? `${bests[game.id]}${game.bestSuffix ?? ""}` : "—"}
                     </span>
@@ -204,7 +209,7 @@ export default function Break() {
 
         {view.type === "game" && (
           <div className="ace-fade">
-            <div className="mb-5 flex flex-wrap items-center gap-3">
+            <div className="mb-3 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={() => setView({ type: "category", cat: view.cat })}
@@ -222,7 +227,7 @@ export default function Break() {
                 {view.game.emoji} {view.game.name}
               </h2>
             </div>
-            <p className="mb-5 text-sm text-slate-400">{view.game.desc}</p>
+            <p className="mb-3 text-sm text-slate-400">{view.game.desc}</p>
             <view.game.component />
           </div>
         )}
