@@ -5,6 +5,7 @@ import SessionActivity from "./session-activity";
 import RevealManager from "./components/RevealManager";
 import ThemeManager from "./components/ThemeManager";
 import MascotBuddy from "./components/mascot/MascotBuddy";
+import VisitorTracker from "./components/VisitorTracker";
 import { AppPopupProvider } from "@/lib/components/AppPopup";
 import { APPEARANCE_PREPAINT_SCRIPT } from "@/lib/appearance-themes";
 
@@ -64,6 +65,7 @@ export default function RootLayout({
       </head>
       <body suppressHydrationWarning className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-300">
         <SessionActivity />
+        <VisitorTracker />
         <ThemeManager />
         {children}
         <AppPopupProvider />
