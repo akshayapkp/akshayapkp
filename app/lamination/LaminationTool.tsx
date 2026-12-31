@@ -25,13 +25,13 @@ import {
 import {
   A4, CARD_PRESETS, CUSTOM_PRESET_KEY, PVC, cardBoxes, clampOffsetMm,
   clampRect, cropAspectForPreset, cutMarkSegments, detectCardType,
-  expandRectToAspect, extractRects, foldLines,
+  expandRectToAspect, extractRects, foldLines, MANUAL_DEFAULT_CROP,
   isPdfPasswordError, layoutSheets, matchCustomPreset,
   openWithPasswordFlow, parseCustomPresets, presetById, pvcDrawRect,
   removeCustomPreset, removeSeparateSide, separateLayoutPreset,
   separatePairStatus, serializeCustomPresets, setSeparateSide,
   sideFileKind, sideHeightMm, sizeLabel,
-  snapOffsetMm, trimToCard, upsertCustomPreset,
+  snapOffsetMm, trimToCard, trimToContent, upsertCustomPreset,
   type CardTypeId, type CustomPreset, type Placement, type Rect,
   type SeparatePair, type SideName,
 } from "./laminationCore";
@@ -78,6 +78,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 
 async function trimPage(
   page: PageImg, region: Rect, targetAspect?: number | null,
+  mode: "content" | "card" = "card",
 ): Promise<Rect> {
   try {
     const img = await loadImage(page.src);
@@ -91,9 +92,12 @@ async function trimPage(
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const trimmed = trimToCard(
-      data.data, canvas.width, canvas.height, region,
-      targetAspect ?? undefined);
+    // DL/Misc reference auto-crop is the plain content bbox (stray
+    // text kept); separate scans use the dense-card band.
+    const trimmed = mode === "content"
+      ? trimToContent(data.data, canvas.width, canvas.height, region)
+      : trimToCard(data.data, canvas.width, canvas.height, region,
+          targetAspect ?? undefined);
     return targetAspect
       ? expandRectToAspect(trimmed, targetAspect, page.w / page.h)
       : trimmed;
@@ -237,6 +241,10 @@ export default function LaminationTool() {
   const [dragOver, setDragOver] = useState(false);
   const [sideDragOver, setSideDragOver] = useState<SideName | null>(null);
   const [cutMarks, setCutMarks] = useState(false);
+  /** RC-style page picker for a multi-page PDF side file. */
+  const [pagePick, setPagePick] = useState<{
+    title: string; pages: PageImg[]; resolve: (i: number) => void;
+  } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -313,7 +321,7 @@ export default function LaminationTool() {
     }
     const pages: PageImg[] = [];
     let text = "";
-    for (let n = 1; n <= Math.min(doc.numPages, 4); n++) {
+    for (let n = 1; n <= Math.min(doc.numPages, 6); n++) {
       const page = await doc.getPage(n);
       const base = page.getViewport({ scale: 1 });
       const scale = Math.min(3, Math.max(1.5, 1654 / base.width));
@@ -362,7 +370,10 @@ export default function LaminationTool() {
       ? clampRect(custom.frontCrop)
       : plan.fixed
         ? plan.front
-        : await trimPage(pages[0], plan.front, frontTarget);
+        : preset.trimMode === "none"
+          ? { ...MANUAL_DEFAULT_CROP }
+          : await trimPage(pages[0], plan.front, frontTarget,
+              preset.trimMode);
     const frontPixelAspect = pages[0]
       ? (frontCrop.w * pages[0].w) / Math.max(1, frontCrop.h * pages[0].h)
       : 1.6;
@@ -383,8 +394,11 @@ export default function LaminationTool() {
         ? clampRect(custom.backCrop)
         : plan.fixed
           ? { x: 0, y: 0, w: 1, h: 1 }
-          : await trimPage(pages[1], { x: 0, y: 0, w: 1, h: 1 },
-              cropAspectForPreset(preset, backAspect, frontPixelAspect));
+          : preset.trimMode === "none"
+            ? { ...MANUAL_DEFAULT_CROP }
+            : await trimPage(pages[1], { x: 0, y: 0, w: 1, h: 1 },
+                cropAspectForPreset(preset, backAspect, frontPixelAspect),
+                preset.trimMode);
     }
     return { frontCrop, backCrop, backPage };
   }, []);
@@ -410,7 +424,7 @@ export default function LaminationTool() {
           ? "Type not sure — Misc / PVC (change if needed)"
           : `Detected: ${preset.label} (${detected.reason})`,
       pages, frontPage: 0, backPage, frontCrop, backCrop,
-      border: custom ? custom.border : true,
+      border: typeId === "voter" ? true : custom ? custom.border : true,
       orientation: custom ? custom.orientation : "horizontal",
       mirrorBack: backPage === null && preset.mirrorSinglePage && pages.length === 1,
       blankBack: false, offsetMm: { x: 0, y: 0 }, text,
@@ -429,6 +443,10 @@ export default function LaminationTool() {
         const { pages, text } = isPdf ? await loadPdf(file) : await loadImageFile(file);
         const card = await buildCard(file.name, pages, text);
         setCards((prev) => [...prev, card]);
+        if (card.typeId === "rc") {
+          setCropOpenId(card.id);
+          setMessage("RC Book — adjust the crop box for front and back, then Done ✓");
+        }
       } catch (err) {
         setMessage(err instanceof Error && err.message === "password-cancelled"
           ? `${file.name} skipped — password not given.`
@@ -449,8 +467,11 @@ export default function LaminationTool() {
       const frontAspect = card && frontPage
         ? (card.frontCrop.w * frontPage.w) / Math.max(1, card.frontCrop.h * frontPage.h)
         : undefined;
-      const backCrop = await trimPage(pages[0], { x: 0, y: 0, w: 1, h: 1 },
-        cropAspectForPreset(preset, pages[0].w / pages[0].h, frontAspect));
+      const backCrop = preset.trimMode === "none"
+        ? { ...MANUAL_DEFAULT_CROP }
+        : await trimPage(pages[0], { x: 0, y: 0, w: 1, h: 1 },
+            cropAspectForPreset(preset, pages[0].w / pages[0].h, frontAspect),
+            preset.trimMode);
       setCards((prev) => prev.map((c) => c.id === cardId ? {
         ...c,
         pages: [...c.pages, pages[0]],
@@ -470,7 +491,14 @@ export default function LaminationTool() {
     const kind = sideFileKind(file.name, file.type);
     const { pages, text } = kind === "pdf"
       ? await loadPdf(file) : await loadImageFile(file);
-    return { kind, pages, text, page: pages[0], pageCount: pages.length };
+    // Multi-page PDF side (reference RC): staff pick the page first.
+    let page = pages[0];
+    if (kind === "pdf" && pages.length > 1) {
+      const idx = await new Promise<number>((resolve) =>
+        setPagePick({ title: file.name, pages, resolve }));
+      page = pages[idx] || pages[0];
+    }
+    return { kind, pages, text, page, pageCount: pages.length };
   }, [loadPdf, loadImageFile]);
 
   /** New card from a separate front file (+ back file dropped with
@@ -489,8 +517,11 @@ export default function LaminationTool() {
       const preset = presetById(typeId);
       const frontCrop = custom?.frontCrop
         ? clampRect(custom.frontCrop)
-        : await trimPage(side.page, { x: 0, y: 0, w: 1, h: 1 },
-            cropAspectForPreset(preset, side.page.w / side.page.h));
+        : preset.trimMode === "none"
+          ? { ...MANUAL_DEFAULT_CROP }
+          : await trimPage(side.page, { x: 0, y: 0, w: 1, h: 1 },
+              cropAspectForPreset(preset, side.page.w / side.page.h),
+              preset.trimMode);
       const frontAspect = (frontCrop.w * side.page.w) /
         Math.max(1, frontCrop.h * side.page.h);
       const pages = [side.page];
@@ -503,9 +534,11 @@ export default function LaminationTool() {
         const backSide = await loadSideFile(backFile);
         pages.push(backSide.page);
         backPage = 1;
-        backCrop = await trimPage(backSide.page, { x: 0, y: 0, w: 1, h: 1 },
-          cropAspectForPreset(preset, backSide.page.w / backSide.page.h,
-            frontAspect));
+        backCrop = preset.trimMode === "none"
+          ? { ...MANUAL_DEFAULT_CROP }
+          : await trimPage(backSide.page, { x: 0, y: 0, w: 1, h: 1 },
+              cropAspectForPreset(preset, backSide.page.w / backSide.page.h,
+                frontAspect), preset.trimMode);
         pair = setSeparateSide(pair, "back", {
           fileName: backFile.name, kind: backSide.kind,
           pageCount: backSide.pageCount,
@@ -533,13 +566,14 @@ export default function LaminationTool() {
             ? "Separate front — type not sure, Misc / PVC (change if needed)"
             : `Separate front — detected: ${preset.label} (${detected.reason})`,
         pages, frontPage: 0, backPage, frontCrop, backCrop,
-        border: custom ? custom.border : true,
+        border: typeId === "voter" ? true : custom ? custom.border : true,
         orientation: custom ? custom.orientation : "horizontal",
         mirrorBack: false, blankBack: false,
         offsetMm: { x: 0, y: 0 }, text: side.text,
         separate: true, pair,
       };
       setCards((prev) => [...prev, card]);
+      if (typeId === "rc") setCropOpenId(card.id);
       setMessage(backPage !== null
         ? "Front + back paired ✓ — check crop, then print."
         : "Front added ✓ — now upload the back side, or keep front only / blank back.");
@@ -569,11 +603,15 @@ export default function LaminationTool() {
         ? (waiting.frontCrop.w * waitingPage.w) /
           Math.max(1, waiting.frontCrop.h * waitingPage.h)
         : undefined;
-      const crop = await trimPage(side.page, { x: 0, y: 0, w: 1, h: 1 },
-        waiting
-          ? cropAspectForPreset(presetById(waiting.typeId),
-              side.page.w / side.page.h, waitingFrontAspect)
-          : null);
+      const crop = waiting && presetById(waiting.typeId).trimMode === "none"
+        ? { ...MANUAL_DEFAULT_CROP }
+        : await trimPage(side.page, { x: 0, y: 0, w: 1, h: 1 },
+            waiting
+              ? cropAspectForPreset(presetById(waiting.typeId),
+                  side.page.w / side.page.h, waitingFrontAspect)
+              : null,
+            waiting ? presetById(waiting.typeId).trimMode === "content"
+              ? "content" : "card" : "card");
       if (!waiting) {
         setPendingBack({
           fileName: file.name, page: side.page, crop, text: side.text,
@@ -626,11 +664,15 @@ export default function LaminationTool() {
         ? (existing.frontCrop.w * existingFrontPage.w) /
           Math.max(1, existing.frontCrop.h * existingFrontPage.h)
         : undefined;
-      const crop = await trimPage(loaded.page, { x: 0, y: 0, w: 1, h: 1 },
-        existing
-          ? cropAspectForPreset(presetById(existing.typeId),
-              loaded.page.w / loaded.page.h, existingFrontAspect)
-          : null);
+      const crop = existing && presetById(existing.typeId).trimMode === "none"
+        ? { ...MANUAL_DEFAULT_CROP }
+        : await trimPage(loaded.page, { x: 0, y: 0, w: 1, h: 1 },
+            existing
+              ? cropAspectForPreset(presetById(existing.typeId),
+                  loaded.page.w / loaded.page.h, existingFrontAspect)
+              : null,
+            existing && presetById(existing.typeId).trimMode === "content"
+              ? "content" : "card");
       setCards((prev) => prev.map((c) => {
         if (c.id !== cardId) return c;
         const pages = [...c.pages];
@@ -692,6 +734,33 @@ export default function LaminationTool() {
           dummyPage("Driving Licence — SAMPLE BACK", ["Class: LMV", "Valid till: 00-00-0000"]),
         ],
         text: "Driving Licence Sarathi" },
+      { name: "dummy-rc.pdf",
+        pages: [
+          dummyPage("RC Book — SAMPLE FRONT", ["Regn No: KL00A0000", "Vehicle Class: LMV"]),
+          dummyPage("RC Book — SAMPLE BACK", ["Chassis: DUMMY0000", "Fuel: PETROL"]),
+        ],
+        text: "Certificate of Registration Vehicle Class Chassis" },
+      { name: "dummy-medisep.pdf",
+        pages: [
+          dummyPage("MEDiSEP — SAMPLE FRONT", ["Name: DUMMY PERSON", "MEDiSEP ID: 000000"], true),
+          dummyPage("MEDiSEP — SAMPLE BACK", ["Hospital: DUMMY", "Valid: 00-00-0000"], true),
+        ],
+        text: "MEDiSEP Medical Insurance Scheme" },
+      { name: "dummy-uhid.pdf",
+        pages: [dummyPage("UHID — SAMPLE", ["Name: DUMMY PERSON", "UHID: 0000 0000"], true)],
+        text: "UHID Unique Health ID" },
+      { name: "dummy-kathir.pdf",
+        pages: [
+          dummyPage("Kathir — SAMPLE FRONT", ["Name: DUMMY PERSON", "Kathir ID: 0000"], true),
+          dummyPage("Kathir — SAMPLE BACK", ["Address: DUMMY", "Valid: 00-00-0000"], true),
+        ],
+        text: "Kathir" },
+      { name: "dummy-misc.pdf",
+        pages: [
+          dummyPage("Misc ID — SAMPLE FRONT", ["Name: DUMMY PERSON", "ID No: 000000"]),
+          dummyPage("Misc ID — SAMPLE BACK", ["Address: DUMMY"]),
+        ],
+        text: "sample identity" },
     ];
     const built: Card[] = [];
     for (const s of samples) built.push(await buildCard(s.name, s.pages, s.text));
@@ -786,9 +855,10 @@ export default function LaminationTool() {
         ctx.save();
         ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
         if (pl.rotateDeg === 0 && !card.separate &&
-            presetById(card.typeId).extract === "full-page") {
-          // Whole-page card (MEDiSEP/UHID/Kathir): fit inside the box
-          // like the reference blind tools, never stretch-distort.
+            presetById(card.typeId).extract === "full-page" &&
+            presetById(card.typeId).fillMode === "contain") {
+          // MEDiSEP/UHID whole page: contain-fit inside the box
+          // (measured white bars). Kathir fills 90x55 exactly.
           const scale = Math.min(w / side.width, h / side.height);
           const dw = side.width * scale, dh = side.height * scale;
           ctx.drawImage(side, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
@@ -874,7 +944,10 @@ export default function LaminationTool() {
     canvas.width = PVC.wPx; canvas.height = PVC.hPx;
     const ctx = canvas.getContext("2d")!;
     ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, PVC.wPx, PVC.hPx);
-    const r = pvcDrawRect(src.width, src.height, pvcMode);
+    // Stretch/Fit choice exists only on DL/RC/eAadhaar reference
+    // tools; Voter/Misc/Kathir PVC is plain Stretch.
+    const r = pvcDrawRect(src.width, src.height,
+      presetById(card.typeId).pvc === "stretch-fit" ? pvcMode : "stretch");
     ctx.drawImage(src, r.dx, r.dy, r.dw, r.dh);
     download(canvas.toDataURL("image/jpeg", 0.92),
       `${presetById(card.typeId).label.replace(/\s+/g, "-").toLowerCase()}-${side}-86x54mm.jpg`);
@@ -1118,6 +1191,27 @@ export default function LaminationTool() {
           </div>
         )}
 
+        {pagePick && (
+          <div className="lam-rise rounded-3xl bg-indigo-50 p-4 ring-1 ring-indigo-300 dark:bg-indigo-500/10 dark:ring-indigo-500/40">
+            <p className="text-sm font-black text-indigo-900 dark:text-indigo-100">
+              {pagePick.title} has {pagePick.pages.length} pages — pick the page for this side
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {pagePick.pages.map((pg, i) => (
+                <button key={i} type="button"
+                  onClick={() => { pagePick.resolve(i); setPagePick(null); }}
+                  className="group w-28 overflow-hidden rounded-xl bg-white ring-1 ring-indigo-200 transition hover:ring-2 hover:ring-indigo-500 dark:bg-white/10">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={pg.src} alt={`Page ${i + 1}`} className="h-36 w-full object-contain" />
+                  <span className="block py-1 text-[11px] font-extrabold text-indigo-700 dark:text-indigo-200">
+                    Page {i + 1}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {cards.map((card, idx) => {
           const preset = presetById(card.typeId);
           const isStrip = preset.layout === "strip" || card.separate;
@@ -1207,8 +1301,10 @@ export default function LaminationTool() {
               )}
 
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                <Toggle label="Border" on={card.border}
-                  onClick={() => patchCard(card.id, { border: !card.border })} />
+                {card.typeId !== "voter" && (
+                  <Toggle label="Border" on={card.border}
+                    onClick={() => patchCard(card.id, { border: !card.border })} />
+                )}
                 {isStrip && (
                   <Toggle label={card.orientation === "vertical" ? "Vertical" : "Horizontal"}
                     on={card.orientation === "vertical"}
@@ -1248,10 +1344,13 @@ export default function LaminationTool() {
                   <Save size={13} /> Save as preset
                 </SmallButton>
                 <span className="mx-1 hidden h-5 w-px bg-slate-200 dark:bg-white/10 sm:block" />
-                <SmallButton onClick={() => void downloadPvc(card, "front")}>
-                  <Download size={13} /> PVC JPG Front
-                </SmallButton>
-                {(card.backPage !== null || card.mirrorBack) && isStrip && (
+                {preset.pvc !== "none" && (
+                  <SmallButton onClick={() => void downloadPvc(card, "front")}>
+                    <Download size={13} /> PVC JPG{preset.pvc === "single" ? "" : " Front"}
+                  </SmallButton>
+                )}
+                {preset.pvc !== "none" && preset.pvc !== "single" &&
+                  (card.backPage !== null || card.mirrorBack) && isStrip && (
                   <SmallButton onClick={() => void downloadPvc(card, "back")}>
                     <Download size={13} /> PVC JPG Back
                   </SmallButton>
@@ -1353,6 +1452,7 @@ export default function LaminationTool() {
                 : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-indigo-50 dark:bg-white/10 dark:text-slate-200 dark:ring-white/15"}`}>
             <Scissors size={13} /> Cut marks {cutMarks ? "ON" : "OFF"}
           </button>
+          {cards.some((c) => presetById(c.typeId).pvc === "stretch-fit") && (
           <div className="flex overflow-hidden rounded-xl ring-1 ring-slate-200 dark:ring-white/15">
             {(["stretch", "fit"] as const).map((mode) => (
               <button key={mode} type="button" onClick={() => setPvcMode(mode)}
@@ -1363,12 +1463,13 @@ export default function LaminationTool() {
               </button>
             ))}
           </div>
+          )}
         </div>
 
         <div className="flex min-h-0 flex-1 items-center justify-center">
           <div ref={sheetRef}
-            className="relative aspect-[210/297] h-full max-h-full w-auto max-w-full overflow-hidden rounded-md bg-white shadow-xl ring-1 ring-slate-300 dark:ring-white/20"
-            style={{ maxWidth: "min(100%, calc((100dvh - 260px) * 210 / 297))" }}
+            className="relative aspect-[210/297] max-h-full overflow-hidden rounded-md bg-white shadow-xl ring-1 ring-slate-300 dark:ring-white/20"
+            style={{ width: "min(100%, calc((100dvh - 260px) * 210 / 297))" }}
             onPointerMove={moveSheetDrag}
             onPointerUp={endSheetDrag}
             onPointerCancel={endSheetDrag}>
@@ -1507,7 +1608,8 @@ function SheetPlacement({ pl, card, url, selected, dragging, onPointerDown, onKe
         // eslint-disable-next-line @next/next/no-img-element
         <img src={url} alt={`${pl.side} of ${card.fileName}`} draggable={false}
           className={`h-full w-full ${
-            !card.separate && presetById(card.typeId).extract === "full-page"
+            !card.separate && presetById(card.typeId).extract === "full-page" &&
+            presetById(card.typeId).fillMode === "contain"
               ? "object-contain" : "object-fill"}`}
           style={pl.rotateDeg ? { transform: `rotate(${pl.rotateDeg}deg) scale(${pl.hMm / pl.wMm})` } : undefined} />
       ) : (

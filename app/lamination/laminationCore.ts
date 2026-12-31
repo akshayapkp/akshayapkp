@@ -41,8 +41,21 @@ export interface CardPreset {
   leftMm: number;
   topMm: number;
   gapMm: number;
-  /** Portrait source pages are rotated to landscape (Kathir). */
+  /** Portrait source pages are rotated to landscape (Kathir/MEDiSEP). */
   rotatePortrait: boolean;
+  /** Reference batch limit per A4 sheet (extra cards paginate). */
+  maxPerSheet: number;
+  /** PVC JPG: Stretch/Fit choice (DL/RC/eAadhaar only), plain
+   *  Stretch (Voter front+back, Misc), single JPG (Kathir), or
+   *  no PVC at all (MEDiSEP/UHID) — exactly as the reference. */
+  pvc: "stretch-fit" | "stretch" | "single" | "none";
+  /** Auto-crop style: content bbox (DL/Misc, stray text kept like
+   *  the reference), dense-card band (separate scans), or none —
+   *  RC is mandatory manual crop from a large default box. */
+  trimMode: "content" | "card" | "none";
+  /** Whole-page placement: contain-fit (MEDiSEP/UHID, measured
+   *  white bars) or fill the box (Kathir, measured 90x55 exact). */
+  fillMode: "contain" | "fill";
   /** Single-page file: back = mirror of front by default. */
   mirrorSinglePage: boolean;
   hint: string;
@@ -56,49 +69,58 @@ export const CARD_PRESETS: CardPreset[] = [
   { id: "aadhaar", label: "eAadhaar", sideWmm: 90, sideHmm: 56.3,
     layout: "strip", extract: "fixed-front-back",
     leftMm: 15, topMm: 10, gapMm: 0, rotatePortrait: false, mirrorSinglePage: false,
+    maxPerSheet: 5, pvc: "stretch-fit", trimMode: "card", fillMode: "fill",
     hint: "eAadhaar PDF — front and back are taken from the card strip at the bottom of the page. Password = first 4 letters of name + birth year." },
-  { id: "voter", label: "Voter ID", sideWmm: 86, sideHmm: 54.8,
+  { id: "voter", label: "Voter ID", sideWmm: 86.3, sideHmm: 54.3,
     layout: "strip", extract: "fixed-front-back",
-    leftMm: 19, topMm: 5, gapMm: 0, rotatePortrait: false, mirrorSinglePage: false,
+    leftMm: 18.7, topMm: 5, gapMm: 0, rotatePortrait: false, mirrorSinglePage: false,
+    maxPerSheet: 5, pvc: "stretch", trimMode: "card", fillMode: "fill",
     hint: "Voter ID PDF — front and back are taken from the single page." },
   { id: "dl", label: "Driving Licence", sideWmm: 90, sideHmm: 57.1,
     layout: "strip", extract: "pages",
-    leftMm: 15, topMm: 10, gapMm: 0, rotatePortrait: false, mirrorSinglePage: true,
+    leftMm: 15, topMm: 5, gapMm: 0, rotatePortrait: false, mirrorSinglePage: true,
+    maxPerSheet: 5, pvc: "stretch-fit", trimMode: "content", fillMode: "fill",
     hint: "Licence PDF — page 1 front, page 2 back." },
   { id: "rc", label: "RC Book", sideWmm: 90, sideHmm: 55.9,
     layout: "strip", extract: "pages",
-    leftMm: 15, topMm: 10, gapMm: 0, rotatePortrait: false, mirrorSinglePage: false,
+    leftMm: 15, topMm: 5, gapMm: 0, rotatePortrait: false, mirrorSinglePage: false,
+    maxPerSheet: 5, pvc: "stretch-fit", trimMode: "none", fillMode: "fill",
     hint: "RC front and back — upload one file, then Add Back for the other side." },
   { id: "medisep", label: "MEDiSEP", sideWmm: 90, sideHmm: 56.5,
     layout: "strip", extract: "full-page",
-    leftMm: 15, topMm: 5, gapMm: 0, rotatePortrait: false, mirrorSinglePage: true,
+    leftMm: 15, topMm: 5, gapMm: 0, rotatePortrait: true, mirrorSinglePage: true,
+    maxPerSheet: 5, pvc: "none", trimMode: "card", fillMode: "contain",
     hint: "MEDiSEP PDF — page 1 front, page 2 back." },
   { id: "uhid", label: "UHID", sideWmm: 90, sideHmm: 54.4,
     layout: "grid", extract: "full-page",
     leftMm: 15, topMm: 10, gapMm: 0, rotatePortrait: false, mirrorSinglePage: false,
+    maxPerSheet: 10, pvc: "none", trimMode: "card", fillMode: "contain",
     hint: "UHID card — single side, 10 cards on one A4 sheet (2 x 5)." },
   { id: "kathir", label: "Kathir", sideWmm: 90, sideHmm: 55,
     layout: "strip", extract: "full-page",
-    leftMm: 15, topMm: 10, gapMm: 0, rotatePortrait: true, mirrorSinglePage: true,
+    leftMm: 15, topMm: 5, gapMm: 0, rotatePortrait: true, mirrorSinglePage: true,
+    maxPerSheet: 4, pvc: "single", trimMode: "card", fillMode: "fill",
     hint: "Kathir PDF — portrait pages are turned to the printed layout automatically." },
   { id: "misc", label: "Misc / PVC", sideWmm: 90, sideHmm: null,
     layout: "strip", extract: "pages",
     leftMm: 15, topMm: 10, gapMm: 5, rotatePortrait: false, mirrorSinglePage: true,
+    maxPerSheet: 4, pvc: "stretch", trimMode: "content", fillMode: "fill",
     hint: "Any ID card — 9 cm wide, height follows the card shape." },
 ];
 
 export const presetById = (id: CardTypeId): CardPreset =>
   CARD_PRESETS.find((p) => p.id === id) || CARD_PRESETS[CARD_PRESETS.length - 1];
 
-/** Misc height rule from the reference tool: 9 cm wide; natural height
- *  up to 5.7 cm kept, 5.7-6 cm stretched to 6 cm, above 6 cm shrunk
- *  to 6 cm. aspect = cropped width / height. */
+/** Misc height rule (reference, measured output 90x57 mm): 9 cm
+ *  wide, natural height kept up to the 5.7 cm cap. */
 export function miscSideHeightMm(aspect: number): number {
   if (!isFinite(aspect) || aspect <= 0) return 57;
-  const natural = 90 / aspect;
-  if (natural <= 57) return Math.round(natural * 10) / 10;
-  return 60;
+  return Math.round(Math.min(90 / aspect, 57) * 10) / 10;
 }
+
+/** RC manual-crop starting box: large default, staff adjust it
+ *  (reference RC has no auto-crop at all). */
+export const MANUAL_DEFAULT_CROP: Rect = { x: 0.04, y: 0.04, w: 0.92, h: 0.92 };
 
 export function sideHeightMm(preset: CardPreset, cropAspect: number): number {
   return preset.sideHmm ?? miscSideHeightMm(cropAspect);
@@ -649,7 +671,7 @@ export interface Placement {
   rotateDeg: 0 | 90 | -90;
 }
 
-const BOTTOM_MARGIN_MM = 8;
+const BOTTOM_MARGIN_MM = 5;
 
 /** Lay cards onto A4 sheets. Strip cards stack top-to-bottom and
  *  paginate onto more sheets (no hard stop); UHID fills a 2x5 grid;
@@ -660,8 +682,11 @@ export function layoutSheets(cards: LayoutCard[]): { placements: Placement[]; sh
   let sheet = 0;
   let y = -1; // next row top on current sheet; -1 = fresh sheet
   let gridCol = 0, gridRow = 0, gridSheetStartY = 0;
+  const sheetCounts = new Map<CardTypeId, number>();
 
-  const newSheet = () => { sheet++; y = -1; gridCol = 0; gridRow = 0; };
+  const newSheet = () => {
+    sheet++; y = -1; gridCol = 0; gridRow = 0; sheetCounts.clear();
+  };
 
   const applyOffset = (card: LayoutCard, start: number) => {
     const off = card.offsetMm;
@@ -675,6 +700,10 @@ export function layoutSheets(cards: LayoutCard[]): { placements: Placement[]; sh
   for (const card of cards) {
     const start = placements.length;
     const p = card.preset;
+    // Reference batch limit per sheet (DL/RC/MEDiSEP/eAadhaar/Voter
+    // 5, Kathir/Misc 4, UHID 10): extra cards go to the next sheet.
+    if ((sheetCounts.get(p.id) || 0) >= p.maxPerSheet) newSheet();
+    sheetCounts.set(p.id, (sheetCounts.get(p.id) || 0) + 1);
     if (p.layout === "grid") {
       if (y === -1) { y = p.topMm; gridSheetStartY = y; }
       // A grid block needs its own rows; if a strip row is mid-sheet
