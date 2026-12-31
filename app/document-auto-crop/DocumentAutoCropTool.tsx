@@ -348,6 +348,9 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
   const [dragOver, setDragOver] = useState(false);
+  // Drag-enter/leave fire for every child element; a depth counter
+  // keeps the drop highlight steady instead of flickering.
+  const dragDepth = useRef(0);
   const [compareId, setCompareId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const replaceRef = useRef<HTMLInputElement>(null);
@@ -604,10 +607,21 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
     [importFiles]
   );
 
-  // Paste from clipboard (WhatsApp photo copy-paste).
+  // Paste from clipboard (WhatsApp Web: right-click photo -> Copy
+  // image, then Ctrl+V here; also a file copied in Explorer).
+  // Chrome fills clipboardData.files; some Firefox builds only fill
+  // clipboardData.items, so read both (files first, no duplicates).
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
-      const files = Array.from(e.clipboardData?.files || []);
+      const dt = e.clipboardData;
+      if (!dt) return;
+      let files = Array.from(dt.files || []);
+      if (!files.length) {
+        files = Array.from(dt.items || [])
+          .filter((item) => item.kind === "file")
+          .map((item) => item.getAsFile())
+          .filter((f): f is File => !!f);
+      }
       if (files.length) { e.preventDefault(); void addFiles(files); }
     };
     window.addEventListener("paste", onPaste);
@@ -818,11 +832,34 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
 
   return (
     <div
-      className="flex h-full flex-col overflow-hidden bg-gradient-to-br from-indigo-50 via-white to-fuchsia-50 text-slate-800 dark:bg-slate-950 dark:bg-none dark:text-slate-100"
-      onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-      onDragLeave={() => setDragOver(false)}
-      onDrop={(e) => { e.preventDefault(); setDragOver(false); void addFiles(e.dataTransfer.files); }}
+      className="relative flex h-full flex-col overflow-hidden bg-gradient-to-br from-indigo-50 via-white to-fuchsia-50 text-slate-800 dark:bg-slate-950 dark:bg-none dark:text-slate-100"
+      onDragEnter={(e) => {
+        if (!Array.from(e.dataTransfer?.types || []).includes("Files")) return;
+        e.preventDefault();
+        dragDepth.current += 1;
+        setDragOver(true);
+      }}
+      onDragOver={(e) => { e.preventDefault(); }}
+      onDragLeave={() => {
+        dragDepth.current = Math.max(0, dragDepth.current - 1);
+        if (dragDepth.current === 0) setDragOver(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        dragDepth.current = 0;
+        setDragOver(false);
+        if (e.dataTransfer.files?.length) void addFiles(e.dataTransfer.files);
+      }}
     >
+      {/* Full-page drop highlight while dragging a photo/PDF in from
+          the desktop. pointer-events-none so the drop lands below. */}
+      {dragOver && (
+        <div className="pointer-events-none absolute inset-3 z-50 flex flex-col items-center justify-center gap-2 rounded-3xl border-4 border-dashed border-violet-500 bg-violet-600/15 text-center backdrop-blur-[1px]">
+          <ImagePlus className="text-violet-700" size={56} />
+          <p className="text-2xl font-extrabold text-violet-900">Drop photo / PDF here</p>
+          <p className="text-sm font-bold text-violet-800">Automatic crop ചെയ്ത് ready ആക്കും</p>
+        </div>
+      )}
       {/* Header */}
       <header className="flex shrink-0 flex-wrap items-center gap-3 bg-gradient-to-r from-indigo-700 via-violet-700 to-fuchsia-700 px-4 py-3 text-white shadow">
         <button onClick={onBack} className="inline-flex items-center gap-2 rounded-lg bg-white/15 px-3 py-2 text-sm font-semibold backdrop-blur transition hover:bg-white/25">
@@ -860,7 +897,8 @@ export default function DocumentAutoCropTool({ onBack }: { onBack: () => void })
                   onClick={() => (doc ? setSelectedId(doc.id) : openSlot(index))}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => {
-                    e.preventDefault(); e.stopPropagation(); setDragOver(false);
+                    e.preventDefault(); e.stopPropagation();
+                    dragDepth.current = 0; setDragOver(false);
                     const f = e.dataTransfer.files?.[0];
                     if (f) void handleSlotFile(index, f);
                   }}
