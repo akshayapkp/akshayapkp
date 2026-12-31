@@ -26,6 +26,7 @@
 import React, { useEffect, useRef } from "react";
 import * as THREE from "three";
 import type { MascotFace, MascotState } from "@/lib/mascot-buddy";
+import { MASCOT_FOV_DEG, MASCOT_FRAME } from "@/lib/mascot-buddy";
 
 /** Shared with MascotBuddy: drag-orbit yaw + travel direction. */
 export interface MascotOrbitRef {
@@ -2264,14 +2265,14 @@ export default function Mascot3DAvatar({ variant, state, face, active, motionOff
     mount.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(31, 132 / 168, 0.1, 20);
-    if (variant === "aadhaar" || variant === "akku") {
-      camera.position.set(0, 0.88, 3.5);
-      camera.lookAt(0, 0.8, 0);
-    } else {
-      camera.position.set(0, 0.94, 3.7);
-      camera.lookAt(0, 0.86, 0);
-    }
+    // Framing from lib/mascot-buddy (MASCOT_FRAME): headroom above
+    // the tallest headgear even at jump-bob peak — the old closer
+    // camera cut hair/caps/hats at the canvas top while walking.
+    const frame =
+      variant === "aadhaar" || variant === "akku" ? MASCOT_FRAME.kid : MASCOT_FRAME.adult;
+    const camera = new THREE.PerspectiveCamera(MASCOT_FOV_DEG, 141 / 180, 0.1, 20);
+    camera.position.set(0, frame.camY, frame.z);
+    camera.lookAt(0, frame.lookY, 0);
 
     scene.add(new THREE.HemisphereLight(0xfff6e8, 0x4a3a7a, 0.8));
     const key = new THREE.DirectionalLight(0xffffff, 1.45);
@@ -2293,8 +2294,8 @@ export default function Mascot3DAvatar({ variant, state, face, active, motionOff
     scene.add(rig.root);
 
     const resize = () => {
-      const w = mount.clientWidth || 132;
-      const h = mount.clientHeight || 168;
+      const w = mount.clientWidth || 141;
+      const h = mount.clientHeight || 180;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();

@@ -673,9 +673,51 @@ export function frequencyBaseMs(frequency: MascotFrequency, mode: MascotMode): n
   return mode === "customer" ? Math.round(base * 1.6) : base;
 }
 
-/** Pixel scale for the 132×168 rig. */
+/** Pixel scale for the 141×180 rig. */
 export function sizeScale(size: MascotSize, viewportWidth: number): number {
   const base = size === "small" ? 0.72 : size === "large" ? 1.3 : 1;
   // Smaller on phones so she never covers the service cards.
   return viewportWidth < 640 ? base * 0.78 : base;
+}
+
+/* ---------------- 3D canvas framing (head never cut) ----------------
+ * Irfan 2026-12-31: head cut while WALKING, fine standing. Root
+ * cause was canvas framing, not page layering: with the old camera
+ * (adult z 3.7 / lookY 0.86, fov 31°) the frame top at the character
+ * plane was y≈1.89, while standing tops are Chechi 1.87, Police cap
+ * 1.89, Postman cap 1.90, Nurse cap 1.89, Farmer hat 1.91 — and the
+ * walk bob (+0.028), run bob (+0.045) and jump bob (+0.09) lift the
+ * whole body, pushing hair/headgear out of the canvas top. The kid
+ * frame top was y≈1.77 vs Aadhaar sunrise spikes at 1.81.
+ * The frame below keeps >=0.03 world units (~3px) above the tallest
+ * top even at jump-bob peak, for every character. Container grew
+ * 132x168 -> 141x180 in step so on-screen character size is kept. */
+export const MASCOT_FOV_DEG = 31;
+export const MASCOT_FRAME = {
+  adult: { camY: 1.0, lookY: 0.94, z: 4.0 },
+  kid: { camY: 0.94, lookY: 0.87, z: 3.9 },
+} as const;
+/** Highest body point (hair/headgear top) per character, standing,
+ *  in model units — measured from the builders in Mascot3DAvatar. */
+export const MASCOT_TOP_Y: Record<MascotCharacterId, number> = {
+  chechi3d: 1.867,
+  aadhaar3d: 1.813,
+  akku3d: 1.666,
+  police3d: 1.892,
+  doctor3d: 1.812,
+  kseb3d: 1.836,
+  farmer3d: 1.911,
+  student3d: 1.792,
+  postman3d: 1.903,
+  firefighter3d: 1.856,
+  nurse3d: 1.886,
+  naadan3d: 1.826,
+};
+/** Peak upward body bob per state (Mascot3DAvatar tick). */
+export const MASCOT_BOB_PEAK = { walk: 0.028, run: 0.045, dance: 0.05, jump: 0.09 } as const;
+/** Visible frame top/bottom at the character plane (z=0). */
+export function mascotFrameBounds(kind: "adult" | "kid"): { top: number; bottom: number } {
+  const f = MASCOT_FRAME[kind];
+  const half = Math.tan(((MASCOT_FOV_DEG / 2) * Math.PI) / 180) * f.z;
+  return { top: f.lookY + half, bottom: f.lookY - half };
 }

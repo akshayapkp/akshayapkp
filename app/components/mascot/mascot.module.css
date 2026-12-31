@@ -11,8 +11,8 @@
   position: fixed;
   left: 0;
   bottom: 4px;
-  width: 132px;
-  height: 168px;
+  width: 141px;
+  height: 180px;
   z-index: 85;
   pointer-events: none;
   will-change: transform;

@@ -78,8 +78,11 @@ import MascotCharacter from "./MascotCharacter";
 import MascotGame from "./MascotGame";
 import styles from "./mascot.module.css";
 
-const W = 132;
-const H = 168;
+/* 141x180 (was 132x168): grew in step with the pulled-back 3D
+ * camera (MASCOT_FRAME) so the character keeps her on-screen size
+ * while the canvas gains headroom — head never cut while walking. */
+const W = 141;
+const H = 180;
 const SETTINGS_CACHE_KEY = "akshaya-mascot-settings";
 const PERSONAL_KEY = "akshaya-mascot-personal";
 const NOTE_INTERVAL_MS = 25000;

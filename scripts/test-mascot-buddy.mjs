@@ -36,6 +36,9 @@ import {
   sanitizeMascotSettings,
   shuffled,
   sizeScale,
+  MASCOT_BOB_PEAK,
+  MASCOT_TOP_Y,
+  mascotFrameBounds,
 } from "../lib/mascot-buddy.ts";
 import { PERMISSION_CATALOG, hasFeatureAccess, mergePermissions } from "../lib/feature-permissions.ts";
 import { FEATURE_REGISTRY, settingsCardFeatures } from "../lib/site-features.ts";
@@ -460,6 +463,31 @@ check("personal character choice: fixed wins, mixed forces change, persists", ()
   const buddy = readFileSync("app/components/mascot/MascotBuddy.tsx", "utf8");
   assert.ok(buddy.includes("Character തിരഞ്ഞെടുക്കൂ"), "panel character select");
   assert.ok(buddy.includes("Mixed / Auto"), "panel Mixed/Auto option");
+});
+
+check("head never cut: frame top clears every character at bob peak", () => {
+  // Irfan 2026-12-31: head cut while walking, fine standing. The old
+  // frame top (adult y~1.89, kid y~1.77) sat below several standing
+  // headgear tops; walk/run/jump bob pushed hair out of the canvas.
+  for (const id of MASCOT_CHARACTER_IDS) {
+    const kind = id === "aadhaar3d" || id === "akku3d" ? "kid" : "adult";
+    const { top, bottom } = mascotFrameBounds(kind);
+    for (const [state, bob] of Object.entries(MASCOT_BOB_PEAK)) {
+      assert.ok(
+        MASCOT_TOP_Y[id] + bob + 0.03 <= top,
+        `${id} ${state}: top ${MASCOT_TOP_Y[id]} + bob ${bob} must clear frame top ${top.toFixed(3)}`
+      );
+    }
+    assert.ok(bottom <= -0.05, `${kind} frame bottom ${bottom.toFixed(3)} keeps feet/sit in frame`);
+  }
+  // Avatar + container actually use the tested framing.
+  const avatar = readFileSync("app/components/mascot/Mascot3DAvatar.tsx", "utf8");
+  assert.ok(avatar.includes("MASCOT_FRAME"), "avatar uses MASCOT_FRAME");
+  const buddy = readFileSync("app/components/mascot/MascotBuddy.tsx", "utf8");
+  assert.ok(buddy.includes("const W = 141") && buddy.includes("const H = 180"), "141x180 rig");
+  const css = readFileSync("app/components/mascot/mascot.module.css", "utf8");
+  assert.ok(css.includes("z-index: 85"), "root stays above page cards");
+  assert.ok(css.includes("pointer-events: none"), "root never blocks buttons");
 });
 
 console.log(`\n${passed} checks passed`);
