@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Search, RefreshCw, User, Phone, Mail, MapPin, X, MessageCircle } from 'lucide-react';
 import { formatINR, whatsappWebUrl } from '@/app/dashboard/lib/untouchedHelpers';
 import DataTable from "@/app/components/DataTable";
+import CustomerImportPanel from "./CustomerImportPanel";
 
 interface CustomerRecord {
   id: string;
@@ -27,6 +28,7 @@ function CustomerDetailsPage() {
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerRecord | null>(null);
   const [sortMode, setSortMode] = useState<'name' | 'balance' | 'recent'>('recent');
   const [onlyBalance, setOnlyBalance] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   const loadCustomerDataFromEntries = () => {
     // Source of truth: completed serviceEntries (received/cash/gpay/pending
@@ -88,6 +90,10 @@ function CustomerDetailsPage() {
   };
 
   useEffect(() => {
+    try {
+      const user = JSON.parse(localStorage.getItem('loggedInUser') || '{}');
+      setIsAdmin(String(user?.role || '').trim().toLowerCase() === 'admin');
+    } catch { setIsAdmin(false); }
     loadCustomerDataFromEntries();
   }, []);
 
@@ -150,6 +156,9 @@ function CustomerDetailsPage() {
           </div>
         ))}
       </div>
+
+      {/* Bulk import (admin only, inline — never a popup) */}
+      {isAdmin && <CustomerImportPanel onImported={loadCustomerDataFromEntries} />}
 
       {/* Customer Roster Table Card */}
       <div className="staff-fill-main space-y-4 rounded-3xl border border-slate-200/80 bg-white/95 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:p-6">
