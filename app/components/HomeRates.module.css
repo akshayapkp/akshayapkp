@@ -1,0 +1,27 @@
+.section{padding:34px 0 10px}
+.container{width:min(1180px,calc(100% - 40px));margin:auto}
+.heading{text-align:center;margin-bottom:20px}
+.heading span{color:var(--home-primary,#0b5cad);font-size:13px;font-weight:900;text-transform:uppercase;letter-spacing:.12em}
+.heading h2{margin:8px 0 0;font-size:clamp(24px,3.4vw,32px);letter-spacing:-.03em;color:var(--home-ink,#10233f)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:15px}
+.card{border:1px solid var(--home-border,#dbe6f3);border-radius:20px;background:var(--home-card,#fff);padding:20px;box-shadow:0 10px 28px rgba(8,28,58,.06)}
+.card header{display:flex;align-items:center;gap:9px;color:var(--home-primary,#0b5cad)}
+.card header h3{margin:0;font-size:16px;color:var(--home-ink,#10233f)}
+.goldCard{background:linear-gradient(145deg,#fff8e6,var(--home-card,#fff) 55%)}
+.bigRow{display:flex;gap:26px;margin:16px 0 6px;flex-wrap:wrap}
+.bigRow small{display:block;font-size:13px;font-weight:800;color:var(--home-muted,#5b6c84)}
+.bigRow strong{font-size:27px;color:var(--home-ink,#10233f);letter-spacing:-.02em}
+.bigRow strong.condition{font-size:20px}
+.currencyList{list-style:none;margin:12px 0 6px;padding:0;display:grid;gap:8px}
+.currencyList li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:1px dashed var(--home-border,#e3ecf6);padding-bottom:7px}
+.currencyList li:last-child{border-bottom:0;padding-bottom:0}
+.currencyList span{font-size:14px;color:var(--home-muted,#40536e);font-weight:700}
+.currencyList em{font-style:normal;font-size:11px;font-weight:900;letter-spacing:.06em;color:var(--home-primary,#0b5cad)}
+.currencyList strong{font-size:16px;color:var(--home-ink,#10233f)}
+.rain{margin:10px 0 0;font-size:15px;color:var(--home-ink,#10233f)}
+.note{margin:12px 0 0;font-size:12.5px;line-height:1.55;color:var(--home-muted,#64748b)}
+:global(html.dark) .card{background:#132238;border-color:#24405f;box-shadow:none}
+:global(html.dark) .goldCard{background:linear-gradient(145deg,#2b2410,#132238 60%)}
+:global(html.dark) .heading h2,:global(html.dark) .card header h3,:global(html.dark) .bigRow strong,:global(html.dark) .currencyList strong,:global(html.dark) .rain{color:#eef4fc}
+:global(html.dark) .currencyList li{border-color:#24405f}
+@media(max-width:620px){.container{width:calc(100% - 26px)}.section{padding:26px 0 6px}.bigRow strong{font-size:24px}}
