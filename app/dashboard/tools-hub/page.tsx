@@ -40,6 +40,7 @@ import {
   toolDescriptionFor,
   type QuickLinkItem,
 } from "../lib/quickTools";
+import { toolPictureFor } from "@/lib/tool-card-pictures";
 import { useUserPreferences } from "@/app/components/useUserPreferences";
 import PrefScopeToggle from "@/app/components/PrefScopeToggle";
 import { FestivalCardDecor, useFestivalState } from "../../FestivalCelebration";
@@ -342,11 +343,15 @@ export default function ToolsHubPage() {
             </button>
           </div>
         ) : (
-          <div className={`${styles.toolGrid} staff-fill-main grid grid-cols-1 gap-3.5 [grid-auto-rows:1fr] sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4`}>
+          <div className={`${styles.toolGrid} staff-fill-main grid grid-cols-1 gap-3.5 [grid-auto-rows:1fr] sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 2xl:grid-cols-6`}>
             {visibleTools.map(({ tool, index }) => {
               // Every internal tool is a standalone full-page route;
               // tiles simply follow their href.
               const showNewBadge = isRecentlyAdded(tool.addedOn);
+              /* Poster picture per tool (2026-12-31): original artwork
+                 from the central mapping; tools/links without one keep
+                 the icon/gradient card below. */
+              const picture = toolPictureFor(tool.url);
               return (
                 <div
                   key={`${tool.id}-${index}`}
@@ -360,7 +365,7 @@ export default function ToolsHubPage() {
                   style={{ "--delay": `${140 + index * 45}ms` } as React.CSSProperties}
                 >
                   {showNewBadge && (
-                    <span className="pointer-events-none absolute -right-1.5 -top-1.5 z-10 rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-slate-900 shadow-[0_4px_12px_rgba(245,158,11,0.4)]">
+                    <span className="pointer-events-none absolute left-3 top-3 z-20 rounded-full bg-amber-400 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-slate-900 shadow-[0_4px_12px_rgba(245,158,11,0.45)]">
                       New
                     </span>
                   )}
@@ -395,32 +400,67 @@ export default function ToolsHubPage() {
                     rel="noopener noreferrer"
                     onMouseMove={isCustomizing ? undefined : handleToolTilt}
                     onMouseLeave={resetToolTilt}
-                    aria-label={tool.name}
-                    className={`${styles.toolCard} flex h-full min-h-[10.25rem] flex-col justify-between p-4 bg-gradient-to-br ${
+                    aria-label={`${tool.name} — ${toolDescriptionFor(tool)}`}
+                    title={`${tool.name} — ${toolDescriptionFor(tool)}`}
+                    className={`${styles.toolCard} flex h-full flex-col bg-gradient-to-br ${
                       tool.bgColor || "from-indigo-500 to-violet-600"
-                    } text-white ${
+                    } text-white ${picture ? "p-0" : "min-h-[10.25rem] justify-between p-4"} ${
                       isCustomizing ? "ring-2 ring-blue-400 ring-offset-2 opacity-95" : ""
                     }`}
                     style={{ animationDelay: `${(index % 10) * 45}ms` }}
                   >
-                    <div className="relative z-10 flex justify-between items-start">
-                      <span className={styles.iconChip} aria-hidden="true" style={{ "--icon-delay": `${index * 0.37}s` } as React.CSSProperties}>
-                        {React.createElement(toolIconFor(tool), { size: 24, strokeWidth: 2.2 })}
-                      </span>
-                      {isCustomizing ? (
-                        <GripHorizontal size={20} className="text-white/80" />
-                      ) : (
-                        !tool.isInternal && !hubData && <ExternalLink size={16} className="opacity-75" />
-                      )}
-                    </div>
-                    <div className={`${styles.toolText} relative z-10 pr-6`}>
-                      <span className="text-base font-bold block leading-tight line-clamp-2">{tool.name}</span>
-                      <span className={`${hub.desc} mt-1 block text-xs font-medium leading-snug line-clamp-2`}>
-                        {toolDescriptionFor(tool)}
-                      </span>
-                    </div>
-                    {!isCustomizing && (
-                      <ArrowUpRight size={19} className={`${styles.toolArrow} absolute bottom-3.5 right-3.5 z-10`} aria-hidden="true" />
+                    {picture ? (
+                      <>
+                        {/* Poster picture filling the card top, exact tool
+                           name as designed overlay lettering (never baked
+                           into the artwork), white name strip below.
+                           Description stays searchable + in title/aria. */}
+                        <span className={hub.picBanner}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={picture}
+                            alt={tool.name}
+                            loading="lazy"
+                            draggable={false}
+                            className={hub.picImg}
+                          />
+                          <span className={hub.picScrim} aria-hidden="true" />
+                          <span className={hub.picTitle} aria-hidden="true">{tool.name}</span>
+                          {isCustomizing && (
+                            <span className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/50 bg-black/25 text-white backdrop-blur">
+                              <GripHorizontal size={18} />
+                            </span>
+                          )}
+                        </span>
+                        <span className={hub.picStrip}>
+                          <span className="block truncate">{tool.name}</span>
+                          {!isCustomizing && (
+                            <ArrowUpRight size={17} className={hub.picArrow} aria-hidden="true" />
+                          )}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <div className="relative z-10 flex justify-between items-start">
+                          <span className={styles.iconChip} aria-hidden="true" style={{ "--icon-delay": `${index * 0.37}s` } as React.CSSProperties}>
+                            {React.createElement(toolIconFor(tool), { size: 24, strokeWidth: 2.2 })}
+                          </span>
+                          {isCustomizing ? (
+                            <GripHorizontal size={20} className="text-white/80" />
+                          ) : (
+                            !tool.isInternal && !hubData && <ExternalLink size={16} className="opacity-75" />
+                          )}
+                        </div>
+                        <div className={`${styles.toolText} relative z-10 pr-6`}>
+                          <span className="text-base font-bold block leading-tight line-clamp-2">{tool.name}</span>
+                          <span className={`${hub.desc} mt-1 block text-xs font-medium leading-snug line-clamp-2`}>
+                            {toolDescriptionFor(tool)}
+                          </span>
+                        </div>
+                        {!isCustomizing && (
+                          <ArrowUpRight size={19} className={`${styles.toolArrow} absolute bottom-3.5 right-3.5 z-10`} aria-hidden="true" />
+                        )}
+                      </>
                     )}
                   </a>
                 </div>
