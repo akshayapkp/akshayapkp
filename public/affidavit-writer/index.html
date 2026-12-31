@@ -87,6 +87,45 @@
 			top: 12px;
 		}
 
+		/* Screen-fit in shell (1366x768): wrap fills the stage,
+		   chooser stays put, form + preview panels stretch and
+		   scroll internally — the iframe page itself no longer
+		   scrolls and panel bottoms are never below the fold. */
+		@media (min-width: 1021px) {
+			html.in-shell, html.in-shell body { height: 100%; }
+			html.in-shell body { overflow: hidden; }
+			html.in-shell .wrap {
+				height: 100%;
+				display: flex;
+				flex-direction: column;
+				padding: 12px 16px;
+			}
+			html.in-shell .chooser {
+				flex: none;
+				padding: 10px 14px;
+				margin-bottom: 12px;
+			}
+			html.in-shell .layout {
+				flex: 1;
+				min-height: 0;
+				align-items: stretch;
+				gap: 14px;
+			}
+			html.in-shell .layout > .panel {
+				display: flex;
+				flex-direction: column;
+				min-height: 0;
+				overflow: hidden;
+			}
+			html.in-shell .pv-wrap { position: static; }
+			html.in-shell #formBody,
+			html.in-shell #pvPages {
+				flex: 1;
+				min-height: 0;
+				max-height: none;
+			}
+		}
+
 		/* leave room for the shell's floating Petty button (bottom right)
 		   so it never covers the PDF button in the mobile action bar */
 		html.in-shell .mob-bar {
