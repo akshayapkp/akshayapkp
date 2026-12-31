@@ -95,8 +95,8 @@ export default function PassportSize({ onClose, standalone = false }: { onClose?
   };
 
   return (
-    <main className={standalone ? "h-full min-h-0 w-full overflow-x-hidden overflow-y-auto bg-slate-50 p-2 sm:p-3" : "min-h-[100dvh] w-full overflow-x-hidden bg-slate-50 px-3 py-4 sm:px-5 sm:py-6"}>
-      <div className={standalone ? "mx-auto w-full max-w-none" : "mx-auto w-full max-w-7xl"}>
+    <main className={standalone ? "h-full min-h-0 w-full overflow-hidden bg-slate-50 p-2" : "min-h-[100dvh] w-full overflow-x-hidden bg-slate-50 px-3 py-4 sm:px-5 sm:py-6"}>
+      <div className={standalone ? "mx-auto h-full w-full max-w-none" : "mx-auto w-full max-w-7xl"}>
         {!standalone && <header className="premium-enter mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-gradient-to-r from-indigo-600 via-teal-600 to-amber-500 px-4 py-3 text-white shadow-[0_14px_32px_rgba(79,70,229,0.18)] sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
             <span className="premium-tilt flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20"><Camera size={20}/></span>

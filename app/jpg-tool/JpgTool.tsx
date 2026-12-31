@@ -639,9 +639,9 @@ export default function JpgTool() {
           e.target.value = "";
         }}
       />
-      <div className="grid min-h-full gap-4 p-4 lg:h-full lg:grid-cols-[340px_minmax(0,1fr)_262px]">
+      <div className="grid min-h-full gap-3 p-3 lg:h-full lg:grid-cols-[340px_minmax(0,1fr)_262px]">
         {/* ---------- left controls ---------- */}
-        <aside className="rounded-[26px] bg-white/90 p-5 shadow-xl shadow-indigo-200/40 ring-1 ring-white lg:min-h-0 lg:overflow-y-auto">
+        <aside className="rounded-[26px] bg-white/90 p-4 shadow-xl shadow-indigo-200/40 ring-1 ring-white lg:min-h-0 lg:overflow-y-auto">
           <h1 className="text-2xl font-black tracking-tight text-slate-900">JPG Tool</h1>
           <p className="mb-4 text-[13px] font-semibold text-slate-500">
             Crop, filter and compress an image
@@ -670,7 +670,7 @@ export default function JpgTool() {
                   <span className={label}>Crop size</span>
                   <div className="flex flex-wrap gap-1.5">
                     {([
-                      ["free", "Freeform"], ["px", "px"], ["cm", "cm"], ["preset", "Preset"],
+                      ["free", "Free Size"], ["px", "px"], ["cm", "cm"], ["preset", "Preset"],
                     ] as Array<[SizeMode, string]>).map(([id, text]) => (
                       <button
                         key={id} type="button" className={chip(sizeMode === id)}
@@ -1098,7 +1098,7 @@ export default function JpgTool() {
         </section>
 
         {/* ---------- right export ---------- */}
-        <aside className="h-fit rounded-[26px] bg-white/90 p-5 shadow-xl shadow-indigo-200/40 ring-1 ring-white lg:min-h-0 lg:overflow-y-auto">
+        <aside className="rounded-[26px] bg-white/90 p-4 shadow-xl shadow-indigo-200/40 ring-1 ring-white lg:min-h-0 lg:overflow-y-auto">
           <h2 className="mb-4 text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">
             Export
           </h2>

@@ -140,7 +140,7 @@ export default function PerspectiveDialog({
   return (
     <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/70 p-2 backdrop-blur-md">
       {/* Full-height fit: canvas flexes, no scrollbar, buttons always visible. */}
-      <div className="flex h-[calc(100dvh-1rem)] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+      <div className="flex h-full max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
         <div className="flex shrink-0 items-center justify-between bg-gradient-to-r from-violet-700 via-fuchsia-600 to-indigo-600 px-4 py-3 text-white sm:px-5">
           <div>
             <h3 className="text-lg font-black">Perspective Straighten</h3>
