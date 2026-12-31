@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { Search, RefreshCw, User, Phone, Mail, MapPin, X, MessageCircle } from 'lucide-react';
+import { Search, RefreshCw, User, Phone, X, MessageCircle, CreditCard } from 'lucide-react';
 import { formatINR, whatsappWebUrl } from '@/app/dashboard/lib/untouchedHelpers';
 import DataTable from "@/app/components/DataTable";
 import CustomerImportPanel from "./CustomerImportPanel";
@@ -104,7 +104,6 @@ function CustomerDetailsPage() {
       (!onlyBalance || c.balance > 0) &&
       (!query ||
         c.name.toLowerCase().includes(query) ||
-        (c.email || '').toLowerCase().includes(query) ||
         (queryDigits !== '' && c.mobile.replace(/\D/g, '').includes(queryDigits)))
     )
     .sort((a, b) =>
@@ -128,7 +127,7 @@ function CustomerDetailsPage() {
             <Search size={16} className="text-emerald-100" />
             <input
               type="text"
-              placeholder="Search name, mobile or email..."
+              placeholder="Search name or mobile..."
               className="w-full bg-transparent text-xs font-semibold text-white outline-none placeholder:text-cyan-200/70"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -187,7 +186,7 @@ function CustomerDetailsPage() {
           storageKey="customer-details"
           emptyText="No customers found. Add entries with name and mobile number from Service Entry."
           pageSize={50}
-          minTableWidth={900}
+          minTableWidth={760}
           groupOptions={[
             { key: "balance", label: "Balance Status", value: (c) => (c.balance > 0 ? "With Balance" : "No Balance") },
             { key: "letter", label: "First Letter", value: (c) => (c.name?.trim().charAt(0).toUpperCase() || "#") },
@@ -204,10 +203,6 @@ function CustomerDetailsPage() {
               ) },
             { key: "mobile", label: "Mobile", sortable: true, sortValue: (c) => c.mobile,
               render: (cust) => <span className="font-mono text-xs text-slate-600">{cust.mobile}</span> },
-            { key: "email", label: "Email", sortable: true, sortValue: (c) => c.email || "",
-              render: (cust) => <span className="text-xs text-slate-400">{cust.email || '-'}</span> },
-            { key: "address", label: "Address", sortable: true, sortValue: (c) => c.address || "",
-              render: (cust) => <span className="text-xs text-slate-400">{cust.address || '-'}</span> },
             { key: "visits", label: "Visits", align: "right", sortable: true, sortValue: (c) => c.visits || 0,
               total: (c) => c.visits || 0, totalFormat: (v) => String(v),
               render: (cust) => (
@@ -234,6 +229,13 @@ function CustomerDetailsPage() {
                     className="mr-2 inline-flex rounded-xl border border-emerald-200 bg-emerald-50 p-2 align-middle text-emerald-700 transition hover:bg-emerald-100">
                     <MessageCircle size={15} />
                   </a>
+                  {cust.balance > 0 && (
+                    <a href={`/dashboard/credit-details?search=${encodeURIComponent(cust.mobile)}`}
+                      title="Collect credit" aria-label="Collect credit"
+                      className="mr-2 inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 align-middle text-xs font-black text-rose-700 transition-all hover:-translate-y-0.5 hover:bg-rose-100">
+                      <CreditCard size={14} /> Credit
+                    </a>
+                  )}
                   <button
                     onClick={() => setSelectedCustomer(cust)}
                     className="rounded-xl border border-cyan-200 bg-cyan-50 px-3.5 py-2 text-xs font-black text-cyan-700 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-cyan-100"
@@ -267,20 +269,11 @@ function CustomerDetailsPage() {
 
             <div className="space-y-3 rounded-2xl border border-cyan-100 bg-gradient-to-br from-slate-50 to-cyan-50/40 p-4">
               <h4 className="font-black text-slate-800 text-base">{selectedCustomer.name}</h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="flex items-center gap-2 text-slate-600">
-                  <Phone size={14} className="text-slate-400" />
-                  <div>
-                    <p className="text-[9px] uppercase tracking-wider text-slate-400 font-bold">Mobile Number</p>
-                    <p className="font-bold text-slate-700 font-mono">{selectedCustomer.mobile}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 text-slate-600">
-                  <Mail size={14} className="text-slate-400" />
-                  <div>
-                    <p className="text-[9px] uppercase tracking-wider text-slate-400 font-bold">Email Address</p>
-                    <p className="font-medium text-slate-700">{selectedCustomer.email || 'Not provided'}</p>
-                  </div>
+              <div className="flex items-center gap-2 text-xs text-slate-600">
+                <Phone size={14} className="text-slate-400" />
+                <div>
+                  <p className="text-[9px] uppercase tracking-wider text-slate-400 font-bold">Mobile Number</p>
+                  <p className="font-bold text-slate-700 font-mono">{selectedCustomer.mobile}</p>
                 </div>
               </div>
             </div>
@@ -308,11 +301,6 @@ function CustomerDetailsPage() {
                   {formatINR(selectedCustomer.balance)}
                 </p>
               </div>
-              {(selectedCustomer.address && selectedCustomer.address !== 'Not provided') && (
-                <p className="flex items-start gap-2 text-xs font-semibold text-slate-600">
-                  <MapPin size={14} className="mt-0.5 shrink-0 text-slate-400" /> {selectedCustomer.address}
-                </p>
-              )}
               {selectedCustomer.recentServices?.length > 0 && (
                 <div>
                   <p className="text-xs font-black uppercase tracking-wider text-slate-400">Recent Services</p>
@@ -331,9 +319,17 @@ function CustomerDetailsPage() {
               )}
             </div>
 
-            <button onClick={() => setSelectedCustomer(null)} className="w-full rounded-2xl bg-gradient-to-r from-cyan-600 to-blue-600 py-3.5 text-xs font-black text-white shadow-lg shadow-cyan-500/20 transition-all hover:-translate-y-0.5 hover:shadow-xl">
-              Close Profile
-            </button>
+            <div className="flex gap-2.5">
+              {selectedCustomer.balance > 0 && (
+                <a href={`/dashboard/credit-details?search=${encodeURIComponent(selectedCustomer.mobile)}`}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-rose-600 to-red-600 py-3.5 text-xs font-black text-white shadow-lg shadow-rose-500/20 transition-all hover:-translate-y-0.5 hover:shadow-xl">
+                  <CreditCard size={15} /> Credit — Collect {formatINR(selectedCustomer.balance)}
+                </a>
+              )}
+              <button onClick={() => setSelectedCustomer(null)} className="flex-1 rounded-2xl bg-gradient-to-r from-cyan-600 to-blue-600 py-3.5 text-xs font-black text-white shadow-lg shadow-cyan-500/20 transition-all hover:-translate-y-0.5 hover:shadow-xl">
+                Close Profile
+              </button>
+            </div>
           </div>
         </div>
       )}

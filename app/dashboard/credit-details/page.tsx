@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useState, useEffect, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { 
   CreditCard, Search, RefreshCw, Download,
   User, Phone, ChevronDown, AlertCircle, ShieldCheck, MessageCircle
@@ -45,15 +45,17 @@ interface CreditBill {
   items: { name: string; qty?: number; srvChg?: number; walletChg?: number }[];
 }
 
-export default function CreditDetailsPage() {
+function CreditDetailsPageInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [bills, setBills] = useState<CreditBill[]>([]);
   const getToday = () => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   };
 
-  const [searchQuery, setSearchQuery] = useState('');
+  // Customer Details "Credit" button lands here pre-searched by mobile.
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('search') || '');
   // Outstanding credit must show in full by default — older owed bills
   // were hidden by the old today-only default.
   const [startDate, setStartDate] = useState('');
@@ -693,5 +695,13 @@ export default function CreditDetailsPage() {
 
       </div>
     </div>
+  );
+}
+
+export default function CreditDetailsPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-center text-slate-500">Loading…</div>}>
+      <CreditDetailsPageInner />
+    </Suspense>
   );
 }
