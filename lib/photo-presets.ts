@@ -62,12 +62,12 @@ const clamp255 = (v: number) => Math.min(255, Math.max(0, v));
 /* Signature cleanup: background removal + blue ink -> black           */
 /* ------------------------------------------------------------------ */
 
-export type InkMode = "original" | "black";
+export type InkMode = "original" | "black" | "blue";
 
 export interface SignatureOptions {
   /** Make the paper transparent (ink keeps soft, feathered edges). */
   removeBackground: boolean;
-  /** "black" turns blue/black ink into clean black; "original" keeps ink colour. */
+  /** "black"/"blue" re-render ink in that colour; "original" keeps ink colour. */
   ink: InkMode;
 }
 
@@ -113,13 +113,23 @@ export async function processSignatureImage(
     if (options.removeBackground) {
       if (options.ink === "black") {
         px[i] = 0; px[i + 1] = 0; px[i + 2] = 0;
+      } else if (options.ink === "blue") {
+        px[i] = 0; px[i + 1] = 0; px[i + 2] = 180;
       }
       // Feather: faint paper noise disappears, ink edges stay smooth.
       px[i + 3] = Math.round(255 * Math.min(1, s * 1.25));
     } else {
-      // Black ink on cleaned white paper.
-      const v = Math.round(255 * (1 - Math.min(1, s * 1.2)));
-      px[i] = v; px[i + 1] = v; px[i + 2] = v; px[i + 3] = 255;
+      // Chosen ink colour on cleaned white paper (strength = darkness).
+      const k = Math.min(1, s * 1.2);
+      if (options.ink === "blue") {
+        px[i] = Math.round(255 * (1 - k));
+        px[i + 1] = Math.round(255 * (1 - k));
+        px[i + 2] = Math.round(255 - 75 * k);
+      } else {
+        const v = Math.round(255 * (1 - k));
+        px[i] = v; px[i + 1] = v; px[i + 2] = v;
+      }
+      px[i + 3] = 255;
     }
   }
   ctx.putImageData(data, 0, 0);
