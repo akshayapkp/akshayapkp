@@ -17,12 +17,13 @@
  * Safeguards: pointer-events:none wrapper (only her body + tiny
  * controls are clickable), print:hidden, z-index below modals /
  * toasts / floating buttons, respects Appearance animation Off +
- * per-visitor animation toggle + prefers-reduced-motion (she stands
+ * staff animation off + prefers-reduced-motion (she stands
  * still and just talks), timers pause on hidden tabs, movement is
  * transform-only rAF, smaller on phones, screen-fit zoom safe.
  */
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { isAnimationOffForPath } from "@/lib/appearance-themes";
 import { usePathname } from "next/navigation";
 import {
   CUSTOMER_NOTES,
@@ -110,7 +111,7 @@ function readVisitorPersonal(): MascotPersonalPref | null {
 function motionOffNow(): boolean {
   try {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
-    if (localStorage.getItem("akshaya-animation") === "off") return true;
+    if (isAnimationOffForPath(window.location.pathname)) return true;
     // Appearance Theme Studio animation intensity for this surface.
     if (document.documentElement.dataset.animIntensity === "off") return true;
   } catch { /* ignore */ }

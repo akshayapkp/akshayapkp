@@ -12,7 +12,7 @@ import type { FestivalState } from "./FestivalCelebration";
  * particles — New Year sparkles, Onam/Vishu petals, Christmas snow,
  * Deepavali golden sparks, Eid stars/crescents — and tap = burst.
  *
- * Respects the ✕ dismiss, the floating Animation ON/OFF toggle, the staff
+ * Respects the ✕ dismiss, staff-side Animation OFF, the staff
  * Auto/Off toggle and ?festival= previews (all via FestivalState), plus
  * prefers-reduced-motion (no layer at all). Homepage canvas is a
  * FULL-SCREEN fixed layer (Irfan, 2026-12-31: mouse trail was cut at

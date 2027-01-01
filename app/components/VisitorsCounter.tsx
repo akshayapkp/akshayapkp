@@ -4,8 +4,8 @@
  * Shows only when admin settings allow it AND the honest total has
  * crossed the auto-show threshold (default 1,000) — before that it
  * renders nothing, so the homepage never looks small. Numbers count
- * up when scrolled into view, unless the visitor turned animation
- * off (akshaya-animation) or prefers reduced motion. */
+ * up when scrolled into view, unless admin intensity is Off or the
+ * visitor prefers reduced motion. */
 
 import { useEffect, useRef, useState } from "react";
 import { Eye } from "lucide-react";
@@ -29,7 +29,7 @@ function useCountUp(target: number, active: boolean): number {
   const [noAnim] = useState(
     () =>
       typeof window !== "undefined" &&
-      (localStorage.getItem("akshaya-animation") === "off" ||
+      (document.documentElement.dataset.animIntensity === "off" ||
         window.matchMedia("(prefers-reduced-motion: reduce)").matches)
   );
   useEffect(() => {

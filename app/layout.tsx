@@ -59,8 +59,12 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html:
               "try{if(localStorage.getItem('theme')==='dark'){document.documentElement.classList.add('dark')}}catch(e){}"+
-              "try{if(localStorage.getItem('akshaya-animation')!=='off'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('reveal-armed');window.__revealFailsafe=setTimeout(function(){document.querySelectorAll('[data-reveal]').forEach(function(n){n.classList.add('reveal-in')})},3000)}}catch(e){}" +
-              APPEARANCE_PREPAINT_SCRIPT,
+              APPEARANCE_PREPAINT_SCRIPT +
+              /* Reveal arming: customer/home surface ignores the old
+                 per-visitor Animation OFF (button removed 2027-01-01,
+                 nobody stuck OFF); staff surface still honours it.
+                 Reduced-motion always wins. */
+              "try{var staffOff=document.documentElement.dataset.surface==='staff'&&localStorage.getItem('akshaya-animation')==='off';if(!staffOff&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('reveal-armed');window.__revealFailsafe=setTimeout(function(){document.querySelectorAll('[data-reveal]').forEach(function(n){n.classList.add('reveal-in')})},3000)}}catch(e){}",
           }}
         />
       </head>

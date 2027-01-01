@@ -3,6 +3,12 @@
    Static checks only — no server, no data. */
 import { readFileSync, existsSync } from "node:fs";
 import assert from "node:assert";
+import {
+  DEFAULT_APPEARANCE,
+  buildCache,
+  isAnimationOffForPath,
+  normalizeAppearance,
+} from "../lib/appearance-themes.ts";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 let passed = 0;
@@ -39,8 +45,8 @@ check("parallax manager: rAF + IntersectionObserver + soft half", () => {
   assert.match(manager, /intensity\(\) === "soft" \? 0\.5 : 1/);
   assert.match(login, /data-parallax=/);
 });
-check("homepage hero parallax respects visitor toggle + intensity", () => {
-  assert.match(home, /akshaya-animation"\) === "off"/);
+check("homepage hero parallax respects admin intensity (no visitor toggle)", () => {
+  assert.doesNotMatch(home, /akshaya-animation/);
   assert.match(home, /animIntensity === "off"/);
   assert.match(home, /animIntensity === "soft" \? 0\.5 : 1/);
 });
@@ -73,4 +79,62 @@ check("no heavy animation library added", () => {
   }
 });
 
-console.log(`\n${passed}/12 animation-upgrade tests passed`);
+check("defaults: homepage Full, staff Soft (Irfan 2027-01-01)", () => {
+  assert.equal(DEFAULT_APPEARANCE.home.animation, "full");
+  assert.equal(DEFAULT_APPEARANCE.staff.animation, "soft");
+  const cache = buildCache(DEFAULT_APPEARANCE);
+  assert.equal(cache.homeAnim, "full");
+  assert.equal(cache.staffAnim, "soft");
+  // No saved settings at all -> defaults reach the page.
+  const fresh = normalizeAppearance({});
+  assert.equal(fresh.home.animation, "full");
+  assert.equal(fresh.staff.animation, "soft");
+  // Saved appearance missing animation -> surface default fills in.
+  const partial = normalizeAppearance({
+    appearance: { home: { template: "trust-blue" }, staff: { template: "royal-violet" } },
+  });
+  assert.equal(partial.home.animation, "full");
+  assert.equal(partial.staff.animation, "soft");
+});
+check("saved Theme Studio choice still wins over the new default", () => {
+  const saved = normalizeAppearance({
+    appearance: {
+      home: { template: "trust-blue", animation: "soft" },
+      staff: { template: "royal-violet", animation: "off" },
+      customThemes: [],
+    },
+  });
+  assert.equal(saved.home.animation, "soft", "admin-saved Soft not overwritten");
+  assert.equal(saved.staff.animation, "off");
+  const savedOff = normalizeAppearance({
+    appearance: { home: { template: "trust-blue", animation: "off" } },
+  });
+  assert.equal(savedOff.home.animation, "off");
+});
+check("Theme Studio Reset returns to the surface default intensity", () => {
+  const studio = read("app/dashboard/settings/AppearanceStudio.tsx");
+  assert.match(studio, /animation: DEFAULT_APPEARANCE\[surface\]\.animation/);
+});
+
+check("no Animation ON/OFF button on customer homepage (Irfan 2027-01-01)", () => {
+  assert.doesNotMatch(home, /AnimationToggle/);
+  const festival = read("app/FestivalCelebration.tsx");
+  assert.doesNotMatch(festival, /AnimationToggle|data-animation-toggle|akshaya-anim-toggle/);
+  assert.doesNotMatch(festival, /Animation \{on \? "ON"/);
+});
+check("stale visitor OFF ignored on home, staff OFF still honoured", () => {
+  // Old button saved "off": customer pages must not stay stuck OFF.
+  assert.equal(isAnimationOffForPath("/", "off"), false);
+  assert.equal(isAnimationOffForPath("/print-station/customer", "off"), false);
+  assert.equal(isAnimationOffForPath("/customer-forms", "off"), false);
+  // Staff surface unchanged.
+  assert.equal(isAnimationOffForPath("/dashboard", "off"), true);
+  assert.equal(isAnimationOffForPath("/login", "off"), true);
+  assert.equal(isAnimationOffForPath("/dashboard", "on"), false);
+  assert.equal(isAnimationOffForPath("/dashboard", null), false);
+  // Reveal arming + manager are surface-aware too.
+  assert.match(layout, /dataset\.surface==='staff'/);
+  assert.match(manager, /isAnimationOffForPath/);
+});
+
+console.log(`\n${passed}/17 animation-upgrade tests passed`);

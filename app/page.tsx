@@ -15,7 +15,7 @@ const normalizeKey = normalizeServiceKey;
 import styles from "./home.module.css";
 import BrandLoader from "./BrandLoader";
 import HeroAurora from "./HeroAurora";
-import { AnimationToggle, FestivalBadge, FestivalCardDecor, FestivalConfetti, FestivalGarland, FestivalSparkles, useFestivalState } from "./FestivalCelebration";
+import { FestivalBadge, FestivalCardDecor, FestivalConfetti, FestivalGarland, FestivalSparkles, useFestivalState } from "./FestivalCelebration";
 import InteractiveFestivalParticles from "./InteractiveFestivalParticles";
 import HomeNotices from "./components/HomeNotices";
 import HomeJobs from "./components/HomeJobs";
@@ -388,12 +388,12 @@ export default function HomePage() {
 
   // Reveal-on-scroll is handled site-wide by RevealManager
   // (app/components/RevealManager.tsx): fade-up, once-only, replay
-  // on refresh, Animation OFF / reduced-motion safe.
+  // on refresh, admin intensity Off / reduced-motion safe.
 
   // Count-up for the verified catalogue size in the hero stats strip.
   useEffect(() => {
     const target = visibleCatalog.length;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || localStorage.getItem("akshaya-animation") === "off") {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.animIntensity === "off") {
       setServiceCount(target);
       return;
     }
@@ -413,7 +413,6 @@ export default function HomePage() {
     const hero = heroRef.current;
     if (!hero) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    try { if (localStorage.getItem("akshaya-animation") === "off") return; } catch {}
     if (document.documentElement.dataset.animIntensity === "off") return;
     const strength = document.documentElement.dataset.animIntensity === "soft" ? 0.5 : 1;
     let raf = 0;
@@ -824,7 +823,6 @@ export default function HomePage() {
 
   return <main className={styles.page}>
     <BrandLoader />
-    <AnimationToggle state={festivalState} />
     <HangingBulbToggle
       placement="home"
       isDark={isDarkMode}

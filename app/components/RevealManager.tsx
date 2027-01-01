@@ -6,11 +6,11 @@
    view, replay on every open/refresh (fresh DOM each load).
    - Content is only hidden when <html> has .reveal-armed, set by an
      inline pre-paint script in the root layout (never when JS is off,
-     prefers-reduced-motion, or the visitor's Animation toggle is OFF).
+     prefers-reduced-motion, or staff Animation is OFF).
    - If this manager never mounts, the inline script's failsafe timer
      reveals everything, so content can never stay hidden.
-   - Turning Animation OFF reveals everything instantly; turning it
-     back ON re-arms only not-yet-revealed elements.
+   - Staff-side Animation OFF reveals everything instantly; turning
+     it back ON re-arms only not-yet-revealed elements.
 
    Animation upgrade 2027-01-01 additions:
    - Pixel Reveal: [data-reveal="pixel"] gets a pixel-grid overlay
@@ -22,16 +22,14 @@
    Intensity comes from html[data-anim-intensity] (ThemeManager). */
 
 import { useEffect } from "react";
+import { isAnimationOffForPath } from "@/lib/appearance-themes";
 
-const ANIMATION_KEY = "akshaya-animation";
 const TOGGLE_EVENT = "akshaya-festival-theme-change";
 
 function animationOff(): boolean {
-  try {
-    return localStorage.getItem(ANIMATION_KEY) === "off";
-  } catch {
-    return false;
-  }
+  // Home surface ignores the removed visitor toggle's stale "off";
+  // staff surface still honours the staff login's saved choice.
+  return isAnimationOffForPath(window.location.pathname);
 }
 function reducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
