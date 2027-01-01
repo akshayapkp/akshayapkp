@@ -412,6 +412,22 @@ export function whatsappQuoteText(r: TravelRequest): string {
   return lines.join("\n");
 }
 
+/* ---------------- customer SMS (merge hook 2027-01-01) ---------------- */
+
+/** Short English SMS body variable for quote/booked/sent updates.
+ *  Null for every other status — no SMS spam. The SMS module's
+ *  master switch + DLT template still gate the actual send. */
+export function travelSmsMessage(r: TravelRequest): string | null {
+  const route = `${r.fromPlace} to ${r.toPlace} ${r.travelDate}`;
+  if (r.status === "quote")
+    return `Quote ready: ${route}, total Rs ${requestTotal(r)}. Please confirm. Ref ${r.reference}`;
+  if (r.status === "booked")
+    return `Booked: ${route}.${r.pnr ? ` PNR/Ticket ${r.pnr}.` : ""} Ref ${r.reference}`;
+  if (r.status === "sent")
+    return `Ticket sent on WhatsApp: ${route}.${r.pnr ? ` PNR/Ticket ${r.pnr}.` : ""} Ref ${r.reference}`;
+  return null;
+}
+
 /* ---------------- staff stats ---------------- */
 
 export interface TravelStats {
@@ -448,6 +464,45 @@ export function travelStats(
         )
         .reduce((s, r) => s + (Number(r.portalCommission) || 0), 0) * 100,
     ) / 100,
+  };
+}
+
+export interface TravelCounting {
+  requestsToday: number;
+  requestsMonth: number;
+  pendingNew: number;
+  bookedToday: number;
+  bookedMonth: number;
+  collectionToday: number;
+  collectionMonth: number;
+  commissionToday: number;
+  commissionMonth: number;
+}
+
+/** Website Analyzer counting (final-merge hook): bookings,
+ *  collection and portal commission for today + this IST month. */
+export function travelCounting(
+  requests: TravelRequest[],
+  todayKey: string = istDateKey(),
+): TravelCounting {
+  const monthKey = todayKey.slice(0, 7);
+  const dayOf = (iso: string | null) => (iso ? istDateKey(new Date(iso)) : "");
+  const inDay = (iso: string | null) => dayOf(iso) === todayKey;
+  const inMonth = (iso: string | null) => dayOf(iso).startsWith(monthKey);
+  const booked = requests.filter((r) => r.status === "booked" || r.status === "sent");
+  const paid = requests.filter((r) => ["paid", "booked", "sent"].includes(r.status));
+  const money = (rows: TravelRequest[], pick: (r: TravelRequest) => number) =>
+    Math.round(rows.reduce((sum, r) => sum + pick(r), 0) * 100) / 100;
+  return {
+    requestsToday: requests.filter((r) => inDay(r.createdAt)).length,
+    requestsMonth: requests.filter((r) => inMonth(r.createdAt)).length,
+    pendingNew: requests.filter((r) => r.status === "new").length,
+    bookedToday: booked.filter((r) => inDay(r.bookedAt)).length,
+    bookedMonth: booked.filter((r) => inMonth(r.bookedAt)).length,
+    collectionToday: money(paid.filter((r) => inDay(r.paidAt)), requestTotal),
+    collectionMonth: money(paid.filter((r) => inMonth(r.paidAt)), requestTotal),
+    commissionToday: money(booked.filter((r) => inDay(r.bookedAt)), (r) => Number(r.portalCommission) || 0),
+    commissionMonth: money(booked.filter((r) => inMonth(r.bookedAt)), (r) => Number(r.portalCommission) || 0),
   };
 }
 

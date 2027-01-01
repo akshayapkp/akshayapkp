@@ -749,6 +749,10 @@ function BalanceTab({ report, isAdmin, busy, renewalForm, setRenewalForm, put }:
             {counting?.printToday !== null && counting?.printToday !== undefined
               ? <>ഇന്ന് {counting.printToday} jobs · pending {counting.printPending ?? "—"} · ഈ മാസം {counting.printMonth ?? "—"} jobs</>
               : "കിട്ടിയില്ല"}
+            <br /><b>🎫 Travel Desk:</b>{" "}
+            {counting?.travel
+              ? <>ഇന്ന് {counting.travel.requestsToday} requests · booked ഇന്ന് {counting.travel.bookedToday} / ഈ മാസം {counting.travel.bookedMonth} · collection ഈ മാസം {formatRs(counting.travel.collectionMonth)} · portal commission ഈ മാസം {formatRs(counting.travel.commissionMonth)}{counting.travel.pendingNew ? ` · ${counting.travel.pendingNew} പുതിയത് pending` : ""}</>
+              : "set ചെയ്തിട്ടില്ല (migration ബാക്കി)"}
             <br /><b>Customer Forms:</b>{" "}
             {counting?.formsToday !== null && counting?.formsToday !== undefined
               ? <>ഇന്ന് {counting.formsToday} submissions (24 മണിക്കൂർ കഴിഞ്ഞാൽ താനേ മായും)</>

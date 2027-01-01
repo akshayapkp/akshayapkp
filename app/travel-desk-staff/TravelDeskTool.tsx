@@ -197,7 +197,7 @@ export default function TravelDeskTool() {
   const setStatus = async (to: TravelStatus) => {
     if (!selected) return;
     const data = await patch({ ...draftPatch(), status: to });
-    if (data) showToast(`${STATUS_LABEL[to]} — ${selected.reference}`);
+    if (data) showToast(`${STATUS_LABEL[to]} — ${selected.reference}${data.smsNote ? ` • ${data.smsNote}` : ""}`);
   };
 
   /** Booked: server first (idempotent), then the Service Entry bill
@@ -206,10 +206,10 @@ export default function TravelDeskTool() {
     if (!selected) return;
     const data = await patch({ ...draftPatch(), status: "booked" });
     if (!data?.request) return;
-    await makeBill(data.request as TravelRequest);
+    await makeBill(data.request as TravelRequest, data.smsNote as string | undefined);
   };
 
-  const makeBill = async (req: TravelRequest) => {
+  const makeBill = async (req: TravelRequest, smsNote?: string) => {
     try {
       const result = createTravelEntry(req);
       syncTravelEntryToCentral().catch(() => false);
@@ -217,9 +217,10 @@ export default function TravelDeskTool() {
         await patch({ displayBillNumber: result.displayBillNumber });
       }
       showToast(
-        result.alreadyExisted
+        (result.alreadyExisted
           ? `🎫 Booked — bill ${result.displayBillNumber} നേരത്തെ തന്നെ Service Entry-യിൽ ഉണ്ട് (double entry ഇല്ല).`
-          : `🎫 Booked! Bill ${result.displayBillNumber} Service Entry-യിൽ ചേർത്തു.`,
+          : `🎫 Booked! Bill ${result.displayBillNumber} Service Entry-യിൽ ചേർത്തു.`) +
+          (smsNote ? ` • ${smsNote}` : ""),
       );
       await load(true);
     } catch (e) {

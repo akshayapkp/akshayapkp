@@ -17,6 +17,7 @@ import {
   normalizeSmsSettings,
   rechargeEstimate,
   smsParts,
+  eventEnabled,
   smsSendBlock,
   validateFast2SmsKey,
 } from "../lib/sms-core.ts";
@@ -189,6 +190,21 @@ check("staff settings: only low-balance threshold changes, admin fields preserve
   assert.equal(applyStaffSmsSettings(current, { lowBalanceThreshold: "abc" }).lowBalanceThreshold, 100);
   assert.equal(applyStaffSmsSettings(defaultSmsSettings(), { enabled: true }).enabled, false);
   assert.ok(/[ഀ-ൿ]/.test(SMS_ADMIN_ONLY_MESSAGE));
+});
+
+check("travel update template + event (final-merge hook)", () => {
+  const s = defaultSmsSettings();
+  assert.equal(s.events.travelUpdate, true);
+  assert.ok(s.templates.travel_update.text.includes("AKSHAYA POOKIPARAMB"));
+  assert.equal(eventEnabled(s, "travel_update"), true);
+  assert.equal(eventEnabled(normalizeSmsSettings({ events: { travelUpdate: false } }), "travel_update"), false);
+  // Old saved settings without the new field keep it ON, master still OFF.
+  const old = normalizeSmsSettings({ events: { workReady: true } });
+  assert.equal(old.events.travelUpdate, true);
+  assert.equal(old.enabled, false);
+  const filled = fillSmsTemplate(s.templates.travel_update.text,
+    { name: "Dummy", service: "Bus", message: "Booked: A to B. Ref TD-2027-0001" });
+  assert.equal(smsParts(filled).parts, 1);
 });
 
 console.log(`\n${passed} checks passed`);

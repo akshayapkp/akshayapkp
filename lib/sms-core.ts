@@ -14,7 +14,7 @@
  *
  * No env reads, no DB, no keys here — callers pass values in. */
 
-export type SmsTemplateType = "work_ready" | "announcement" | "credit_reminder" | "custom";
+export type SmsTemplateType = "work_ready" | "announcement" | "credit_reminder" | "travel_update" | "custom";
 
 export interface SmsTemplate {
   type: SmsTemplateType;
@@ -37,6 +37,9 @@ export interface SmsSettings {
     workReady: boolean;
     bulkAnnouncement: boolean;
     creditReminder: boolean;
+    /** Travel Desk quote/booked/ticket-sent updates (also gated by
+     *  the Travel Desk settings SMS toggle). */
+    travelUpdate: boolean;
   };
   /** Rupees per SMS part, for cost preview (Fast2SMS small slab). */
   ratePerSms: number;
@@ -57,6 +60,7 @@ export const SMS_TEMPLATE_LABEL: Record<SmsTemplateType, string> = {
   work_ready: "Work Ready (ജോലി ready ആയി)",
   announcement: "Announcement (അറിയിപ്പ്)",
   credit_reminder: "Credit Reminder (ബാക്കി ഓർമ്മപ്പെടുത്തൽ)",
+  travel_update: "Travel Update (ടിക്കറ്റ് അറിയിപ്പ്)",
   custom: "Custom (സ്വന്തം message)",
 };
 
@@ -80,6 +84,11 @@ export const SMS_DEFAULT_TEMPLATES: Record<SmsTemplateType, SmsTemplate> = {
     text: "Dear {name}, Rs {amount} is pending at AKSHAYA POOKIPARAMB. Please pay at your convenience. Ph: 9447906582",
     dltTemplateId: "",
   },
+  travel_update: {
+    type: "travel_update",
+    text: "Dear {name}, AKSHAYA POOKIPARAMB ticket update ({service}): {message} Ph: 9447906582",
+    dltTemplateId: "",
+  },
   custom: {
     type: "custom",
     text: "{message} - AKSHAYA POOKIPARAMB, Ph: 9447906582",
@@ -92,7 +101,7 @@ export function defaultSmsSettings(): SmsSettings {
     enabled: false,
     senderId: "",
     dltEntityId: "",
-    events: { workReady: true, bulkAnnouncement: true, creditReminder: false },
+    events: { workReady: true, bulkAnnouncement: true, creditReminder: false, travelUpdate: true },
     ratePerSms: SMS_DEFAULT_RATE,
     monthlyCap: SMS_DEFAULT_MONTHLY_CAP,
     lowBalanceThreshold: SMS_DEFAULT_LOW_BALANCE,
@@ -139,6 +148,7 @@ export function normalizeSmsSettings(raw: unknown): SmsSettings {
       workReady: events.workReady !== false,
       bulkAnnouncement: events.bulkAnnouncement !== false,
       creditReminder: events.creditReminder === true,
+      travelUpdate: events.travelUpdate !== false,
     },
     ratePerSms: Number.isFinite(rate) && rate > 0 && rate <= 10 ? rate : SMS_DEFAULT_RATE,
     monthlyCap:
@@ -313,6 +323,7 @@ export function eventEnabled(settings: SmsSettings, type: SmsTemplateType): bool
   if (type === "work_ready") return settings.events.workReady;
   if (type === "announcement") return settings.events.bulkAnnouncement;
   if (type === "credit_reminder") return settings.events.creditReminder;
+  if (type === "travel_update") return settings.events.travelUpdate;
   return true; // custom: master switch + confirm is the guard
 }
 

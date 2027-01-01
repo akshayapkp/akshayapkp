@@ -5,8 +5,10 @@ import {
   enforceServiceCharge,
   sanitizePortalCommission,
   sanitizeTravelSettings,
+  MODE_LABEL,
   statusChangeError,
   travelBillId,
+  travelSmsMessage,
   travelStats,
   type TravelStatus,
 } from "@/lib/travel-desk-core";
@@ -19,6 +21,7 @@ import {
   travelDb,
   travelSetupRequired,
 } from "@/lib/travel-desk-server";
+import { sendSms } from "@/lib/sms-server";
 
 /* Travel Desk staff API (2027-01-01).
  * GET   staff: requests + stats + settings (Feature Permissions:
@@ -229,8 +232,42 @@ export async function PATCH(request: Request) {
     console.error("[travel-desk] staff update failed:", updateError);
     return deny(503, "Save ചെയ്യാൻ കഴിഞ്ഞില്ല. വീണ്ടും ശ്രമിക്കൂ.");
   }
+  const saved = rowToRequest(updated);
+  // Customer SMS on quote/booked/sent (final-merge hook): only on a
+  // real status change, only when the Travel Desk SMS toggle is ON,
+  // and the SMS module still enforces master switch/key/DLT/cap.
+  // A blocked/failed SMS never fails the save — staff see smsNote.
+  let smsNote: string | undefined;
+  if (patch.status !== undefined && patch.status !== current.status) {
+    const message = travelSmsMessage(saved);
+    if (message) {
+      try {
+        const settings = await readTravelSettings();
+        if (settings.smsEnabled) {
+          const result = await sendSms(
+            {
+              type: "travel_update",
+              recipients: [{ name: saved.customerName, mobile: saved.mobile }],
+              vars: { name: saved.customerName, service: MODE_LABEL[saved.mode], message },
+            },
+            {
+              name: session.username,
+              role: String(session.role || ""),
+              isAdmin: String(session.role).toLowerCase() === "admin",
+            },
+          );
+          smsNote = result.ok
+            ? "Customer-ന് SMS അയച്ചു."
+            : `SMS പോയില്ല: ${result.message}`;
+        }
+      } catch (err) {
+        console.error("[travel-desk] customer SMS failed:", err);
+        smsNote = "SMS അയക്കാൻ കഴിഞ്ഞില്ല (save ശരിയായി). SMS Settings പരിശോധിക്കൂ.";
+      }
+    }
+  }
   return NextResponse.json(
-    { success: true, request: rowToRequest(updated) },
+    { success: true, request: saved, ...(smsNote ? { smsNote } : {}) },
     { headers: NO_STORE },
   );
 }

@@ -158,6 +158,13 @@ export default function SmsSettingsPage() {
                 disabled={isAdmin === false}
               />
               <Toggle
+                label="Travel Update SMS"
+                sub="Travel Desk quote / booked / ticket sent ആയാൽ customer-ന് അറിയിപ്പ്. Travel Desk settings-ലെ SMS toggle-ഉം ON വേണം."
+                value={settings.events.travelUpdate}
+                onChange={(v) => patch({ events: { ...settings.events, travelUpdate: v } })}
+                disabled={isAdmin === false}
+              />
+              <Toggle
                 label="Credit Reminder SMS"
                 sub="ബാക്കി തുക ഓർമ്മപ്പെടുത്തൽ. Default OFF — വേണമെങ്കിൽ മാത്രം ON ആക്കൂ."
                 value={settings.events.creditReminder}

@@ -14,7 +14,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const NO_STORE = { headers: { "Cache-Control": "no-store" } };
-const TYPES: SmsTemplateType[] = ["work_ready", "announcement", "credit_reminder", "custom"];
+const TYPES: SmsTemplateType[] = ["work_ready", "announcement", "credit_reminder", "travel_update", "custom"];
 
 /** SMS page data: settings (no key; masked hint admin-only), log, usage. */
 export async function GET() {

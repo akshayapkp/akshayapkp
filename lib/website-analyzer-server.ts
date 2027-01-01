@@ -26,6 +26,8 @@ import { AI_PROVIDER_LABEL } from "./connections-core";
 import { getDrivePoolStatus } from "./print-station-drive";
 import { getVisitorsStats } from "./visitors-server";
 import { creditMobile, creditOwedAmount, creditStaffDisplayName } from "./credit-bills";
+import { travelCounting } from "./travel-desk-core";
+import { TRAVEL_TABLE, rowToRequest } from "./travel-desk-server";
 import {
   DEFAULT_ANALYZER_SETTINGS,
   aggregateUsage,
@@ -496,8 +498,19 @@ async function countingCounts(db: SupabaseClient) {
     })(),
     countSince("customer_form_submissions", dayStart),
   ]);
+  // Travel Desk counting (final-merge hook): null until its
+  // migration runs — never faked.
+  let travel = null;
+  try {
+    const { data, error } = await db
+      .from(TRAVEL_TABLE)
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(1000);
+    if (!error && data) travel = travelCounting(data.map(rowToRequest), todayKey);
+  } catch { /* travel desk not migrated yet */ }
   void todayKey;
-  return { visitors, printToday, printMonth, printPending, formsToday };
+  return { visitors, printToday, printMonth, printPending, formsToday, travel };
 }
 
 /* ---- Centre accounts (central shared store) ---- */
@@ -766,6 +779,8 @@ export async function buildAnalyzerReport() {
   }
   if (counting.visitors)
     summary.push(`Homepage visitors ഈ ആഴ്ച ${counting.visitors.week}, ആകെ ${counting.visitors.total}.`);
+  if (counting.travel && (counting.travel.bookedMonth > 0 || counting.travel.pendingNew > 0))
+    summary.push(`Travel Desk: ഈ മാസം ${counting.travel.bookedMonth} tickets booked, collection ₹${counting.travel.collectionMonth}, portal commission ₹${counting.travel.commissionMonth}${counting.travel.pendingNew ? `, ${counting.travel.pendingNew} പുതിയ request pending` : ""}.`);
   const balanceBits: string[] = [];
   if (sms.configured && sms.balance !== null) balanceBits.push(`SMS ₹${sms.balance.toFixed(2)}`);
   if (drive.configured) balanceBits.push(`Drive ${(drive.totals.freeBytes / 1e9).toFixed(1)} GB free`);

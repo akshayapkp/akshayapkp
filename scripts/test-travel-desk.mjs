@@ -16,6 +16,8 @@ import {
   statusChangeError,
   trainChargeCap,
   travelBillId,
+  travelCounting,
+  travelSmsMessage,
   travelStats,
   validateTravelRequest,
   whatsappQuoteText,
@@ -227,6 +229,39 @@ check("settings sanitize: defaults, clamps, sms default off", () => {
   assert.equal(s.busCharge, 0);
   assert.equal(s.flightCharge, 10000);
   assert.equal(s.smsEnabled, false);
+});
+
+check("customer SMS message only for quote/booked/sent", () => {
+  const r = { mode: "bus", fromPlace: "Malappuram", toPlace: "Bengaluru",
+    travelDate: "2027-01-10", fare: 1000, serviceCharge: 30,
+    reference: "TD-2027-0001", pnr: "PNR123" };
+  assert.ok(travelSmsMessage({ ...r, status: "quote" }).includes("Rs 1030"));
+  assert.ok(travelSmsMessage({ ...r, status: "booked" }).includes("PNR123"));
+  assert.ok(travelSmsMessage({ ...r, status: "sent" }).includes("WhatsApp"));
+  for (const st of ["new", "checking", "paid", "cancelled"])
+    assert.equal(travelSmsMessage({ ...r, status: st }), null, st);
+});
+
+check("analyzer counting: bookings/collection/commission today+month", () => {
+  const mk = (o) => ({ status: "new", fare: 0, serviceCharge: 0, portalCommission: 0,
+    createdAt: "2027-01-01T04:00:00Z", paidAt: null, bookedAt: null, ...o });
+  const rows = [
+    mk({ status: "booked", fare: 1000, serviceCharge: 30, portalCommission: 60,
+      paidAt: "2027-01-01T04:00:00Z", bookedAt: "2027-01-01T05:00:00Z" }),
+    mk({ status: "sent", fare: 2000, serviceCharge: 30, portalCommission: 120,
+      createdAt: "2026-12-20T04:00:00Z", paidAt: "2026-12-20T04:00:00Z", bookedAt: "2026-12-20T05:00:00Z" }),
+    mk({ status: "new" }),
+  ];
+  const c = travelCounting(rows, "2027-01-01");
+  assert.equal(c.requestsToday, 2);
+  assert.equal(c.requestsMonth, 2);
+  assert.equal(c.pendingNew, 1);
+  assert.equal(c.bookedToday, 1);
+  assert.equal(c.bookedMonth, 1);
+  assert.equal(c.collectionToday, 1030);
+  assert.equal(c.collectionMonth, 1030);
+  assert.equal(c.commissionToday, 60);
+  assert.equal(c.commissionMonth, 60);
 });
 
 console.log(`\n${passed} checks passed`);

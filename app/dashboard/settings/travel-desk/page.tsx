@@ -125,7 +125,7 @@ export default function TravelDeskSettingsPage() {
             settings.bellSound,
             (v) => setSettings((s) => ({ ...s, bellSound: v })))}
           {toggle("📱 Customer-ന് SMS അയക്കുക",
-            "SMS feature ഇതുവരെ set up ചെയ്തിട്ടില്ല — SMS tool വന്ന ശേഷം ഇത് പ്രവർത്തിക്കും. ഇപ്പോൾ ON ആക്കിയാലും SMS പോകില്ല.",
+            "ON ആക്കിയാൽ Quote Sent / Booked / Ticket Sent ആകുമ്പോൾ customer-ന് SMS പോകും — SMS Settings-ൽ master switch, Fast2SMS key, DLT template എന്നിവ set up ചെയ്ത ശേഷം മാത്രം. അതുവരെ SMS പോകില്ല.",
             settings.smsEnabled,
             (v) => setSettings((s) => ({ ...s, smsEnabled: v })))}
         </div>
