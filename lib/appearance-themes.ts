@@ -435,6 +435,37 @@ export const APPEARANCE_TEMPLATES: AppearanceTemplate[] = [
     },
   },
   {
+    // Approved 2027-01-01 from Irfan's Dashboard V22 reel demo: blue +
+    // white glassmorphism — translucent glass cards over soft blue
+    // blobs, hover lift + blue glow. The glass surfaces themselves live
+    // in app/globals.css + dashboard module CSS, scoped to
+    // [data-*-theme="glass-blue"] so other themes stay exact.
+    id: "glass-blue",
+    name: "Glass Blue",
+    malayalam: "ഗ്ലാസ് ബ്ലൂ",
+    description: "Blue glass cards over soft blue glow — premium, clean, floating.",
+    animationStyle: "aurora",
+    animationName: "Aurora Flow",
+    palette: {
+      primary: "#2563eb",
+      accent: "#0369a1",
+      deep: "#1e40af",
+      background: "#e8f2fe",
+      surface: "#dbeafe",
+      card: "#ffffff",
+      gold: "#38bdf8",
+      ink: "#0f2a52",
+      muted: "#42597d",
+      border: "#c3dbf8",
+      sidebar:
+        "linear-gradient(172deg, rgba(255,255,255,0.82) 0%, rgba(219,234,254,0.66) 55%, rgba(191,219,254,0.58) 100%)",
+      sidebarInk: "#12305e",
+      sidebarMuted: "#42597d",
+      accentSoft: "#dbeafe",
+      motif: "glass-blobs",
+    },
+  },
+  {
     id: "midnight-gold",
     name: "Midnight Gold",
     malayalam: "അർദ്ധരാത്രി സ്വർണം",

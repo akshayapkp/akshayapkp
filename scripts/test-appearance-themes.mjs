@@ -19,7 +19,7 @@ import { sanitizePreference } from "../lib/user-preferences.ts";
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log("ok -", name); };
 
-const NEW_IDS = ["soft-violet", "velvet-room", "bluebird", "navy-sandal", "planner-cream"];
+const NEW_IDS = ["soft-violet", "velvet-room", "bluebird", "navy-sandal", "planner-cream", "glass-blue"];
 const OLD_IDS = [
   "trust-blue", "royal-violet", "kerala-green", "ocean-teal",
   "sunset-marigold", "rose-magenta", "midnight-gold",
@@ -30,8 +30,8 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-check("12 templates: existing 7 kept, 5 new added, defaults unchanged", () => {
-  assert.equal(APPEARANCE_TEMPLATES.length, 12);
+check("13 templates: existing 12 kept, Glass Blue added, defaults unchanged", () => {
+  assert.equal(APPEARANCE_TEMPLATES.length, 13);
   for (const id of [...OLD_IDS, ...NEW_IDS]) assert.ok(templateById(id), id);
   assert.equal(HOME_DEFAULT_TEMPLATE, "trust-blue");
   assert.equal(STAFF_DEFAULT_TEMPLATE, "royal-violet");
@@ -188,4 +188,34 @@ check("Planner Cream: cream light palette + Good-night dark palette, AA both", (
   assert.equal(cache.vars["--home-background"], "#fff8ec", "home stays light");
 });
 
-console.log(`\n${passed}/10 appearance theme checks passed`);
+check("Glass Blue: reel palette, glass motif, both surfaces select + cache", () => {
+  const t = templateById("glass-blue");
+  assert.equal(t.name, "Glass Blue");
+  assert.equal(t.palette.primary, "#2563eb");
+  assert.equal(t.palette.accent, "#0369a1");
+  assert.equal(t.palette.background, "#e8f2fe");
+  assert.equal(t.palette.motif, "glass-blobs");
+  assert.equal(t.animationStyle, "aurora");
+  assert.ok(t.palette.sidebar.includes("rgba(255,255,255"), "translucent glass sidebar");
+  // Sidebar text reads on the lightest blob-tinted backdrop too.
+  assert.ok(contrast(t.palette.sidebarInk, "#dbeafe") >= 4.5);
+  assert.ok(contrast(t.palette.sidebarMuted, "#eaf3ff") >= 4.5);
+  const loaded = normalizeAppearance({ appearance: {
+    home: { template: "glass-blue", animation: "full" },
+    staff: { template: "glass-blue", animation: "soft" },
+    customThemes: [],
+  }});
+  assert.equal(loaded.home.template, "glass-blue");
+  assert.equal(loaded.staff.template, "glass-blue");
+  const cache = buildCache(loaded);
+  assert.equal(cache.staffTemplate, "glass-blue");
+  assert.equal(cache.homeTemplate, "glass-blue");
+  assert.equal(cache.vars["--staff-primary"], "#2563eb");
+  assert.equal(cache.staffDark, false);
+  assert.deepEqual(
+    sanitizePreference("appearanceStaff", { template: "glass-blue", animation: "soft" }),
+    { template: "glass-blue", animation: "soft" },
+  );
+});
+
+console.log(`\n${passed}/11 appearance theme checks passed`);

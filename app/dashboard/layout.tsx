@@ -17,6 +17,7 @@ import PettyService from "./components/PettyService";
 import HangingBulbToggle from "@/app/components/HangingBulbToggle";
 import StaffAssistant from "./components/StaffAssistant";
 import Welcome2027 from "./components/Welcome2027";
+import DashboardIntro from "./components/DashboardIntro";
 import {
   deniedFeatureForPath,
   hasFeatureAccess,
@@ -927,6 +928,10 @@ export default function DashboardLayout({
           (January 2027, shared per-login seen flag). Dashboard only —
           never on the customer homepage. */}
       <Welcome2027 />
+      {/* Startup intro: logo centre-screen flies up to the sidebar
+          corner as the curtain lifts (once per session / per login,
+          click or keypress skips, never blocks work). */}
+      <DashboardIntro />
       {/* Hanging-bulb Light/Dark (Irfan, 2026-12-30): small bulb on a
           thin wire from the top of the dashboard surface, visible with
           the sidebar expanded or collapsed. Pull-only toggle — it calls

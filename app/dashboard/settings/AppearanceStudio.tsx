@@ -78,6 +78,25 @@ function HillsMotif({ palette }: { palette: ThemePalette }) {
   );
 }
 
+/** Glass Blue preview motif: soft blue blobs behind translucent glass cards. */
+function GlassMotif({ palette }: { palette: ThemePalette }) {
+  return (
+    <svg viewBox="0 0 200 44" width="100%" height="34" aria-hidden="true" style={{ display: "block", borderRadius: 10 }}>
+      <rect width="200" height="44" fill={palette.surface} />
+      <circle cx="168" cy="2" r="26" fill={palette.gold} opacity="0.55" />
+      <circle cx="18" cy="44" r="24" fill={palette.primary} opacity="0.4" />
+      <circle cx="104" cy="48" r="18" fill={palette.accent} opacity="0.35" />
+      {[14, 76, 138].map((x) => (
+        <g key={x}>
+          <rect x={x} y="10" width="48" height="26" rx="7" fill="#ffffff" opacity="0.62" stroke="#ffffff" strokeOpacity="0.9" />
+          <circle cx={x + 11} cy="19" r="4" fill={palette.primary} />
+          <rect x={x + 8} y="27" width="30" height="3.5" rx="1.75" fill={palette.ink} opacity="0.55" />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
 function HomeMock({ palette }: { palette: ThemePalette }) {
   return (
     <div className={styles.mock} style={{ background: palette.background }}>
@@ -101,6 +120,7 @@ function HomeMock({ palette }: { palette: ThemePalette }) {
         </div>
       </div>
       {palette.motif === "planner-hills" && <HillsMotif palette={palette} />}
+      {palette.motif === "glass-blobs" && <GlassMotif palette={palette} />}
       <div className={styles.mockCards}>
         {[0, 1, 2].map((i) => (
           <span key={i} className={styles.mockCard} style={{ background: palette.card, borderColor: palette.border }}>
@@ -156,6 +176,7 @@ function StaffMock({ palette }: { palette: ThemePalette }) {
           <span className={styles.mockLineLight} style={{ width: "30%", opacity: 0.65 }} />
         </div>
         {palette.motif === "planner-hills" && <HillsMotif palette={palette} />}
+        {palette.motif === "glass-blobs" && <GlassMotif palette={palette} />}
         <div className={styles.mockCards}>
           {[0, 1, 2].map((i) => (
             <span key={i} className={styles.mockCard} style={{ background: palette.card, borderColor: palette.border }}>
