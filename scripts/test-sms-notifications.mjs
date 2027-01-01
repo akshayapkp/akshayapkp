@@ -3,7 +3,9 @@
    No real SMS, no real numbers (all 9xxxxxxxxx dummies). */
 import assert from "node:assert";
 import {
+  SMS_ADMIN_ONLY_MESSAGE,
   SMS_BLOCK_MESSAGE,
+  applyStaffSmsSettings,
   checkMonthlyCap,
   cleanRecipients,
   defaultSmsSettings,
@@ -150,6 +152,43 @@ check("low balance threshold", () => {
   assert.equal(isLowBalance(80, 100), true);
   assert.equal(isLowBalance(100, 100), false);
   assert.equal(defaultSmsSettings().lowBalanceThreshold, 100);
+});
+
+check("staff settings: only low-balance threshold changes, admin fields preserved", () => {
+  const current = normalizeSmsSettings({
+    enabled: true,
+    senderId: "AKSHYA",
+    dltEntityId: "ENTITY1",
+    events: { workReady: true, bulkAnnouncement: false, creditReminder: false },
+    ratePerSms: 0.25,
+    monthlyCap: 1000,
+    lowBalanceThreshold: 100,
+    templates: { work_ready: { text: "Ready {name}", dltTemplateId: "111" } },
+  });
+  // Staff request trying to change everything admin-only:
+  const after = applyStaffSmsSettings(current, {
+    enabled: false,
+    senderId: "HACKED",
+    dltEntityId: "HACKED",
+    events: { workReady: false, bulkAnnouncement: true, creditReminder: true },
+    ratePerSms: 0.01,
+    monthlyCap: 999999,
+    lowBalanceThreshold: 250,
+    templates: { work_ready: { text: "Changed", dltTemplateId: "999" } },
+  });
+  assert.equal(after.lowBalanceThreshold, 250); // staff-editable
+  assert.equal(after.enabled, true);
+  assert.equal(after.senderId, "AKSHYA");
+  assert.equal(after.dltEntityId, "ENTITY1");
+  assert.deepEqual(after.events, current.events);
+  assert.equal(after.ratePerSms, 0.25);
+  assert.equal(after.monthlyCap, 1000);
+  assert.equal(after.templates.work_ready.text, "Ready {name}");
+  assert.equal(after.templates.work_ready.dltTemplateId, "111");
+  // Junk threshold keeps current; master OFF stays OFF for staff.
+  assert.equal(applyStaffSmsSettings(current, { lowBalanceThreshold: "abc" }).lowBalanceThreshold, 100);
+  assert.equal(applyStaffSmsSettings(defaultSmsSettings(), { enabled: true }).enabled, false);
+  assert.ok(/[ഀ-ൿ]/.test(SMS_ADMIN_ONLY_MESSAGE));
 });
 
 console.log(`\n${passed} checks passed`);

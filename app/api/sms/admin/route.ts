@@ -15,12 +15,17 @@ const NO_STORE = { headers: { "Cache-Control": "no-store" } };
 
 /** Admin-only SMS settings + Fast2SMS key actions.
  *  Actions: save-settings | save-key | remove-key | test-key | wallet.
- *  Test checks wallet balance only — it never sends an SMS. */
+ *  Test checks wallet balance only — it never sends an SMS.
+ *  Staff wallet/threshold live in /api/sms; staff hitting this
+ *  route (key/master/DLT/cap/rate) are rejected here server-side. */
 export async function POST(request: Request) {
   const admin = await requireSmsAdmin();
   if (!admin)
     return NextResponse.json(
-      { error: "Admin login വേണം. SMS settings admin-ന് മാത്രമേ മാറ്റാൻ പറ്റൂ." },
+      {
+        error:
+          "ഇത് admin-ന് മാത്രമേ മാറ്റാൻ പറ്റൂ (API key, master switch, DLT details, monthly cap, നിരക്ക്). Staff-ന് SMS അയക്കാനും wallet balance നോക്കാനും Recharge (UPI) helper ഉപയോഗിക്കാനും low-balance warning തുക മാറ്റാനും പറ്റും — SMS Notifications page-ൽ നിന്ന് ചെയ്യൂ.",
+      },
       { status: 403, ...NO_STORE },
     );
   let body: Record<string, unknown>;

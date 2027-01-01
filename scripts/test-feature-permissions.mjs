@@ -146,11 +146,21 @@ check("round2: all 27 tools + extras in catalog, defaults preserve access", () =
   // Fresh Start (clear all accounts): admin-only by default.
   const fs = merged.find((i) => i.featureName === "Fresh Start");
   assert.deepEqual([fs.accountantAccess, fs.staffAccess, fs.onlineStaffAccess], [false, false, false]);
-  // SMS Notifications (2027-01-01): accountant+staff default, online staff OFF.
+  // SMS Notifications (2027-01-01, staff-access update): ON for
+  // every staff role by default like other tools — staff must
+  // reach SMS + wallet recharge when admin is not in office.
+  // Admin can untick a role; key/master/DLT/cap stay admin-only
+  // on the server regardless of this toggle.
   const sms = merged.find((i) => i.featureName === "SMS Notifications");
-  assert.deepEqual([sms.accountantAccess, sms.staffAccess, sms.onlineStaffAccess], [true, true, false]);
+  assert.deepEqual([sms.accountantAccess, sms.staffAccess, sms.onlineStaffAccess], [true, true, true]);
   assert.equal(permissionForPath("/sms-notifications"), "SMS Notifications");
   assert.equal(permissionForPath("/dashboard/settings/sms"), "SMS Notifications");
+  assert.equal(canAccessTool(merged, "SMS Notifications", "staff"), true);
+  assert.equal(canAccessTool(merged, "SMS Notifications", "online_staff"), true);
+  assert.equal(deniedFeatureForPath(merged, "/dashboard/settings/sms", "staff"), null);
+  const smsOff = merged.map((i) => i.featureName === "SMS Notifications" ? { ...i, staffAccess: false } : i);
+  assert.equal(canAccessTool(smsOff, "SMS Notifications", "staff"), false);
+  assert.equal(deniedFeatureForPath(smsOff, "/dashboard/settings/sms", "staff"), "SMS Notifications");
 });
 
 check("round2: tool OFF hides card + blocks direct URL; master OFF blocks all", () => {

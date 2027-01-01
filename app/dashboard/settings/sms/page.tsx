@@ -1,9 +1,13 @@
 "use client";
 
-/* Settings → SMS Notifications (admin, 2027-01-01).
+/* Settings → SMS Notifications (2027-01-01).
+ * Staff + admin (Irfan: staff must reach SMS/recharge when he is
+ * not in office). Staff: wallet + recharge helper, templates
+ * view, low-balance threshold edit. Admin-only (server-enforced
+ * in /api/sms/admin): API key, master switch, event toggles, DLT
+ * Sender/Entity/Template IDs, templates text, rate, monthly cap.
  * Master switch ships OFF. Selected notifications only — never
- * an SMS for every bill. Fast2SMS key + wallet recharge live in
- * the Fast2SmsCard (also shown in Settings → Connections). */
+ * an SMS for every bill. */
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -24,12 +28,12 @@ const cardCls =
   "rounded-3xl border border-slate-100 bg-white/95 p-4 shadow-sm dark:border-white/10 dark:bg-white/5 sm:p-5";
 
 function Toggle({
-  label, sub, value, onChange,
+  label, sub, value, onChange, disabled = false,
 }: {
-  label: string; sub: string; value: boolean; onChange: (v: boolean) => void;
+  label: string; sub: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean;
 }) {
   return (
-    <label className="flex cursor-pointer items-start justify-between gap-3 rounded-2xl border border-slate-100 p-3 dark:border-white/10">
+    <label className={`flex items-start justify-between gap-3 rounded-2xl border border-slate-100 p-3 dark:border-white/10 ${disabled ? "opacity-60" : "cursor-pointer"}`}>
       <span>
         <b className="block text-sm font-black text-slate-800 dark:text-white">{label}</b>
         <small className="text-xs font-semibold leading-5 text-slate-500 dark:text-slate-400">{sub}</small>
@@ -38,7 +42,8 @@ function Toggle({
         type="button"
         role="switch"
         aria-checked={value}
-        onClick={(e) => { e.preventDefault(); onChange(!value); }}
+        disabled={disabled}
+        onClick={(e) => { e.preventDefault(); if (!disabled) onChange(!value); }}
         className={`relative h-7 w-12 shrink-0 rounded-full transition ${value ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600"}`}
       >
         <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${value ? "left-[22px]" : "left-0.5"}`} />
@@ -74,10 +79,15 @@ export default function SmsSettingsPage() {
     if (!settings) return;
     setSaving(true);
     try {
-      const r = await fetch("/api/sms/admin", {
+      /* Admin: full settings. Staff: threshold only — server
+       * ignores everything else in the body. */
+      const r = await fetch(isAdmin ? "/api/sms/admin" : "/api/sms", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "save-settings", settings }),
+        body: JSON.stringify({
+          action: isAdmin ? "save-settings" : "save-staff-settings",
+          settings,
+        }),
       });
       const body = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(body.error || "Save ചെയ്യാൻ കഴിഞ്ഞില്ല.");
@@ -95,8 +105,11 @@ export default function SmsSettingsPage() {
   return (
     <div className="luxury-portal staff-fill mx-auto w-full max-w-[1200px] space-y-4 p-4 sm:p-5 lg:p-6">
       <header>
-        <Link href="/dashboard/settings" className="inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-slate-800 dark:text-slate-400">
-          <ArrowLeft size={16} /> Settings
+        <Link
+          href={isAdmin === false ? "/sms-notifications" : "/dashboard/settings"}
+          className="inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-slate-800 dark:text-slate-400"
+        >
+          <ArrowLeft size={16} /> {isAdmin === false ? "SMS Notifications" : "Settings"}
         </Link>
         <h1 className="mt-2 flex items-center gap-2 text-2xl font-black text-slate-900 dark:text-white">
           <MessageSquareText className="text-sky-500" /> SMS Notifications — Settings
@@ -110,7 +123,11 @@ export default function SmsSettingsPage() {
       {error && <p className="rounded-2xl bg-rose-50 p-4 text-sm font-bold text-rose-700">{error}</p>}
       {isAdmin === false && (
         <p className="rounded-2xl bg-amber-50 p-4 text-sm font-bold leading-6 text-amber-900">
-          SMS settings admin-ന് മാത്രമേ മാറ്റാൻ പറ്റൂ. SMS അയക്കാൻ Tools → SMS Notifications ഉപയോഗിക്കൂ.
+          Staff settings: താഴെ <b>wallet balance + Recharge (UPI)</b> ഉപയോഗിക്കാം,
+          <b> low-balance warning തുക</b> മാറ്റാം, templates കാണാം. API key, master switch,
+          event toggles, DLT details, templates text, നിരക്ക്, monthly cap എന്നിവ
+          <b> admin മാത്രമേ</b> മാറ്റൂ — അതുകൊണ്ട് അവ ഇവിടെ read-only ആണ്.
+          SMS അയക്കാൻ Tools → SMS Notifications ഉപയോഗിക്കൂ.
         </p>
       )}
 
@@ -124,24 +141,28 @@ export default function SmsSettingsPage() {
                 sub="ON ആക്കിയാൽ മാത്രമേ ശരിക്കുള്ള SMS പോകൂ. Setup കഴിയുന്നത് വരെ OFF വെക്കൂ."
                 value={settings.enabled}
                 onChange={(v) => patch({ enabled: v })}
+                disabled={isAdmin === false}
               />
               <Toggle
                 label="Work Ready SMS"
                 sub="ജോലി/document ready ആയാൽ customer-ന് അറിയിപ്പ്."
                 value={settings.events.workReady}
                 onChange={(v) => patch({ events: { ...settings.events, workReady: v } })}
+                disabled={isAdmin === false}
               />
               <Toggle
                 label="Bulk Announcement SMS"
                 sub="പുതിയ അറിയിപ്പുകൾ തിരഞ്ഞെടുത്ത customers-ന് ഒരുമിച്ച്."
                 value={settings.events.bulkAnnouncement}
                 onChange={(v) => patch({ events: { ...settings.events, bulkAnnouncement: v } })}
+                disabled={isAdmin === false}
               />
               <Toggle
                 label="Credit Reminder SMS"
                 sub="ബാക്കി തുക ഓർമ്മപ്പെടുത്തൽ. Default OFF — വേണമെങ്കിൽ മാത്രം ON ആക്കൂ."
                 value={settings.events.creditReminder}
                 onChange={(v) => patch({ events: { ...settings.events, creditReminder: v } })}
+                disabled={isAdmin === false}
               />
             </div>
             <p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs font-semibold leading-5 text-slate-500 dark:bg-white/5 dark:text-slate-400">
@@ -160,19 +181,19 @@ export default function SmsSettingsPage() {
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <label className="block">
                 <span className="mb-1 block text-xs font-black uppercase tracking-wide text-slate-400">Sender ID (ഉദാ: AKSHYA)</span>
-                <input className={inputCls} value={settings.senderId} onChange={(e) => patch({ senderId: e.target.value.toUpperCase() })} placeholder="AKSHYA" />
+                <input disabled={isAdmin === false} className={inputCls} value={settings.senderId} onChange={(e) => patch({ senderId: e.target.value.toUpperCase() })} placeholder="AKSHYA" />
               </label>
               <label className="block">
                 <span className="mb-1 block text-xs font-black uppercase tracking-wide text-slate-400">DLT Entity ID</span>
-                <input className={inputCls} value={settings.dltEntityId} onChange={(e) => patch({ dltEntityId: e.target.value })} placeholder="DLT-യിൽ നിന്ന് കിട്ടുന്ന ID" />
+                <input disabled={isAdmin === false} className={inputCls} value={settings.dltEntityId} onChange={(e) => patch({ dltEntityId: e.target.value })} placeholder="DLT-യിൽ നിന്ന് കിട്ടുന്ന ID" />
               </label>
               <label className="block">
                 <span className="mb-1 block text-xs font-black uppercase tracking-wide text-slate-400">ഒരു SMS നിരക്ക് ₹</span>
-                <input className={inputCls} inputMode="decimal" value={settings.ratePerSms} onChange={(e) => patch({ ratePerSms: Number(e.target.value) || 0.25 })} />
+                <input disabled={isAdmin === false} className={inputCls} inputMode="decimal" value={settings.ratePerSms} onChange={(e) => patch({ ratePerSms: Number(e.target.value) || 0.25 })} />
               </label>
               <label className="block">
                 <span className="mb-1 block text-xs font-black uppercase tracking-wide text-slate-400">Monthly cap (SMS parts)</span>
-                <input className={inputCls} inputMode="numeric" value={settings.monthlyCap} onChange={(e) => patch({ monthlyCap: Number(e.target.value.replace(/\D/g, "")) || 0 })} />
+                <input disabled={isAdmin === false} className={inputCls} inputMode="numeric" value={settings.monthlyCap} onChange={(e) => patch({ monthlyCap: Number(e.target.value.replace(/\D/g, "")) || 0 })} />
               </label>
               <label className="block">
                 <span className="mb-1 block text-xs font-black uppercase tracking-wide text-slate-400">Low balance warning ₹-ൽ താഴെ</span>
@@ -189,6 +210,8 @@ export default function SmsSettingsPage() {
               അതുകൊണ്ട് DLT template approve ആയ ശേഷം ഇവിടത്തെ text അതേപടി ആക്കി,
               Template ID ചേർക്കൂ. ചെറിയ English/Manglish text ആയാൽ 1 SMS (160 അക്ഷരം) മതി;
               മലയാളം അക്ഷരമായാൽ 70 അക്ഷരത്തിന് 1 SMS, ചെലവ് കൂടും.
+              {isAdmin === false &&
+                " Staff-ന് templates കാണാം, മാറ്റാൻ പറ്റില്ല — ഒരു അക്ഷരം മാറിയാലും DLT template-മായി ചേരാതെ SMS fail ആകും, failed SMS-ന് പൈസ തിരികെ കിട്ടില്ല. മാറ്റം വേണമെങ്കിൽ admin-നോട് പറയൂ."}
             </p>
             <div className="mt-3 space-y-4">
               {(Object.keys(SMS_TEMPLATE_LABEL) as SmsTemplateType[]).map((type) => {
@@ -198,6 +221,7 @@ export default function SmsSettingsPage() {
                   <div key={type} className="rounded-2xl border border-slate-100 p-3 dark:border-white/10">
                     <p className="text-sm font-black text-slate-800 dark:text-white">{SMS_TEMPLATE_LABEL[type]}</p>
                     <textarea
+                      readOnly={isAdmin === false}
                       className={inputCls + " mt-2 min-h-16"}
                       value={tpl.text}
                       onChange={(e) =>
@@ -206,6 +230,7 @@ export default function SmsSettingsPage() {
                     />
                     <div className="mt-2 flex flex-wrap items-center gap-3">
                       <input
+                        readOnly={isAdmin === false}
                         className={inputCls + " w-64"}
                         placeholder="DLT Template ID"
                         value={tpl.dltTemplateId}
@@ -224,11 +249,14 @@ export default function SmsSettingsPage() {
           </section>
 
           <button
-            disabled={saving || isAdmin === false}
+            disabled={saving}
             onClick={save}
             className="inline-flex items-center gap-2 rounded-full bg-sky-600 px-6 py-3 text-sm font-black text-white shadow-sm hover:bg-sky-500 disabled:opacity-40"
           >
-            <Save size={16} /> SMS settings save ചെയ്യൂ
+            <Save size={16} />{" "}
+            {isAdmin === false
+              ? "Low-balance warning തുക save ചെയ്യൂ"
+              : "SMS settings save ചെയ്യൂ"}
           </button>
 
           <Fast2SmsCard ratePerSms={settings.ratePerSms} lowBalanceThreshold={settings.lowBalanceThreshold} />

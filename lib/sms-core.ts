@@ -382,3 +382,35 @@ export function rechargeEstimate(amount: number, ratePerSms: number): RechargeEs
 export function isLowBalance(balanceRupees: number, threshold: number): boolean {
   return Number.isFinite(balanceRupees) && balanceRupees < Math.max(0, threshold || 0);
 }
+
+/** Staff/admin settings split (Irfan 2027-01-01): staff must reach
+ *  SMS + wallet recharge when he is not in office, but the money
+ *  guardrails stay admin-only. Staff may change ONLY the
+ *  low-balance warning threshold. Everything else — master switch,
+ *  event toggles, Sender/Entity/Template IDs, templates text,
+ *  rate, monthly cap — is preserved from current settings whatever
+ *  a staff request contains (server-enforced, not just hidden UI).
+ *  Templates are staff-view + admin-edit on purpose: sent text must
+ *  match the DLT-approved template, and a staff typo would make
+ *  every SMS fail (failed DLT SMS are not refunded). */
+export const SMS_ADMIN_ONLY_MESSAGE =
+  "ഇത് admin-ന് മാത്രമേ മാറ്റാൻ പറ്റൂ (API key, master switch, DLT details, monthly cap, നിരക്ക്). Staff-ന് SMS അയക്കാനും wallet balance നോക്കാനും Recharge (UPI) helper ഉപയോഗിക്കാനും low-balance warning തുക മാറ്റാനും പറ്റും.";
+
+export function applyStaffSmsSettings(
+  current: SmsSettings,
+  raw: unknown,
+): SmsSettings {
+  const base = normalizeSmsSettings(current);
+  const r =
+    raw && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {};
+  const lowBalance = Number(r.lowBalanceThreshold);
+  return {
+    ...base,
+    lowBalanceThreshold:
+      Number.isFinite(lowBalance) && lowBalance >= 0 && lowBalance <= 100000
+        ? Math.round(lowBalance)
+        : base.lowBalanceThreshold,
+  };
+}

@@ -26,6 +26,7 @@ import { connectionsEncryptionSecret } from "@/lib/connections-server";
 import { canAccessTool, type PermissionItem } from "@/lib/feature-permissions";
 import {
   SMS_BLOCK_MESSAGE,
+  applyStaffSmsSettings,
   cleanRecipients,
   estimateSmsCost,
   fillSmsTemplate,
@@ -163,6 +164,31 @@ export async function saveSmsSettings(
     message: settings.enabled
       ? "SMS settings save ആയി. Master switch ON ആണ് — key-ഉം DLT details-ഉം ഉണ്ടെങ്കിൽ SMS പോകും."
       : "SMS settings save ആയി. Master switch OFF ആയതിനാൽ SMS ഒന്നും പോകില്ല.",
+  };
+}
+
+/** Staff settings save: ONLY the low-balance threshold can change
+ *  (applyStaffSmsSettings preserves master/events/DLT/templates/
+ *  rate/cap from current settings). Caller must already have
+ *  checked requireSmsStaff(). Admin uses saveSmsSettings(). */
+export async function saveStaffSmsSettings(
+  raw: unknown,
+  actor: string,
+): Promise<SmsAdminResult> {
+  const client = db();
+  if (!client) return { ok: false, status: 503, message: SETUP_NEEDED };
+  const current = (await loadSmsState()).settings;
+  const settings = applyStaffSmsSettings(current, raw);
+  const { error } = await client.from("site_connections").upsert({
+    id: SETTINGS_ROW,
+    config: settings,
+    updated_by: actor,
+    updated_at: new Date().toISOString(),
+  });
+  if (error) return { ok: false, status: 503, message: SETUP_NEEDED };
+  return {
+    ok: true,
+    message: `Low-balance warning save ആയി: wallet ₹${settings.lowBalanceThreshold}-ൽ താഴെ ആയാൽ warning കാണിക്കും.`,
   };
 }
 

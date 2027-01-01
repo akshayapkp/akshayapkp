@@ -360,10 +360,10 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
     defaults: OFF,
     routes: ["/dashboard/settings/connections"] }),
   f({ id: "74", permissionName: "SMS Notifications", group: "Tools", icon: "message-square-text",
-    description: "SMS Notifications tool + Settings section: staff send selected SMS only (work/document ready, bulk announcements, optional credit reminder) via Fast2SMS — never an SMS for every bill. Ships OFF: nothing sends until admin saves the Fast2SMS key + DLT details in Settings and switches the master toggle ON. Cost preview + monthly cap guard every send.",
-    defaults: [true, true, false],
+    description: "SMS Notifications tool + Settings section: all staff roles by default (Irfan 2027-01-01 — staff must reach SMS + wallet recharge when he is not in office; admin can untick a role here). Staff send selected SMS only (work/document ready, bulk announcements, optional credit reminder) via Fast2SMS — never an SMS for every bill — and can see wallet balance + use the UPI recharge helper. Admin-only on the server whatever this toggle says: Fast2SMS API key, master ON/OFF, DLT Sender/Entity/Template IDs, monthly cap, rate. Ships OFF: nothing sends until admin saves key + DLT details and switches master ON. Cost preview + monthly cap guard every send.",
+    defaults: ON,
     tool: { id: "sms-notifications", name: "SMS Notifications", url: "/sms-notifications", bgColor: "from-sky-500 to-blue-700", cardDescription: "Customer-ന് SMS: ജോലി ready, അറിയിപ്പുകൾ (bill-ന് അല്ല)", addedOn: "2027-01-01" },
-    settingsCard: { key: "sms-notifications", title: "SMS Notifications", desc: "Fast2SMS key, DLT Sender ID, templates, master ON/OFF, monthly cap — SMS ചെലവ് നിയന്ത്രണം", sub: "Open SMS settings", tone: "sky", group: "Services & Print", order: 15, action: "route:/dashboard/settings/sms" },
+    settingsCard: { key: "sms-notifications", title: "SMS Notifications", desc: "Wallet balance + UPI recharge (staff-നും), templates; key/master/DLT/cap admin മാത്രം", sub: "Open SMS settings", tone: "sky", group: "Services & Print", order: 15, action: "route:/dashboard/settings/sms" },
     routes: ["/dashboard/settings/sms"] }),
 ];
 

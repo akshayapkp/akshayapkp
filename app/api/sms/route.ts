@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import {
+  getSmsWallet,
   loadSmsLog,
   loadSmsState,
   requireSmsStaff,
+  saveStaffSmsSettings,
   sendSms,
   smsMonthSummary,
 } from "@/lib/sms-server";
@@ -14,7 +16,7 @@ export const dynamic = "force-dynamic";
 const NO_STORE = { headers: { "Cache-Control": "no-store" } };
 const TYPES: SmsTemplateType[] = ["work_ready", "announcement", "credit_reminder", "custom"];
 
-/** SMS page data: settings (no key, masked hint only), log, usage. */
+/** SMS page data: settings (no key; masked hint admin-only), log, usage. */
 export async function GET() {
   const staff = await requireSmsStaff();
   if (!staff)
@@ -31,7 +33,7 @@ export async function GET() {
     {
       settings: state.settings,
       hasApiKey: state.hasApiKey,
-      maskedHint: state.maskedHint,
+      maskedHint: staff.isAdmin ? state.maskedHint : null,
       storageReady: state.storageReady,
       logReady: log.ready,
       log: log.rows,
@@ -43,8 +45,13 @@ export async function GET() {
   );
 }
 
-/** Send (or admin mock-send) after staff confirm in the UI.
- *  All guardrails re-checked server-side in sendSms(). */
+/** Staff actions + send. Actions:
+ *  - wallet: live Fast2SMS balance (staff too — recharge when
+ *    admin is not in office; sends nothing, key never leaves server)
+ *  - save-staff-settings: low-balance threshold only; master/DLT/
+ *    templates/rate/cap in the body are ignored server-side
+ *  - (no action) send / admin mock-send after UI confirm.
+ *  Key save/remove/test + full settings stay in /api/sms/admin. */
 export async function POST(request: Request) {
   const staff = await requireSmsStaff();
   if (!staff)
@@ -57,6 +64,18 @@ export async function POST(request: Request) {
     body = (await request.json()) as Record<string, unknown>;
   } catch {
     return NextResponse.json({ error: "Request ശരിയല്ല." }, { status: 400, ...NO_STORE });
+  }
+  if (body.action === "wallet") {
+    const wallet = await getSmsWallet();
+    if (!wallet.ok)
+      return NextResponse.json({ error: wallet.message }, { status: 400, ...NO_STORE });
+    return NextResponse.json({ ok: true, wallet: wallet.wallet }, NO_STORE);
+  }
+  if (body.action === "save-staff-settings") {
+    const result = await saveStaffSmsSettings(body.settings, staff.name);
+    if (!result.ok)
+      return NextResponse.json({ error: result.message }, { status: result.status, ...NO_STORE });
+    return NextResponse.json(result, NO_STORE);
   }
   const type = TYPES.includes(body.type as SmsTemplateType)
     ? (body.type as SmsTemplateType)

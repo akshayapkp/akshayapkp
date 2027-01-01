@@ -5,7 +5,10 @@
  * optional credit reminder. NEVER an SMS for every bill.
  * Master switch ships OFF; send is blocked server-side until
  * admin sets up Fast2SMS + DLT and switches it ON. Every send
- * shows recipients x parts x rate cost and needs confirm. */
+ * shows recipients x parts x rate cost and needs confirm.
+ * Wallet balance + UPI recharge helper live on this page too
+ * (Fast2SmsCard) so staff can recharge when admin is away;
+ * API key section inside it is admin-only. */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -25,6 +28,7 @@ import {
   type SmsSettings,
   type SmsTemplateType,
 } from "@/lib/sms-core";
+import Fast2SmsCard from "@/app/dashboard/settings/sms/Fast2SmsCard";
 
 interface Customer { name: string; mobile: string; balance: number }
 interface LogRow {
@@ -232,6 +236,12 @@ export default function SmsTool() {
         ))}
       </div>
 
+      {/* Wallet + recharge for staff (admin away ആയാലും recharge ചെയ്യാം) */}
+      <Fast2SmsCard
+        ratePerSms={settings?.ratePerSms || 0.25}
+        lowBalanceThreshold={settings?.lowBalanceThreshold ?? 100}
+      />
+
       <div className="grid gap-4 lg:grid-cols-2">
         {/* Recipients */}
         <section className={cardCls}>
@@ -400,7 +410,8 @@ export default function SmsTool() {
           </div>
           <p className="mt-2 text-xs font-semibold leading-5 text-slate-400">
             അയക്കുന്നതിന് മുമ്പ് എത്ര പേർ, എത്ര SMS, എത്ര ചെലവ് എന്ന് confirm ചെയ്യും.
-            DLT approve ആയ template text തന്നെ പോകണം — template Settings-ൽ മാറ്റാം.
+            DLT approve ആയ template text തന്നെ പോകണം — template admin Settings-ൽ മാറ്റും,
+            staff-ന് അവിടെ കാണാം.
           </p>
         </section>
       </div>

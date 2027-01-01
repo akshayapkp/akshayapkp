@@ -1,7 +1,11 @@
 "use client";
 
 /* Fast2SMS connection + wallet recharge helper (2027-01-01).
- * Used in Settings → Connections and Settings → SMS.
+ * Used in Settings → Connections, Settings → SMS and on the SMS
+ * Notifications page itself, so staff can check balance and
+ * recharge when admin is not in office (Irfan 2027-01-01).
+ * Staff see wallet + recharge helper only; the API-key section
+ * renders for admin only (and /api/sms/admin enforces it).
  * Payment happens ONLY on Fast2SMS site (UPI/card/netbanking) —
  * never collect payment inside our site. Wallet balance never
  * expires; small recharge rate validity unlimited. */
@@ -26,6 +30,7 @@ export default function Fast2SmsCard({
   lowBalanceThreshold?: number;
 }) {
   const [hasKey, setHasKey] = useState<boolean | null>(null);
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [maskedHint, setMaskedHint] = useState<string | null>(null);
   const [keyInput, setKeyInput] = useState("");
   const [wallet, setWallet] = useState<WalletState | null>(null);
@@ -39,6 +44,7 @@ export default function Fast2SmsCard({
       const body = await r.json().catch(() => ({}));
       if (r.ok) {
         setHasKey(body.hasApiKey === true);
+        setIsAdmin(body.isAdmin === true);
         setMaskedHint(body.maskedHint || null);
       }
     } catch { /* card still renders with help text */ }
@@ -47,7 +53,8 @@ export default function Fast2SmsCard({
   const loadWallet = useCallback(async () => {
     setBusy("wallet");
     try {
-      const r = await fetch("/api/sms/admin", {
+      /* Staff-permitted wallet route (admin passes too). */
+      const r = await fetch("/api/sms", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "wallet" }),
@@ -106,7 +113,9 @@ export default function Fast2SmsCard({
           <MessageSquareText size={18} className="text-sky-600" /> Fast2SMS (SMS)
         </h2>
         <span className={`rounded-full px-3 py-1 text-xs font-black ${hasKey ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-500"}`}>
-          {hasKey ? `Key save ചെയ്തിട്ടുണ്ട് ${maskedHint || ""}` : "Key ഇല്ല — SMS OFF"}
+          {hasKey
+            ? `Key save ചെയ്തിട്ടുണ്ട് ${isAdmin ? maskedHint || "" : ""}`
+            : "Key ഇല്ല — SMS OFF"}
         </span>
       </div>
 
@@ -141,7 +150,12 @@ export default function Fast2SmsCard({
           </p>
         ) : (
           <p className="mt-1 text-sm font-semibold text-slate-500">
-            {walletError || (hasKey ? "Balance നോക്കുന്നു…" : "API key save ചെയ്താൽ balance ഇവിടെ കാണാം.")}
+            {walletError ||
+              (hasKey
+                ? "Balance നോക്കുന്നു…"
+                : isAdmin
+                  ? "API key save ചെയ്താൽ balance ഇവിടെ കാണാം."
+                  : "Admin API key save ചെയ്താൽ balance ഇവിടെ കാണാം. Key ചേർക്കാൻ admin-നോട് പറയൂ.")}
           </p>
         )}
         {low && (
@@ -198,8 +212,13 @@ export default function Fast2SmsCard({
         >
           Recharge ചെയ്യൂ (UPI) <ExternalLink size={14} />
         </a>
+        <p className="mt-2 rounded-xl bg-amber-50 p-3 text-sm font-bold leading-6 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          Recharge പൂർത്തിയാക്കാൻ <b>Fast2SMS login (account owner)</b> വേണം — payment
+          Fast2SMS site-ൽ തന്നെയാണ്. Admin office-ൽ ഇല്ലെങ്കിൽ login details ഉള്ള staff-ന്
+          ഇവിടെ നിന്ന് തുടങ്ങി അവിടെ UPI അടച്ച് തീർക്കാം.
+        </p>
         <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm font-semibold leading-6 text-slate-500 dark:text-slate-400">
-          <li>Button അമർത്തിയാൽ Fast2SMS site തുറക്കും — അവിടെ login ചെയ്യൂ (account owner മാത്രം).</li>
+          <li>Button അമർത്തിയാൽ Fast2SMS site തുറക്കും — അവിടെ account owner login ചെയ്യൂ.</li>
           <li>മുകളിലെ wallet-ന് അടുത്തുള്ള <b>Add Amount</b> അമർത്തൂ.</li>
           <li>തുക അടിക്കൂ (ഉദാ: ₹{estimate.amount || 500}), GST അടക്കം ആകെ തുക കാണും.</li>
           <li><b>UPI</b> വഴി pay ചെയ്യൂ (card/netbanking-ഉം ഉണ്ട്). Payment Fast2SMS site-ൽ മാത്രം — നമ്മുടെ site-ൽ payment ഒന്നും എടുക്കില്ല.</li>
@@ -207,7 +226,15 @@ export default function Fast2SmsCard({
         </ol>
       </div>
 
-      {/* API key */}
+      {/* API key — admin only (server enforces too) */}
+      {isAdmin === false && (
+        <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm font-semibold leading-6 text-slate-500 dark:bg-white/5 dark:text-slate-400">
+          API key, master switch, DLT details, monthly cap, നിരക്ക് എന്നിവ admin മാത്രമേ
+          മാറ്റൂ. Staff-ന് wallet balance നോക്കാനും മുകളിലെ Recharge (UPI) helper
+          ഉപയോഗിക്കാനും പറ്റും.
+        </p>
+      )}
+      {isAdmin && (
       <div className="mt-4 space-y-2">
         <label className="block text-xs font-black uppercase tracking-wide text-slate-400">
           Fast2SMS API key (encrypted ആയി save ചെയ്യും, മുഴുവൻ കാണിക്കില്ല)
@@ -253,6 +280,7 @@ export default function Fast2SmsCard({
           Key ആരോടും share ചെയ്യരുത്, chat-ലും screenshot-ലും ഇടരുത്.
         </p>
       </div>
+      )}
     </section>
   );
 }
