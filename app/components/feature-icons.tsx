@@ -8,18 +8,20 @@
  * registered in lib/site-features.ts picks an icon key here. */
 
 import {
-  Award, BadgeCheck, Banknote, Bell, BookOpen, Bot, Calculator, CalendarDays,
+  Activity, Award, BadgeCheck, Banknote, Bell, BookOpen, Bot, Calculator, CalendarClock, CalendarDays,
+  CloudRainWind, Fuel, HeartPulse, Landmark, Sprout, TrainFront,
   Camera, CircleUserRound, ClipboardCheck, ClipboardList, Coffee, Coins,
   ContactRound, CreditCard, Crop, FileArchive, FileCog, FilePen, FilePlus,
   FileSignature, FileSpreadsheet, FileText, FileType2, FileUser, Gamepad2,
   Eye, Globe, HardDrive, GraduationCap, Heart, HeartHandshake, History, Home, IdCard, Image, ImagePlus, Languages,
-  LayoutDashboard, LayoutGrid, Layers, Palette, PenLine, PlugZap, Printer, QrCode,
+  LayoutDashboard, LayoutGrid, Layers, MessageSquareText, Palette, PenLine, PlugZap, Printer, QrCode,
   Receipt, ReceiptText, Rocket, RotateCcw, Ruler, ScanText, ScreenShare, Settings, Settings2, Star,
-  Share2, ShieldCheck, Smartphone, TrendingDown, Tv, UserCheck,
-  UsersRound, Wallet, Zap, type LucideIcon,
+  Share2, ShieldCheck, Smartphone, Ticket, TrendingDown, Tv, UserCheck,
+  UsersRound, Wallet, Wrench, Zap, type LucideIcon,
 } from "lucide-react";
 
 export const FEATURE_ICONS: Record<string, LucideIcon> = {
+  activity: Activity,
   award: Award,
   "badge-check": BadgeCheck,
   banknote: Banknote,
@@ -61,6 +63,7 @@ export const FEATURE_ICONS: Record<string, LucideIcon> = {
   "layout-dashboard": LayoutDashboard,
   "layout-grid": LayoutGrid,
   layers: Layers,
+  "message-square-text": MessageSquareText,
   palette: Palette,
   "pen-line": PenLine,
   "plug-zap": PlugZap,
@@ -82,10 +85,19 @@ export const FEATURE_ICONS: Record<string, LucideIcon> = {
   "shield-check": ShieldCheck,
   smartphone: Smartphone,
   "trending-down": TrendingDown,
+  ticket: Ticket,
   tv: Tv,
   "user-check": UserCheck,
   "users-round": UsersRound,
   wallet: Wallet,
+  wrench: Wrench,
+  landmark: Landmark,
+  "calendar-clock": CalendarClock,
+  "cloud-rain-wind": CloudRainWind,
+  fuel: Fuel,
+  "train-front": TrainFront,
+  sprout: Sprout,
+  "heart-pulse": HeartPulse,
 };
 
 export function featureIcon(iconKey: string | undefined): LucideIcon {

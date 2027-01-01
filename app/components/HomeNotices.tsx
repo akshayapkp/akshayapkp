@@ -223,6 +223,7 @@ export default function HomeNotices() {
   useEffect(() => {
     if (expanded || paused || docsOpen || !inView || setCount <= 1) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (document.documentElement.dataset.animIntensity === "off") return; // admin Animation Off
     const id = window.setInterval(() => {
       if (document.hidden) return;
       setDirection(1);

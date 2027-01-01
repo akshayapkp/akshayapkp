@@ -51,6 +51,11 @@ export const TOOL_CARD_PICTURES: Record<string, string> = {
   "/couple-photo": "/tool-pictures/couple-photo.webp",
   "/name-slip": "/tool-pictures/name-slip.webp",
   "/break": "/tool-pictures/break.webp",
+  // Final round (2027-01-01):
+  "/lamination": "/tool-pictures/lamination.webp",
+  "/travel-desk-staff": "/tool-pictures/travel-desk.webp",
+  "/tips-aadhaar-desk": "/tool-pictures/tips-aadhaar-desk.webp",
+  "/sms-notifications": "/tool-pictures/sms-notifications.webp",
 };
 
 /** Picture for a tool card, or undefined for the icon/gradient fallback. */

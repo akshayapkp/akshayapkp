@@ -29,7 +29,6 @@ const INKS = [
 function animationOffNow(): boolean {
   try {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
-    if (localStorage.getItem("akshaya-animation") === "off") return true;
     if (document.documentElement.dataset.animIntensity === "off") return true;
   } catch { /* ignore */ }
   return false;

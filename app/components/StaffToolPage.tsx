@@ -87,8 +87,17 @@ export default function StaffToolPage({
 
   if (!ready || gate.checking) {
     return (
-      <main className="flex h-[100dvh] items-center justify-center bg-slate-100 text-sm font-semibold text-slate-600">
-        Opening {title}…
+      <main className="flex h-[100dvh] items-center justify-center bg-slate-100 dark:bg-slate-950" aria-busy="true" aria-label={`Opening ${title}`}>
+        <div className="anim-tool-opening w-[min(560px,88vw)]">
+          <div className="anim-skeleton mb-4 h-9 w-2/5" />
+          <div className="anim-skeleton mb-3 h-28 w-full" />
+          <div className="grid grid-cols-3 gap-3">
+            <div className="anim-skeleton h-20" />
+            <div className="anim-skeleton h-20" />
+            <div className="anim-skeleton h-20" />
+          </div>
+          <p className="mt-4 text-center text-sm font-semibold text-slate-600 dark:text-slate-300">Opening {title}…</p>
+        </div>
       </main>
     );
   }

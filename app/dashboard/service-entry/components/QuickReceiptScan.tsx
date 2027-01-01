@@ -211,11 +211,7 @@ export default function QuickReceiptScan({ theme }: QuickReceiptScanProps) {
               info.status === "recognizing text" &&
               typeof info.progress === "number"
             ) {
-              console.log(
-                `Numeric OCR: ${Math.round(
-                  info.progress * 100
-                )}%`
-              );
+              void info.progress;
             }
           },
         }
@@ -248,11 +244,7 @@ export default function QuickReceiptScan({ theme }: QuickReceiptScanProps) {
             info.status === "recognizing text" &&
             typeof info.progress === "number"
           ) {
-            console.log(
-              `OCR: ${Math.round(
-                info.progress * 100
-              )}%`
-            );
+            void info.progress;
           }
         },
       }

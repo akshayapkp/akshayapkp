@@ -34,6 +34,25 @@ import {
   parseSavedMessages,
   persistedMessages,
 } from "@/lib/staff-assistant/chat-state";
+import {
+  AADHAAR_NUMBER_WARNING,
+  CHECKLIST_CHIPS,
+  addChecklistItem,
+  annexureDraftHtml,
+  checklistPrintHtml,
+  checklistProgress,
+  checklistShareText,
+  containsAadhaarNumber,
+  documentSuggestions,
+  parseAadhaarNameQuery,
+  removeChecklistItem,
+  reportPrintHtml,
+  reportShareText,
+  toggleChecklistItem,
+  type AadhaarAnswers,
+  type AadhaarReport,
+  type Checklist,
+} from "@/lib/staff-assistant/aadhaar-assistant";
 
 type Source = { name: string; ml: string; portalName: string; portalUrl: string; toolHref: string };
 type Msg = {
@@ -46,6 +65,11 @@ type Msg = {
   action?: { href: string; label: string };
   /** Tool-control ambiguous: tappable choices, each re-asks its command. */
   choices?: { label: string; command: string }[];
+  /** Aadhaar mode report card (SOP engine verdict). */
+  aadhaarReport?: AadhaarReport;
+  /** Document Checklist (editable copy, this customer only). */
+  checklist?: Checklist;
+  docPool?: Array<{ en: string; ml: string }>;
 };
 
 
@@ -124,7 +148,9 @@ export default function StaffAssistant() {
   useEffect(() => {
     if (!hydrated) return;
     try {
-      const toSave = persistedMessages(messages);
+      const toSave = persistedMessages(messages).map(
+        ({ aadhaarReport: _r, checklist: _c, docPool: _d, ...rest }) => rest,
+      );
       if (toSave.length) localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(toSave));
       else localStorage.removeItem(CHAT_STORAGE_KEY);
     } catch {
@@ -157,13 +183,35 @@ export default function StaffAssistant() {
 
   if (!staffName || featureAccess !== true) return null;
 
-  const ask = async (raw: string) => {
+  const ask = async (
+    raw: string,
+    aadhaarPayload?: { oldName: string; newName: string; answers: AadhaarAnswers },
+  ) => {
     const question = raw.trim();
     if (!question || busy) return;
+    if (containsAadhaarNumber(question)) {
+      // Never appended, persisted or sent — warning only.
+      setInput("");
+      setMessages((prev) =>
+        appendMessage(prev, {
+          id: nextId("a"),
+          role: "assistant",
+          text: AADHAAR_NUMBER_WARNING,
+          mode: "aadhaar-blocked",
+        }),
+      );
+      return;
+    }
     const gen = askGenRef.current;
     const userMsg: Msg = { id: nextId("u"), role: "user", text: question };
     const history = messages
-      .filter((m) => m.id !== GREETING_ID)
+      // Aadhaar name-check exchanges stay out of AI history entirely.
+      .filter(
+        (m) =>
+          m.id !== GREETING_ID &&
+          !m.aadhaarReport &&
+          !parseAadhaarNameQuery(m.text),
+      )
       .slice(-6)
       .map((m) => ({ role: m.role, text: m.text }));
     setMessages((prev) => appendMessage(prev, userMsg));
@@ -173,7 +221,7 @@ export default function StaffAssistant() {
       const res = await fetch("/api/staff-assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, history }),
+        body: JSON.stringify({ question, history, aadhaar: aadhaarPayload }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || "Assistant unavailable");
@@ -191,6 +239,9 @@ export default function StaffAssistant() {
           mode: data.mode,
           action,
           choices: Array.isArray(data.choices) ? data.choices : undefined,
+          aadhaarReport: data.aadhaarReport || undefined,
+          checklist: data.checklist || undefined,
+          docPool: Array.isArray(data.docPool) ? data.docPool : undefined,
         }),
       );
       if (action) {
@@ -348,6 +399,33 @@ export default function StaffAssistant() {
                       ))}
                     </div>
                   )}
+                  {msg.role === "assistant" && msg.aadhaarReport && (
+                    <AadhaarReportCard
+                      report={msg.aadhaarReport}
+                      busy={busy}
+                      onClarify={(answers) =>
+                        void ask(
+                          msg.aadhaarReport!.clarify?.options.find(
+                            (o) =>
+                              o.value ===
+                              answers[msg.aadhaarReport!.clarify!.kind],
+                          )?.label || "Aadhaar name check",
+                          {
+                            oldName: msg.aadhaarReport!.oldName,
+                            newName: msg.aadhaarReport!.newName,
+                            answers: { ...msg.aadhaarReport!.answers, ...answers },
+                          },
+                        )
+                      }
+                      onNavigate={(href) => {
+                        setOpen(false);
+                        router.push(href);
+                      }}
+                    />
+                  )}
+                  {msg.role === "assistant" && msg.checklist && (
+                    <ChecklistCard initial={msg.checklist} docPool={msg.docPool || []} />
+                  )}
                   {msg.role === "assistant" && msg.id !== GREETING_ID && (
                     <button
                       type="button"
@@ -377,6 +455,30 @@ export default function StaffAssistant() {
           </div>
 
           <div className="border-t border-violet-100 bg-white px-3 pb-3 pt-2 dark:border-white/10 dark:bg-[#171233]">
+            <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1" aria-label="Quick actions">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setInput("Aadhaar name:  -> ");
+                  window.setTimeout(() => inputRef.current?.focus(), 30);
+                }}
+                className="shrink-0 cursor-pointer rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900 transition hover:bg-amber-200 disabled:opacity-50 dark:bg-amber-400/15 dark:text-amber-200"
+              >
+                🪪 Aadhaar name check
+              </button>
+              {CHECKLIST_CHIPS.map((chip) => (
+                <button
+                  key={chip.catalogueName}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void ask(chip.query)}
+                  className="shrink-0 cursor-pointer rounded-full bg-violet-100 px-2.5 py-1 text-[11px] font-bold text-violet-800 transition hover:bg-violet-200 disabled:opacity-50 dark:bg-white/10 dark:text-violet-100"
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
             <p className="mb-2 text-center text-[10.5px] font-semibold text-amber-600 dark:text-amber-300">
               ⚠ Customer Aadhaar / mobile / password type ചെയ്യരുത്
             </p>
@@ -410,5 +512,265 @@ export default function StaffAssistant() {
         </div>
       )}
     </>
+  );
+}
+
+/* ---------- Aadhaar mode + Document Checklist cards ---------- */
+
+function openPrintHtml(html: string) {
+  const blob = new Blob([html], { type: "text/html" });
+  const url = URL.createObjectURL(blob);
+  window.open(url, "_blank");
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+function openWhatsApp(text: string) {
+  window.open(
+    `https://web.whatsapp.com/send?text=${encodeURIComponent(text)}`,
+    "_blank",
+  );
+}
+
+const cardBtn =
+  "cursor-pointer rounded-full bg-violet-100 px-2.5 py-1 text-[11px] font-bold text-violet-800 transition hover:bg-violet-200 disabled:opacity-50 dark:bg-white/10 dark:text-violet-100";
+
+function AadhaarReportCard({
+  report,
+  busy,
+  onClarify,
+  onNavigate,
+}: {
+  report: AadhaarReport;
+  busy: boolean;
+  onClarify: (answers: AadhaarAnswers) => void;
+  onNavigate: (href: string) => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="mt-2 border-t border-violet-100 pt-2 dark:border-white/10">
+      <p className="rounded-lg bg-amber-100 px-2 py-1 text-[11px] font-bold text-amber-900 dark:bg-amber-400/15 dark:text-amber-200">
+        {report.sopStrip}
+      </p>
+      <p className="mt-2 font-bold">കൊണ്ടുവരേണ്ടത്:</p>
+      <ul className="list-disc pl-5">
+        {report.documents.map((d) => (
+          <li key={d}>{d}</li>
+        ))}
+      </ul>
+      {report.nextSteps.length > 0 && (
+        <>
+          <p className="mt-2 font-bold">അടുത്ത steps:</p>
+          <ol className="list-decimal pl-5">
+            {report.nextSteps.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ol>
+        </>
+      )}
+      {report.notes.map((n) => (
+        <p key={n} className="mt-1.5 text-[12px] opacity-80">
+          ℹ {n}
+        </p>
+      ))}
+      {report.clarify && (
+        <div className="mt-2 rounded-xl bg-violet-50 p-2.5 dark:bg-white/[0.06]">
+          <p className="font-semibold">{report.clarify.question}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {report.clarify.options.map((o) => (
+              <button
+                key={o.label}
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  onClarify({ [report.clarify!.kind]: o.value } as AadhaarAnswers)
+                }
+                className="cursor-pointer rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-1.5 text-[12px] font-bold text-white shadow-sm transition hover:scale-[1.03] active:scale-95 disabled:opacity-50"
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="mt-2.5 flex flex-wrap gap-1.5">
+        {report.annexure && (
+          <button
+            type="button"
+            className={cardBtn}
+            onClick={() => openPrintHtml(annexureDraftHtml(report))}
+          >
+            🖨 {report.annexure} form (pre-filled)
+          </button>
+        )}
+        <button type="button" className={cardBtn} onClick={() => onNavigate("/affidavit-writer")}>
+          ✍ Affidavit Writer
+        </button>
+        <button type="button" className={cardBtn} onClick={() => onNavigate("/aadhaar-name-check")}>
+          🪪 Aadhaar Name Check
+        </button>
+        {report.gazetteNeeded && (
+          <button
+            type="button"
+            className={cardBtn}
+            onClick={() => onNavigate("/dashboard/tools/kerala-gazette")}
+          >
+            📰 Gazette procedure
+          </button>
+        )}
+        <button type="button" className={cardBtn} onClick={() => openWhatsApp(reportShareText(report))}>
+          💬 WhatsApp checklist
+        </button>
+        <button type="button" className={cardBtn} onClick={() => openPrintHtml(reportPrintHtml(report))}>
+          🖨 Report print
+        </button>
+        <button
+          type="button"
+          className={cardBtn}
+          onClick={() => {
+            void navigator.clipboard.writeText(reportShareText(report)).then(() => {
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 1500);
+            });
+          }}
+        >
+          {copied ? "Copied ✓" : "Copy"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ChecklistCard({
+  initial,
+  docPool,
+}: {
+  initial: Checklist;
+  docPool: Array<{ en: string; ml: string }>;
+}) {
+  const [list, setList] = useState<Checklist>(initial);
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+  const { done, total } = checklistProgress(list);
+  const suggestions = documentSuggestions(
+    [{ id: "pool", name: "", ml: "", docs: docPool }],
+    draft,
+    list.items,
+  );
+  const add = (en: string, ml = "") => {
+    const result = addChecklistItem(list, en, ml);
+    setList(result.list);
+    setError(result.error || "");
+    if (!result.error) setDraft("");
+  };
+  return (
+    <div className="mt-2 border-t border-violet-100 pt-2 dark:border-white/10">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-bold">
+          {list.serviceMl} <span className="font-semibold opacity-70">({list.serviceName})</span>
+        </p>
+        <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-black text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200">
+          {done}/{total}
+        </span>
+      </div>
+      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-violet-100 dark:bg-white/10">
+        <div
+          className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all"
+          style={{ width: total ? `${(done / total) * 100}%` : "0%" }}
+        />
+      </div>
+      <ul className="mt-2 space-y-1">
+        {list.items.map((item, i) => (
+          <li key={`${item.en}-${i}`} className="flex items-center gap-2">
+            <label className="flex flex-1 cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={item.brought}
+                onChange={() => setList(toggleChecklistItem(list, i))}
+                className="h-4 w-4 shrink-0 accent-violet-600"
+              />
+              <span className={item.brought ? "line-through opacity-60" : ""}>
+                {item.ml || item.en}
+                {item.ml && item.en ? <span className="opacity-70"> ({item.en})</span> : null}
+                {item.added ? <span className="opacity-70"> • added</span> : null}
+              </span>
+            </label>
+            <button
+              type="button"
+              aria-label={`Remove ${item.en}`}
+              title="ഈ customer-ന് മാത്രം remove"
+              onClick={() => setList(removeChecklistItem(list, i))}
+              className="cursor-pointer rounded-full px-1.5 text-[12px] font-black text-rose-500 transition hover:bg-rose-100 dark:hover:bg-rose-400/15"
+            >
+              ✕
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="relative mt-2 flex gap-1.5">
+        <input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add(draft);
+            }
+          }}
+          placeholder="Document add ചെയ്യൂ…"
+          aria-label="Add document"
+          className="min-w-0 flex-1 rounded-full border border-violet-200 bg-white px-3 py-1.5 text-[12.5px] outline-none focus:border-violet-500 dark:border-white/15 dark:bg-white/[0.06]"
+        />
+        <button type="button" className={cardBtn} onClick={() => add(draft)}>
+          + Add
+        </button>
+        {suggestions.length > 0 && (
+          <div className="absolute bottom-full left-0 z-10 mb-1 w-full overflow-hidden rounded-xl border border-violet-200 bg-white shadow-lg dark:border-white/15 dark:bg-[#241b4d]">
+            {suggestions.map((s) => (
+              <button
+                key={s.en}
+                type="button"
+                onClick={() => add(s.en, s.ml)}
+                className="block w-full cursor-pointer px-3 py-1.5 text-left text-[12.5px] transition hover:bg-violet-50 dark:hover:bg-white/10"
+              >
+                {s.ml || s.en} <span className="opacity-60">({s.en})</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {error && <p className="mt-1 text-[12px] font-semibold text-rose-600">{error}</p>}
+      <div className="mt-2.5 flex flex-wrap gap-1.5">
+        <button type="button" className={cardBtn} onClick={() => openPrintHtml(checklistPrintHtml(list))}>
+          🖨 Print slip
+        </button>
+        <button
+          type="button"
+          className={cardBtn}
+          onClick={() => {
+            void navigator.clipboard.writeText(checklistShareText(list)).then(() => {
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 1500);
+            });
+          }}
+        >
+          {copied ? "Copied ✓" : "📋 Copy"}
+        </button>
+        <button type="button" className={cardBtn} onClick={() => openWhatsApp(checklistShareText(list))}>
+          💬 WhatsApp
+        </button>
+        <button
+          type="button"
+          className={cardBtn}
+          onClick={() => {
+            setList(initial);
+            setDraft("");
+            setError("");
+          }}
+        >
+          ↺ Reset
+        </button>
+      </div>
+    </div>
   );
 }

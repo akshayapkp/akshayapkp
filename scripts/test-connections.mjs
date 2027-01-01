@@ -297,7 +297,7 @@ check("guard: every AI call site tool id is registered with a Connections row", 
   const ids = rows.map((r) => r.toolId);
   assert.deepEqual(ids.sort(), [
     "ai-poster-image", "ai-poster-text", "application-writer",
-    "mascot-buddy", "resume-builder", "staff-chatbot", "translator",
+    "mascot-buddy", "resume-builder", "staff-chatbot", "tips-aadhaar-ai", "translator",
   ]);
   for (const row of rows) {
     assert.ok(row.label && row.help, row.toolId);
@@ -312,6 +312,7 @@ check("guard: every AI call site tool id is registered with a Connections row", 
     "app/api/staff-assistant/route.ts",
     "lib/ai-poster-server.ts",
     "app/api/mascot-smart-comments/route.ts",
+    "app/api/tips-aadhaar/route.ts",
   ];
   const used = new Set();
   for (const file of files) {

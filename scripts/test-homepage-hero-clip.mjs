@@ -68,7 +68,8 @@ check("mouse-follow animation works over the whole screen, never box-cut", () =>
   assert.match(aurora, /position: "fixed"/);
   assert.match(aurora, /window\.innerWidth/);
   assert.match(aurora, /zIndex: 15/, "above cards, below header z-20/modals/mascot");
-  assert.match(aurora, /akshaya-animation/, "respects Animation OFF");
+  assert.match(aurora, /animIntensity === "off"/, "respects admin Animation OFF (customer button removed 2027-01-01)");
+  assert.doesNotMatch(aurora, /akshaya-animation/, "stale customer OFF no longer sticks");
   assert.match(particles, /position: surface === "home" \? "fixed" : "absolute"/);
   assert.match(particles, /zIndex: surface === "home" \? 16 : 2/);
   assert.match(particles, /surface === "home"\) return \{ x: clientX, y: clientY, inside: true \}/);

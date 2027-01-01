@@ -1,6 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { generateTextAi } from "@/lib/ai-text-server";
-import { seedPortalMaster } from "@/app/portal-websites/portalMaster";
+import { createClient } from "@supabase/supabase-js";
+import { sanitizePortalMaster, seedPortalMaster } from "@/app/portal-websites/portalMaster";
+import {
+  AADHAAR_NUMBER_WARNING,
+  aadhaarExplainPrompt,
+  buildAadhaarReport,
+  containsAadhaarNumber,
+  createChecklist,
+  findChecklistService,
+  parseAadhaarNameQuery,
+  type AadhaarAnswers,
+} from "@/lib/staff-assistant/aadhaar-assistant";
 import { getIstDayKey, getResumeSession } from "@/lib/resume-auth";
 import {
   buildReportReply,
@@ -45,8 +56,42 @@ function rateLimited(username: string) {
   return false;
 }
 
-function catalogueServices(): AssistantService[] {
-  const master = seedPortalMaster();
+/* Portal Websites catalogue: staff-edited master from the shared
+   record when available, built-in seed otherwise (same fallback as
+   /api/portal-websites). Cached briefly; checklist edits in the
+   Assistant never write back to this master. */
+let catalogueCache: { at: number; services: AssistantService[] } | null = null;
+async function catalogueServices(): Promise<AssistantService[]> {
+  if (catalogueCache && Date.now() - catalogueCache.at < 60_000)
+    return catalogueCache.services;
+  let master = seedPortalMaster();
+  try {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (url && key) {
+      const db = createClient(url, key, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data } = await db
+        .from("akshaya_shared_records")
+        .select("payload")
+        .eq("storage_key", "portal-websites")
+        .eq("record_id", "master")
+        .maybeSingle();
+      const edited = data?.payload ? sanitizePortalMaster(data.payload) : null;
+      if (edited && edited.services.length) master = edited;
+    }
+  } catch {
+    /* seed fallback — assistant still answers */
+  }
+  const services = masterToServices(master);
+  catalogueCache = { at: Date.now(), services };
+  return services;
+}
+
+function masterToServices(
+  master: ReturnType<typeof seedPortalMaster>,
+): AssistantService[] {
   const portals = new Map(master.portals.map((p) => [p.id, p]));
   return master.services.map((s) => ({
     id: s.id,
@@ -75,6 +120,18 @@ async function askGemini(prompt: string): Promise<string | null> {
     return null;
   }
   return result.text.trim() || null;
+}
+
+async function askAiExplain(
+  prompt: string,
+): Promise<{ text: string | null; notConfigured: boolean }> {
+  const result = await generateTextAi("staff-chatbot", prompt, {
+    temperature: 0.3,
+    maxOutputTokens: 500,
+    timeoutMs: 30000,
+  });
+  if (!result.ok) return { text: null, notConfigured: result.notConfigured };
+  return { text: result.text.trim() || null, notConfigured: false };
 }
 
 export async function POST(req: NextRequest) {
@@ -128,6 +185,105 @@ export async function POST(req: NextRequest) {
             text: stripPersonalNumbers(h.text).slice(0, 500),
           }))
       : [];
+
+    /* Aadhaar number typed: reject outright — never stored, never
+       sent to AI, never echoed back. Checked on the RAW question,
+       before stripPersonalNumbers could mangle it. */
+    if (containsAadhaarNumber(rawQuestion)) {
+      return NextResponse.json({
+        answer: AADHAAR_NUMBER_WARNING,
+        sources: [],
+        mode: "aadhaar-blocked",
+      });
+    }
+
+    /* Aadhaar mode: verdict from the fixed SOP engine (same as
+       Aadhaar Name Check); AI only explains it in Malayalam. */
+    const clarifyPayload =
+      body?.aadhaar && typeof body.aadhaar === "object" ? body.aadhaar : null;
+    const nameQuery = clarifyPayload
+      ? {
+          oldName: String(clarifyPayload.oldName || "").slice(0, 80),
+          newName: String(clarifyPayload.newName || "").slice(0, 80),
+        }
+      : parseAadhaarNameQuery(question);
+    if (
+      nameQuery &&
+      nameQuery.oldName &&
+      nameQuery.newName &&
+      !/\d/.test(nameQuery.oldName + nameQuery.newName)
+    ) {
+      const { chatbotAllowed } = await loadChatbotPermissions(session);
+      if (!chatbotAllowed) {
+        return NextResponse.json(
+          { error: "Ask AI is turned off for your role. (നിങ്ങളുടെ role-ന് Ask AI OFF ആണ്.)" },
+          { status: 403 },
+        );
+      }
+      const rawAnswers =
+        clarifyPayload?.answers && typeof clarifyPayload.answers === "object"
+          ? clarifyPayload.answers
+          : {};
+      const answers: AadhaarAnswers = {
+        marriage: typeof rawAnswers.marriage === "boolean" ? rawAnswers.marriage : undefined,
+        operatorError:
+          typeof rawAnswers.operatorError === "boolean" ? rawAnswers.operatorError : undefined,
+        adult: typeof rawAnswers.adult === "boolean" ? rawAnswers.adult : undefined,
+      };
+      const report = buildAadhaarReport(nameQuery.oldName, nameQuery.newName, answers);
+      let answer =
+        `🪪 **${report.oldName} → ${report.newName}**\n${report.headline}\n${report.sopStrip}`;
+      let mode = "aadhaar";
+      if (!report.clarify) {
+        const explained = await askAiExplain(aadhaarExplainPrompt(report)).catch(
+          () => ({ text: null, notConfigured: false }),
+        );
+        if (explained.text) {
+          answer += `\n\n${explained.text}`;
+          mode = "aadhaar-ai";
+        } else if (explained.notConfigured) {
+          answer +=
+            "\n\nℹ AI key Connections-ൽ set ചെയ്തിട്ടില്ല — അതുകൊണ്ട് AI explanation ഇല്ല. മുകളിലെ verdict SOP rule പ്രകാരം ഉറപ്പുള്ളതാണ്.";
+          mode = "aadhaar-local";
+        }
+      }
+      return NextResponse.json({ answer, sources: [], mode, aadhaarReport: report });
+    }
+
+    /* Document Checklist: editable copy from the Portal catalogue.
+       Staff edits apply to this customer only; master is untouched. */
+    const services = await catalogueServices();
+    const checklistService = findChecklistService(services, question);
+    if (checklistService) {
+      const { chatbotAllowed } = await loadChatbotPermissions(session);
+      if (!chatbotAllowed) {
+        return NextResponse.json(
+          { error: "Ask AI is turned off for your role. (നിങ്ങളുടെ role-ന് Ask AI OFF ആണ്.)" },
+          { status: 403 },
+        );
+      }
+      const checklist = createChecklist(checklistService);
+      const seen = new Set<string>();
+      const docPool: Array<{ en: string; ml: string }> = [];
+      for (const svc of services)
+        for (const d of svc.docs) {
+          const k = d.en.toLowerCase();
+          if (!seen.has(k)) {
+            seen.add(k);
+            docPool.push(d);
+          }
+        }
+      return NextResponse.json({
+        answer:
+          `📋 **${checklist.serviceMl}** (${checklist.serviceName}) — document checklist താഴെ. ` +
+          "കൊണ്ടുവന്നത് tick ചെയ്യൂ, വേണ്ടത് add/remove ചെയ്യൂ (ഈ customer-ന് മാത്രം), " +
+          "ശേഷം Print slip / Copy / WhatsApp.",
+        sources: [],
+        mode: "checklist",
+        checklist,
+        docPool,
+      });
+    }
 
     /* Tool control: "PDF Editor open ആക്കൂ" opens that tool full-page.
        Deterministic registry matching first; AI only classifies an
@@ -224,7 +380,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ answer, sources: [], mode });
     }
 
-    const matches = retrieveServices(catalogueServices(), question, 4);
+    const matches = retrieveServices(services, question, 4);
     const sources = matches.map(({ service: s }) => ({
       name: s.name,
       ml: s.ml,

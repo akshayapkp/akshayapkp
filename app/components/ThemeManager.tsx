@@ -12,8 +12,9 @@
  *   every 5 minutes, so a theme saved on one PC reaches the others.
  * - Renders the subtle ambient animation layer (aurora / bubbles /
  *   hairline / sparkles / wave) behind the content. It never blocks
- *   clicks or scroll, respects the per-visitor Animation ON/OFF toggle
- *   (akshaya-animation) and prefers-reduced-motion, and sits below the
+ *   clicks or scroll, respects staff-side Animation OFF
+ *   (akshaya-animation; customer surface ignores it — button removed
+ *   2027-01-01) and prefers-reduced-motion, and sits below the
  *   festival decorations, which still overlay on festival days.
  */
 
@@ -24,6 +25,7 @@ import {
   APPEARANCE_EVENT,
   DEFAULT_APPEARANCE,
   applyAppearance,
+  isAnimationOffForPath,
   buildCache,
   normalizeAppearance,
   readAppearanceCache,
@@ -80,7 +82,7 @@ export default function ThemeManager() {
 
     const syncVisitorToggle = () => {
       try {
-        setVisitorAnimOff(localStorage.getItem(ANIMATION_KEY) === "off");
+        setVisitorAnimOff(isAnimationOffForPath(window.location.pathname));
       } catch {
         setVisitorAnimOff(false);
       }

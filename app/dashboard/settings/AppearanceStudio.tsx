@@ -34,6 +34,7 @@ import {
 import {
   ANIMATION_STYLES,
   APPEARANCE_TEMPLATES,
+  DEFAULT_APPEARANCE,
   HEX_COLOUR,
   HOME_DEFAULT_TEMPLATE,
   STAFF_DEFAULT_TEMPLATE,
@@ -699,7 +700,7 @@ function AppearanceStudioSection({
         <button
           type="button"
           className={styles.resetButton}
-          onClick={() => onChange({ template: defaultTemplate, animation: "soft" })}
+          onClick={() => onChange({ template: defaultTemplate, animation: DEFAULT_APPEARANCE[surface].animation })}
           title="Default theme-ലേക്ക് മടങ്ങുക"
         >
           <RotateCcw size={14} /> Reset

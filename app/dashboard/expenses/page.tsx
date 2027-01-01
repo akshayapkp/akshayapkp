@@ -1,7 +1,7 @@
 "use client";
 
 import { confirmPopup } from "@/lib/components/AppPopup";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Search, Calendar, Plus, Pencil, Trash2, Receipt, X, Wallet, RefreshCw } from "lucide-react";
 import { loadExpenseWallets, pickExpenseWallets, formatINR } from "@/app/dashboard/lib/untouchedHelpers";
 import DataTable from "@/app/components/DataTable";
@@ -121,8 +121,12 @@ export default function ExpensesPage() {
   };
 
   // Add / Edit Expense
+  const submitLockRef = useRef(0);
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    // Double-submit guard: a fast double click must not deduct twice.
+    if (Date.now() - submitLockRef.current < 1000) return;
+    submitLockRef.current = Date.now();
     if (!formCategory.trim() || !formAmount || !formWalletId) return;
 
     const parsedAmount = parseFloat(formAmount) || 0;

@@ -1,7 +1,7 @@
 "use client";
 
 /* Floating back-to-top (homepage): appears after scrolling down,
-   smooth-scrolls up (instant under reduced motion / Animation OFF). */
+   smooth-scrolls up (instant under reduced motion / intensity Off). */
 
 import { useEffect, useState } from "react";
 import { ArrowUp } from "lucide-react";
@@ -26,7 +26,7 @@ export default function BackToTop() {
       onClick={() => {
         const calm =
           window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-          localStorage.getItem("akshaya-animation") === "off";
+          document.documentElement.dataset.animIntensity === "off";
         window.scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" });
       }}
       style={{

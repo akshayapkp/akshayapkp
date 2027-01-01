@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import PrototypeOperationsPanel from "@/app/dashboard/components/PrototypeOperationsPanel";
 import CashCounterTool from "@/app/dashboard/tools/CashCounterTool";
 import {
@@ -143,8 +143,17 @@ export default function WalletManagementPage() {
     setTransferAmount("");
   };
 
+  // Double-submit guard shared by money-moving actions below.
+  const submitLockRef = useRef(0);
+  const lockSubmit = () => {
+    if (Date.now() - submitLockRef.current < 1000) return false;
+    submitLockRef.current = Date.now();
+    return true;
+  };
+
   const handleCreateWallet = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (!lockSubmit()) return;
     if (!newWalletName.trim()) return;
     if (wallets.some((w) => w.name.trim().toLowerCase() === newWalletName.trim().toLowerCase())) {
       showPopup("A wallet with this name already exists — duplicate names break service-entry wallet matching.", "warning");
@@ -168,6 +177,7 @@ export default function WalletManagementPage() {
 
   const handleUpdateBalance = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (!lockSubmit()) return;
     if (!selectedWallet || !adjustAmount) return;
 
     const addVal = Number(adjustAmount);
@@ -195,6 +205,7 @@ export default function WalletManagementPage() {
 
   const handleUpdateWallet = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (!lockSubmit()) return;
     if (!selectedWallet || !editWalletName.trim()) return;
 
     const updated = wallets.map((w) => w.id === selectedWallet.id ? { ...w, name: editWalletName.trim(), lastUpdated: getFormattedTimestamp() } : w);
@@ -204,6 +215,7 @@ export default function WalletManagementPage() {
 
   const handleTransferMoney = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (!lockSubmit()) return;
     if (!fromWalletId || !toWalletId || !transferAmount || fromWalletId === toWalletId) {
       showPopup("Please check source/destination wallets and amount!", "warning");
       return;

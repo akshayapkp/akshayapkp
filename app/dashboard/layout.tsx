@@ -538,7 +538,6 @@ export default function DashboardLayout({
   const sections = [
     "Main",
     "Services",
-    "Wallets",
     "Finance",
     "System",
   ];

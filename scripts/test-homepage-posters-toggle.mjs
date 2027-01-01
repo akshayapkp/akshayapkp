@@ -23,11 +23,12 @@ check("poster section is conditionally rendered, removed whole when OFF", () => 
   const start = home.indexOf("{homepageSettings.showPosters && (");
   const section = home.indexOf('data-testid="homepage-posters-section"');
   const notices = home.indexOf("<HomeNotices />");
-  assert.ok(start > -1 && section > start && notices > section);
-  // The conditional closes right after the section, before HomeNotices:
-  // nothing (no spacer/min-height wrapper) is left in its place.
-  const between = home.slice(home.indexOf("</section>", section), notices);
-  assert.match(between, /^\s*<\/section>\s*\)\}\s*$/);
+  // Final rearrangement 2027-01-01: Services/Travel/Status first,
+  // then Notices/Jobs/News/Rates, posters after — toggle still
+  // removes the whole section with no placeholder left behind.
+  assert.ok(start > -1 && section > start && notices > -1 && notices < start);
+  const between = home.slice(home.indexOf("</section>", section), home.indexOf("How it works", section));
+  assert.match(between, /^\s*<\/section>\s*\)\}\s*<section/);
 });
 
 check("auto-advance pauses while posters are hidden", () => {

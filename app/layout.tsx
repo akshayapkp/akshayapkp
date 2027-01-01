@@ -1,11 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Noto_Sans_Malayalam } from "next/font/google";
 import "./globals.css";
+import "./animation-upgrade.css";
 import SessionActivity from "./session-activity";
 import RevealManager from "./components/RevealManager";
 import ThemeManager from "./components/ThemeManager";
 import MascotBuddy from "./components/mascot/MascotBuddy";
 import VisitorTracker from "./components/VisitorTracker";
+import AnalyzerTracker from "./components/AnalyzerTracker";
 import { AppPopupProvider } from "@/lib/components/AppPopup";
 import { APPEARANCE_PREPAINT_SCRIPT } from "@/lib/appearance-themes";
 
@@ -58,14 +60,19 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html:
               "try{if(localStorage.getItem('theme')==='dark'){document.documentElement.classList.add('dark')}}catch(e){}"+
-              "try{if(localStorage.getItem('akshaya-animation')!=='off'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('reveal-armed');window.__revealFailsafe=setTimeout(function(){document.querySelectorAll('[data-reveal]').forEach(function(n){n.classList.add('reveal-in')})},3000)}}catch(e){}" +
-              APPEARANCE_PREPAINT_SCRIPT,
+              APPEARANCE_PREPAINT_SCRIPT +
+              /* Reveal arming: customer/home surface ignores the old
+                 per-visitor Animation OFF (button removed 2027-01-01,
+                 nobody stuck OFF); staff surface still honours it.
+                 Reduced-motion always wins. */
+              "try{var staffOff=document.documentElement.dataset.surface==='staff'&&localStorage.getItem('akshaya-animation')==='off';if(!staffOff&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('reveal-armed');window.__revealFailsafe=setTimeout(function(){document.querySelectorAll('[data-reveal]').forEach(function(n){n.classList.add('reveal-in')})},3000)}}catch(e){}",
           }}
         />
       </head>
       <body suppressHydrationWarning className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-300">
         <SessionActivity />
         <VisitorTracker />
+        <AnalyzerTracker />
         <ThemeManager />
         {children}
         <AppPopupProvider />

@@ -192,7 +192,7 @@ export default function CustomerPrintPortal() {
   useEffect(() => {
     loadConfig();
     try {
-      setAnimOff(localStorage.getItem("akshaya-animation") === "off");
+      setAnimOff(document.documentElement.dataset.animIntensity === "off");
     } catch {}
   }, [loadConfig]);
   useEffect(() => {

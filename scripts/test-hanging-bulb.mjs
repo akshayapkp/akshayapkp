@@ -79,7 +79,7 @@ check("anchor inset from right edge; dashboard left of bell cluster", () => {
 });
 
 check("rightward swing clamped so bulb + glow stay in frame", () => {
-  assert.match(bulb, /MAX_ANGLE_RIGHT = \{ home: 0\.24, homeSmall: 0\.12, dashboard: 0\.14 \}/);
+  assert.match(bulb, /MAX_ANGLE_RIGHT = \{ home: 0\.18, homeSmall: 0\.1, dashboard: 0\.14 \}/); // tighter clamp 39e4249, bulb fully inside screen
   assert.match(bulb, /p\.angle < -p\.maxAngleRight/);
   assert.match(bulb, /Math\.max\(\s*-p\.maxAngleRight,/);
 });

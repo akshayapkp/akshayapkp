@@ -3,7 +3,7 @@
 import BackToTop from "./components/BackToTop";
 import HangingBulbToggle from "./components/HangingBulbToggle";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowRight, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, FileText, ListChecks, Mail, MapPin, MessageCircle, Navigation, Phone, Search, ShieldCheck, X, Sparkles } from "lucide-react";
 import { CENTRE_CONTACT_DEFAULTS, BOOKING_DEFAULTS, mergeContact, mergeBooking, telHref, whatsappHref, mapLinks, fillTemplate, type CentreContact, type BookingSettings } from "./lib/homepage-contact";
 import { supabase } from "@/lib/supabase";
@@ -15,13 +15,15 @@ const normalizeKey = normalizeServiceKey;
 import styles from "./home.module.css";
 import BrandLoader from "./BrandLoader";
 import HeroAurora from "./HeroAurora";
-import { AnimationToggle, FestivalBadge, FestivalCardDecor, FestivalConfetti, FestivalGarland, FestivalSparkles, useFestivalState } from "./FestivalCelebration";
+import { FestivalBadge, FestivalCardDecor, FestivalConfetti, FestivalGarland, FestivalSparkles, useFestivalState } from "./FestivalCelebration";
 import InteractiveFestivalParticles from "./InteractiveFestivalParticles";
 import HomeNotices from "./components/HomeNotices";
 import HomeJobs from "./components/HomeJobs";
 import HomeNews from "./components/HomeNews";
 import HomeRates from "./components/HomeRates";
+import FreeApiHome from "./components/FreeApiHome";
 import VisitorsCounter from "./components/VisitorsCounter";
+import HomeTravelDesk from "./components/HomeTravelDesk";
 import { toPng } from "html-to-image";
 import { Printer } from "lucide-react";
 
@@ -388,12 +390,12 @@ export default function HomePage() {
 
   // Reveal-on-scroll is handled site-wide by RevealManager
   // (app/components/RevealManager.tsx): fade-up, once-only, replay
-  // on refresh, Animation OFF / reduced-motion safe.
+  // on refresh, admin intensity Off / reduced-motion safe.
 
   // Count-up for the verified catalogue size in the hero stats strip.
   useEffect(() => {
     const target = visibleCatalog.length;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || localStorage.getItem("akshaya-animation") === "off") {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.animIntensity === "off") {
       setServiceCount(target);
       return;
     }
@@ -413,20 +415,22 @@ export default function HomePage() {
     const hero = heroRef.current;
     if (!hero) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (document.documentElement.dataset.animIntensity === "off") return;
+    const strength = document.documentElement.dataset.animIntensity === "soft" ? 0.5 : 1;
     let raf = 0;
     const fine = window.matchMedia("(pointer: fine)").matches;
     const onMove = (e: MouseEvent) => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         const r = hero.getBoundingClientRect();
-        hero.style.setProperty("--par-x", String(((e.clientX - r.left) / r.width - 0.5) * 2));
-        hero.style.setProperty("--par-y", String(((e.clientY - r.top) / r.height - 0.5) * 2));
+        hero.style.setProperty("--par-x", String(((e.clientX - r.left) / r.width - 0.5) * 2 * strength));
+        hero.style.setProperty("--par-y", String(((e.clientY - r.top) / r.height - 0.5) * 2 * strength));
       });
     };
     const onScroll = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        hero.style.setProperty("--scroll-p", String(Math.min(1, window.scrollY / 500)));
+        hero.style.setProperty("--scroll-p", String(Math.min(1, window.scrollY / 500) * strength));
       });
     };
     if (fine) hero.addEventListener("mousemove", onMove);
@@ -554,6 +558,7 @@ export default function HomePage() {
   useEffect(() => {
     if (!homepageSettings.showPosters || featuredPaused || featuredServices.length < 2) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (document.documentElement.dataset.animIntensity === "off") return; // admin Animation Off = calm homepage
     const timer = window.setInterval(() => {
       if (document.hidden || !posterInViewRef.current) return;
       setFeaturedIndex(current => (current + 1) % featuredServices.length);
@@ -821,7 +826,6 @@ export default function HomePage() {
 
   return <main className={styles.page}>
     <BrandLoader />
-    <AnimationToggle state={festivalState} />
     <HangingBulbToggle
       placement="home"
       isDark={isDarkMode}
@@ -857,12 +861,13 @@ export default function HomePage() {
         <FestivalBadge active={activeFestival} />
         <span className={styles.eyebrow}><ShieldCheck size={15}/> ഡിജിറ്റൽ സേവന കേന്ദ്രം · പൂക്കിപ്പറമ്പ്</span>
         <h1>
-          <span className={styles.heroWord} style={{ "--word-delay": "0.15s" } as React.CSSProperties}>സർക്കാർ</span>{" "}
-          <span className={styles.heroWord} style={{ "--word-delay": "0.32s" } as React.CSSProperties}>സേവനങ്ങൾ</span>{" "}
-          <span className={styles.heroWordAccent} style={{ "--word-delay": "0.52s" } as React.CSSProperties}>എളുപ്പത്തിൽ,</span>{" "}
-          <span className={styles.heroWordAccent} style={{ "--word-delay": "0.72s" } as React.CSSProperties}>വേഗത്തിൽ</span>
+          <span className={styles.heroWord} style={{ "--word-delay": "0.15s" } as CSSProperties}>സർക്കാർ</span>{" "}
+          <span className={styles.heroWord} style={{ "--word-delay": "0.32s" } as CSSProperties}>സേവനങ്ങൾ</span>{" "}
+          <span className={styles.heroWordAccent} style={{ "--word-delay": "0.52s" } as CSSProperties}>എളുപ്പത്തിൽ,</span>{" "}
+          <span className={styles.heroWordAccent} style={{ "--word-delay": "0.72s" } as CSSProperties}>വേഗത്തിൽ</span>
         </h1>
         <p>സേവനം തിരഞ്ഞെടുത്ത് അപേക്ഷിക്കാം, അപേക്ഷ നമ്പർ ഉപയോഗിച്ച് status അറിയാം, ആവശ്യമായ രേഖകൾ WhatsApp വഴി അയയ്ക്കാം.</p>
+        <p className={styles.heroIdentity}><strong>AKSHAYA POOKIPARAMB</strong> · പൂക്കിപ്പറമ്പ്, വാളക്കുളം, മലപ്പുറം · <a href={callLink}>📞 {contact.mobile}</a> · <a href={whatsappLink} target="_blank" rel="noopener noreferrer">WhatsApp {contact.whatsapp}</a></p>
         <div className={styles.heroActions}>
           <a href="#services" className={styles.primaryButton + " " + styles.magneticCta} onMouseMove={handleMagneticMove} onMouseLeave={handleMagneticLeave}><FileText size={19}/> സേവനത്തിന് അപേക്ഷിക്കൂ</a>
           <a href="#status" className={styles.secondaryButton}><ListChecks size={19}/> അപേക്ഷാ സ്റ്റാറ്റസ് അറിയൂ</a>
@@ -892,110 +897,6 @@ export default function HomePage() {
         ))}
       </div>
     </div>
-
-    {homepageSettings.showPosters && (
-    <section className={styles.updatesSection} data-testid="homepage-posters-section">
-      <div className={styles.container}>
-        <div className={styles.updatesHeading} data-reveal>
-          <div>
-            <span><Sparkles size={13}/> സർക്കാർ സേവനങ്ങൾ <em className={styles.newChip}>NEW</em></span>
-            <h2>പുതിയ സേവനങ്ങളും അറിയിപ്പുകളും</h2>
-            <p>പുതിയതായി ലഭിക്കുന്ന സേവനങ്ങൾ ഇവിടെ കാണാം.</p>
-          </div>
-        </div>
-        <div
-          className={styles.posterViewport}
-          data-reveal
-          data-reveal-threshold="early"
-          ref={posterViewportRef}
-          onMouseEnter={pausePosters}
-          onMouseLeave={() => resumePosters()}
-          onFocus={pausePosters}
-          onBlur={() => resumePosters()}
-          onTouchStart={handlePosterTouchStart}
-          onTouchEnd={handlePosterTouchEnd}
-        >
-          {featuredServices.map((item, i) => {
-            const offset = posterOffset(i);
-            const position = offset === 0 ? "center" : offset === -1 ? "left" : offset === 1 ? "right" : "hidden";
-            const isCenter = offset === 0;
-            return (
-              <article
-                className={styles.servicePoster}
-                data-active={isCenter}
-                data-position={position}
-                data-variant={i % 3}
-                data-official={item.official ? "true" : undefined}
-                key={item.id}
-                aria-hidden={position === "hidden" ? true : undefined}
-                role={!isCenter && position !== "hidden" ? "button" : undefined}
-                tabIndex={!isCenter && position !== "hidden" ? 0 : undefined}
-                aria-label={!isCenter && position !== "hidden" ? item.title : undefined}
-                onClick={!isCenter && position !== "hidden" ? () => goToPoster(i) : undefined}
-                onKeyDown={!isCenter && position !== "hidden" ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); goToPoster(i); } } : undefined}
-                style={{ "--poster-image": `url("${item.image}")`, "--poster-offset": offset } as React.CSSProperties}
-              >
-                {item.official && <span className={styles.posterBackdrop} aria-hidden="true" />}
-                <img
-                  src={item.image}
-                  alt={isCenter ? item.title : ""}
-                  draggable={false}
-                  loading={isCenter ? "eager" : "lazy"}
-                  decoding="async"
-                  onError={item.official ? () => setOfficialPosters(current => current.filter(poster => poster.id !== item.id)) : undefined}
-                />
-                <span className={styles.posterOrb} aria-hidden="true" />
-                <span className={styles.posterOrbSmall} aria-hidden="true" />
-                {!item.id.startsWith("tv-") && (<div className={styles.posterOverlay}>
-                  <div className={styles.posterCopy}>
-                    <span className={styles.posterBadge}><Sparkles size={13}/> അക്ഷയ പൂക്കിപ്പറമ്പ്</span>
-                    <h3>{item.title}</h3>
-                    {!item.official && <p>{item.subtitle}</p>}
-                    {item.apply !== false && isCenter && !isServiceHidden(item.serviceName, homepageSettings.hiddenServices) && <button type="button" onClick={() => applyFeatured(item)}>ഇപ്പോൾ അപേക്ഷിക്കൂ <ArrowRight size={16}/></button>}
-                  </div>
-                </div>)}
-              </article>
-            );
-          })}
-          {featuredServices.length > 1 && (
-            <>
-              <button type="button" className={styles.posterArrow} data-side="prev" aria-label="മുമ്പത്തെ പോസ്റ്റർ" onClick={() => goToPoster(activePosterIndex - 1)}><ChevronLeft size={20}/></button>
-              <button type="button" className={styles.posterArrow} data-side="next" aria-label="അടുത്ത പോസ്റ്റർ" onClick={() => goToPoster(activePosterIndex + 1)}><ChevronRight size={20}/></button>
-              <span className={styles.posterCounter} aria-hidden="true">{activePosterIndex + 1} / {featuredServices.length}</span>
-              <div className={styles.posterProgress} aria-hidden="true">
-                <span key={activePosterIndex} data-paused={featuredPaused} />
-              </div>
-            </>
-          )}
-        </div>
-        {featuredServices.length > 1 && (
-          <div className={styles.sliderDots}>
-            {featuredServices.map((item, i) => <button key={item.id} aria-label={item.title} className={i === activePosterIndex ? styles.sliderDotActive : styles.sliderDot} onClick={() => goToPoster(i)} />)}
-          </div>
-        )}
-      </div>
-    </section>
-    )}
-
-    <HomeNotices />
-
-    <HomeJobs />
-
-    <HomeNews />
-
-    <HomeRates />
-
-    <section className={styles.updatesSection}>
-      <div className={styles.container}>
-        <div className={styles.sectionHeading} data-reveal><span>How it works</span><h2>എങ്ങനെ പ്രവർത്തിക്കുന്നു</h2><p>3 ലളിതമായ സ്റ്റെപ്പുകളിൽ നിങ്ങളുടെ അപേക്ഷ പൂർത്തിയാക്കാം.</p></div>
-        <div className={styles.serviceGrid}>
-          <div className={styles.serviceCard} data-reveal><div className={styles.serviceEmoji}>1</div><div className={styles.serviceText}><h3>സേവനം തിരഞ്ഞെടുക്കൂ</h3><p>വേണ്ട സേവനം Search ചെയ്തോ ലിസ്റ്റിൽ നിന്നോ തിരഞ്ഞെടുക്കുക.</p></div></div>
-          <div className={styles.serviceCard} data-reveal><div className={styles.serviceEmoji}>2</div><div className={styles.serviceText}><h3>വിവരങ്ങൾ നൽകുക</h3><p>പേര്, മൊബൈൽ, വിലാസം പോലുള്ള വിവരങ്ങൾ പൂരിപ്പിച്ച് Submit ചെയ്യുക.</p></div></div>
-          <div className={styles.serviceCard} data-reveal><div className={styles.serviceEmoji}>3</div><div className={styles.serviceText}><h3>രേഖകൾ അയക്കുക</h3><p>അപേക്ഷ നമ്പർ ലഭിക്കും, ആവശ്യമായ രേഖകൾ WhatsApp വഴി അയക്കുക.</p></div></div>
-        </div>
-      </div>
-    </section>
-
 
     <section id="services" className={styles.serviceSection}>
       <div className={styles.container}>
@@ -1095,7 +996,7 @@ export default function HomePage() {
                     data-testid="service-card"
                     className={styles.serviceTile}
                     onMouseMove={handleCardSpotlight}
-                    style={{ "--tile-delay": `${(i % 12) * 45}ms` } as React.CSSProperties}
+                    style={{ "--tile-delay": `${(i % 12) * 45}ms` } as CSSProperties}
                   >
                     <div className={styles.serviceTileTop}>
                       <span className={styles.serviceTileIcon} aria-hidden="true">{iconFor(name)}</span>
@@ -1169,12 +1070,13 @@ export default function HomePage() {
           </span>
           <span style={{fontWeight:800,color:"var(--home-primary)"}}>തിരയുക →</span>
         </Link>
+        <HomeTravelDesk/>
       </div>
     </section>
 
     <section id="status" className={styles.statusSection}>
       <div className={styles.container}>
-        <div className={styles.statusCard} data-reveal>
+        <div className={styles.statusCard} data-reveal="pixel">
           <div className={styles.statusCopy}>
             <span className={styles.statusBadge}>അപേക്ഷാ സ്റ്റാറ്റസ്</span>
             <h2>അപേക്ഷയുടെ നിലവിലെ സ്ഥിതി അറിയാം</h2>
@@ -1220,6 +1122,117 @@ export default function HomePage() {
       </div>
     </section>
 
+    <HomeNotices />
+
+    <HomeJobs />
+
+    <HomeNews />
+
+    <HomeRates />
+
+    {/* Free-API cards (2027-01-01): PSC/deadlines/fuel/train/lottery/
+        IFSC-RTO/holidays/mandi + weather warning. Placed low, after
+        rates, in the final rearranged homepage order so customers
+        meet services/status first; each card hides itself when off
+        or data is stale. */}
+    <FreeApiHome />
+
+    {homepageSettings.showPosters && (
+    <section className={styles.updatesSection} data-testid="homepage-posters-section">
+      <div className={styles.container}>
+        <div className={styles.updatesHeading} data-reveal>
+          <div>
+            <span><Sparkles size={13}/> സർക്കാർ സേവനങ്ങൾ <em className={styles.newChip}>NEW</em></span>
+            <h2>പുതിയ സേവനങ്ങളും അറിയിപ്പുകളും</h2>
+            <p>പുതിയതായി ലഭിക്കുന്ന സേവനങ്ങൾ ഇവിടെ കാണാം.</p>
+          </div>
+        </div>
+        <div
+          className={styles.posterViewport}
+          data-reveal="pixel"
+          data-reveal-threshold="early"
+          ref={posterViewportRef}
+          onMouseEnter={pausePosters}
+          onMouseLeave={() => resumePosters()}
+          onFocus={pausePosters}
+          onBlur={() => resumePosters()}
+          onTouchStart={handlePosterTouchStart}
+          onTouchEnd={handlePosterTouchEnd}
+        >
+          {featuredServices.map((item, i) => {
+            const offset = posterOffset(i);
+            const position = offset === 0 ? "center" : offset === -1 ? "left" : offset === 1 ? "right" : "hidden";
+            const isCenter = offset === 0;
+            return (
+              <article
+                className={styles.servicePoster}
+                data-active={isCenter}
+                data-position={position}
+                data-variant={i % 3}
+                data-official={item.official ? "true" : undefined}
+                key={item.id}
+                aria-hidden={position === "hidden" ? true : undefined}
+                role={!isCenter && position !== "hidden" ? "button" : undefined}
+                tabIndex={!isCenter && position !== "hidden" ? 0 : undefined}
+                aria-label={!isCenter && position !== "hidden" ? item.title : undefined}
+                onClick={!isCenter && position !== "hidden" ? () => goToPoster(i) : undefined}
+                onKeyDown={!isCenter && position !== "hidden" ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); goToPoster(i); } } : undefined}
+                style={{ "--poster-image": `url("${item.image}")`, "--poster-offset": offset } as CSSProperties}
+              >
+                {item.official && <span className={styles.posterBackdrop} aria-hidden="true" />}
+                <img
+                  src={item.image}
+                  alt={isCenter ? item.title : ""}
+                  draggable={false}
+                  loading={isCenter ? "eager" : "lazy"}
+                  decoding="async"
+                  onError={item.official ? () => setOfficialPosters(current => current.filter(poster => poster.id !== item.id)) : undefined}
+                />
+                <span className={styles.posterOrb} aria-hidden="true" />
+                <span className={styles.posterOrbSmall} aria-hidden="true" />
+                {!item.id.startsWith("tv-") && (<div className={styles.posterOverlay}>
+                  <div className={styles.posterCopy}>
+                    <span className={styles.posterBadge}><Sparkles size={13}/> അക്ഷയ പൂക്കിപ്പറമ്പ്</span>
+                    <h3>{item.title}</h3>
+                    {!item.official && <p>{item.subtitle}</p>}
+                    {item.apply !== false && isCenter && !isServiceHidden(item.serviceName, homepageSettings.hiddenServices) && <button type="button" onClick={() => applyFeatured(item)}>ഇപ്പോൾ അപേക്ഷിക്കൂ <ArrowRight size={16}/></button>}
+                  </div>
+                </div>)}
+              </article>
+            );
+          })}
+          {featuredServices.length > 1 && (
+            <>
+              <button type="button" className={styles.posterArrow} data-side="prev" aria-label="മുമ്പത്തെ പോസ്റ്റർ" onClick={() => goToPoster(activePosterIndex - 1)}><ChevronLeft size={20}/></button>
+              <button type="button" className={styles.posterArrow} data-side="next" aria-label="അടുത്ത പോസ്റ്റർ" onClick={() => goToPoster(activePosterIndex + 1)}><ChevronRight size={20}/></button>
+              <span className={styles.posterCounter} aria-hidden="true">{activePosterIndex + 1} / {featuredServices.length}</span>
+              <div className={styles.posterProgress} aria-hidden="true">
+                <span key={activePosterIndex} data-paused={featuredPaused} />
+              </div>
+            </>
+          )}
+        </div>
+        {featuredServices.length > 1 && (
+          <div className={styles.sliderDots}>
+            {featuredServices.map((item, i) => <button key={item.id} aria-label={item.title} className={i === activePosterIndex ? styles.sliderDotActive : styles.sliderDot} onClick={() => goToPoster(i)} />)}
+          </div>
+        )}
+      </div>
+    </section>
+    )}
+
+    <section className={styles.updatesSection}>
+      <div className={styles.container}>
+        <div className={styles.sectionHeading} data-reveal><span>How it works</span><h2>എങ്ങനെ പ്രവർത്തിക്കുന്നു</h2><p>3 ലളിതമായ സ്റ്റെപ്പുകളിൽ നിങ്ങളുടെ അപേക്ഷ പൂർത്തിയാക്കാം.</p></div>
+        <div className={styles.serviceGrid}>
+          <div className={styles.serviceCard} data-reveal style={{ "--reveal-delay": "0ms" } as CSSProperties}><div className={styles.serviceEmoji}>1</div><div className={styles.serviceText}><h3>സേവനം തിരഞ്ഞെടുക്കൂ</h3><p>വേണ്ട സേവനം Search ചെയ്തോ ലിസ്റ്റിൽ നിന്നോ തിരഞ്ഞെടുക്കുക.</p></div></div>
+          <div className={styles.serviceCard} data-reveal style={{ "--reveal-delay": "110ms" } as CSSProperties}><div className={styles.serviceEmoji}>2</div><div className={styles.serviceText}><h3>വിവരങ്ങൾ നൽകുക</h3><p>പേര്, മൊബൈൽ, വിലാസം പോലുള്ള വിവരങ്ങൾ പൂരിപ്പിച്ച് Submit ചെയ്യുക.</p></div></div>
+          <div className={styles.serviceCard} data-reveal style={{ "--reveal-delay": "220ms" } as CSSProperties}><div className={styles.serviceEmoji}>3</div><div className={styles.serviceText}><h3>രേഖകൾ അയക്കുക</h3><p>അപേക്ഷ നമ്പർ ലഭിക്കും, ആവശ്യമായ രേഖകൾ WhatsApp വഴി അയക്കുക.</p></div></div>
+        </div>
+      </div>
+    </section>
+
+
     {documentListService && (
       <div className={styles.modalOverlay} onMouseDown={e => { if (e.target === e.currentTarget) { setDocumentListService(null); setDocumentActionMessage(""); } }}>
         <div className={styles.documentListModal}>
@@ -1235,7 +1248,7 @@ export default function HomePage() {
           </div>
           <div className={styles.documentListBody}>
             <div className={styles.documentSharePreview} ref={documentShareRef}>
-              <div className={styles.documentShareBrand}>AKSHAYA e CENTRE</div>
+              <div className={styles.documentShareBrand}>AKSHAYA POOKIPARAMB</div>
               <h3>{serviceName(documentListService)}</h3>
               <p>ആവശ്യമായ രേഖകൾ / REQUIRED DOCUMENTS</p>
               <ol>{getDocumentList(serviceName(documentListService)).map((doc, index) => <li key={index}>{doc}</li>)}</ol>
@@ -1275,7 +1288,7 @@ export default function HomePage() {
             </div>
             {!booking.enabled && <p className={styles.bookingOffNote}>ഓൺലൈൻ അപേക്ഷ ഇപ്പോൾ ലഭ്യമല്ല — WhatsApp-ലോ ഫോണിലോ ബന്ധപ്പെടുക.</p>}
           </div>
-          <div className={styles.mapCard} data-reveal>
+          <div className={styles.mapCard} data-reveal="pixel">
             <iframe title="AKSHAYA POOKIPARAMB location map" src={maps.embed} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen />
             <a className={styles.mapOverlay} href={maps.directions} target="_blank" rel="noopener noreferrer" aria-label="Google Maps-ൽ location തുറക്കുക">
               <span><MapPin size={18}/> <strong>AKSHAYA POOKIPARAMB</strong><small>{contact.address}</small></span>
@@ -1320,7 +1333,7 @@ export default function HomePage() {
             [0, 1, 2].map(i => {
               const n = ci * 3 + i;
               const angle = (n / 18) * Math.PI * 2;
-              return <span key={n} style={{ "--tx": `${Math.round(Math.cos(angle) * (90 + (n % 4) * 26))}px`, "--ty": `${Math.round(Math.sin(angle) * (70 + (n % 3) * 30) - 30)}px`, "--rot": `${n * 47}deg`, "--delay": `${(n % 6) * 35}ms`, background: color } as React.CSSProperties} />;
+              return <span key={n} style={{ "--tx": `${Math.round(Math.cos(angle) * (90 + (n % 4) * 26))}px`, "--ty": `${Math.round(Math.sin(angle) * (70 + (n % 3) * 30) - 30)}px`, "--rot": `${n * 47}deg`, "--delay": `${(n % 6) * 35}ms`, background: color } as CSSProperties} />;
             })
           )}
         </div>

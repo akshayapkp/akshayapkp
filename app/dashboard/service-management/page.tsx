@@ -161,15 +161,9 @@ const fetchServices = async () => {
   }
 };
 useEffect(() => {
-  console.log("Service Management Mounted");
-
   fetchServices();
   fetchWallets();
 
-  console.log(
-    "managedServices after fetch:",
-    localStorage.getItem("managedServices")
-  );
 }, []);
 
   const handleRefresh = () => {

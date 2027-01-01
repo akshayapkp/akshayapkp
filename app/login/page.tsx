@@ -95,14 +95,14 @@ export default function LoginPage() {
   };
 
   return <main className="lgRoot">
-    <div className="lgAurora" aria-hidden="true"><i /><i /><i /></div>
-    <section className="lgLeft">
+    <div className="lgAurora" aria-hidden="true" data-parallax="0.04"><i /><i /><i /></div>
+    <section className="lgLeft" data-reveal="pixel">
       <div className="lgBrand"><img src="/akshaya-logo.png" alt="Akshaya" /><div><h1>Akshaya Centre</h1><h2>Pookiparamba</h2><p>Centre Management System</p></div></div>
       <p className="lgScript">Digital Services<br />for a Better Tomorrow</p>
-      <div className="lgFeatures">{features.slice(0, 6).map(([icon, a, b], i) => <div className="lgFeature lgGlass" key={i}><span className="lgIc"><Icon name={icon} /></span><strong>{a} {b}</strong></div>)}</div>
+      <div className="lgFeatures">{features.slice(0, 6).map(([icon, a, b], i) => <div className="lgFeature lgGlass anim-card-hover" key={i} data-reveal style={{ "--reveal-delay": `${i * 70}ms` } as React.CSSProperties}><span className="lgIc"><Icon name={icon} /></span><strong>{a} {b}</strong></div>)}</div>
     </section>
     <section className="lgRight">
-      <div className="lgCard lgGlass">
+      <div className="lgCard lgGlass" data-reveal>
         <div className="lgBadge"><Icon name="shield" /> Staff Access Only</div>
         <h3>Welcome <span>Back!</span></h3>
         <p className="lgSub">Sign in to your <b>Akshaya Centre Pookiparamba</b> Management System</p>

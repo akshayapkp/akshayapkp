@@ -491,8 +491,12 @@ export const APPEARANCE_TEMPLATES: AppearanceTemplate[] = [
 export const HOME_DEFAULT_TEMPLATE = "trust-blue";
 export const STAFF_DEFAULT_TEMPLATE = "royal-violet";
 
+/* Animation defaults (Irfan, 2027-01-01): customer homepage Full so
+   Pixel Reveal/parallax show out of the box; staff side stays Soft so
+   data-entry screens stay calm. DEFAULTS only — a saved Theme Studio
+   choice, the visitor Animation toggle and reduced-motion still win. */
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
-  home: { template: HOME_DEFAULT_TEMPLATE, animation: "soft" },
+  home: { template: HOME_DEFAULT_TEMPLATE, animation: "full" },
   staff: { template: STAFF_DEFAULT_TEMPLATE, animation: "soft" },
   customThemes: [],
 };
@@ -729,7 +733,8 @@ export function normalizeAppearance(settings: unknown): AppearanceSettings {
   return {
     home: {
       template: "custom",
-      animation: "soft",
+      // Old 3-colour theme never had an animation choice — homepage default.
+      animation: DEFAULT_APPEARANCE.home.animation,
       custom: { primary, accent, background },
     },
     staff: { ...DEFAULT_APPEARANCE.staff },
@@ -861,6 +866,33 @@ export function surfaceForPath(pathname: string): Surface {
   return "home";
 }
 
+/** Per-device animation on/off key (staff panel preference). */
+export const ANIMATION_TOGGLE_KEY = "akshaya-animation"; // "on" | "off"
+
+/**
+ * Is animation switched off for this route?
+ * Customer/home surface: NO visible Animation ON/OFF button anymore
+ * (Irfan, 2027-01-01) — the admin Theme Studio intensity (default Full)
+ * and prefers-reduced-motion govern, and a stale "off" saved by the old
+ * button must not leave a customer stuck with no way to undo it.
+ * Staff surface: unchanged — the staff login's saved on/off still wins.
+ */
+export function isAnimationOffForPath(
+  pathname: string,
+  stored?: string | null,
+): boolean {
+  if (surfaceForPath(pathname) === "home") return false;
+  let value = stored;
+  if (value === undefined) {
+    try {
+      value = localStorage.getItem(ANIMATION_TOGGLE_KEY);
+    } catch {
+      value = null;
+    }
+  }
+  return value === "off";
+}
+
 /* ------------------------------------------------------------------ */
 /* Applying to the document                                            */
 /* ------------------------------------------------------------------ */
@@ -987,16 +1019,19 @@ export function dispatchAppearance(
  * is no colour flash. Keep the prefix lists in sync with the ones above.
  */
 export const APPEARANCE_PREPAINT_SCRIPT = `(function(){try{
-var raw=localStorage.getItem('${APPEARANCE_CACHE_KEY}');if(!raw)return;
-var c=JSON.parse(raw);if(!c||c.v!==1||!c.vars)return;
 var r=document.documentElement;
-for(var k in c.vars){r.style.setProperty(k,c.vars[k])}
 var p=location.pathname||'/';
 var home=['/print-station/customer','/customer-forms','/income-affidavit/customer','/income-update','/smart-scan','/tv'];
 var staff=['/login','/dashboard','/print-station-admin','/portal-websites','/pdf-editor','/pdf-tool','/passport-size','/photo-studio','/resume-builder','/status-center','/aadhaar-enrollment','/aadhaar-name-check','/affidavit-writer','/application-writer','/document-auto-crop','/service-document-generator','/smart-contacts','/image-to-text','/translator','/converter','/calculator','/cash-counter','/sslc-percentage','/attendance','/tools','/income-affidavit','/customer-forms-staff','/dp-creator','/ai-poster','/pdf-signer'];
 function hit(list){for(var i=0;i<list.length;i++){if(p===list[i]||p.indexOf(list[i]+'/')===0)return true}return false}
 var surface=p==='/'?'home':(hit(home)?'home':(hit(staff)?'staff':'home'));
 r.dataset.surface=surface;
+/* Fresh profile (no cache yet): default intensity per surface —
+   homepage Full, staff Soft. Cached/saved choice below overrides. */
+r.dataset.animIntensity=surface==='home'?'${DEFAULT_APPEARANCE.home.animation}':'${DEFAULT_APPEARANCE.staff.animation}';
+var raw=localStorage.getItem('${APPEARANCE_CACHE_KEY}');if(!raw)return;
+var c=JSON.parse(raw);if(!c||c.v!==1||!c.vars)return;
+for(var k in c.vars){r.style.setProperty(k,c.vars[k])}
 r.dataset.homeTheme=c.homeTemplate;r.dataset.staffTheme=c.staffTemplate;
 r.dataset.homeDark=c.homeDark?'true':'false';r.dataset.staffDark=c.staffDark?'true':'false';
 r.dataset.animStyle=surface==='home'?c.homeAnimStyle:c.staffAnimStyle;

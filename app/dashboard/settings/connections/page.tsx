@@ -14,9 +14,10 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft, Bot, CheckCircle2, Database, ExternalLink, HardDrive, KeyRound,
-  ChevronDown, PlugZap, Plus, RefreshCw, ShieldCheck, Sparkles, Trash2, TriangleAlert,
+  ChevronDown, MessageSquareText, PlugZap, Plus, RefreshCw, ShieldCheck, Sparkles, Trash2, TriangleAlert,
 } from "lucide-react";
 import { confirmPopup } from "@/lib/components/AppPopup";
+import Fast2SmsCard from "@/app/dashboard/settings/sms/Fast2SmsCard";
 
 type AiStatus = {
   connected: boolean;
@@ -1572,6 +1573,18 @@ export default function ConnectionsPage() {
             </a>
           </div>
         </div></Accordion>
+      </div>
+
+      <div className="mt-3">
+      <Accordion title="Fast2SMS — SMS wallet & recharge" subtitle="Customer SMS key, wallet balance, UPI recharge (payment Fast2SMS site-ൽ)" icon={<MessageSquareText size={20} />}
+        open={openSection === "sms"} onToggle={() => toggleSection("sms")}>
+        <Fast2SmsCard />
+        <p className="mt-3 text-xs font-semibold leading-5 text-slate-500 dark:text-slate-400">
+          SMS master switch, DLT Sender ID, templates, monthly cap എന്നിവ{" "}
+          <Link href="/dashboard/settings/sms" className="font-black text-sky-600 underline">Settings → SMS Notifications</Link>
+          {" "}page-ൽ ആണ്. Master switch OFF ആയിരിക്കുന്നിടത്തോളം SMS ഒന്നും പോകില്ല.
+        </p>
+      </Accordion>
       </div>
 
       <div className="mt-3">
