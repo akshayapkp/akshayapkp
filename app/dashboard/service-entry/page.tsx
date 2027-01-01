@@ -12,6 +12,7 @@ import { supabase } from '@/lib/supabase';
 import { captureElementCanvas } from '@/lib/screen-fit';
 import { allocateShares, applyWalletEffects, adjustCustomerTotals, billStateFromEntries, currentBillVersion, finalizeBillingStore, isRowTombstoned, makeBillingTombstone, mergeBillingArrays, paymentCapError, readBillingTombstones, recordBillingTombstones, round2, walletEffectsForBill } from '@/app/dashboard/lib/billingLedger';
 import { allocateBillNumber, billCreatedMs } from '@/app/dashboard/lib/billNumber';
+import { gateLocalStoreForEpoch } from '@/app/dashboard/lib/freshStart';
 import { ensureManagedWallets, loadWalletOptions } from '@/app/dashboard/lib/wallets';
 import { QRCodeSVG } from 'qrcode.react';
 import { 
@@ -91,6 +92,9 @@ const SHARED_STORAGE_KEYS = [
   "deletedBillIds",
   "billNumberRegistry",
   "billingTombstones",
+  // Admin Fresh Start epoch marker: a newer central epoch makes the
+  // merge discard this PC's pre-clear account rows (lib/freshStart).
+  "freshStartEpoch",
 ] as const;
 
 type SharedStorageKey = (typeof SHARED_STORAGE_KEYS)[number];
@@ -141,7 +145,7 @@ const readLocalSharedStore = (): SharedStorage => {
   return result;
 };
 
-const writeLocalSharedStore = (store: SharedStorage) => {
+const writeLocalSharedStore = (store: SharedStorage, forceEmpty = false) => {
   if (typeof window === "undefined") return;
 
   for (const key of SHARED_STORAGE_KEYS) {
@@ -155,7 +159,11 @@ const writeLocalSharedStore = (store: SharedStorage) => {
       // by an empty snapshot. Bill stores are union-merged first, so an
       // empty result there means every row was deleted/tombstoned/
       // superseded on purpose — writing it is what stops resurrection.
+      // Exception: a newer Fresh Start epoch (forceEmpty) — empty IS
+      // the truth then, reference money lists included, and it must
+      // overwrite this PC's pre-clear rows.
       if (
+        !forceEmpty &&
         value.length === 0 && safeParseArray(key).length > 0 &&
         (key === "managedServices" || key === "managedWallets" || key === "managedCustomers")
       ) continue;
@@ -262,12 +270,18 @@ const syncCentralStorage = async (): Promise<SharedStorage> => {
   }
 
   const remoteStore = remoteResult.store;
+  // Fresh Start gate: if Admin cleared accounts centrally since this PC
+  // last synced, discard this PC's pre-clear account rows (and clear its
+  // local-only expenses/salary/pending/attendance) instead of union-
+  // merging them back. Post-clear rows on this PC survive.
+  const gate = gateLocalStoreForEpoch(remoteStore, localStore);
+  const gatedLocal = gate.local as SharedStorage;
   const merged: SharedStorage = {};
 
   for (const key of SHARED_STORAGE_KEYS) {
     merged[key] = mergeSharedArrays(
       Array.isArray(remoteStore?.[key]) ? remoteStore[key] : [],
-      Array.isArray(localStore[key]) ? localStore[key] : [],
+      Array.isArray(gatedLocal[key]) ? gatedLocal[key] : [],
       key,
     );
   }
@@ -279,7 +293,8 @@ const syncCentralStorage = async (): Promise<SharedStorage> => {
     ...(remoteStore || {}),
     ...merged,
   }) as SharedStorage;
-  writeLocalSharedStore(finalized);
+  // gate.isNewer: a Fresh Start's empty arrays overwrite pre-clear local.
+  writeLocalSharedStore(finalized, gate.isNewer);
 
   // Initialize/update the central row only after a successful read. This
   // prevents a temporary network/RLS problem from wiping another PC's data.
@@ -301,12 +316,16 @@ const pushCurrentLocalStorageToCentral = async () => {
   }
 
   const remoteStore = remoteResult.store;
+  // Fresh Start gate (see syncCentralStorage): never push pre-clear
+  // account rows back over a cleared central store.
+  const gate = gateLocalStoreForEpoch(remoteStore, localStore);
+  const gatedLocal = gate.local as SharedStorage;
   const merged: SharedStorage = {};
 
   for (const key of SHARED_STORAGE_KEYS) {
     merged[key] = mergeSharedArrays(
       Array.isArray(remoteStore?.[key]) ? remoteStore[key] : [],
-      Array.isArray(localStore[key]) ? localStore[key] : [],
+      Array.isArray(gatedLocal[key]) ? gatedLocal[key] : [],
       key,
     );
   }
@@ -315,7 +334,7 @@ const pushCurrentLocalStorageToCentral = async () => {
     ...(remoteStore || {}),
     ...merged,
   }) as SharedStorage;
-  writeLocalSharedStore(finalized);
+  writeLocalSharedStore(finalized, gate.isNewer);
   await saveCentralSharedStore(finalized);
 };
 

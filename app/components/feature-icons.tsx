@@ -14,7 +14,7 @@ import {
   FileSignature, FileSpreadsheet, FileText, FileType2, FileUser, Gamepad2,
   Eye, Globe, GraduationCap, Heart, HeartHandshake, History, Home, IdCard, Image, ImagePlus, Languages,
   LayoutDashboard, LayoutGrid, Layers, Palette, PenLine, PlugZap, Printer, QrCode,
-  Receipt, ReceiptText, Rocket, Ruler, ScanText, ScreenShare, Settings, Settings2, Star,
+  Receipt, ReceiptText, Rocket, RotateCcw, Ruler, ScanText, ScreenShare, Settings, Settings2, Star,
   Share2, ShieldCheck, Smartphone, TrendingDown, Tv, UserCheck,
   UsersRound, Wallet, Zap, type LucideIcon,
 } from "lucide-react";
@@ -68,6 +68,7 @@ export const FEATURE_ICONS: Record<string, LucideIcon> = {
   "qr-code": QrCode,
   receipt: Receipt,
   rocket: Rocket,
+  "rotate-ccw": RotateCcw,
   star: Star,
   zap: Zap,
   "receipt-text": ReceiptText,

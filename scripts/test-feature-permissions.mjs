@@ -125,7 +125,7 @@ const TOOL_NAMES = ["SSLC Percentage","Photo Studio","Passport Size","Translator
 
 check("round2: all 27 tools + extras in catalog, defaults preserve access", () => {
   const merged = mergePermissions(oldSaved); // round-1 saved rows only
-  assert.equal(merged.length, 67); // jan1 59 + 6 reference tools + Lamination & PVC + Visitors Count (2026-12-31)
+  assert.equal(merged.length, 68); // jan1 59 + 6 reference tools + Lamination & PVC + Visitors Count (2026-12-31) + Fresh Start (2027-01-01)
   for (const name of TOOL_NAMES) {
     const item = merged.find((i) => i.featureName === name);
     assert.ok(item, name);
@@ -143,6 +143,9 @@ check("round2: all 27 tools + extras in catalog, defaults preserve access", () =
   // Print Station default unchanged from round 1 (Irfan undecided).
   const ps = merged.find((i) => i.featureName === "Print Station");
   assert.deepEqual([ps.accountantAccess, ps.staffAccess, ps.onlineStaffAccess], [false, false, false]);
+  // Fresh Start (clear all accounts): admin-only by default.
+  const fs = merged.find((i) => i.featureName === "Fresh Start");
+  assert.deepEqual([fs.accountantAccess, fs.staffAccess, fs.onlineStaffAccess], [false, false, false]);
 });
 
 check("round2: tool OFF hides card + blocks direct URL; master OFF blocks all", () => {
@@ -212,7 +215,7 @@ check("future-proof guard: every staff route is registered or public", () => {
   for (const item of [...sidebarFeatures(), ...settingsCardFeatures()])
     assert.ok(PERMISSION_CATALOG.some((c) => c.featureName === item.permissionName), item.permissionName);
   assert.equal(sidebarFeatures().length, 16);
-  assert.equal(settingsCardFeatures().length, 21); // + Visitors Count card (2026-12-31)
+  assert.equal(settingsCardFeatures().length, 22); // + Visitors Count card (2026-12-31) + Fresh Start card (2027-01-01)
   assert.equal(toolFeatures().length, 27); // + Lamination & PVC (2026-12-31)
 });
 
@@ -224,7 +227,7 @@ import { readFileSync } from "node:fs";
 
 check("round3: all settings have an icon card in Settings, grouped", () => {
   const cards = settingsCardFeatures();
-  assert.equal(cards.length, 21);
+  assert.equal(cards.length, 22); // + Fresh Start card (2027-01-01)
   const titles = cards.map((c) => c.settingsCard.title);
   for (const t of ["Customer Homepage", "Posters & Notices", "Service Forms",
     "Appearance", "Staff Management", "Feature Permissions",
@@ -232,18 +235,19 @@ check("round3: all settings have an icon card in Settings, grouped", () => {
     "TV Management", "Portal Websites — Master", "Smart Contacts Import",
     "Quick Hub & Announcements", "Application Forms — Master", "Connections",
     "Status Center — Custom Links", "Mascot Buddy — 3D അക്ഷയ ചേച്ചി",
-    "Homepage Rates — Gold · Currency · Weather", "Form Builder"])
+    "Homepage Rates — Gold · Currency · Weather", "Form Builder",
+    "Fresh Start — Clear All Accounts"])
     assert.ok(titles.includes(t), t);
   for (const c of cards) {
     assert.ok(c.settingsCard.group, c.settingsCard.title);
     assert.ok(c.icon, c.settingsCard.title);
   }
   const groups = [...new Set(cards.map((c) => c.settingsCard.group))];
-  assert.deepEqual(groups, ["Website", "Staff & Access", "Services & Print"]);
+  assert.deepEqual(groups, ["Website", "Accounts", "Staff & Access", "Services & Print"]);
   // Catalog grew only by Connections (admin-only default OFF).
-  assert.equal(PERMISSION_CATALOG.length, 67); // + Visitors Count (2026-12-31)
+  assert.equal(PERMISSION_CATALOG.length, 68); // + Visitors Count (2026-12-31) + Fresh Start (2027-01-01)
   const merged = mergePermissions(oldSaved);
-  for (const n of ["Attendance QR", "Print Station", "Service Management"])
+  for (const n of ["Attendance QR", "Print Station", "Service Management", "Fresh Start"])
     assert.deepEqual(
       (() => { const i = merged.find((x) => x.featureName === n);
         return [i.accountantAccess, i.staffAccess, i.onlineStaffAccess]; })(),

@@ -8,6 +8,7 @@ import DataTable from "@/app/components/DataTable";
 import {
   finalizeBillingStore, mergeBillingArrays,
 } from "@/app/dashboard/lib/billingLedger";
+import { gateLocalStoreForEpoch, isAfterEpoch } from "@/app/dashboard/lib/freshStart";
 
 const CENTRAL_STORAGE_ROW_ID = 999999;
 const CENTRAL_STORAGE_KEY = "__smart_akshaya_shared_storage__";
@@ -133,23 +134,34 @@ export default function BilledServices({ records, selectedStaff, searchQuery }: 
         // Service Entry. Read the same shared Supabase snapshot as Billed Services,
         // then merge local rows without writing or changing the central data.
         const centralStore = await loadCentralSharedStore();
-        // One finalized view of every bill store: deleted/tombstoned/
-        // superseded rows removed before any display merge.
+        // Fresh Start gate: pre-clear local rows must not reappear in
+        // Staff Performance after Admin cleared accounts centrally.
+        const gateKeys = ["serviceEntries", "billedServicesData", "savedBillsList", "smart_akshaya_bills", "performanceRecords", "deletedBillIds", "billingTombstones", "freshStartEpoch"];
+        const localStore: SharedStorage = {};
+        for (const key of gateKeys) localStore[key] = readLocalArray(key);
+        const gate = gateLocalStoreForEpoch(centralStore, localStore);
+        const gatedLocal = gate.local as SharedStorage;
+        const gatedRows = (key: string) => Array.isArray(gatedLocal[key]) ? gatedLocal[key] : [];
+        // One finalized view of every bill store (gated local rows):
+        // deleted/tombstoned/superseded rows removed before display.
         const finalizedStore = finalizeBillingStore({
-          serviceEntries: mergeSharedArrays(centralStore?.serviceEntries || [], readLocalArray("serviceEntries"), "serviceEntries"),
-          billedServicesData: mergeSharedArrays(centralStore?.billedServicesData || [], readLocalArray("billedServicesData"), "billedServicesData"),
-          savedBillsList: mergeSharedArrays(centralStore?.savedBillsList || [], readLocalArray("savedBillsList"), "savedBillsList"),
-          smart_akshaya_bills: mergeSharedArrays(centralStore?.smart_akshaya_bills || [], readLocalArray("smart_akshaya_bills"), "smart_akshaya_bills"),
-          performanceRecords: mergeSharedArrays(centralStore?.performanceRecords || [], readLocalArray("performanceRecords"), "performanceRecords"),
-          deletedBillIds: mergeSharedArrays(centralStore?.deletedBillIds || [], readLocalArray("deletedBillIds"), "deletedBillIds"),
-          billingTombstones: mergeSharedArrays(centralStore?.billingTombstones || [], readLocalArray("billingTombstones"), "billingTombstones"),
+          serviceEntries: mergeSharedArrays(centralStore?.serviceEntries || [], gatedRows("serviceEntries"), "serviceEntries"),
+          billedServicesData: mergeSharedArrays(centralStore?.billedServicesData || [], gatedRows("billedServicesData"), "billedServicesData"),
+          savedBillsList: mergeSharedArrays(centralStore?.savedBillsList || [], gatedRows("savedBillsList"), "savedBillsList"),
+          smart_akshaya_bills: mergeSharedArrays(centralStore?.smart_akshaya_bills || [], gatedRows("smart_akshaya_bills"), "smart_akshaya_bills"),
+          performanceRecords: mergeSharedArrays(centralStore?.performanceRecords || [], gatedRows("performanceRecords"), "performanceRecords"),
+          deletedBillIds: mergeSharedArrays(centralStore?.deletedBillIds || [], gatedRows("deletedBillIds"), "deletedBillIds"),
+          billingTombstones: mergeSharedArrays(centralStore?.billingTombstones || [], gatedRows("billingTombstones"), "billingTombstones"),
         });
         const readSharedArray = (key: string, additionalRows: any[] = []) => {
           const merged = finalizedStore[key] || [];
-          return additionalRows.length
+          const extra = gate.isNewer
+            ? additionalRows.filter((row: any) => isAfterEpoch(row, gate.epoch))
+            : additionalRows;
+          return extra.length
             ? finalizeBillingStore({
                 ...finalizedStore,
-                [key]: mergeSharedArrays(merged, additionalRows, key),
+                [key]: mergeSharedArrays(merged, extra, key),
               })[key] || []
             : merged;
         };

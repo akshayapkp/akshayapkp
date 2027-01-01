@@ -30,6 +30,7 @@ import {
 } from "@/lib/quick-services";
 import { applyWalletEffects, finalizeBillingStore, mergeBillingArrays, round2, walletEffectsForBill } from "./billingLedger";
 import { allocateBillNumber } from "./billNumber";
+import { gateLocalStoreForEpoch } from "./freshStart";
 
 export {
   DEFAULT_QUICK_AMOUNTS,
@@ -283,6 +284,7 @@ const SHARED_STORAGE_KEYS = [
   "deletedBillIds",
   "billNumberRegistry",
   "billingTombstones",
+  "freshStartEpoch",
 ] as const;
 
 export async function syncPettyEntryToCentral(): Promise<boolean> {
@@ -311,10 +313,16 @@ export async function syncPettyEntryToCentral(): Promise<boolean> {
       isAdmin = String(user?.role || "").toLowerCase() === "admin";
     } catch {}
 
+    // Fresh Start gate: a newer central epoch discards this PC's
+    // pre-clear account rows instead of union-merging them back.
+    const localStore: Record<string, any[]> = {};
+    for (const key of SHARED_STORAGE_KEYS) localStore[key] = readArray(key);
+    const gatedLocal = gateLocalStoreForEpoch(remoteStore, localStore).local;
+
     const merged: Record<string, any[]> = {};
     for (const key of SHARED_STORAGE_KEYS) {
       const remote = Array.isArray(remoteStore[key]) ? remoteStore[key] : [];
-      const local = readArray(key);
+      const local = Array.isArray(gatedLocal[key]) ? gatedLocal[key] : [];
       // Services are managed centrally: only Admin's local list wins,
       // mirroring Service Entry's merge rule. Bill rows resolve by
       // billVersion; tombstones union.

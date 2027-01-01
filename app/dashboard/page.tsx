@@ -5,6 +5,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { gateLocalStoreForEpoch, mergeGatedStore, writeSharedStoreToLocal } from "@/app/dashboard/lib/freshStart";
 import {
   FileText,
   Wallet,
@@ -1036,14 +1037,41 @@ if (loadedServices.length > 0) {
         remoteStore = null;
       }
 
-      // Finalized merge: deleted/tombstoned/superseded edit-settle rows
-      // never show as the latest entry.
+      // Fresh Start gate: if Admin cleared accounts centrally since
+      // this PC last synced, drop its pre-clear rows and mirror the
+      // cleared store into localStorage (empties included) so the
+      // dashboard, wallet and credit reads on this PC start at zero.
+      let gatedPerformance = localPerformance;
+      let gatedServices = localServices;
+      if (remoteStore) {
+        const localStore: Record<string, any[]> = {};
+        for (const key of ["managedServices", "managedWallets", "walletTransactions", "managedCustomers", "savedBillsList", "serviceEntries", "smart_akshaya_bills", "performanceRecords", "billedServicesData", "deletedBillIds", "billNumberRegistry", "billingTombstones", "freshStartEpoch"]) {
+          localStore[key] = readLocalArray(key);
+        }
+        const gate = gateLocalStoreForEpoch(remoteStore, localStore);
+        if (gate.isNewer) {
+          // Finalize the mirror too: tombstoned/superseded rows must
+          // not be written back into this PC's localStorage. Tombstones
+          // union by strength (mergeGatedStore alone is local-wins).
+          const mirror = mergeGatedStore(remoteStore, gate.local);
+          mirror.billingTombstones = mergeBillingArrays(
+            parseArray(remoteStore.billingTombstones),
+            readLocalArray("billingTombstones"), "billingTombstones");
+          writeSharedStoreToLocal(finalizeBillingStore(mirror));
+          gatedPerformance = Array.isArray(gate.local.performanceRecords) ? gate.local.performanceRecords : [];
+          gatedServices = Array.isArray(gate.local.serviceEntries) ? gate.local.serviceEntries : [];
+        }
+      }
+
+      // Finalized merge of the GATED local rows: deleted/tombstoned/
+      // superseded edit-settle rows never show as the latest entry,
+      // and pre-clear rows never reappear after a Fresh Start.
       const finalized = finalizeBillingStore({
         performanceRecords: mergeBillingArrays(
-          parseArray(remoteStore?.performanceRecords), localPerformance,
+          parseArray(remoteStore?.performanceRecords), gatedPerformance,
           "performanceRecords", { localWins: false }),
         serviceEntries: mergeBillingArrays(
-          parseArray(remoteStore?.serviceEntries), localServices,
+          parseArray(remoteStore?.serviceEntries), gatedServices,
           "serviceEntries", { localWins: false }),
         deletedBillIds: [
           ...parseArray(remoteStore?.deletedBillIds),
@@ -1058,7 +1086,7 @@ if (loadedServices.length > 0) {
 
       const mergedPerformance = new Map<string, any>();
 
-      [...performanceRecords, ...localPerformance].forEach((record: any, index: number) => {
+      performanceRecords.forEach((record: any, index: number) => {
         if (!record || typeof record !== "object") return;
 
         const key = String(
@@ -1073,7 +1101,7 @@ if (loadedServices.length > 0) {
       });
 
       const mergedServices = new Map<string, any>();
-      [...serviceEntries, ...localServices].forEach((entry: any, index: number) => {
+      serviceEntries.forEach((entry: any, index: number) => {
         if (!entry || typeof entry !== "object") return;
 
         const key = String(

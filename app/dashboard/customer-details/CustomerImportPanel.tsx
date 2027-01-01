@@ -15,6 +15,7 @@
 import React, { useRef, useState } from "react";
 import { Upload, Download, FileSpreadsheet, RefreshCw, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { gateLocalStoreForEpoch } from "@/app/dashboard/lib/freshStart";
 import {
   applyImport, buildImportPreview, dedupeCustomers,
   type ImportCustomerRecord, type ImportPreview,
@@ -35,7 +36,8 @@ const CENTRAL_STORAGE_KEY = "__smart_akshaya_shared_storage__";
 const SHARED_STORAGE_KEYS = [
   "managedServices", "managedWallets", "walletTransactions", "managedCustomers",
   "savedBillsList", "serviceEntries", "smart_akshaya_bills", "performanceRecords",
-  "billedServicesData", "deletedBillIds", "billNumberRegistry", "billingTombstones",
+  "billedServicesData", "deletedBillIds", "billNumberRegistry",
+  "billingTombstones", "freshStartEpoch",
 ] as const;
 type SharedKey = (typeof SHARED_STORAGE_KEYS)[number];
 type SharedStore = Partial<Record<SharedKey, unknown[]>>;
@@ -207,7 +209,17 @@ export default function CustomerImportPanel({ onImported, customers }: {
       // only and NEVER overwrite central with a possibly stale snapshot.
       const central = await loadCentralStore();
       const centralCustomers = (central.store?.managedCustomers || []) as ImportCustomerRecord[];
-      const base = dedupeCustomers([centralCustomers, localCustomers()]);
+      // Fresh Start gate: stale local balances must not come back
+      // through an import; central zeroed customers win, local-only
+      // customers keep their place with money zeroed.
+      const localStore: SharedStore = {};
+      for (const key of SHARED_STORAGE_KEYS) localStore[key] = readLocalArray(key);
+      const gate = gateLocalStoreForEpoch(central.store, localStore);
+      const gatedLocal = gate.local as SharedStore;
+      const base = dedupeCustomers([
+        centralCustomers,
+        (gatedLocal.managedCustomers || []) as ImportCustomerRecord[],
+      ]);
       // Rebuild the preview against the freshest list (ids/dupes rechecked).
       const freshPreview = buildImportPreview(sheetRows, base);
       const { customers } = applyImport(base, freshPreview);
@@ -221,7 +233,7 @@ export default function CustomerImportPanel({ onImported, customers }: {
           if (key === "managedCustomers") { store[key] = customers; continue; }
           store[key] = mergeSharedArrays(
             Array.isArray(central.store?.[key]) ? (central.store[key] as unknown[]) : [],
-            readLocalArray(key),
+            Array.isArray(gatedLocal[key]) ? (gatedLocal[key] as unknown[]) : [],
             key,
           );
         }
@@ -236,10 +248,11 @@ export default function CustomerImportPanel({ onImported, customers }: {
         }
         synced = await saveCentralStore(store);
         if (synced) {
-          // Mirror the merged store locally (never blank out a local list).
+          // Mirror the merged store locally (never blank out a local
+          // list — except after a Fresh Start, where empty is truth).
           for (const key of SHARED_STORAGE_KEYS) {
             const value = store[key];
-            if (Array.isArray(value) && !(value.length === 0 && readLocalArray(key).length > 0)) {
+            if (Array.isArray(value) && (gate.isNewer || !(value.length === 0 && readLocalArray(key).length > 0))) {
               localStorage.setItem(key, JSON.stringify(value));
             }
           }
