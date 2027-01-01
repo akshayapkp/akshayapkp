@@ -22,6 +22,7 @@ import HomeJobs from "./components/HomeJobs";
 import HomeNews from "./components/HomeNews";
 import HomeRates from "./components/HomeRates";
 import VisitorsCounter from "./components/VisitorsCounter";
+import HomeTravelDesk from "./components/HomeTravelDesk";
 import { toPng } from "html-to-image";
 import { Printer } from "lucide-react";
 
@@ -1169,6 +1170,7 @@ export default function HomePage() {
           </span>
           <span style={{fontWeight:800,color:"var(--home-primary)"}}>തിരയുക →</span>
         </Link>
+        <HomeTravelDesk/>
       </div>
     </section>
 

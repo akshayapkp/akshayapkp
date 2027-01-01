@@ -197,7 +197,7 @@ check("future-proof: registering a dummy new tool auto-creates its toggle", () =
   assert.ok(toggle, "toggle auto-created from registry entry");
   assert.deepEqual([toggle.accountantAccess, toggle.staffAccess, toggle.onlineStaffAccess],
     [true, true, true]);
-  assert.equal(toolFeatures([...FEATURE_REGISTRY, dummy]).length, 28); // 27 tools + dummy
+  assert.equal(toolFeatures([...FEATURE_REGISTRY, dummy]).length, 29); // 28 tools + dummy
 });
 
 check("future-proof guard: every staff route is registered or public", () => {
@@ -205,6 +205,7 @@ check("future-proof guard: every staff route is registered or public", () => {
   const publicRoutes = new Set(["/login", "/smart-contacts", "/smart-scan", "/tv", "/share-view",
     "/jobs", // ജോബ് തിരയാം: public source-free announcements; staff sections gated via Notices
     "/news", // ഇന്നത്തെ വാർത്തകൾ: public news; staff control gated via Notices
+    "/travel-desk", // Travel Desk customer request page; staff desk gated via Travel Desk tool
     "/dashboard", "/dashboard/smart-contacts"]);
   const pageDirs = (dir, prefix) => readdirSync(dir, { withFileTypes: true })
     .filter((e) => e.isDirectory() && existsSync(`${dir}/${e.name}/page.tsx`))
@@ -217,8 +218,8 @@ check("future-proof guard: every staff route is registered or public", () => {
   for (const item of [...sidebarFeatures(), ...settingsCardFeatures()])
     assert.ok(PERMISSION_CATALOG.some((c) => c.featureName === item.permissionName), item.permissionName);
   assert.equal(sidebarFeatures().length, 16);
-  assert.equal(settingsCardFeatures().length, 22); // + Visitors Count card (2026-12-31) + Fresh Start card (2027-01-01)
-  assert.equal(toolFeatures().length, 27); // + Lamination & PVC (2026-12-31)
+  assert.equal(settingsCardFeatures().length, 23); // + Visitors Count + Fresh Start + Travel Desk cards
+  assert.equal(toolFeatures().length, 28); // + Lamination & PVC + Travel Desk
 });
 
 console.log(`\n${passed} checks passed (round 2 included)`);
@@ -229,7 +230,7 @@ import { readFileSync } from "node:fs";
 
 check("round3: all settings have an icon card in Settings, grouped", () => {
   const cards = settingsCardFeatures();
-  assert.equal(cards.length, 22); // + Fresh Start card (2027-01-01)
+  assert.equal(cards.length, 23); // + Fresh Start + Travel Desk cards (2027-01-01)
   const titles = cards.map((c) => c.settingsCard.title);
   for (const t of ["Customer Homepage", "Posters & Notices", "Service Forms",
     "Appearance", "Staff Management", "Feature Permissions",
@@ -238,7 +239,7 @@ check("round3: all settings have an icon card in Settings, grouped", () => {
     "Quick Hub & Announcements", "Application Forms — Master", "Connections",
     "Status Center — Custom Links", "Mascot Buddy — 3D അക്ഷയ ചേച്ചി",
     "Homepage Rates — Gold · Currency · Weather", "Form Builder",
-    "Fresh Start — Clear All Accounts"])
+    "Fresh Start — Clear All Accounts", "Travel Desk — ടിക്കറ്റ് ബുക്കിംഗ്"])
     assert.ok(titles.includes(t), t);
   for (const c of cards) {
     assert.ok(c.settingsCard.group, c.settingsCard.title);
@@ -247,7 +248,7 @@ check("round3: all settings have an icon card in Settings, grouped", () => {
   const groups = [...new Set(cards.map((c) => c.settingsCard.group))];
   assert.deepEqual(groups, ["Website", "Accounts", "Staff & Access", "Services & Print"]);
   // Catalog grew only by Connections (admin-only default OFF).
-  assert.equal(PERMISSION_CATALOG.length, 69); // + Visitors Count (2026-12-31) + Fresh Start (2027-01-01)
+  assert.equal(PERMISSION_CATALOG.length, 70); // + Visitors Count + Fresh Start + Travel Desk
   const merged = mergePermissions(oldSaved);
   for (const n of ["Attendance QR", "Print Station", "Service Management", "Fresh Start"])
     assert.deepEqual(
@@ -276,6 +277,10 @@ check("round3: moved settings routes gated, public pages untouched", () => {
   for (const path of ["/attendance/scan", "/print-station/customer", "/tv",
     "/smart-contacts", "/dashboard/smart-contacts/import", "/"])
     assert.equal(permissionForPath(path), null, path);
+  // Travel Desk: staff tool + settings gated, customer page public.
+  assert.equal(permissionForPath("/travel-desk-staff"), "Travel Desk");
+  assert.equal(permissionForPath("/dashboard/settings/travel-desk"), "Travel Desk");
+  assert.equal(permissionForPath("/travel-desk"), null);
 });
 
 check("round3: QR + Print settings moved, not duplicated", () => {

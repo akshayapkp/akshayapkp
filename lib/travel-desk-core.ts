@@ -1,0 +1,380 @@
+/* Travel Desk — pure logic (2027-01-01, Irfan approved demo).
+ *
+ * Bus (KSRTC + private) / Train / Flight ticket booking REQUESTS:
+ * the customer asks on the public Malayalam page, staff check seat
+ * + fare on the agent portals (KSRTC official, redBus SeatSeller,
+ * Akbar/Riya B2B, IRCTC agent), quote on WhatsApp, take payment at
+ * the centre / UPI, book, and send the ticket. There is no free
+ * booking API for any of the three, so this is a request desk, not
+ * instant self-booking — the pages must never promise otherwise
+ * (waitlist/Tatkal especially: no guarantee, ever).
+ *
+ * Money: fare is pass-through (department fee), service charge is
+ * centre income. Train service charge is capped by IRCTC agent
+ * rules: ₹20 non-AC / ₹40 AC per PNR — enforced here and again on
+ * the server, whatever the client sends.
+ */
+
+export type TravelMode = "bus" | "train" | "flight";
+export type TravelStatus =
+  | "new" | "checking" | "quote" | "paid" | "booked" | "sent" | "cancelled";
+export type PaymentMode = "cash" | "gpay";
+
+export interface TravelOptions {
+  busType?: string;      // KSRTC | Private Bus | ഏതായാലും മതി | AC / Sleeper
+  trainClass?: string;   // Sleeper | 3AC | 2AC | Chair Car
+  quota?: string;        // General | Tatkal | Ladies | Senior Citizen
+  tripType?: string;     // One Way | Round Trip
+  passportReady?: boolean;
+}
+
+export interface TravelRequest {
+  id: string;
+  reference: string;
+  mode: TravelMode;
+  customerName: string;
+  mobile: string;
+  fromPlace: string;
+  toPlace: string;
+  travelDate: string;
+  returnDate: string | null;
+  passengers: number;
+  options: TravelOptions;
+  note: string;
+  status: TravelStatus;
+  fare: number;
+  serviceCharge: number;
+  paymentMode: PaymentMode;
+  pnr: string;
+  billId: string;
+  /** CSC/IRCTC agent rule: customer written/electronic request +
+   *  ID proof copy kept for 6 months (₹5,000+taxes penalty per case
+   *  otherwise). Staff tick before/at booking; ID images are never
+   *  collected through the public form. */
+  idProofKept: boolean;
+  displayBillNumber: string;
+  handledBy: string;
+  createdAt: string;
+  updatedAt: string;
+  paidAt: string | null;
+  bookedAt: string | null;
+}
+
+export interface TravelSettings {
+  busEnabled: boolean;
+  trainEnabled: boolean;
+  flightEnabled: boolean;
+  /** Bell + sound on the staff tool when a new request arrives. */
+  bellSound: boolean;
+  /** SMS to customer on quote/ticket. Wired only when the SMS
+   *  feature branch is merged; until then the settings page shows
+   *  an honest not-set-up state and nothing is sent. */
+  smsEnabled: boolean;
+  /** Centre service charge, bus (per ticket). */
+  busCharge: number;
+  /** Centre service charge, flight (per passenger). */
+  flightCharge: number;
+}
+
+export const DEFAULT_TRAVEL_SETTINGS: TravelSettings = {
+  busEnabled: true,
+  trainEnabled: true,
+  flightEnabled: true,
+  bellSound: true,
+  smsEnabled: false,
+  busCharge: 30,
+  flightCharge: 200,
+};
+
+const clampMoney = (v: unknown, max: number): number => {
+  const n = Math.round((Number(v) || 0) * 100) / 100;
+  return Math.min(max, Math.max(0, n));
+};
+
+export function sanitizeTravelSettings(raw: unknown): TravelSettings {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const d = DEFAULT_TRAVEL_SETTINGS;
+  return {
+    busEnabled: typeof r.busEnabled === "boolean" ? r.busEnabled : d.busEnabled,
+    trainEnabled: typeof r.trainEnabled === "boolean" ? r.trainEnabled : d.trainEnabled,
+    flightEnabled: typeof r.flightEnabled === "boolean" ? r.flightEnabled : d.flightEnabled,
+    bellSound: typeof r.bellSound === "boolean" ? r.bellSound : d.bellSound,
+    smsEnabled: r.smsEnabled === true,
+    busCharge: r.busCharge === undefined ? d.busCharge : clampMoney(r.busCharge, 5000),
+    flightCharge: r.flightCharge === undefined ? d.flightCharge : clampMoney(r.flightCharge, 10000),
+  };
+}
+
+export const modeEnabled = (s: TravelSettings, mode: TravelMode): boolean =>
+  mode === "bus" ? s.busEnabled : mode === "train" ? s.trainEnabled : s.flightEnabled;
+
+export const MODE_ICON: Record<TravelMode, string> = { bus: "🚌", train: "🚆", flight: "✈️" };
+export const MODE_LABEL: Record<TravelMode, string> = {
+  bus: "Bus Ticket", train: "Train Ticket", flight: "Flight Ticket",
+};
+
+export const STATUS_LABEL: Record<TravelStatus, string> = {
+  new: "🔴 പുതിയത്",
+  checking: "🔎 Check ചെയ്യുന്നു",
+  quote: "💬 Quote അയച്ചു",
+  paid: "💰 പൈസ കിട്ടി",
+  booked: "🎫 Booked",
+  sent: "✅ Ticket അയച്ചു",
+  cancelled: "✖ Cancelled",
+};
+
+export const BUS_TYPES = ["KSRTC", "Private Bus", "ഏതായാലും മതി", "AC / Sleeper"];
+export const TRAIN_CLASSES = ["Sleeper", "3AC", "2AC", "Chair Car"];
+export const TRAIN_QUOTAS = ["General", "Tatkal", "Ladies", "Senior Citizen"];
+export const TRIP_TYPES = ["One Way", "Round Trip"];
+const AC_CLASSES = new Set(["3AC", "2AC", "Chair Car"]);
+
+/** IRCTC agent service-charge cap per PNR: ₹20 non-AC, ₹40 AC. */
+export function trainChargeCap(trainClass: string | undefined): number {
+  return AC_CLASSES.has(String(trainClass || "")) ? 40 : 20;
+}
+
+/** Default centre service charge for a fresh request. */
+export function defaultServiceCharge(
+  mode: TravelMode,
+  options: TravelOptions,
+  passengers: number,
+  settings: TravelSettings,
+): number {
+  if (mode === "bus") return settings.busCharge;
+  if (mode === "flight") return settings.flightCharge * Math.max(1, passengers || 1);
+  return trainChargeCap(options.trainClass);
+}
+
+/** Server-side charge guard: train can never exceed the IRCTC cap,
+ *  whatever the client sends. */
+export function enforceServiceCharge(
+  mode: TravelMode,
+  options: TravelOptions,
+  charge: unknown,
+): number {
+  const n = clampMoney(charge, 100000);
+  if (mode === "train") return Math.min(n, trainChargeCap(options.trainClass));
+  return n;
+}
+
+export const requestTotal = (r: Pick<TravelRequest, "fare" | "serviceCharge">): number =>
+  Math.round(((Number(r.fare) || 0) + (Number(r.serviceCharge) || 0)) * 100) / 100;
+
+export const formatRupees = (n: number): string =>
+  "₹" + (Number(n) || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+
+/* ---------------- validation (public form) ---------------- */
+
+export interface TravelRequestInput {
+  mode: TravelMode;
+  customerName: string;
+  mobile: string;
+  fromPlace: string;
+  toPlace: string;
+  travelDate: string;
+  returnDate: string | null;
+  passengers: number;
+  options: TravelOptions;
+  note: string;
+}
+
+/** Normalise an Indian mobile to 10 digits, or "" when invalid. */
+export function normalizeIndianMobile(raw: unknown): string {
+  let digits = String(raw ?? "").replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) digits = digits.slice(2);
+  if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
+  return /^[6-9]\d{9}$/.test(digits) ? digits : "";
+}
+
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+export function istDateKey(date = new Date()): string {
+  const ist = new Date(date.getTime() + IST_OFFSET_MS);
+  const y = ist.getUTCFullYear();
+  const m = String(ist.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(ist.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+const isDateKey = (v: string): boolean =>
+  /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + "T00:00:00Z"));
+
+const cleanText = (v: unknown, max: number): string =>
+  String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+
+/**
+ * Validate a public submission. Returns { ok, value } or
+ * { ok:false, error } with a customer-readable Malayalam message.
+ * `todayKey` is injectable for tests.
+ */
+export function validateTravelRequest(
+  raw: unknown,
+  todayKey: string = istDateKey(),
+): { ok: true; value: TravelRequestInput } | { ok: false; error: string } {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>;
+  // Honeypot: real customers never fill the hidden "website" field.
+  if (String(r.website ?? "").trim() !== "") {
+    return { ok: false, error: "Request അയക്കാൻ കഴിഞ്ഞില്ല. വീണ്ടും ശ്രമിക്കൂ." };
+  }
+  const mode = r.mode as TravelMode;
+  if (!["bus", "train", "flight"].includes(mode)) {
+    return { ok: false, error: "Bus / Train / Flight — ഒന്ന് തിരഞ്ഞെടുക്കൂ." };
+  }
+  const customerName = cleanText(r.customerName, 80);
+  if (customerName.length < 2) return { ok: false, error: "നിങ്ങളുടെ പേര് എഴുതൂ." };
+  const mobile = normalizeIndianMobile(r.mobile);
+  if (!mobile) return { ok: false, error: "ശരിയായ 10 അക്ക WhatsApp നമ്പർ കൊടുക്കൂ." };
+  const fromPlace = cleanText(r.fromPlace, 80);
+  const toPlace = cleanText(r.toPlace, 80);
+  if (fromPlace.length < 2 || toPlace.length < 2) {
+    return { ok: false, error: "എവിടെ നിന്ന്, എവിടേക്ക് എന്ന് എഴുതൂ." };
+  }
+  if (fromPlace.toLowerCase() === toPlace.toLowerCase()) {
+    return { ok: false, error: "തുടങ്ങുന്ന സ്ഥലവും എത്തുന്ന സ്ഥലവും ഒന്നാകരുത്." };
+  }
+  const travelDate = String(r.travelDate ?? "");
+  if (!isDateKey(travelDate)) return { ok: false, error: "യാത്രാ തീയതി തിരഞ്ഞെടുക്കൂ." };
+  if (travelDate < todayKey) return { ok: false, error: "കഴിഞ്ഞ തീയതി തിരഞ്ഞെടുക്കാൻ പറ്റില്ല." };
+  let returnDate: string | null = null;
+  if (r.returnDate) {
+    returnDate = String(r.returnDate);
+    if (!isDateKey(returnDate) || returnDate < travelDate) {
+      return { ok: false, error: "മടക്കയാത്രാ തീയതി യാത്രാ തീയതിക്ക് ശേഷമായിരിക്കണം." };
+    }
+  }
+  const passengers = Math.floor(Number(r.passengers) || 0);
+  if (passengers < 1 || passengers > 20) {
+    return { ok: false, error: "യാത്രക്കാരുടെ എണ്ണം ശരിയായി കൊടുക്കൂ (1–20)." };
+  }
+  const o = (r.options && typeof r.options === "object" ? r.options : {}) as Record<string, any>;
+  const options: TravelOptions = {};
+  if (mode === "bus") {
+    options.busType = BUS_TYPES.includes(o.busType) ? o.busType : "ഏതായാലും മതി";
+  } else if (mode === "train") {
+    options.trainClass = TRAIN_CLASSES.includes(o.trainClass) ? o.trainClass : "Sleeper";
+    options.quota = TRAIN_QUOTAS.includes(o.quota) ? o.quota : "General";
+  } else {
+    options.tripType = TRIP_TYPES.includes(o.tripType) ? o.tripType : "One Way";
+    options.passportReady = o.passportReady === true;
+    if (options.tripType === "Round Trip" && !returnDate) {
+      return { ok: false, error: "Round Trip ആണെങ്കിൽ മടക്കയാത്രാ തീയതിയും കൊടുക്കൂ." };
+    }
+  }
+  return {
+    ok: true,
+    value: {
+      mode, customerName, mobile, fromPlace, toPlace,
+      travelDate, returnDate, passengers, options,
+      note: cleanText(r.note, 500),
+    },
+  };
+}
+
+/** One-line option summary shown to staff and in the WhatsApp quote. */
+export function optionsLabel(r: Pick<TravelRequest, "mode" | "options">): string {
+  const o = r.options || {};
+  if (r.mode === "bus") return o.busType || "Bus";
+  if (r.mode === "train") return `${o.trainClass || "Sleeper"} • ${o.quota || "General"}`;
+  return `${o.tripType || "One Way"} • Passport: ${o.passportReady ? "Ready ആണ്" : "ഇല്ല / Domestic"}`;
+}
+
+/* ---------------- status flow ---------------- */
+
+const TRANSITIONS: Record<TravelStatus, TravelStatus[]> = {
+  new: ["checking", "quote", "cancelled"],
+  checking: ["quote", "cancelled"],
+  quote: ["checking", "paid", "cancelled"],
+  paid: ["booked", "cancelled"],
+  // After booking, money is in the ledger: no silent cancel here.
+  // Refunds go through Service Entry edit/delete + a note, because
+  // operator refund rules differ per ticket.
+  booked: ["sent"],
+  sent: [],
+  cancelled: [],
+};
+
+export const canTransition = (from: TravelStatus, to: TravelStatus): boolean =>
+  from === to || (TRANSITIONS[from] ?? []).includes(to);
+
+/**
+ * Guard a staff status change. Returns an error message (Malayalam,
+ * staff-readable) or null when the change is allowed.
+ */
+export function statusChangeError(
+  req: Pick<TravelRequest, "status" | "fare" | "pnr" | "idProofKept">,
+  to: TravelStatus,
+  patch: { fare?: number; pnr?: string; idProofKept?: boolean } = {},
+): string | null {
+  if (!canTransition(req.status, to)) {
+    return `${STATUS_LABEL[req.status]} → ${STATUS_LABEL[to]} നേരിട്ട് മാറ്റാൻ പറ്റില്ല.`;
+  }
+  const fare = patch.fare !== undefined ? patch.fare : req.fare;
+  if ((to === "quote" || to === "paid" || to === "booked") && !(Number(fare) > 0)) {
+    return "ആദ്യം ticket fare എഴുതൂ — fare ഇല്ലാതെ quote / payment / booking പറ്റില്ല.";
+  }
+  if (to === "booked") {
+    const pnr = String(patch.pnr ?? req.pnr ?? "").trim();
+    if (!pnr) return "ആദ്യം PNR / ticket നമ്പർ എഴുതൂ — അതില്ലാതെ Booked ആക്കാൻ പറ്റില്ല.";
+    const kept = patch.idProofKept !== undefined ? patch.idProofKept : req.idProofKept;
+    if (!kept) {
+      return "Customer request + ID proof copy സൂക്ഷിച്ചു എന്ന് tick ചെയ്യൂ — CSC/IRCTC നിയമപ്രകാരം 6 മാസം സൂക്ഷിക്കണം (ഇല്ലെങ്കിൽ ₹5,000+tax penalty).";
+    }
+  }
+  return null;
+}
+
+/** Deterministic bill id: one booking = one bill, however many
+ *  times Booked is clicked (idempotent Service Entry record). */
+export const travelBillId = (reference: string): string => `TRAVEL-${reference}`;
+
+/* ---------------- WhatsApp quote ---------------- */
+
+export function whatsappQuoteText(r: TravelRequest): string {
+  const lines = [
+    `നമസ്കാരം ${r.customerName} 🙏`,
+    "AKSHAYA POOKIPARAMB-ൽ നിന്നാണ്.",
+    "",
+    `${MODE_ICON[r.mode]} ${r.fromPlace} → ${r.toPlace}`,
+    `📅 ${r.travelDate}${r.returnDate ? ` • മടക്കം ${r.returnDate}` : ""} • ${r.passengers} യാത്രക്കാർ`,
+    optionsLabel(r),
+    "",
+    `💰 ആകെ: ${formatRupees(requestTotal(r))} (ticket ${formatRupees(r.fare)} + service charge ${formatRupees(r.serviceCharge)})`,
+    "",
+    "ഈ വിലയ്ക്ക് book ചെയ്യണമെങ്കിൽ മറുപടി തരൂ. പൈസ centre-ലോ UPI വഴിയോ തരാം.",
+    `Ref: ${r.reference}`,
+  ];
+  return lines.join("\n");
+}
+
+/* ---------------- staff stats ---------------- */
+
+export interface TravelStats {
+  newCount: number;
+  quoteCount: number;
+  bookedToday: number;
+  collectionToday: number;
+}
+
+export function travelStats(
+  requests: TravelRequest[],
+  todayKey: string = istDateKey(),
+): TravelStats {
+  const dayOf = (iso: string | null) => (iso ? istDateKey(new Date(iso)) : "");
+  return {
+    newCount: requests.filter((r) => r.status === "new").length,
+    quoteCount: requests.filter((r) => r.status === "quote").length,
+    bookedToday: requests.filter(
+      (r) => (r.status === "booked" || r.status === "sent") && dayOf(r.bookedAt) === todayKey,
+    ).length,
+    // Money actually received today (paidAt stamped on Paid).
+    collectionToday: Math.round(
+      requests
+        .filter((r) => ["paid", "booked", "sent"].includes(r.status) && dayOf(r.paidAt) === todayKey)
+        .reduce((s, r) => s + requestTotal(r), 0) * 100,
+    ) / 100,
+  };
+}
+
+/** Reference shown to the customer: TD-YYYY-#### (sequence from DB). */
+export const formatReference = (year: number, seq: number): string =>
+  `TD-${year}-${String(seq).padStart(4, "0")}`;

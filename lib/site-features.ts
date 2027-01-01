@@ -30,7 +30,8 @@
  * public jobs page (/jobs — source-free announcements only; the staff
  * category sections live on the gated /dashboard/notices page),
  * ഇന്നത്തെ വാർത്തകൾ public news page (/news — staff control on the
- * same gated notices page).
+ * same gated notices page), Travel Desk customer request page
+ * (/travel-desk — staff desk gated via the Travel Desk tool).
  *
  * defaults = [accountant, staff, onlineStaff] access when admin has
  * never ticked the item. They preserve each surface's access as it
@@ -222,6 +223,13 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
   f({ id: "69", permissionName: "Lamination & PVC", group: "Tools", icon: "layers",
     description: toolDesc("Lamination & PVC (Aadhaar, Voter, Licence, RC, MEDiSEP, UHID, Kathir and Misc ID lamination in one tool, type auto-detected, saved crop presets)"), defaults: ON,
     tool: { id: "lamination", name: "Lamination & PVC", url: "/lamination", bgColor: "from-indigo-600 to-teal-600", cardDescription: "ID card lamination & PVC — type detected automatically", addedOn: "2026-12-31" } }),
+
+  f({ id: "76", permissionName: "Travel Desk", group: "Tools", icon: "ticket",
+    description: "Travel Desk staff page — card on the Tools page. Bus (KSRTC + private) / Train / Flight ticket booking requests: customer asks on the public Malayalam page, staff quote on WhatsApp, take payment, book via CSC Safar / KSRTC / SeatSeller portals, and the booking lands in Service Entry. The public customer request page (/travel-desk) is never locked by this; mode on/off + service charges are admin settings. Works only when the Tools master switch is also ON.",
+    defaults: ON,
+    tool: { id: "travel-desk", name: "Travel Desk", url: "/travel-desk-staff", bgColor: "from-orange-500 to-rose-600", cardDescription: "Bus, train & flight ticket booking requests", addedOn: "2027-01-01" },
+    routes: ["/dashboard/settings/travel-desk"],
+    settingsCard: { key: "travel-desk", title: "Travel Desk — ടിക്കറ്റ് ബുക്കിംഗ്", desc: "Bus / Train / Flight booking ON/OFF, new-request bell, service charges (train charge IRCTC-capped ₹20/₹40)", sub: "Open Travel Desk settings", tone: "orange", group: "Services & Print", order: 18, action: "route:/dashboard/settings/travel-desk" } }),
 
   f({ id: "57", permissionName: "Customer Screen Share", group: "Tools", icon: "screen-share",
     description: "Customer Screen Share staff page — card on the Tools page. The public one-time view link the customer opens is never locked by this. Works only when the Tools master switch is also ON.",
