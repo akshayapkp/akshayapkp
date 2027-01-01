@@ -21,6 +21,7 @@ import HomeNotices from "./components/HomeNotices";
 import HomeJobs from "./components/HomeJobs";
 import HomeNews from "./components/HomeNews";
 import HomeRates from "./components/HomeRates";
+import FreeApiHome from "./components/FreeApiHome";
 import VisitorsCounter from "./components/VisitorsCounter";
 import { toPng } from "html-to-image";
 import { Printer } from "lucide-react";
@@ -984,6 +985,12 @@ export default function HomePage() {
     <HomeNews />
 
     <HomeRates />
+
+    {/* Free-API cards (2027-01-01): PSC/deadlines/fuel/train/lottery/
+        IFSC-RTO/holidays/mandi + weather warning. Each card hides
+        itself when off or data is stale; final-check branch may
+        rearrange placement. */}
+    <FreeApiHome />
 
     <section className={styles.updatesSection}>
       <div className={styles.container}>

@@ -8,7 +8,8 @@
  * registered in lib/site-features.ts picks an icon key here. */
 
 import {
-  Award, BadgeCheck, Banknote, Bell, BookOpen, Bot, Calculator, CalendarDays,
+  Award, BadgeCheck, Banknote, Bell, BookOpen, Bot, Calculator, CalendarClock, CalendarDays,
+  CloudRainWind, Fuel, HeartPulse, Landmark, Sprout, Ticket, TrainFront,
   Camera, CircleUserRound, ClipboardCheck, ClipboardList, Coffee, Coins,
   ContactRound, CreditCard, Crop, FileArchive, FileCog, FilePen, FilePlus,
   FileSignature, FileSpreadsheet, FileText, FileType2, FileUser, Gamepad2,
@@ -86,6 +87,14 @@ export const FEATURE_ICONS: Record<string, LucideIcon> = {
   "user-check": UserCheck,
   "users-round": UsersRound,
   wallet: Wallet,
+  landmark: Landmark,
+  "calendar-clock": CalendarClock,
+  "cloud-rain-wind": CloudRainWind,
+  fuel: Fuel,
+  "train-front": TrainFront,
+  ticket: Ticket,
+  sprout: Sprout,
+  "heart-pulse": HeartPulse,
 };
 
 export function featureIcon(iconKey: string | undefined): LucideIcon {

@@ -359,6 +359,41 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
     description: "Drive Storage Pool inside Settings → Connections: connect 2-4 centre Google Drive accounts and Print Station uploads automatically go to the account with the most free space (Auto Split). Admin-only by default — the Connections page itself also requires an admin login, whatever this toggle says.",
     defaults: OFF,
     routes: ["/dashboard/settings/connections"] }),
+  /* Free-API / public-data features (2027-01-01, ids 79-91):
+   * 79 = admin settings card; 80-91 = one Feature Permissions entry
+   * per feature (Irfan's rule). Homepage cards themselves are public
+   * and never gated — these toggles control staff-side visibility of
+   * the staff widgets and who may open the settings page; the actual
+   * customer on/off lives in Settings → Free-API Features. */
+  f({ id: "79", permissionName: "Free-API Features Settings", group: "Settings & Admin", icon: "globe",
+    description: "Free-API Features settings: per-feature on/off for PSC, deadlines, weather warning, fuel/LPG, train/PNR, lottery (default OFF), IFSC/RTO, bank holidays, mandi prices, Portal Health, UIDAI alerts and Deadline Radar, plus admin deadline/fuel/lottery/UIDAI entries. Admin-only by default.",
+    defaults: OFF,
+    routes: ["/dashboard/settings/free-api"],
+    settingsCard: { key: "free-api", title: "Free-API Features — PSC · Deadlines · Fuel · Train", desc: "Homepage / Dashboard free-data cards ON/OFF (Lottery default OFF) + deadline, fuel, lottery, UIDAI entries", sub: "Open Free-API settings", tone: "teal", group: "Website", order: 9, action: "route:/dashboard/settings/free-api" } }),
+  f({ id: "80", permissionName: "PSC Notifications Card", group: "Extra Features", icon: "landmark",
+    description: "Homepage PSC gazette card (keralapsc.gov.in live list). Public card; admin on/off in Free-API settings.", defaults: OFF }),
+  f({ id: "81", permissionName: "Deadline Calendar", group: "Extra Features", icon: "calendar-clock",
+    description: "Homepage deadline calendar with countdown + category filters (admin-managed dates, auto-hide after last date).", defaults: OFF }),
+  f({ id: "82", permissionName: "Weather Warning Banner", group: "Extra Features", icon: "cloud-rain-wind",
+    description: "Homepage severe-weather banner for Pookiparamb (Open-Meteo); hides when no warning.", defaults: OFF }),
+  f({ id: "83", permissionName: "Fuel & LPG Prices Card", group: "Extra Features", icon: "fuel",
+    description: "Homepage petrol/diesel/LPG card (admin-entered dated price, auto-hides after 2 days).", defaults: OFF }),
+  f({ id: "84", permissionName: "Train / PNR Check Card", group: "Extra Features", icon: "train-front",
+    description: "Homepage train/PNR check opening the official Indian Railways enquiry. PNRs are never stored.", defaults: OFF }),
+  f({ id: "85", permissionName: "Kerala Lottery Check Card", group: "Extra Features", icon: "ticket",
+    description: "Homepage Kerala Lottery first-prize check with Gazette disclaimer. Default OFF in Free-API settings.", defaults: OFF }),
+  f({ id: "86", permissionName: "IFSC / RTO Lookup Card", group: "Extra Features", icon: "banknote",
+    description: "Homepage IFSC lookup (Razorpay free API) and Kerala RTO code lookup.", defaults: OFF }),
+  f({ id: "87", permissionName: "Bank Holidays Card", group: "Extra Features", icon: "calendar-days",
+    description: "Homepage upcoming Kerala bank/public holidays from the Gazette holiday feeds.", defaults: OFF }),
+  f({ id: "88", permissionName: "Mandi Prices Card", group: "Extra Features", icon: "sprout",
+    description: "Homepage Malappuram mandi prices (data.gov.in Agmarknet; needs AGMARKNET_API_KEY, card hidden until set).", defaults: OFF }),
+  f({ id: "89", permissionName: "Portal Health Monitor", group: "Extra Features", icon: "heart-pulse",
+    description: "Staff dashboard govt-portal up/down monitor (server ping, 5-min cache).", defaults: ON }),
+  f({ id: "90", permissionName: "UIDAI SOP Alerts", group: "Extra Features", icon: "bell",
+    description: "Staff dashboard UIDAI SOP/circular alerts (admin-entered, auto-hide after 60 days).", defaults: ON }),
+  f({ id: "91", permissionName: "Deadline Radar", group: "Extra Features", icon: "calendar-clock",
+    description: "Staff dashboard deadlines due within 7 days, from the Deadline Calendar entries.", defaults: ON }),
 ];
 
 /** Sidebar menu derived from the registry, in sidebar order. */
