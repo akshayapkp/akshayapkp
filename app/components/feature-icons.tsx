@@ -16,7 +16,7 @@ import {
   LayoutDashboard, LayoutGrid, Layers, Palette, PenLine, PlugZap, Printer, QrCode,
   Receipt, ReceiptText, Rocket, RotateCcw, Ruler, ScanText, ScreenShare, Settings, Settings2, Star,
   Share2, ShieldCheck, Smartphone, TrendingDown, Tv, UserCheck,
-  UsersRound, Wallet, Zap, type LucideIcon,
+  UsersRound, Wallet, Wrench, Zap, type LucideIcon,
 } from "lucide-react";
 
 export const FEATURE_ICONS: Record<string, LucideIcon> = {
@@ -86,6 +86,7 @@ export const FEATURE_ICONS: Record<string, LucideIcon> = {
   "user-check": UserCheck,
   "users-round": UsersRound,
   wallet: Wallet,
+  wrench: Wrench,
 };
 
 export function featureIcon(iconKey: string | undefined): LucideIcon {

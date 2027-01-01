@@ -125,7 +125,7 @@ const TOOL_NAMES = ["SSLC Percentage","Photo Studio","Passport Size","Translator
 
 check("round2: all 27 tools + extras in catalog, defaults preserve access", () => {
   const merged = mergePermissions(oldSaved); // round-1 saved rows only
-  assert.equal(merged.length, 69); // jan1 59 + 6 reference tools + Lamination & PVC + Visitors Count (2026-12-31) + Fresh Start + Drive Storage Pool (2027-01-01)
+  assert.equal(merged.length, 70); // jan1 59 + 6 reference tools + Lamination & PVC + Visitors Count (2026-12-31) + Fresh Start + Drive Storage Pool + Tips & Aadhaar Desk (2027-01-01)
   for (const name of TOOL_NAMES) {
     const item = merged.find((i) => i.featureName === name);
     assert.ok(item, name);
@@ -197,7 +197,7 @@ check("future-proof: registering a dummy new tool auto-creates its toggle", () =
   assert.ok(toggle, "toggle auto-created from registry entry");
   assert.deepEqual([toggle.accountantAccess, toggle.staffAccess, toggle.onlineStaffAccess],
     [true, true, true]);
-  assert.equal(toolFeatures([...FEATURE_REGISTRY, dummy]).length, 28); // 27 tools + dummy
+  assert.equal(toolFeatures([...FEATURE_REGISTRY, dummy]).length, 29); // 28 tools + dummy (Tips & Aadhaar Desk 2027-01-01)
 });
 
 check("future-proof guard: every staff route is registered or public", () => {
@@ -218,7 +218,7 @@ check("future-proof guard: every staff route is registered or public", () => {
     assert.ok(PERMISSION_CATALOG.some((c) => c.featureName === item.permissionName), item.permissionName);
   assert.equal(sidebarFeatures().length, 16);
   assert.equal(settingsCardFeatures().length, 22); // + Visitors Count card (2026-12-31) + Fresh Start card (2027-01-01)
-  assert.equal(toolFeatures().length, 27); // + Lamination & PVC (2026-12-31)
+  assert.equal(toolFeatures().length, 28); // + Lamination & PVC (2026-12-31) + Tips & Aadhaar Desk (2027-01-01)
 });
 
 console.log(`\n${passed} checks passed (round 2 included)`);
@@ -247,7 +247,7 @@ check("round3: all settings have an icon card in Settings, grouped", () => {
   const groups = [...new Set(cards.map((c) => c.settingsCard.group))];
   assert.deepEqual(groups, ["Website", "Accounts", "Staff & Access", "Services & Print"]);
   // Catalog grew only by Connections (admin-only default OFF).
-  assert.equal(PERMISSION_CATALOG.length, 69); // + Visitors Count (2026-12-31) + Fresh Start (2027-01-01)
+  assert.equal(PERMISSION_CATALOG.length, 70); // + Visitors Count (2026-12-31) + Fresh Start + Tips & Aadhaar Desk (2027-01-01)
   const merged = mergePermissions(oldSaved);
   for (const n of ["Attendance QR", "Print Station", "Service Management", "Fresh Start"])
     assert.deepEqual(

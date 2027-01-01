@@ -228,6 +228,12 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
     defaults: ON,
     tool: { id: "customer-screen-share", name: "Customer Screen Share", url: "/customer-screen-share", bgColor: "from-sky-600 to-violet-600", cardDescription: "Show your service window to the customer — view only", addedOn: "2026-12-30" } }),
 
+  f({ id: "77", permissionName: "Tips & Tricks + Aadhaar Desk", group: "Tools", icon: "wrench",
+    description: toolDesc("Tips & Tricks + Aadhaar Desk (error-code/problem search with Malayalam step-by-step fixes, staff tips with admin approval, connected-AI help box, and the Aadhaar Desk: UCL morning/QC checklists, latest UIDAI SOP entries with daily watcher alerts, document checker, rejection recovery)"),
+    defaults: ON,
+    aiConnections: [{ toolId: "tips-aadhaar-ai", label: "Tips & Tricks — AI help box", kind: "text", help: "Staff ask a computer/printer/UCL problem, connected AI answers step-by-step in Malayalam. Without a key the box says so honestly — seeded Tips search still works." }],
+    tool: { id: "tips-aadhaar-desk", name: "Tips & Aadhaar Desk", url: "/tips-aadhaar-desk", bgColor: "from-teal-600 to-blue-700", cardDescription: "Error പരിഹാരം മലയാളത്തിൽ + Aadhaar SOP Desk", addedOn: "2027-01-01" } }),
+
   // ---- Services -------------------------------------------------------
   f({ id: "3", permissionName: "Service Entry", group: "Services", icon: "file-plus",
     description: "Service Entry (billing) page in the sidebar.", defaults: [true, true, false],
