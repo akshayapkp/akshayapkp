@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { deleteBillEverywhere } from '@/app/dashboard/lib/billingLedger';
+import { deleteBillEverywhere, finalizeBillingStore, mergeBillingArrays, mergeBillingTombstones, pruneSupersededBillRows } from '@/app/dashboard/lib/billingLedger';
 import { ensureBillNumbersInStorage } from '@/app/dashboard/lib/billNumber';
 import {
   Search, Download,
@@ -32,6 +32,7 @@ const SHARED_STORAGE_KEYS = [
   "billedServicesData",
   "deletedBillIds",
   "billNumberRegistry",
+  "billingTombstones",
 ] as const;
 
 type SharedStorageKey = (typeof SHARED_STORAGE_KEYS)[number];
@@ -46,31 +47,10 @@ const readSharedArray = (key: SharedStorageKey): any[] => {
   }
 };
 
-const sharedIdentity = (item: any, key: SharedStorageKey) => {
-  const id = item?.id ?? item?.billId ?? item?.staffId;
-  if (id !== undefined && id !== null && String(id).trim()) return `id:${String(id)}`;
-  if (key === 'managedCustomers') {
-    return `customer:${String(item?.mobile ?? '').trim()}:${String(item?.name ?? '').trim().toLowerCase()}`;
-  }
-  if (key === 'managedServices') {
-    return `service:${String(item?.name ?? '').trim().toLowerCase()}`;
-  }
-  return `value:${JSON.stringify(item)}`;
-};
-
-const mergeSharedArraysForRead = (remote: any[] = [], local: any[] = [], key: SharedStorageKey) => {
-  const merged = new Map<string, any>();
-  remote.forEach((item) => {
-    if (item && typeof item === 'object') merged.set(sharedIdentity(item, key), item);
-  });
-  local.forEach((item) => {
-    if (item && typeof item === 'object') {
-      const identity = sharedIdentity(item, key);
-      if (!merged.has(identity)) merged.set(identity, item);
-    }
-  });
-  return Array.from(merged.values());
-};
+const mergeSharedArraysForRead = (remote: any[] = [], local: any[] = [], key: SharedStorageKey) =>
+  // Remote wins ties (read refresh), but a newer bill rewrite
+  // (billVersion) wins from either side; tombstones union.
+  mergeBillingArrays(remote, local, key, { localWins: false });
 
 const loadCentralSharedStoreForBilledServices = async (): Promise<SharedStorage | null> => {
   try {
@@ -142,23 +122,17 @@ const refreshBilledServicesFromCentral = async () => {
   const remoteStore = await loadCentralSharedStoreForBilledServices();
   if (!remoteStore) return;
 
-  const remoteDeleted = Array.isArray(remoteStore.deletedBillIds) ? remoteStore.deletedBillIds.map(String) : [];
-  const localDeleted = readSharedArray('deletedBillIds').map(String);
-  const deletedIds = Array.from(new Set([...remoteDeleted, ...localDeleted]));
-
+  const merged: Record<string, any[]> = {};
   for (const key of SHARED_STORAGE_KEYS) {
-    if (key === 'deletedBillIds') {
-      localStorage.setItem(key, JSON.stringify(deletedIds));
-      continue;
-    }
     const remote = Array.isArray(remoteStore[key]) ? remoteStore[key] : [];
     const local = readSharedArray(key);
-    let merged = mergeSharedArraysForRead(remote, local, key);
-
-    if (deletedIds.length) {
-      merged = merged.filter((item: any) => !deletedIds.includes(String(item?.billId || item?.billID || item?.invoiceId || item?.id || '')));
-    }
-    localStorage.setItem(key, JSON.stringify(merged));
+    merged[key] = mergeSharedArraysForRead(remote, local, key);
+  }
+  // Deleted bills, completed drafts, settled credits and superseded
+  // edit/settle rows must never resurrect from a stale snapshot.
+  const finalized = finalizeBillingStore(merged);
+  for (const key of SHARED_STORAGE_KEYS) {
+    localStorage.setItem(key, JSON.stringify(finalized[key] || []));
   }
 };
 
@@ -336,7 +310,7 @@ export default function BilledServicesPage() {
       //   1) serviceEntries + billedServicesData
       //   2) performanceRecords only when the bill is absent above
       // This still recovers old bills that exist only in Staff Performance.
-      const primarySourceEntries = [...serviceEntries, ...billedServicesData];
+      const primarySourceEntries = pruneSupersededBillRows([...serviceEntries, ...billedServicesData]);
       const primaryBillKeys = new Set(
         primarySourceEntries
           .map(getBillKey)
@@ -937,18 +911,28 @@ export default function BilledServicesPage() {
       try { staff = JSON.parse(localStorage.getItem('loggedInUser') || '{}').username || staff; } catch {}
       const missing = deleteBillEverywhere(billKey, staff);
       if (missing.length) showPopup(`Wallet not found for reversal: ${[...new Set(missing)].join(', ')}. Bill removed; check wallet manually.`, "warning");
-      const deletedIds = readSharedArray('deletedBillIds').map(String);
       const remoteStore = await loadCentralSharedStoreForBilledServices();
-      const central: SharedStorage = remoteStore ? { ...remoteStore } : {};
-      central.deletedBillIds = deletedIds;
+      const central: Record<string, any[]> = remoteStore ? { ...remoteStore } : {};
+      // Union deletion markers from both sides so this delete (and any
+      // earlier tombstone) survives the push.
+      central.deletedBillIds = Array.from(new Set([
+        ...(Array.isArray(remoteStore?.deletedBillIds) ? remoteStore.deletedBillIds.map(String) : []),
+        ...readSharedArray('deletedBillIds').map(String),
+      ]));
+      central.billingTombstones = mergeBillingTombstones(
+        Array.isArray(remoteStore?.billingTombstones) ? remoteStore.billingTombstones : [],
+        readSharedArray('billingTombstones'),
+      );
       for (const key of SHARED_STORAGE_KEYS) {
-        if (key === 'deletedBillIds') continue;
-        const current = JSON.parse(localStorage.getItem(key) || '[]');
-        central[key] = Array.isArray(current)
-          ? current.filter((entry: any) => String(entry?.billId || entry?.billID || entry?.invoiceId || entry?.id || '') !== billKey)
-          : [];
+        if (key === 'deletedBillIds' || key === 'billingTombstones') continue;
+        const remote = Array.isArray(remoteStore?.[key]) ? remoteStore[key] : [];
+        const local = readSharedArray(key);
+        central[key] = mergeSharedArraysForRead(remote, local, key)
+          .filter((entry: any) => String(entry?.billId || entry?.billID || entry?.invoiceId || entry?.id || '') !== billKey);
       }
-      await saveCentralSharedStoreForBilledServices(central);
+      await saveCentralSharedStoreForBilledServices(
+        finalizeBillingStore(central) as SharedStorage,
+      );
 
       setServices((current) => current.filter((service) => service.id !== id));
     } catch (error) {

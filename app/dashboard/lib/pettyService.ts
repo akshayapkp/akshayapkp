@@ -28,7 +28,7 @@ import {
   sanitizeQuickAmounts,
   type QuickOption,
 } from "@/lib/quick-services";
-import { applyWalletEffects, round2, walletEffectsForBill } from "./billingLedger";
+import { applyWalletEffects, finalizeBillingStore, mergeBillingArrays, round2, walletEffectsForBill } from "./billingLedger";
 import { allocateBillNumber } from "./billNumber";
 
 export {
@@ -219,6 +219,8 @@ export function createPettyEntry(input: {
     pendingAmount: 0,
     staffName,
     status: "completed",
+    billVersion: 1,
+    billUpdatedAt: now.getTime(),
     petty: true,
     source: "Petty Service",
     paymentMode: input.payment === "gpay" ? "Google Pay" : "Cash",
@@ -249,6 +251,8 @@ export function createPettyEntry(input: {
     commission: 0,
     loginTime: "",
     logoutTime: "",
+    billVersion: 1,
+    billUpdatedAt: now.getTime(),
     petty: true,
     source: "Petty Service",
   });
@@ -278,21 +282,8 @@ const SHARED_STORAGE_KEYS = [
   "billedServicesData",
   "deletedBillIds",
   "billNumberRegistry",
+  "billingTombstones",
 ] as const;
-
-const recordIdentity = (item: any, key: string): string => {
-  const id = item?.id ?? item?.billId ?? item?.staffId;
-  if (id !== undefined && id !== null && String(id).trim() !== "") {
-    return `id:${String(id)}`;
-  }
-  if (key === "managedCustomers") {
-    return `customer:${String(item?.mobile ?? "").trim()}:${String(item?.name ?? "").trim().toLowerCase()}`;
-  }
-  if (key === "managedServices") {
-    return `service:${String(item?.name ?? "").trim().toLowerCase()}`;
-  }
-  return `value:${JSON.stringify(item)}`;
-};
 
 export async function syncPettyEntryToCentral(): Promise<boolean> {
   try {
@@ -324,40 +315,17 @@ export async function syncPettyEntryToCentral(): Promise<boolean> {
     for (const key of SHARED_STORAGE_KEYS) {
       const remote = Array.isArray(remoteStore[key]) ? remoteStore[key] : [];
       const local = readArray(key);
-      const byIdentity = new Map<string, any>();
-      for (const item of remote) {
-        if (item && typeof item === "object") {
-          byIdentity.set(recordIdentity(item, key), item);
-        }
-      }
       // Services are managed centrally: only Admin's local list wins,
-      // mirroring Service Entry's merge rule.
+      // mirroring Service Entry's merge rule. Bill rows resolve by
+      // billVersion; tombstones union.
       const localWins = key !== "managedServices" || isAdmin;
-      for (const item of local) {
-        if (!item || typeof item !== "object") continue;
-        const identity = recordIdentity(item, key);
-        if (localWins || !byIdentity.has(identity)) {
-          byIdentity.set(identity, item);
-        }
-      }
-      merged[key] = Array.from(byIdentity.values());
+      merged[key] = mergeBillingArrays(remote, local, key, { localWins });
     }
 
-    const deletedIds = new Set((merged.deletedBillIds || []).map(String));
-    if (deletedIds.size) {
-      for (const key of SHARED_STORAGE_KEYS) {
-        if (key === "deletedBillIds") continue;
-        merged[key] = merged[key].filter(
-          (item: any) =>
-            !deletedIds.has(
-              String(
-                item?.billId || item?.billID || item?.invoiceId ||
-                  item?.billNumber || item?.id || "",
-              ),
-            ),
-        );
-      }
-    }
+    // Deleted/superseded rows never resurrect (same guard as Service
+    // Entry); unknown central keys pass through untouched.
+    const finalized = finalizeBillingStore({ ...remoteStore, ...merged });
+    for (const key of SHARED_STORAGE_KEYS) merged[key] = finalized[key] || [];
 
     for (const key of SHARED_STORAGE_KEYS) {
       if (key === "managedServices" && merged[key].length === 0) continue;
@@ -368,7 +336,7 @@ export async function syncPettyEntryToCentral(): Promise<boolean> {
       permissions: {
         storageKey: CENTRAL_STORAGE_KEY,
         version: CENTRAL_STORAGE_VERSION,
-        data: merged,
+        data: finalized,
       },
       updated_at: new Date().toISOString(),
     };

@@ -23,6 +23,9 @@ import {
   buildCustomerExportRows, customerExportFilename, CUSTOMER_EXPORT_HEADERS,
   type ExportCustomerRecord,
 } from "./customerExport";
+import {
+  finalizeBillingStore, mergeBillingArrays,
+} from "@/app/dashboard/lib/billingLedger";
 
 /* Central shared store — same row/key/keys Service Entry syncs, so imported
    customers reach every centre computer. */
@@ -32,7 +35,7 @@ const CENTRAL_STORAGE_KEY = "__smart_akshaya_shared_storage__";
 const SHARED_STORAGE_KEYS = [
   "managedServices", "managedWallets", "walletTransactions", "managedCustomers",
   "savedBillsList", "serviceEntries", "smart_akshaya_bills", "performanceRecords",
-  "billedServicesData", "deletedBillIds", "billNumberRegistry",
+  "billedServicesData", "deletedBillIds", "billNumberRegistry", "billingTombstones",
 ] as const;
 type SharedKey = (typeof SHARED_STORAGE_KEYS)[number];
 type SharedStore = Partial<Record<SharedKey, unknown[]>>;
@@ -44,28 +47,11 @@ const readLocalArray = (key: string): unknown[] => {
   } catch { return []; }
 };
 
-const recordIdentity = (item: any, key: SharedKey): string => {
-  const id = item?.id ?? item?.billId ?? item?.staffId;
-  if (id !== undefined && id !== null && String(id).trim() !== "") return `id:${String(id)}`;
-  if (key === "managedCustomers") {
-    return `customer:${String(item?.mobile ?? "").trim()}:${String(item?.name ?? "").trim().toLowerCase()}`;
-  }
-  if (key === "managedServices") return `service:${String(item?.name ?? "").trim().toLowerCase()}`;
-  return `value:${JSON.stringify(item)}`;
-};
-
 /* Same merge semantics as Service Entry's syncCentralStorage (admin here,
-   so local wins for managedServices too). */
-const mergeSharedArrays = (remote: unknown[] = [], local: unknown[] = [], key: SharedKey): unknown[] => {
-  const merged = new Map<string, unknown>();
-  for (const item of remote) {
-    if (item && typeof item === "object") merged.set(recordIdentity(item, key), item);
-  }
-  for (const item of local) {
-    if (item && typeof item === "object") merged.set(recordIdentity(item, key), item);
-  }
-  return Array.from(merged.values());
-};
+   so local wins for managedServices too); bill rows resolve by
+   billVersion and tombstones union. */
+const mergeSharedArrays = (remote: unknown[] = [], local: unknown[] = [], key: SharedKey): unknown[] =>
+  mergeBillingArrays(remote as any[], local as any[], key, { localWins: true });
 
 type CentralLoad = { ok: boolean; store: SharedStore | null };
 
@@ -239,15 +225,14 @@ export default function CustomerImportPanel({ onImported, customers }: {
             key,
           );
         }
-        // Deleted bills must never resurrect (same guard as Service Entry).
-        const deletedIds = new Set(((store.deletedBillIds || []) as unknown[]).map(String));
-        if (deletedIds.size) {
-          for (const key of SHARED_STORAGE_KEYS) {
-            if (key === "deletedBillIds" || !Array.isArray(store[key])) continue;
-            store[key] = (store[key] as any[]).filter(
-              (item: any) => !deletedIds.has(String(item?.billId || item?.billID || item?.invoiceId || item?.billNumber || item?.id || "")),
-            );
-          }
+        // Deleted/superseded rows must never resurrect (same guard as
+        // Service Entry); unknown central keys pass through untouched.
+        const finalized = finalizeBillingStore({
+          ...((central.store || {}) as Record<string, unknown[]>),
+          ...(store as Record<string, unknown[]>),
+        });
+        for (const key of Object.keys(finalized)) {
+          (store as Record<string, unknown[]>)[key] = finalized[key];
         }
         synced = await saveCentralStore(store);
         if (synced) {

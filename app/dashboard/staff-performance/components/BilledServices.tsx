@@ -5,6 +5,9 @@ import { Calendar, Search, ShieldAlert } from "lucide-react";
 import { PerformanceRecord } from "../types";
 import { supabase } from "@/lib/supabase";
 import DataTable from "@/app/components/DataTable";
+import {
+  finalizeBillingStore, mergeBillingArrays,
+} from "@/app/dashboard/lib/billingLedger";
 
 const CENTRAL_STORAGE_ROW_ID = 999999;
 const CENTRAL_STORAGE_KEY = "__smart_akshaya_shared_storage__";
@@ -20,16 +23,9 @@ const readLocalArray = (key: string): any[] => {
   }
 };
 
-const mergeSharedArrays = (remote: any[] = [], local: any[] = []): any[] => {
-  const merged = new Map<string, any>();
-  [...remote, ...local].forEach((item) => {
-    if (!item || typeof item !== "object") return;
-    const id = String(item.id ?? "").trim();
-    const identity = id ? "id:" + id : "value:" + JSON.stringify(item);
-    if (!merged.has(identity)) merged.set(identity, item);
-  });
-  return Array.from(merged.values());
-};
+const mergeSharedArrays = (remote: any[] = [], local: any[] = [], key = ""): any[] =>
+  // Remote wins ties; a newer bill rewrite (billVersion) wins either way.
+  mergeBillingArrays(remote, local, key, { localWins: false });
 
 const loadCentralSharedStore = async (): Promise<SharedStorage | null> => {
   try {
@@ -137,10 +133,25 @@ export default function BilledServices({ records, selectedStaff, searchQuery }: 
         // Service Entry. Read the same shared Supabase snapshot as Billed Services,
         // then merge local rows without writing or changing the central data.
         const centralStore = await loadCentralSharedStore();
+        // One finalized view of every bill store: deleted/tombstoned/
+        // superseded rows removed before any display merge.
+        const finalizedStore = finalizeBillingStore({
+          serviceEntries: mergeSharedArrays(centralStore?.serviceEntries || [], readLocalArray("serviceEntries"), "serviceEntries"),
+          billedServicesData: mergeSharedArrays(centralStore?.billedServicesData || [], readLocalArray("billedServicesData"), "billedServicesData"),
+          savedBillsList: mergeSharedArrays(centralStore?.savedBillsList || [], readLocalArray("savedBillsList"), "savedBillsList"),
+          smart_akshaya_bills: mergeSharedArrays(centralStore?.smart_akshaya_bills || [], readLocalArray("smart_akshaya_bills"), "smart_akshaya_bills"),
+          performanceRecords: mergeSharedArrays(centralStore?.performanceRecords || [], readLocalArray("performanceRecords"), "performanceRecords"),
+          deletedBillIds: mergeSharedArrays(centralStore?.deletedBillIds || [], readLocalArray("deletedBillIds"), "deletedBillIds"),
+          billingTombstones: mergeSharedArrays(centralStore?.billingTombstones || [], readLocalArray("billingTombstones"), "billingTombstones"),
+        });
         const readSharedArray = (key: string, additionalRows: any[] = []) => {
-          const remote = Array.isArray(centralStore?.[key]) ? centralStore[key] : [];
-          const merged = mergeSharedArrays(remote, readLocalArray(key));
-          return additionalRows.length ? mergeSharedArrays(merged, additionalRows) : merged;
+          const merged = finalizedStore[key] || [];
+          return additionalRows.length
+            ? finalizeBillingStore({
+                ...finalizedStore,
+                [key]: mergeSharedArrays(merged, additionalRows, key),
+              })[key] || []
+            : merged;
         };
 
         const serviceEntries = readSharedArray("serviceEntries");

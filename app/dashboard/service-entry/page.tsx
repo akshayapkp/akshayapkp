@@ -10,7 +10,7 @@ import PrefScopeToggle from "@/app/components/PrefScopeToggle";
 import type { PrefScope } from "@/lib/user-preferences";
 import { supabase } from '@/lib/supabase';
 import { captureElementCanvas } from '@/lib/screen-fit';
-import { allocateShares, applyWalletEffects, adjustCustomerTotals, billStateFromEntries, round2, walletEffectsForBill } from '@/app/dashboard/lib/billingLedger';
+import { allocateShares, applyWalletEffects, adjustCustomerTotals, billStateFromEntries, currentBillVersion, finalizeBillingStore, isRowTombstoned, makeBillingTombstone, mergeBillingArrays, paymentCapError, readBillingTombstones, recordBillingTombstones, round2, walletEffectsForBill } from '@/app/dashboard/lib/billingLedger';
 import { allocateBillNumber, billCreatedMs } from '@/app/dashboard/lib/billNumber';
 import { ensureManagedWallets, loadWalletOptions } from '@/app/dashboard/lib/wallets';
 import { QRCodeSVG } from 'qrcode.react';
@@ -90,6 +90,7 @@ const SHARED_STORAGE_KEYS = [
   "billedServicesData",
   "deletedBillIds",
   "billNumberRegistry",
+  "billingTombstones",
 ] as const;
 
 type SharedStorageKey = (typeof SHARED_STORAGE_KEYS)[number];
@@ -108,36 +109,11 @@ const safeParseArray = (key: SharedStorageKey): any[] => {
   }
 };
 
-const recordIdentity = (item: any, key: SharedStorageKey): string => {
-  const id = item?.id ?? item?.billId ?? item?.staffId;
-  if (id !== undefined && id !== null && String(id).trim() !== "") {
-    return `id:${String(id)}`;
-  }
-
-  if (key === "managedCustomers") {
-    return `customer:${String(item?.mobile ?? "").trim()}:${String(item?.name ?? "").trim().toLowerCase()}`;
-  }
-
-  if (key === "managedServices") {
-    return `service:${String(item?.name ?? "").trim().toLowerCase()}`;
-  }
-
-  return `value:${JSON.stringify(item)}`;
-};
-
 const mergeSharedArrays = (
   remote: any[] = [],
   local: any[] = [],
   key: SharedStorageKey,
 ): any[] => {
-  const merged = new Map<string, any>();
-
-  for (const item of remote) {
-    if (item && typeof item === "object") {
-      merged.set(recordIdentity(item, key), item);
-    }
-  }
-
   const storedUser =
     typeof window !== "undefined"
       ? (() => {
@@ -149,23 +125,12 @@ const mergeSharedArrays = (
         })()
       : {};
   const isAdmin = String(storedUser?.role || "").toLowerCase() === "admin";
-
-  // Services are managed centrally. Admin changes can be migrated from the
-  // current browser, while staff browsers do not overwrite an existing
-  // central service definition with stale local data. New local services are
-  // still added. Other business records keep the existing local-write flow so
-  // bills/credits/wallet transactions created by the current user are retained.
+  // Services are managed centrally: staff browsers do not overwrite an
+  // existing central service definition with stale local data. Bill rows
+  // additionally resolve by billVersion inside mergeBillingArrays, so a
+  // newer edit/settle rewrite wins over a stale PC's copy either way.
   const localWins = key !== "managedServices" || isAdmin;
-
-  for (const item of local) {
-    if (!item || typeof item !== "object") continue;
-    const identity = recordIdentity(item, key);
-    if (localWins || !merged.has(identity)) {
-      merged.set(identity, item);
-    }
-  }
-
-  return Array.from(merged.values());
+  return mergeBillingArrays(remote, local, key, { localWins });
 };
 
 const readLocalSharedStore = (): SharedStorage => {
@@ -186,7 +151,14 @@ const writeLocalSharedStore = (store: SharedStorage) => {
       // while the central store is being initialized. (This empty write
       // is what made the wallet select come up empty: "[]" was stored,
       // then treated as authoritative with no fallback.)
-      if (value.length === 0 && safeParseArray(key).length > 0) continue;
+      // Reference lists (services/wallets/customers) must never be blanked
+      // by an empty snapshot. Bill stores are union-merged first, so an
+      // empty result there means every row was deleted/tombstoned/
+      // superseded on purpose — writing it is what stops resurrection.
+      if (
+        value.length === 0 && safeParseArray(key).length > 0 &&
+        (key === "managedServices" || key === "managedWallets" || key === "managedCustomers")
+      ) continue;
       localStorage.setItem(key, JSON.stringify(value));
     }
   }
@@ -300,23 +272,20 @@ const syncCentralStorage = async (): Promise<SharedStorage> => {
     );
   }
 
-  // Deleted bills must never resurrect from a stale central/local snapshot.
-  const deletedIds = new Set((merged.deletedBillIds || []).map(String));
-  if (deletedIds.size) {
-    for (const key of SHARED_STORAGE_KEYS) {
-      if (key === "deletedBillIds" || !Array.isArray(merged[key])) continue;
-      merged[key] = (merged[key] as any[]).filter(
-        (item: any) => !deletedIds.has(String(item?.billId || item?.billID || item?.invoiceId || item?.billNumber || item?.id || "")),
-      );
-    }
-  }
-  writeLocalSharedStore(merged);
+  // Deleted/superseded rows must never resurrect from a stale snapshot:
+  // deletedBillIds + scoped tombstones + bill-version pruning. Unknown
+  // central keys (e.g. customerApplications) pass through untouched.
+  const finalized = finalizeBillingStore({
+    ...(remoteStore || {}),
+    ...merged,
+  }) as SharedStorage;
+  writeLocalSharedStore(finalized);
 
   // Initialize/update the central row only after a successful read. This
   // prevents a temporary network/RLS problem from wiping another PC's data.
-  await saveCentralSharedStore(merged);
+  await saveCentralSharedStore(finalized);
 
-  return merged;
+  return finalized;
 };
 
 const pushCurrentLocalStorageToCentral = async () => {
@@ -342,17 +311,12 @@ const pushCurrentLocalStorageToCentral = async () => {
     );
   }
 
-  const deletedIds = new Set((merged.deletedBillIds || []).map(String));
-  if (deletedIds.size) {
-    for (const key of SHARED_STORAGE_KEYS) {
-      if (key === "deletedBillIds" || !Array.isArray(merged[key])) continue;
-      merged[key] = (merged[key] as any[]).filter(
-        (item: any) => !deletedIds.has(String(item?.billId || item?.billID || item?.invoiceId || item?.billNumber || item?.id || "")),
-      );
-    }
-  }
-  writeLocalSharedStore(merged);
-  await saveCentralSharedStore(merged);
+  const finalized = finalizeBillingStore({
+    ...(remoteStore || {}),
+    ...merged,
+  }) as SharedStorage;
+  writeLocalSharedStore(finalized);
+  await saveCentralSharedStore(finalized);
 };
 
 
@@ -403,6 +367,10 @@ function ServiceEntryForm() {
   const resumeId = searchParams.get('resume') || searchParams.get('creditId');
   const editId = searchParams.get('edit');
   const editDataRef = useRef<any>(null);
+  // Original bill identity captured when a draft/credit is opened, so a
+  // credit settle keeps the original staff/date/bonus and a second PC
+  // completing the same draft/credit first is detected before money moves.
+  const resumeMetaRef = useRef<any>(null);
 
   // Theme State — per-login personal (staff own panel only; admin
   // common vs own-only), saved server-side via user-preferences.
@@ -744,7 +712,7 @@ function ServiceEntryForm() {
           return;
         }
 
-        editDataRef.current = editData;
+        editDataRef.current = { ...editData, billVersion: currentBillVersion(String(editId)) };
         setCustomerName(String(editData.customerName || editData.name || ''));
         setMobile(String(editData.mobile || editData.mobileNumber || editData.customerPhone || ''));
         setGpay(Number(editData.gpay ?? editData.gpayAmount ?? editData.gpayPaid ?? 0));
@@ -805,6 +773,15 @@ function ServiceEntryForm() {
 
       const bill = savedBill || creditBill;
       if (!bill) return;
+      resumeMetaRef.current = {
+        billId: String(bill.id || bill.billId || resumeId),
+        kind: savedBill ? 'draft' : 'credit',
+        billVersion: currentBillVersion(String(bill.id || bill.billId || resumeId)),
+        staffName: String(bill.staffName || bill.staff || ''),
+        date: String(bill.date || ''),
+        dateTime: String(bill.dateTime || bill.date || ''),
+        createdAt: String(bill.createdAt || ''),
+      };
 
       setCustomerName(String(bill.customerName || bill.name || ''));
       setMobile(String(bill.mobile || bill.mobileNumber || bill.customerPhone || ''));
@@ -1259,6 +1236,17 @@ function ServiceEntryForm() {
 
     submittingRef.current = true; setIsSubmitting(true);
     try {
+    // A draft completed/deleted on another computer must not be re-saved
+    // from this stale form (its tombstone arrives via sync).
+    if (resumeId && resumeMetaRef.current?.kind !== 'credit') {
+      await syncCentralStorage().catch(() => null);
+      if (isRowTombstoned(
+        { id: resumeId, billVersion: Number(resumeMetaRef.current?.billVersion ?? 0) },
+        'savedBillsList', readBillingTombstones())) {
+        void showPopup("⚠️ This saved bill was already completed or deleted on another computer. It cannot be saved again — open Saved Bills to check.");
+        return;
+      }
+    }
     registerNewServicesIfNeeded();
 
     // Save is only a draft. Do not create a billed-service transaction yet.
@@ -1284,6 +1272,8 @@ function ServiceEntryForm() {
       dateTime: billTimestamp,
       staffName: currentStaff,
       status: 'draft',
+      billVersion: currentBillVersion(billId) + 1,
+      billUpdatedAt: Date.now(),
     };
 
     const withoutCurrent = Array.isArray(savedBillsList)
@@ -1337,6 +1327,8 @@ function ServiceEntryForm() {
       (Number(item.walletChg) > 0 && (!item.wallet || item.wallet === 'Select Wallet')));
     if (invalidItem) { void showPopup("⚠️ Check service rows: quantity/amounts must be valid and a wallet is required when dept fee is above ₹0."); return; }
     if (Number(cash) < 0 || Number(gpay) < 0 || Number(previousBalance) < 0) { void showPopup("⚠️ Cash/GPay/previous balance cannot be negative."); return; }
+    const capError = paymentCapError(Number(cash), Number(gpay), totalAmount);
+    if (capError) { void showPopup(capError); return; }
     if (hasInProgressItems) {
       void showPopup("⚠️ 'In Progress' സ്റ്റാറ്റസ് ഉള്ളതിനാൽ കംപ്ലീറ്റ് ചെയ്യാനാകില്ല. സേവ് (Save) ചെയ്യുക!");
       return;
@@ -1350,8 +1342,34 @@ function ServiceEntryForm() {
 
     submittingRef.current = true; setIsSubmitting(true);
     try {
-    registerNewServicesIfNeeded();
     const billId = editId || resumeId || createUniqueBillId("BILL");
+    // Two-PC guard: pull the latest shared store BEFORE money moves. If
+    // another computer already completed this draft / settled this credit
+    // / edited this bill, its tombstone + higher billVersion arrive here
+    // and we stop instead of moving the money a second time. (If that PC
+    // has not synced yet this cannot see it — the version/tombstone merge
+    // still keeps the records single when both sides later sync.)
+    if (editId || resumeId) {
+      await syncCentralStorage().catch(() => null);
+      const tombstones = readBillingTombstones();
+      const capturedVersion = Number(
+        (editId ? editDataRef.current?.billVersion : resumeMetaRef.current?.billVersion) ?? 0,
+      );
+      const latestVersion = currentBillVersion(billId);
+      const draftGone = !!resumeId && !editId &&
+        resumeMetaRef.current?.kind === 'draft' &&
+        isRowTombstoned(
+          { id: resumeId, billVersion: capturedVersion }, 'savedBillsList', tombstones);
+      const creditGone = !!resumeId && !editId &&
+        resumeMetaRef.current?.kind === 'credit' &&
+        isRowTombstoned({ id: resumeId, billId: resumeId }, 'smart_akshaya_bills', tombstones) &&
+        latestVersion > capturedVersion;
+      if (draftGone || creditGone || latestVersion > capturedVersion) {
+        void showPopup("⚠️ This bill was already completed/updated on another computer. No amount was moved here — reopen it from Billed Services / Credit Details to see the latest state.");
+        return;
+      }
+    }
+    registerNewServicesIfNeeded();
     const displayBillNumber = allocateBillNumber(billId, billCreatedMs({ billId }) || Date.now());
     // Edit and credit-settle resume start from an already-counted bill:
     // reverse its old wallet/customer effects, then apply the new state,
@@ -1361,6 +1379,26 @@ function ServiceEntryForm() {
         .some((b: any) => String(b.id || b.billId || "") === String(resumeId)); } catch { return false; }
     })();
     const oldState = (editId || isCreditResume) ? billStateFromEntries(billId) : null;
+    const existingCreditRow = (() => {
+      try {
+        return (JSON.parse(localStorage.getItem("smart_akshaya_bills") || "[]") as any[])
+          .find((b: any) => String(b.id || b.billId || "") === String(billId)) || null;
+      } catch { return null; }
+    })();
+    // Attribution: an edit or credit settle keeps the ORIGINAL staff,
+    // bill date and bonus. The staff settling a credit only records the
+    // payment (settledBy + wallet transaction staff), never takes over
+    // the bill. A fresh/draft completion belongs to the completer.
+    const existingEditDataEarly = editDataRef.current;
+    const billStaff = editId
+      ? String(existingEditDataEarly?.staffName || oldState?.staffName || currentStaff)
+      : isCreditResume
+        ? String(existingCreditRow?.staffName || oldState?.staffName || resumeMetaRef.current?.staffName || currentStaff)
+        : currentStaff;
+    const settledBy = isCreditResume ? currentStaff : undefined;
+    const settledAt = isCreditResume ? new Date().toISOString() : undefined;
+    const newBillVersion = currentBillVersion(billId) + 1;
+    const billUpdatedAt = Date.now();
     const walletNames = ensureManagedWallets().map((w) => w.name);
     const hasWallet = (needles: string[]) => walletNames.some((n: string) => needles.some((k) => n.toLowerCase().includes(k)));
     if (Number(cash) > 0 && !hasWallet(['cash'])) { void showPopup("⚠️ No Cash wallet found. Check Wallet Management before completing this bill."); return; }
@@ -1383,15 +1421,24 @@ function ServiceEntryForm() {
       saveCustomerToDirectory();
     }
     const existingEditData = editDataRef.current;
-    const billDate = editId
-      ? String(existingEditData?.dateTime || new Date().toLocaleDateString('en-GB'))
-      : new Date().toLocaleDateString('en-GB');
-    const billTimestamp = editId
-      ? String(existingEditData?.dateTime || new Date().toLocaleString('en-GB'))
-      : new Date().toLocaleString('en-GB');
-    const billCreatedAt = editId
-      ? String(existingEditData?.createdAt || new Date().toISOString())
-      : new Date().toISOString();
+    const originalDate = editId
+      ? String(existingEditData?.dateTime || '')
+      : isCreditResume
+        ? String(existingCreditRow?.date || resumeMetaRef.current?.date || '')
+        : '';
+    const originalTimestamp = editId
+      ? String(existingEditData?.dateTime || '')
+      : isCreditResume
+        ? String(existingCreditRow?.dateTime || oldState?.dateTime || resumeMetaRef.current?.dateTime || '')
+        : '';
+    const originalCreatedAt = editId
+      ? String(existingEditData?.createdAt || '')
+      : isCreditResume
+        ? String(oldState?.createdAt || existingCreditRow?.createdAt || resumeMetaRef.current?.createdAt || '')
+        : '';
+    const billDate = originalDate || new Date().toLocaleDateString('en-GB');
+    const billTimestamp = originalTimestamp || new Date().toLocaleString('en-GB');
+    const billCreatedAt = originalCreatedAt || new Date().toISOString();
 
     // Create the real billed-service records only now.
     const serviceEntries = JSON.parse(localStorage.getItem('serviceEntries') || '[]');
@@ -1432,8 +1479,11 @@ function ServiceEntryForm() {
         cashReceived: cashShares[itemIndex],
         gpayAmount: gpayShares[itemIndex],
         pendingAmount: Number(pendingShare.toFixed(2)),
-        staffName: editId && existingEditData?.staffName ? existingEditData.staffName : currentStaff,
+        staffName: billStaff,
         status: isCredit ? 'credit' : 'completed',
+        billVersion: newBillVersion,
+        billUpdatedAt,
+        ...(settledBy ? { settledBy, settledAt } : {}),
       });
     });
 
@@ -1458,8 +1508,11 @@ function ServiceEntryForm() {
         mobileNumber: mobile,
         date: billDate,
         dateTime: billTimestamp,
-        staffName: editId && existingEditData?.staffName ? existingEditData.staffName : currentStaff,
+        staffName: billStaff,
         status: "Credit",
+        billVersion: newBillVersion,
+        billUpdatedAt,
+        ...(settledBy ? { settledBy, settledAt } : {}),
         totalAmount,
         paidAmount: totalPaid,
         cash: Number(cash),
@@ -1496,8 +1549,13 @@ function ServiceEntryForm() {
       billId,
       displayBillNumber,
       date: billDate,
-      timestamp: new Date().toISOString(),
-      staffName: editId && existingEditData?.staffName ? existingEditData.staffName : currentStaff,
+      // Edit/credit-settle keep the original bill timestamp so the bill
+      // (and its bonus) stays in the original staff member's period.
+      timestamp: (editId || isCreditResume) ? billCreatedAt : new Date().toISOString(),
+      staffName: billStaff,
+      billVersion: newBillVersion,
+      billUpdatedAt,
+      ...(settledBy ? { settledBy, settledAt } : {}),
       customerName: customerName || "Walk-in",
       phone: mobile,
       totalServices: items.reduce((sum, item) => sum + (Number(item.qty) || 1), 0),
@@ -1533,6 +1591,50 @@ function ServiceEntryForm() {
       } catch (error) {
         console.error('Failed to remove completed Saved Bill:', error);
       }
+    }
+
+    // Tombstone every superseded/removed row so the union sync can never
+    // resurrect it from another PC: old entry rows (edit/settle rewrite),
+    // legacy billedServicesData rows for this bill, the completed draft,
+    // and the credit row when the bill is now fully paid.
+    {
+      const tombstones = [];
+      if (editId || resumeId) {
+        for (const entry of Array.isArray(serviceEntries) ? serviceEntries : []) {
+          if (String(entry?.billId || '') === String(billId) && String(entry?.id || '')) {
+            tombstones.push(makeBillingTombstone('serviceEntries', String(entry.id), {
+              billId, version: newBillVersion, reason: editId ? 'bill-edited' : 'bill-rewritten',
+            }));
+          }
+        }
+        try {
+          const billedRaw = JSON.parse(localStorage.getItem('billedServicesData') || '[]');
+          if (Array.isArray(billedRaw)) {
+            for (const row of billedRaw) {
+              if (String(row?.billId || row?.billID || row?.invoiceId || row?.id || '') === String(billId) && String(row?.id || '')) {
+                tombstones.push(makeBillingTombstone('billedServicesData', String(row.id), {
+                  billId, version: newBillVersion, reason: 'bill-rewritten',
+                }));
+              }
+            }
+            localStorage.setItem('billedServicesData', JSON.stringify(
+              billedRaw.filter((row: any) =>
+                String(row?.billId || row?.billID || row?.invoiceId || row?.id || '') !== String(billId)),
+            ));
+          }
+        } catch { /* legacy store unreadable: version pruning still applies */ }
+      }
+      if (resumeId) {
+        tombstones.push(makeBillingTombstone('savedBillsList', String(resumeId), {
+          billId, version: newBillVersion, reason: 'draft-completed',
+        }));
+      }
+      if (balance <= 0 && existingCreditRow) {
+        tombstones.push(makeBillingTombstone('smart_akshaya_bills', String(billId), {
+          billId, version: newBillVersion, reason: 'credit-settled',
+        }));
+      }
+      if (tombstones.length) recordBillingTombstones(tombstones);
     }
 
     await pushCurrentLocalStorageToCentral();

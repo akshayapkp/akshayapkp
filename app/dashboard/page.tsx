@@ -85,6 +85,9 @@ import {
 } from "@/lib/feature-permissions";
 import { useFeatureAccess } from "@/app/components/FeatureGate";
 import { DEFAULT_MANAGED_SERVICES } from "./lib/defaultServices";
+import {
+  finalizeBillingStore, mergeBillingArrays,
+} from "./lib/billingLedger";
 
 interface WalletItem {
   id: string;
@@ -1033,13 +1036,25 @@ if (loadedServices.length > 0) {
         remoteStore = null;
       }
 
-      const performanceRecords = parseArray(remoteStore?.performanceRecords).length
-        ? parseArray(remoteStore?.performanceRecords)
-        : localPerformance;
-
-      const serviceEntries = parseArray(remoteStore?.serviceEntries).length
-        ? parseArray(remoteStore?.serviceEntries)
-        : localServices;
+      // Finalized merge: deleted/tombstoned/superseded edit-settle rows
+      // never show as the latest entry.
+      const finalized = finalizeBillingStore({
+        performanceRecords: mergeBillingArrays(
+          parseArray(remoteStore?.performanceRecords), localPerformance,
+          "performanceRecords", { localWins: false }),
+        serviceEntries: mergeBillingArrays(
+          parseArray(remoteStore?.serviceEntries), localServices,
+          "serviceEntries", { localWins: false }),
+        deletedBillIds: [
+          ...parseArray(remoteStore?.deletedBillIds),
+          ...readLocalArray("deletedBillIds"),
+        ],
+        billingTombstones: mergeBillingArrays(
+          parseArray(remoteStore?.billingTombstones),
+          readLocalArray("billingTombstones"), "billingTombstones"),
+      });
+      const performanceRecords = finalized.performanceRecords || [];
+      const serviceEntries = finalized.serviceEntries || [];
 
       const mergedPerformance = new Map<string, any>();
 

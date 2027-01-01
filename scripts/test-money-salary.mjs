@@ -117,8 +117,11 @@ check("deduction toggles off + editable override amounts", () => {
 });
 
 /* ---- Attendance inputs for salary ---- */
-check("stored lateMinutes wins; fallback is minutes after 10:00", () => {
-  assert.equal(R.lateMinutesForLog({ lateMinutes: 0, timestamp: "2026-12-02T10:30:00" }), 0);
+check("stored lateMinutes wins; dashboard zero re-derives after 10:00", () => {
+  // Old dashboard punches stored 0 whatever the time (2027-01-01 fix):
+  // a non-QR zero is re-derived; a QR zero is trusted as recorded.
+  assert.equal(R.lateMinutesForLog({ lateMinutes: 0, timestamp: "2026-12-02T10:30:00" }), 30);
+  assert.equal(R.lateMinutesForLog({ lateMinutes: 0, source: "qr", timestamp: "2026-12-02T10:30:00" }), 0);
   assert.equal(R.lateMinutesForLog({ lateMinutes: 12, timestamp: "2026-12-02T09:55:00" }), 12);
   assert.equal(R.lateMinutesForLog({ timestamp: "2026-12-02T10:12:00" }), 12);
   assert.equal(R.lateMinutesForLog({ loginTime: "10:05 AM" }), 5);

@@ -9,7 +9,9 @@ import {
 import { showPopup, confirmPopup } from "@/lib/components/AppPopup";
 import DataTable from "@/app/components/DataTable";
 import { supabase } from '@/lib/supabase';
-import { deleteBillEverywhere } from '@/app/dashboard/lib/billingLedger';
+import {
+  deleteBillEverywhere, isRowTombstoned, readBillingTombstones,
+} from '@/app/dashboard/lib/billingLedger';
 import { billNumberMapFromStorage } from '@/app/dashboard/lib/billNumber';
 import { normalizeLocalDateKey } from '@/app/dashboard/staff-performance/utils';
 import {
@@ -159,8 +161,11 @@ function CreditDetailsPageInner() {
       // here either; real credits are normalised so variant field
       // names display and total exactly as before.
       const billNumberById = billNumberMapFromStorage();
+      const creditTombstones = readBillingTombstones();
       const creditOnly: CreditBill[] = Array.isArray(parsed)
         ? parsed
+            // Settled/deleted credits never resurrect from a stale sync.
+            .filter((b: any) => !isRowTombstoned(b, 'smart_akshaya_bills', creditTombstones))
             .filter(
               (b: any) =>
                 isOutstandingCreditBill(b) &&

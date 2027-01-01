@@ -191,7 +191,7 @@ export default function StaffPerformanceReport({
         date: key,
         loginTime,
         logoutTime: String(log?.logoutTime || "--"),
-        lateMinutes: Math.max(0, log?.lateMinutes != null ? Number(log.lateMinutes || 0) : lateMinutesForLog(log)),
+        lateMinutes: lateMinutesForLog(log),
         earlyLogoutMinutes: Math.max(0, Number(log?.earlyLogoutMinutes || 0)),
       });
     }

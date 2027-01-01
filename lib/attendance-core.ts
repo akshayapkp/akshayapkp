@@ -87,6 +87,41 @@ export function lateMinutes(nowMinutes: number, openingMinutes: number): number 
   return Math.max(0, nowMinutes - openingMinutes);
 }
 
+/** Default office opening (10:00 IST) when no setting is stored. */
+export const DEFAULT_OPENING_MINUTES = 10 * 60;
+
+/**
+ * Late minutes to display/report for a stored attendance row. Stored
+ * value wins when positive (QR + dashboard both record it from the
+ * configured opening time). Old dashboard rows were inserted with
+ * late_minutes = 0 whatever the punch time, so for non-QR rows a zero
+ * is re-derived from the punch time in IST past 10:00. QR rows keep
+ * their stored zero (their opening time may differ from 10:00).
+ */
+export function effectiveLateMinutes(row: {
+  late_minutes?: unknown;
+  lateMinutes?: unknown;
+  source?: unknown;
+  login_at?: unknown;
+  timestamp?: unknown;
+}): number {
+  const stored = Number(row?.late_minutes ?? row?.lateMinutes ?? 0);
+  if (Number.isFinite(stored) && stored > 0) return Math.round(stored);
+  if (String(row?.source || "").trim().toLowerCase() === "qr") return 0;
+  const raw = row?.login_at ?? row?.timestamp;
+  if (!raw) return 0;
+  const text = String(raw).trim();
+  // A naive timestamp (no timezone) is centre wall-clock time already.
+  const naive = /^\d{4}-\d{2}-\d{2}[T ](\d{1,2}):(\d{2})/.exec(text);
+  if (naive && !/(z|[+-]\d{2}:?\d{2})$/i.test(text)) {
+    return lateMinutes(
+      Number(naive[1]) * 60 + Number(naive[2]), DEFAULT_OPENING_MINUTES);
+  }
+  const when = new Date(text);
+  if (Number.isNaN(when.getTime())) return 0;
+  return lateMinutes(istNowParts(when).minutes, DEFAULT_OPENING_MINUTES);
+}
+
 export function earlyLogoutMinutes(nowMinutes: number, closingMinutes: number): number {
   return Math.max(0, closingMinutes - nowMinutes);
 }

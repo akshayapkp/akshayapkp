@@ -10,6 +10,10 @@ import {
 } from 'lucide-react';
 import { formatINR, whatsappWebUrl } from '@/app/dashboard/lib/untouchedHelpers';
 import { billNumberMapFromStorage } from '@/app/dashboard/lib/billNumber';
+import {
+  isRowTombstoned, makeBillingTombstone, readBillingTombstones,
+  recordBillingTombstones,
+} from '@/app/dashboard/lib/billingLedger';
 
 interface SavedBill {
   id: string;
@@ -63,7 +67,12 @@ export default function SavedBillsPage() {
           const parsed = JSON.parse(data);
           if (Array.isArray(parsed)) {
             const billNumberById = billNumberMapFromStorage();
-            let billsList = parsed.map((item: any, index: number) => {
+            // Drafts completed/deleted on another computer stay gone.
+            const tombstones = readBillingTombstones();
+            let billsList = parsed
+              .filter((item: any) => !isRowTombstoned(
+                { id: item?.id || item?.billId }, 'savedBillsList', tombstones))
+              .map((item: any, index: number) => {
               const totalAmount = Number(
                 item.totalAmount ??
                 item.amount ??
@@ -156,10 +165,12 @@ export default function SavedBillsPage() {
             list.filter((b: any) => String(b?.id || b?.billId || '') !== String(bill.id))));
         }
       }
-      // Stop the central shared-store merge resurrecting this draft.
-      const deleted = JSON.parse(localStorage.getItem('deletedBillIds') || '[]');
-      const next = Array.from(new Set([...(Array.isArray(deleted) ? deleted.map(String) : []), String(bill.id)]));
-      localStorage.setItem('deletedBillIds', JSON.stringify(next));
+      // Scoped tombstone stops the central merge resurrecting this draft
+      // WITHOUT deletedBillIds, which would also kill the completed bill
+      // if another computer had already completed this draft.
+      recordBillingTombstones([makeBillingTombstone('savedBillsList', String(bill.id), {
+        billId: String(bill.id), reason: 'draft-deleted',
+      })]);
     } catch (e) { console.error('Delete draft failed', e); }
     setSavedBills((cur) => cur.filter((b) => b.id !== bill.id));
   };

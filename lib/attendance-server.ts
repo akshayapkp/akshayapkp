@@ -2,7 +2,7 @@
    Never import this from a client component: it uses the service-role key. */
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { istNowParts } from "@/lib/attendance-core";
+import { effectiveLateMinutes, istNowParts } from "@/lib/attendance-core";
 
 export function attendanceDb(): SupabaseClient | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -40,9 +40,9 @@ export function presentAttendance(row: any) {
     timestamp: row.login_at,
     loginTime: formatIstTime(row.login_at),
     logoutTime: formatIstTime(row.logout_at),
-    lateMinutes: Number(row.late_minutes || 0),
+    lateMinutes: effectiveLateMinutes(row),
     earlyLogoutMinutes: Number(row.early_logout_minutes || 0),
-    loginStatus: row.login_status || "on_time",
+    loginStatus: effectiveLateMinutes(row) > 0 ? "late" : (row.login_status || "on_time"),
     logoutStatus: row.logout_status || (row.logout_at ? "on_time" : "pending"),
     source: row.source,
   };

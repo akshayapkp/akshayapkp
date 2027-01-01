@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getResumeSession } from "@/lib/resume-auth";
+import {
+  DEFAULT_OPENING_MINUTES,
+  effectiveLateMinutes,
+  istNowParts,
+  lateMinutes,
+  parseTimeToMinutes,
+} from "@/lib/attendance-core";
 
 export const runtime = "nodejs";
 
@@ -42,9 +49,9 @@ function present(row: any) {
     logoutTime: formatTime(row.logout_at),
     date: row.attendance_date,
     source: row.source,
-    lateMinutes: Number(row.late_minutes || 0),
+    lateMinutes: effectiveLateMinutes(row),
     earlyLogoutMinutes: Number(row.early_logout_minutes || 0),
-    loginStatus: row.login_status || "on_time",
+    loginStatus: effectiveLateMinutes(row) > 0 ? "late" : (row.login_status || "on_time"),
     logoutStatus: row.logout_status || (row.logout_at ? "on_time" : "pending"),
   };
 }
@@ -117,13 +124,26 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true, alreadyMarked: true, attendance: present(existing) });
   }
 
+  // Record late minutes exactly like QR punch: minutes past the
+  // configured opening time (default 10:00 IST), in IST regardless of
+  // the server/device timezone. Previously dashboard punch stored 0,
+  // so salary late deduction never applied to it.
+  const { data: settings } = await db.from("staff_attendance_settings")
+    .select("opening_time").eq("id", true).maybeSingle();
+  const openingMinutes =
+    parseTimeToMinutes(settings?.opening_time) ?? DEFAULT_OPENING_MINUTES;
+  const now = new Date();
+  const late = lateMinutes(istNowParts(now).minutes, openingMinutes);
+
   const { data, error } = await db.from("staff_attendance").insert({
     staff_key: staffKey,
     staff_name: staffName,
     staff_role: staffRole,
     attendance_date: attendanceDate,
-    login_at: new Date().toISOString(),
+    login_at: now.toISOString(),
     source: "dashboard",
+    late_minutes: late,
+    login_status: late ? "late" : "on_time",
   }).select("*").single();
 
   if (error) {

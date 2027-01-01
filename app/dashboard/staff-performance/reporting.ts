@@ -10,9 +10,9 @@
 // Late rule (as described by the owner, no grace found in existing code):
 // office start 10:00; marking after 10:00 counts the minutes past 10:00
 // as late (10:01 = 1 minute late). Flagged for owner confirmation.
-// Stored lateMinutes (QR attendance, configurable opening time) wins over
-// the 10:00 derivation when present — same rule Report.tsx already used,
-// so Attendance, Report, chatbot and salary deduction tally together.
+// Positive stored lateMinutes (QR/dashboard, configurable opening time)
+// wins; a stored 0 on a non-QR row is re-derived in IST past 10:00
+// because old dashboard punches always stored 0.
 //
 // Pay rules (Irfan, 2026-12-30):
 //   bonus          = 5% of the TOTAL service charge (every service,
@@ -69,19 +69,32 @@ export function isWorkingDay(key: string, holidays: { date: string }[] = []): bo
   return keyToDate(key).getDay() !== 0 && !holidayKeys.has(key);
 }
 
-/** Late minutes for an attendance log: stored value wins (QR attendance
- *  uses the configured opening time); old local logs without it fall back
- *  to minutes past 10:00. 0 when on time / unknown. */
+/** Late minutes for an attendance log. A positive stored value wins
+ *  (QR + dashboard punch record it from the configured opening time).
+ *  Old dashboard rows stored 0 whatever the punch time, so a zero on a
+ *  non-QR row is re-derived from the punch timestamp in IST past
+ *  10:00 — salary late deduction then matches the real punch. QR rows
+ *  keep their stored zero (their opening time may differ from 10:00). */
 export function lateMinutesForLog(log: any): number {
-  if (log?.lateMinutes != null && log?.lateMinutes !== "") {
-    const stored = Number(log.lateMinutes);
-    if (Number.isFinite(stored)) return Math.max(0, Math.round(stored));
-  }
-  const ts = log?.timestamp || log?.createdAt;
+  const stored = Number(log?.lateMinutes ?? log?.late_minutes ?? 0);
+  if (Number.isFinite(stored) && stored > 0) return Math.round(stored);
+  if (String(log?.source || "").trim().toLowerCase() === "qr") return 0;
+  const ts = log?.timestamp || log?.createdAt || log?.login_at;
   if (ts) {
-    const d = new Date(ts);
+    const text = String(ts).trim();
+    // A naive timestamp (no timezone) is centre wall-clock time already.
+    const naive = /^\d{4}-\d{2}-\d{2}[T ](\d{1,2}):(\d{2})/.exec(text);
+    if (naive && !/(z|[+-]\d{2}:?\d{2})$/i.test(text)) {
+      return Math.max(0, Number(naive[1]) * 60 + Number(naive[2]) - OFFICE_START_MINUTES);
+    }
+    const d = new Date(text);
     if (!Number.isNaN(d.getTime())) {
-      const mins = d.getHours() * 60 + d.getMinutes();
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit",
+        hourCycle: "h23",
+      }).formatToParts(d);
+      const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+      const mins = (Number(values.hour) % 24) * 60 + Number(values.minute);
       return Math.max(0, mins - OFFICE_START_MINUTES);
     }
   }
