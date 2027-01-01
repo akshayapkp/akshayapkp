@@ -21,6 +21,7 @@ import HomeNotices from "./components/HomeNotices";
 import HomeJobs from "./components/HomeJobs";
 import HomeNews from "./components/HomeNews";
 import HomeRates from "./components/HomeRates";
+import FreeApiHome from "./components/FreeApiHome";
 import VisitorsCounter from "./components/VisitorsCounter";
 import HomeTravelDesk from "./components/HomeTravelDesk";
 import { toPng } from "html-to-image";
@@ -1128,6 +1129,13 @@ export default function HomePage() {
     <HomeNews />
 
     <HomeRates />
+
+    {/* Free-API cards (2027-01-01): PSC/deadlines/fuel/train/lottery/
+        IFSC-RTO/holidays/mandi + weather warning. Placed low, after
+        rates, in the final rearranged homepage order so customers
+        meet services/status first; each card hides itself when off
+        or data is stale. */}
+    <FreeApiHome />
 
     {homepageSettings.showPosters && (
     <section className={styles.updatesSection} data-testid="homepage-posters-section">

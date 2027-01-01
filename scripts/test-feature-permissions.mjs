@@ -121,11 +121,11 @@ const TOOL_NAMES = ["SSLC Percentage","Photo Studio","Passport Size","Translator
   "Affidavit & Form Writer","Application Writer","Aadhaar Enrollment",
   "Portal Websites","Aadhaar Name Check","PDF Editor","Document Auto Crop",
   "Status Center","DP Creator","AI Poster","PDF Signer","Customer Screen Share",
-  "PDF Tools","JPG Tool","PSC Photo","Couple Photo","Name Slip","Break","Lamination & PVC","Travel Desk"];
+  "PDF Tools","JPG Tool","PSC Photo","Couple Photo","Name Slip","Break","Lamination & PVC","Travel Desk","SMS Notifications","Tips & Tricks + Aadhaar Desk"];
 
 check("round2: all 28 tools + extras in catalog, defaults preserve access", () => {
   const merged = mergePermissions(oldSaved); // round-1 saved rows only
-  assert.equal(merged.length, 74); // base 69 + Data Safety + SMS + Website Analyzer + Travel Desk + Tips & Aadhaar Desk (2027-01-01 final merge)
+  assert.equal(merged.length, 87); // base 69 + Data Safety + SMS + Analyzer + Travel + Tips + 13 Free-API ids 79-91 (2027-01-01 final merge)
   for (const name of TOOL_NAMES) {
     const item = merged.find((i) => i.featureName === name);
     assert.ok(item, name);
@@ -233,7 +233,7 @@ check("future-proof guard: every staff route is registered or public", () => {
   for (const item of [...sidebarFeatures(), ...settingsCardFeatures()])
     assert.ok(PERMISSION_CATALOG.some((c) => c.featureName === item.permissionName), item.permissionName);
   assert.equal(sidebarFeatures().length, 16);
-  assert.equal(settingsCardFeatures().length, 26); // base 22 + Data Safety + SMS + Analyzer + Travel Desk cards
+  assert.equal(settingsCardFeatures().length, 27); // base 22 + Data Safety + SMS + Analyzer + Travel + Free-API cards
   assert.equal(toolFeatures().length, 30); // base 27 + SMS Notifications + Travel Desk + Tips & Aadhaar Desk
 });
 
@@ -245,7 +245,7 @@ import { readFileSync } from "node:fs";
 
 check("round3: all settings have an icon card in Settings, grouped", () => {
   const cards = settingsCardFeatures();
-  assert.equal(cards.length, 26);
+  assert.equal(cards.length, 27);
   const titles = cards.map((c) => c.settingsCard.title);
   for (const t of ["Customer Homepage", "Posters & Notices", "Service Forms",
     "Appearance", "Staff Management", "Feature Permissions",
@@ -254,7 +254,7 @@ check("round3: all settings have an icon card in Settings, grouped", () => {
     "Quick Hub & Announcements", "Application Forms — Master", "Connections",
     "Status Center — Custom Links", "Mascot Buddy — 3D അക്ഷയ ചേച്ചി",
     "Homepage Rates — Gold · Currency · Weather", "Form Builder",
-    "Fresh Start — Clear All Accounts", "SMS Notifications", "Travel Desk — ടിക്കറ്റ് ബുക്കിംഗ്", "Data Safety / Backup", "Website Analyzer"])
+    "Fresh Start — Clear All Accounts", "SMS Notifications", "Travel Desk — ടിക്കറ്റ് ബുക്കിംഗ്", "Data Safety / Backup", "Website Analyzer", "Free-API Features — PSC · Deadlines · Fuel · Train"])
     assert.ok(titles.includes(t), t);
   for (const c of cards) {
     assert.ok(c.settingsCard.group, c.settingsCard.title);
@@ -262,7 +262,7 @@ check("round3: all settings have an icon card in Settings, grouped", () => {
   }
   const groups = [...new Set(cards.map((c) => c.settingsCard.group))];
   assert.deepEqual(groups, ["Website", "Staff & Access", "Services & Print", "Accounts"]);
-  assert.equal(PERMISSION_CATALOG.length, 74);
+  assert.equal(PERMISSION_CATALOG.length, 87);
   const merged = mergePermissions(oldSaved);
   for (const n of ["Attendance QR", "Print Station", "Service Management", "Fresh Start"])
     assert.deepEqual(

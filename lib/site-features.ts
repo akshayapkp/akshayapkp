@@ -112,7 +112,7 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
     settingsCard: { key: "smart-contacts-import", title: "Smart Contacts Import", desc: "Bulk import contacts from Excel / CSV into Smart Contacts", sub: "Open bulk import", tone: "teal", group: "Services & Print", order: 7, action: "route:/dashboard/smart-contacts/import" } }),
   f({ id: "15", permissionName: "Quick Hub", group: "Sidebar & Dashboard", icon: "share-2",
     description: "Quick Hub in Settings: dashboard top cards, announcements (dashboard bell) and team quick links. Common dashboard cards are admin-edited; each login can keep personal cards for its own panel only.", defaults: [true, true, false],
-    settingsCard: { key: "quick-hub", title: "Quick Hub & Announcements", desc: "Dashboard top cards, staff announcements (dashboard bell) and team quick links", sub: "Manage cards & announcements", tone: "rose", group: "Website", order: 10, action: "route:/dashboard/quick-hub" } }),
+    settingsCard: { key: "quick-hub", title: "Quick Hub & Announcements", desc: "Dashboard top cards, staff announcements (dashboard bell) and team quick links", sub: "Manage cards & announcements", tone: "rose", group: "Website", order: 11, action: "route:/dashboard/quick-hub" } }),
   f({ id: "25", permissionName: "Notices", group: "Sidebar & Dashboard", icon: "bell",
     description: "Notices bell and panel on the dashboard home, and the Notices page they open — including the staff job-notification category sections (source/code/link staff-only; customer ജോബ് തിരയാം page stays public and source-free).", defaults: ON,
     routes: ["/dashboard/notices"] }),
@@ -373,7 +373,7 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
     description: "Website Analyzer in Settings → Website: whole-site report for admin — tool usage (daily/occasional/dead), errors with plain-Malayalam cause, SMS/Drive/AI/database balances and counting, Service Entry & accounts checks, renewal dates. Admin-only by default (Irfan 2027-01-01) — tick a role here only if that role should also see the report (read-only; settings stay admin). Tracking records tool name, time, staff login and error type only — never customer data.",
     defaults: OFF,
     routes: ["/dashboard/settings/website-analyzer"],
-    settingsCard: { key: "website-analyzer", title: "Website Analyzer", desc: "Site മൊത്തം report: ഏത് tool daily ഉപയോഗിക്കുന്നു, ഏത് dead ആയി, എവിടെ error, SMS/Drive/AI balance, കണക്ക് tally — എല്ലാം ഒറ്റ സ്ഥലത്ത് (admin only)", sub: "Open Website Analyzer", tone: "violet", group: "Website", order: 9, action: "route:/dashboard/settings/website-analyzer" } }),
+    settingsCard: { key: "website-analyzer", title: "Website Analyzer", desc: "Site മൊത്തം report: ഏത് tool daily ഉപയോഗിക്കുന്നു, ഏത് dead ആയി, എവിടെ error, SMS/Drive/AI balance, കണക്ക് tally — എല്ലാം ഒറ്റ സ്ഥലത്ത് (admin only)", sub: "Open Website Analyzer", tone: "violet", group: "Website", order: 10, action: "route:/dashboard/settings/website-analyzer" } }),
   f({ id: "72", permissionName: "Drive Storage Pool", group: "Settings & Admin", icon: "hard-drive",
     description: "Drive Storage Pool inside Settings → Connections: connect 2-4 centre Google Drive accounts and Print Station uploads automatically go to the account with the most free space (Auto Split). Admin-only by default — the Connections page itself also requires an admin login, whatever this toggle says.",
     defaults: OFF,
@@ -389,6 +389,41 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
     tool: { id: "sms-notifications", name: "SMS Notifications", url: "/sms-notifications", bgColor: "from-sky-500 to-blue-700", cardDescription: "Customer-ന് SMS: ജോലി ready, അറിയിപ്പുകൾ (bill-ന് അല്ല)", addedOn: "2027-01-01" },
     settingsCard: { key: "sms-notifications", title: "SMS Notifications", desc: "Wallet balance + UPI recharge (staff-നും), templates; key/master/DLT/cap admin മാത്രം", sub: "Open SMS settings", tone: "sky", group: "Services & Print", order: 3, action: "route:/dashboard/settings/sms" },
     routes: ["/dashboard/settings/sms"] }),
+  /* Free-API / public-data features (2027-01-01, ids 79-91):
+   * 79 = admin settings card; 80-91 = one Feature Permissions entry
+   * per feature (Irfan's rule). Homepage cards themselves are public
+   * and never gated — these toggles control staff-side visibility of
+   * the staff widgets and who may open the settings page; the actual
+   * customer on/off lives in Settings → Free-API Features. */
+  f({ id: "79", permissionName: "Free-API Features Settings", group: "Settings & Admin", icon: "globe",
+    description: "Free-API Features settings: per-feature on/off for PSC, deadlines, weather warning, fuel/LPG, train/PNR, lottery (default OFF), IFSC/RTO, bank holidays, mandi prices, Portal Health, UIDAI alerts and Deadline Radar, plus admin deadline/fuel/lottery/UIDAI entries. Admin-only by default.",
+    defaults: OFF,
+    routes: ["/dashboard/settings/free-api"],
+    settingsCard: { key: "free-api", title: "Free-API Features — PSC · Deadlines · Fuel · Train", desc: "Homepage / Dashboard free-data cards ON/OFF (Lottery default OFF) + deadline, fuel, lottery, UIDAI entries", sub: "Open Free-API settings", tone: "teal", group: "Website", order: 9, action: "route:/dashboard/settings/free-api" } }),
+  f({ id: "80", permissionName: "PSC Notifications Card", group: "Extra Features", icon: "landmark",
+    description: "Homepage PSC gazette card (keralapsc.gov.in live list). Public card; admin on/off in Free-API settings.", defaults: OFF }),
+  f({ id: "81", permissionName: "Deadline Calendar", group: "Extra Features", icon: "calendar-clock",
+    description: "Homepage deadline calendar with countdown + category filters (admin-managed dates, auto-hide after last date).", defaults: OFF }),
+  f({ id: "82", permissionName: "Weather Warning Banner", group: "Extra Features", icon: "cloud-rain-wind",
+    description: "Homepage severe-weather banner for Pookiparamb (Open-Meteo); hides when no warning.", defaults: OFF }),
+  f({ id: "83", permissionName: "Fuel & LPG Prices Card", group: "Extra Features", icon: "fuel",
+    description: "Homepage petrol/diesel/LPG card (admin-entered dated price, auto-hides after 2 days).", defaults: OFF }),
+  f({ id: "84", permissionName: "Train / PNR Check Card", group: "Extra Features", icon: "train-front",
+    description: "Homepage train/PNR check opening the official Indian Railways enquiry. PNRs are never stored.", defaults: OFF }),
+  f({ id: "85", permissionName: "Kerala Lottery Check Card", group: "Extra Features", icon: "ticket",
+    description: "Homepage Kerala Lottery first-prize check with Gazette disclaimer. Default OFF in Free-API settings.", defaults: OFF }),
+  f({ id: "86", permissionName: "IFSC / RTO Lookup Card", group: "Extra Features", icon: "banknote",
+    description: "Homepage IFSC lookup (Razorpay free API) and Kerala RTO code lookup.", defaults: OFF }),
+  f({ id: "87", permissionName: "Bank Holidays Card", group: "Extra Features", icon: "calendar-days",
+    description: "Homepage upcoming Kerala bank/public holidays from the Gazette holiday feeds.", defaults: OFF }),
+  f({ id: "88", permissionName: "Mandi Prices Card", group: "Extra Features", icon: "sprout",
+    description: "Homepage Malappuram mandi prices (data.gov.in Agmarknet; needs AGMARKNET_API_KEY, card hidden until set).", defaults: OFF }),
+  f({ id: "89", permissionName: "Portal Health Monitor", group: "Extra Features", icon: "heart-pulse",
+    description: "Staff dashboard govt-portal up/down monitor (server ping, 5-min cache).", defaults: ON }),
+  f({ id: "90", permissionName: "UIDAI SOP Alerts", group: "Extra Features", icon: "bell",
+    description: "Staff dashboard UIDAI SOP/circular alerts (admin-entered, auto-hide after 60 days).", defaults: ON }),
+  f({ id: "91", permissionName: "Deadline Radar", group: "Extra Features", icon: "calendar-clock",
+    description: "Staff dashboard deadlines due within 7 days, from the Deadline Calendar entries.", defaults: ON }),
 ];
 
 /** Sidebar menu derived from the registry, in sidebar order. */

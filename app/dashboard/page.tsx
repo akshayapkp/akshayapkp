@@ -47,6 +47,7 @@ import HairlineLines from "./components/HairlineLines";
 import MalayalamCalendar from "./components/MalayalamCalendar";
 import DraggableEmblem3D from "./components/DraggableEmblem3D";
 import VisitorsCard from "./components/VisitorsCard";
+import FreeApiStaff from "./components/FreeApiStaff";
 import { useKeralaToday } from "@/app/components/useKeralaToday";
 import { FestivalConfetti, FestivalGarland, FestivalDismissButton, FestivalThemeToggle, useFestivalState } from "../FestivalCelebration";
 import InteractiveFestivalParticles from "../InteractiveFestivalParticles";
@@ -1719,6 +1720,10 @@ if (loadedServices.length > 0) {
             opens the full Visitors page. Feature-Permissions gated
             inside the component. */}
         <VisitorsCard />
+
+        {/* Free-API staff widgets (2027-01-01): Portal Health,
+            Deadline Radar, UIDAI alerts — hide when off/no data. */}
+        <FreeApiStaff />
 
         {/* Quick boxes — favourite tools/pages + outside links.
             Extras wrap to rows below, above the stats. Arrange mode:
