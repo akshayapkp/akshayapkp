@@ -160,3 +160,24 @@
   .headerText h1 { font-size: 26px; }
   .stats > div { min-width: 80px; flex: 1; }
 }
+
+.countLine {
+  margin: 14px 4px 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: #475569;
+}
+.moreBtn {
+  display: block;
+  margin: 20px auto 0;
+  padding: 13px 30px;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 900;
+  color: #fff;
+  background: linear-gradient(135deg, #2563eb, #7c3aed 55%, #0d9488);
+  box-shadow: 0 12px 28px rgba(37, 99, 235, 0.3);
+}
+.moreBtn:hover { filter: brightness(1.07); }

@@ -11,6 +11,8 @@ import {
   isJobExpired,
   isJobNew,
   jobCountsBySource,
+  paginateJobs,
+  MAX_JOBS,
   toPublicJob,
   validateJobs,
 } from "../lib/jobs-core.ts";
@@ -91,7 +93,11 @@ check("bad dates, start>last, bad enum, non-https link rejected", () => {
     assert.ok("error" in r, JSON.stringify(over));
   }
   assert.ok("error" in validateJobs({ jobs: [] }));
-  assert.ok("error" in validateJobs({ jobs: Array(61).fill(job()) }));
+  assert.equal(MAX_JOBS, 200);
+  assert.ok("jobs" in validateJobs({ jobs: Array(190).fill(job()) }), "190 must pass");
+  assert.ok("jobs" in validateJobs({ jobs: Array(200).fill(job()) }), "200 must pass");
+  const over = validateJobs({ jobs: Array(201).fill(job()) });
+  assert.ok("error" in over && /1-200/.test(over.error), JSON.stringify(over));
   assert.ok("error" in validateJobs({ notices: [job()] }));
 });
 
@@ -144,6 +150,27 @@ check("wiring: public API strips, staff API session-gated, update token-gated", 
   const staffPage = readFileSync(new URL("../app/dashboard/notices/page.tsx", import.meta.url), "utf8");
   assert.ok(staffPage.includes("ജോലി അറിയിപ്പുകൾ — വിഭാഗം തിരിച്ച്"));
   assert.ok(staffPage.includes("/api/jobs/staff"));
+});
+
+
+check("pagination: 190 customer jobs in pages of 20", () => {
+  const list = Array.from({ length: 190 }, (_, i) => i);
+  let page = paginateJobs(list, 20, 20);
+  assert.equal(page.shownCount, 20); assert.equal(page.total, 190); assert.ok(page.hasMore);
+  page = paginateJobs(list, 180, 20);
+  assert.equal(page.shownCount, 180); assert.ok(page.hasMore);
+  page = paginateJobs(list, 200, 20);
+  assert.equal(page.shownCount, 190); assert.equal(page.hasMore, false);
+  assert.equal(page.items.length, 190);
+});
+
+check("pagination: staff category 95 in pages of 10, small list unchanged", () => {
+  const list = Array.from({ length: 95 }, (_, i) => i);
+  assert.equal(paginateJobs(list, 10, 10).shownCount, 10);
+  assert.equal(paginateJobs(list, 90, 10).hasMore, true);
+  assert.equal(paginateJobs(list, 100, 10).shownCount, 95);
+  const small = paginateJobs([1, 2, 3], 10, 10);
+  assert.equal(small.shownCount, 3); assert.equal(small.hasMore, false);
 });
 
 console.log(`\n${passed} job-notification tests passed`);

@@ -13,6 +13,10 @@ export const JOB_SOURCES = [
 ] as const;
 export type JobSource = (typeof JOB_SOURCES)[number];
 
+export const MAX_JOBS = 200;
+export const CUSTOMER_JOBS_PAGE_SIZE = 20;
+export const STAFF_JOBS_PAGE_SIZE = 10;
+
 export const QUALIFICATION_LEVELS = ["SSLC", "PlusTwo", "Degree", "Other"] as const;
 export type QualificationLevel = (typeof QUALIFICATION_LEVELS)[number];
 
@@ -107,8 +111,8 @@ export function validateJobs(payload: unknown): { jobs: JobNotice[] } | { error:
     if (key !== "jobs") return { error: `unknown top-level field "${key}"` };
   }
   const list = (payload as Record<string, unknown>).jobs;
-  if (!Array.isArray(list) || list.length === 0 || list.length > 60) {
-    return { error: "jobs must be an array of 1-60 items" };
+  if (!Array.isArray(list) || list.length === 0 || list.length > MAX_JOBS) {
+    return { error: `jobs must be an array of 1-${MAX_JOBS} items` };
   }
 
   const jobs: JobNotice[] = [];
@@ -279,4 +283,19 @@ export function jobCountsBySource(
     counts[job.source] += 1;
   }
   return counts;
+}
+
+/** Pagination slice for large lists (190+ jobs): first page, then
+ *  "show more" steps. Pure so dummy tests can verify counts. */
+export function paginateJobs<T>(list: T[], shown: number, pageSize: number): {
+  items: T[]; shownCount: number; total: number; hasMore: boolean;
+} {
+  const total = list.length;
+  const shownCount = Math.max(0, Math.min(shown, total));
+  return {
+    items: list.slice(0, shownCount),
+    shownCount,
+    total,
+    hasMore: shownCount < total,
+  };
 }

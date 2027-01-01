@@ -15,7 +15,7 @@ import {
 import type { Notice } from "@/data/notices";
 import { daysLeft, todayInKerala } from "@/app/components/HomeNotices";
 import {
-  JOB_SOURCES, isEligible, isJobExpired, jobCountsBySource, jobDaysLeft,
+  JOB_SOURCES, STAFF_JOBS_PAGE_SIZE, isEligible, isJobExpired, jobCountsBySource, jobDaysLeft, paginateJobs,
   sortJobsByLastDate, type JobNotice, type JobSource, type QualificationLevel,
 } from "@/lib/jobs-core";
 import { QUALIFICATION_LABELS, daysLeftLabelMl, formatJobDate } from "@/lib/jobs-display";
@@ -114,6 +114,9 @@ export default function StaffNoticesPage() {
   const [jobLevel, setJobLevel] = useState<QualificationLevel | "All">("All");
   const [showExpiredJobs, setShowExpiredJobs] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  // Per-category rendering cap so 190 jobs never render all cards at once;
+  // search/filter still run over the full list, counts tally to total.
+  const [jobShown, setJobShown] = useState<Record<string, number>>({});
   const [newsItems, setNewsItems] = useState<StaffNewsItem[]>([]);
   const [newsState, setNewsState] = useState<"loading" | "ready" | "error">("loading");
   const [newsMeta, setNewsMeta] = useState<{ updated_at: string | null; stale: boolean; rss_fetched_at: string | null; rss_feeds: Array<{ name: string; ok: boolean; count: number }> } | null>(null);
@@ -270,7 +273,7 @@ export default function StaffNoticesPage() {
           <Search size={16} />
           <input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setJobShown({}); }}
             placeholder="അറിയിപ്പ് / ജോലി തിരയുക… (പേര് / രേഖ / PSC / code)"
             aria-label="അറിയിപ്പ് അല്ലെങ്കിൽ ജോലി തിരയുക"
           />
@@ -411,12 +414,12 @@ export default function StaffNoticesPage() {
 
         <div className={styles.toolbar}>
           <div className={styles.chips} role="group" aria-label="Job category filter">
-            <button type="button" onClick={() => setJobSource("All")}
+            <button type="button" onClick={() => { setJobSource("All"); setJobShown({}); }}
               className={`${styles.chip} ${jobSource === "All" ? styles.chipActive : ""}`}>
               എല്ലാം ({Object.values(jobCounts).reduce((a, b) => a + b, 0)})
             </button>
             {JOB_SOURCES.map((source) => (
-              <button key={source} type="button" onClick={() => setJobSource(source)}
+              <button key={source} type="button" onClick={() => { setJobSource(source); setJobShown({}); }}
                 className={`${styles.chip} ${jobSource === source ? styles.chipActive : ""}`}>
                 {source} ({jobCounts[source]})
               </button>
@@ -424,12 +427,12 @@ export default function StaffNoticesPage() {
           </div>
           <div className={styles.chips} role="group" aria-label="Job qualification filter">
             {JOB_LEVELS.map((level) => (
-              <button key={level} type="button" onClick={() => setJobLevel(level)}
+              <button key={level} type="button" onClick={() => { setJobLevel(level); setJobShown({}); }}
                 className={`${styles.chip} ${jobLevel === level ? styles.chipActive : ""}`}>
                 {QUALIFICATION_LABELS[level]}
               </button>
             ))}
-            <button type="button" onClick={() => setShowExpiredJobs((v) => !v)}
+            <button type="button" onClick={() => { setShowExpiredJobs((v) => !v); setJobShown({}); }}
               aria-pressed={showExpiredJobs}
               className={`${styles.chip} ${showExpiredJobs ? styles.chipActive : ""}`}>
               കാലാവധി കഴിഞ്ഞവയും
@@ -451,13 +454,19 @@ export default function StaffNoticesPage() {
           <p className={styles.empty}>ഈ filter-ൽ ജോലികൾ ഒന്നുമില്ല.</p>
         ) : null}
 
-        {jobSections.map((section) => (
+        {jobSections.map((section) => {
+          const page = paginateJobs(
+            section.items,
+            jobShown[section.source] ?? STAFF_JOBS_PAGE_SIZE,
+            STAFF_JOBS_PAGE_SIZE,
+          );
+          return (
           <div key={section.source} className={styles.jobGroup}>
             <h3 className={styles.jobGroupTitle}>
-              {section.source} <span>({section.items.length})</span>
+              {section.source} <span>({section.items.length}-ൽ {page.shownCount} കാണിക്കുന്നു)</span>
             </h3>
             <ul className={styles.list}>
-              {section.items.map((job) => {
+              {page.items.map((job) => {
                 const expired = isJobExpired(job, today);
                 const left = jobDaysLeft(job, today);
                 const codeKey = `${job.source}-${job.categoryCode || ""}`;
@@ -517,8 +526,18 @@ export default function StaffNoticesPage() {
                 );
               })}
             </ul>
+            {page.hasMore ? (
+              <button type="button" className={styles.chip}
+                onClick={() => setJobShown((m) => ({
+                  ...m,
+                  [section.source]: (m[section.source] ?? STAFF_JOBS_PAGE_SIZE) + STAFF_JOBS_PAGE_SIZE,
+                }))}>
+                {section.source}-ൽ കൂടുതൽ കാണിക്കൂ ({page.total - page.shownCount} ബാക്കി)
+              </button>
+            ) : null}
           </div>
-        ))}
+          );
+        })}
       </section>
 
       <section aria-label="വാർത്തകൾ staff control">

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 // Jobs-list update endpoint for Instinct, mirroring /api/notices/update.
 // Same notices-only bearer token (env NOTICES_UPDATE_TOKEN, server-only):
 // it can ONLY replace the notices list and this jobs list — never code,
-// GitHub, staff or customer data. Full-list replace, max 60 jobs.
+// GitHub, staff or customer data. Full-list replace, max 200 jobs (Instinct may send ~190 active).
 
 let lastWriteAt = 0; // basic in-memory rate limit (per server instance)
 

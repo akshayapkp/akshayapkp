@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, BriefcaseBusiness, Search, X } from "lucide-react";
 import {
-  activeJobs, isClosingSoon, isEligible,
+  CUSTOMER_JOBS_PAGE_SIZE, activeJobs, isClosingSoon, isEligible, paginateJobs,
   type PublicJob, type QualificationLevel,
 } from "@/lib/jobs-core";
 import { QUALIFICATION_LABELS } from "@/lib/jobs-display";
@@ -24,6 +24,7 @@ export default function JobsPage() {
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [search, setSearch] = useState("");
   const [level, setLevel] = useState<QualificationLevel | "All">("All");
+  const [shown, setShown] = useState(CUSTOMER_JOBS_PAGE_SIZE);
 
   useEffect(() => {
     let cancelled = false;
@@ -48,6 +49,8 @@ export default function JobsPage() {
         .join(" ").toLowerCase().includes(q);
     });
   }, [active, search, level]);
+
+  const page = paginateJobs(visible, shown, CUSTOMER_JOBS_PAGE_SIZE);
 
   const totalVacancies = active.reduce((sum, job) => sum + (job.vacancies ?? 0), 0);
   const closingSoon = active.filter((job) => isClosingSoon(job, today)).length;
@@ -83,12 +86,12 @@ export default function JobsPage() {
             <Search size={16} />
             <input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { setSearch(e.target.value); setShown(CUSTOMER_JOBS_PAGE_SIZE); }}
               placeholder="ജോലി തിരയുക… (ഉദാ: കോൺസ്റ്റബിൾ, ക്ലർക്ക്)"
               aria-label="ജോലി തിരയുക"
             />
             {search ? (
-              <button type="button" aria-label="Search മായ്ക്കുക" onClick={() => setSearch("")}>
+              <button type="button" aria-label="Search മായ്ക്കുക" onClick={() => { setSearch(""); setShown(CUSTOMER_JOBS_PAGE_SIZE); }}>
                 <X size={15} />
               </button>
             ) : null}
@@ -99,7 +102,7 @@ export default function JobsPage() {
               <button
                 key={l}
                 type="button"
-                onClick={() => setLevel(l)}
+                onClick={() => { setLevel(l); setShown(CUSTOMER_JOBS_PAGE_SIZE); }}
                 className={`${styles.chip} ${level === l ? styles.chipActive : ""}`}
                 aria-pressed={level === l}
               >
@@ -132,11 +135,25 @@ export default function JobsPage() {
         ) : null}
 
         {visible.length ? (
-          <ul className={styles.grid}>
-            {visible.map((job) => (
-              <JobCard key={`${job.postTitle}-${job.lastDate}`} job={job} today={today} />
-            ))}
-          </ul>
+          <>
+            <p className={styles.countLine} aria-live="polite">
+              {page.total}-ൽ {page.shownCount} കാണിക്കുന്നു
+            </p>
+            <ul className={styles.grid}>
+              {page.items.map((job) => (
+                <JobCard key={`${job.postTitle}-${job.lastDate}`} job={job} today={today} />
+              ))}
+            </ul>
+            {page.hasMore ? (
+              <button
+                type="button"
+                className={styles.moreBtn}
+                onClick={() => setShown((n) => n + CUSTOMER_JOBS_PAGE_SIZE)}
+              >
+                കൂടുതൽ കാണിക്കൂ ({page.total - page.shownCount} ബാക്കി)
+              </button>
+            ) : null}
+          </>
         ) : null}
 
         <p className={styles.footerNote}>
