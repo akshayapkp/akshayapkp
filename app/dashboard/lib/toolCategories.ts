@@ -76,6 +76,7 @@ const HOME_BY_URL: Record<string, ToolCategoryId> = {
   "/aadhaar-enrollment": "online",
   "/aadhaar-name-check": "online",
   "/travel-desk-staff": "online",
+  "/tips-aadhaar-desk": "online",
   "/customer-screen-share": "online",
   // Marketing
   "/dp-creator": "marketing",

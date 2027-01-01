@@ -125,7 +125,7 @@ const TOOL_NAMES = ["SSLC Percentage","Photo Studio","Passport Size","Translator
 
 check("round2: all 28 tools + extras in catalog, defaults preserve access", () => {
   const merged = mergePermissions(oldSaved); // round-1 saved rows only
-  assert.equal(merged.length, 73); // base 69 + Data Safety + SMS + Website Analyzer + Travel Desk (2027-01-01 final merge)
+  assert.equal(merged.length, 74); // base 69 + Data Safety + SMS + Website Analyzer + Travel Desk + Tips & Aadhaar Desk (2027-01-01 final merge)
   for (const name of TOOL_NAMES) {
     const item = merged.find((i) => i.featureName === name);
     assert.ok(item, name);
@@ -212,7 +212,7 @@ check("future-proof: registering a dummy new tool auto-creates its toggle", () =
   assert.ok(toggle, "toggle auto-created from registry entry");
   assert.deepEqual([toggle.accountantAccess, toggle.staffAccess, toggle.onlineStaffAccess],
     [true, true, true]);
-  assert.equal(toolFeatures([...FEATURE_REGISTRY, dummy]).length, 30); // 29 tools + dummy
+  assert.equal(toolFeatures([...FEATURE_REGISTRY, dummy]).length, 31); // 30 tools + dummy
 });
 
 check("future-proof guard: every staff route is registered or public", () => {
@@ -234,7 +234,7 @@ check("future-proof guard: every staff route is registered or public", () => {
     assert.ok(PERMISSION_CATALOG.some((c) => c.featureName === item.permissionName), item.permissionName);
   assert.equal(sidebarFeatures().length, 16);
   assert.equal(settingsCardFeatures().length, 26); // base 22 + Data Safety + SMS + Analyzer + Travel Desk cards
-  assert.equal(toolFeatures().length, 29); // base 27 + SMS Notifications + Travel Desk
+  assert.equal(toolFeatures().length, 30); // base 27 + SMS Notifications + Travel Desk + Tips & Aadhaar Desk
 });
 
 console.log(`\n${passed} checks passed (round 2 included)`);
@@ -262,7 +262,7 @@ check("round3: all settings have an icon card in Settings, grouped", () => {
   }
   const groups = [...new Set(cards.map((c) => c.settingsCard.group))];
   assert.deepEqual(groups, ["Website", "Staff & Access", "Services & Print", "Accounts"]);
-  assert.equal(PERMISSION_CATALOG.length, 73);
+  assert.equal(PERMISSION_CATALOG.length, 74);
   const merged = mergePermissions(oldSaved);
   for (const n of ["Attendance QR", "Print Station", "Service Management", "Fresh Start"])
     assert.deepEqual(
