@@ -97,6 +97,7 @@ export function rowToRequest(row: Record<string, any>): TravelRequest {
     status: row.status,
     fare: Number(row.fare) || 0,
     serviceCharge: Number(row.service_charge) || 0,
+    portalCommission: Number(row.portal_commission) || 0,
     paymentMode: row.payment_mode === "gpay" ? "gpay" : "cash",
     pnr: String(row.pnr || ""),
     billId: String(row.bill_id || ""),

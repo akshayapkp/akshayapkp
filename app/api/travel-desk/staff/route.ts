@@ -3,6 +3,7 @@ import { getResumeSession, type ResumeSession } from "@/lib/resume-auth";
 import { canAccessTool, mergePermissions } from "@/lib/feature-permissions";
 import {
   enforceServiceCharge,
+  sanitizePortalCommission,
   sanitizeTravelSettings,
   statusChangeError,
   travelBillId,
@@ -22,8 +23,12 @@ import {
 /* Travel Desk staff API (2027-01-01).
  * GET   staff: requests + stats + settings (Feature Permissions:
  *       Travel Desk toggle AND Tools master switch, visitors pattern).
- * PATCH staff: update one request (fare / service charge / payment
- *       mode / PNR / status). Status flow, fare-required, PNR-required
+ * PATCH staff: update one request (fare / service charge / portal
+ *       commission / payment mode / PNR / status). Portal commission
+ *       is centre income from CSC/portal, validated here, and never
+ *       part of the customer total. It may be entered/edited after
+ *       Booked (often known only later); the client then syncs it
+ *       onto the existing Service Entry bill, never a second bill. Status flow, fare-required, PNR-required
  *       and the IRCTC train charge cap are enforced HERE, whatever
  *       the client sends. Booked is idempotent: a repeat Booked on an
  *       already-booked request returns it unchanged, so the Service
@@ -148,6 +153,13 @@ export async function PATCH(request: Request) {
       current.mode, current.options, body.serviceCharge,
     );
   }
+  if (body.portalCommission !== undefined) {
+    const commission = sanitizePortalCommission(body.portalCommission);
+    if (commission === null) {
+      return deny(400, "Portal commission ശരിയായി എഴുതൂ (0 അല്ലെങ്കിൽ അതിൽ കൂടുതൽ).");
+    }
+    patch.portal_commission = commission;
+  }
   if (body.paymentMode !== undefined) {
     if (!["cash", "gpay"].includes(body.paymentMode)) return deny(400, "Payment mode ശരിയല്ല.");
     patch.payment_mode = body.paymentMode;
@@ -164,6 +176,29 @@ export async function PATCH(request: Request) {
     // Idempotent Booked: already booked/sent -> return as-is, so a
     // double click (or second PC) never creates a second bill.
     if (to === "booked" && (current.status === "booked" || current.status === "sent")) {
+      // Still honour a commission entered/edited after booking —
+      // that is the common case — without touching anything else.
+      if (patch.portal_commission !== undefined
+          && patch.portal_commission !== current.portalCommission) {
+        const { data: updated, error: updateError } = await db
+          .from(TRAVEL_TABLE)
+          .update({
+            portal_commission: patch.portal_commission,
+            handled_by: session.username,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", id)
+          .select("*")
+          .single();
+        if (updateError) {
+          console.error("[travel-desk] commission update failed:", updateError);
+          return deny(503, "Commission save ചെയ്യാൻ കഴിഞ്ഞില്ല. വീണ്ടും ശ്രമിക്കൂ.");
+        }
+        return NextResponse.json(
+          { success: true, alreadyBooked: true, request: rowToRequest(updated) },
+          { headers: NO_STORE },
+        );
+      }
       return NextResponse.json(
         { success: true, alreadyBooked: true, request: current },
         { headers: NO_STORE },

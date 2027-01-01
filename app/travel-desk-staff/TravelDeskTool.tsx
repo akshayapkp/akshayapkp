@@ -15,7 +15,7 @@ import {
   type PaymentMode, type TravelRequest, type TravelSettings,
   type TravelStats, type TravelStatus,
 } from "@/lib/travel-desk-core";
-import { createTravelEntry, syncTravelEntryToCentral } from "./travelEntry";
+import { createTravelEntry, syncTravelCommission, syncTravelEntryToCentral } from "./travelEntry";
 
 type Filter = "all" | "new" | "bus" | "train" | "flight" | "booked";
 const FILTERS: { key: Filter; label: string }[] = [
@@ -79,6 +79,7 @@ export default function TravelDeskTool() {
   // Detail-panel editable fields, seeded from the selected request.
   const [fare, setFare] = useState("");
   const [charge, setCharge] = useState("");
+  const [commission, setCommission] = useState("");
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("cash");
   const [pnr, setPnr] = useState("");
   const [idProofKept, setIdProofKept] = useState(false);
@@ -135,6 +136,7 @@ export default function TravelDeskTool() {
       seededFor.current = selected.id;
       setFare(selected.fare ? String(selected.fare) : "");
       setCharge(String(selected.serviceCharge ?? ""));
+      setCommission(selected.portalCommission ? String(selected.portalCommission) : "");
       setPaymentMode(selected.paymentMode);
       setPnr(selected.pnr || "");
       setIdProofKept(selected.idProofKept === true);
@@ -189,6 +191,7 @@ export default function TravelDeskTool() {
     paymentMode,
     pnr: pnr.trim(),
     idProofKept,
+    portalCommission: Number(commission) || 0,
   });
 
   const setStatus = async (to: TravelStatus) => {
@@ -277,6 +280,7 @@ export default function TravelDeskTool() {
     { label: "💬 Quote അയച്ചത്", value: String(stats?.quoteCount ?? 0) },
     { label: "🎫 Book ചെയ്തത് (ഇന്ന്)", value: String(stats?.bookedToday ?? 0) },
     { label: "💰 ഇന്നത്തെ collection", value: formatRupees(stats?.collectionToday ?? 0) },
+    { label: "🎁 ഇന്നത്തെ portal commission", value: formatRupees(stats?.commissionToday ?? 0) },
   ];
 
   const statusBtn = (
@@ -291,7 +295,7 @@ export default function TravelDeskTool() {
   return (
     <div className="h-full overflow-y-auto bg-gradient-to-br from-slate-100 via-blue-50 to-teal-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
       <div className="mx-auto max-w-[1240px] px-4 py-4">
-        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
           {statCards.map((s) => (
             <div key={s.label}
               className="rounded-2xl border border-white/60 bg-white/80 p-4 shadow-sm backdrop-blur dark:border-white/10 dark:bg-white/5">
@@ -361,6 +365,9 @@ export default function TravelDeskTool() {
                     <><br />💰 Quote: <b>{formatRupees(requestTotal(r))}</b>
                     {" "}(fare {formatRupees(r.fare)} + charge {formatRupees(r.serviceCharge)})</>
                   )}
+                  {r.portalCommission > 0 && (
+                    <><br />🎁 Portal commission: <b>{formatRupees(r.portalCommission)}</b></>
+                  )}
                   {r.pnr && <><br />🎫 PNR/Ticket: <b>{r.pnr}</b></>}
                   {r.displayBillNumber && <> • Bill: <b>{r.displayBillNumber}</b></>}
                 </span>
@@ -411,6 +418,21 @@ export default function TravelDeskTool() {
                     🚆 Train service charge പരിധി: non-AC ₹20 / AC ₹40 per PNR — അതിൽ കൂടരുത് (site തനിയെ തടയും).
                   </p>
                 )}
+
+                <label className="mt-3 block">
+                  <span className="mb-1 block text-xs font-bold text-slate-500 dark:text-slate-400">
+                    🎁 Portal commission ₹ (CSC / portal നമുക്ക് തരുന്നത് — optional)
+                  </span>
+                  <input type="number" min={0} value={commission}
+                    onChange={(e) => setCommission(e.target.value)}
+                    placeholder="അറിയുമ്പോൾ എഴുതൂ, ഉദാ: 320"
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-[15px] font-semibold text-slate-800 outline-none focus:border-orange-400 dark:border-white/15 dark:bg-white/5 dark:text-white" />
+                  <span className="mt-1 block text-xs font-semibold leading-5 text-slate-500 dark:text-slate-400">
+                    ഇത് centre-ന്റെ വരുമാനമാണ് — customer തരേണ്ട total-ലും WhatsApp quote-ലും
+                    ചേർക്കില്ല. Book ചെയ്ത ശേഷം അറിഞ്ഞാലും ഇവിടെ എഴുതി Save ചെയ്താൽ
+                    Service Entry bill-ൽ തനിയെ update ആകും.
+                  </span>
+                </label>
 
                 <label className="mt-3 block text-xs font-bold text-slate-500 dark:text-slate-400">
                   💬 WhatsApp quote (തനിയെ ഉണ്ടാകും)
@@ -475,7 +497,7 @@ export default function TravelDeskTool() {
                   )}
                   {(selected.status === "booked" || selected.status === "sent") && (
                     <button type="button" disabled={busy}
-                      onClick={() => makeBill({ ...selected, fare: Number(fare) || selected.fare, serviceCharge: Number(charge) || selected.serviceCharge, paymentMode, pnr: pnr.trim(), idProofKept })}
+                      onClick={() => makeBill({ ...selected, fare: Number(fare) || selected.fare, serviceCharge: Number(charge) || selected.serviceCharge, portalCommission: Number(commission) || 0, paymentMode, pnr: pnr.trim(), idProofKept })}
                       className="rounded-xl bg-sky-100 px-3.5 py-2.5 text-[13px] font-extrabold text-sky-900 transition hover:-translate-y-0.5 disabled:opacity-50 dark:bg-sky-500/20 dark:text-sky-100">
                       🧾 Service Entry bill check / ഉണ്ടാക്കൂ
                     </button>
@@ -486,7 +508,19 @@ export default function TravelDeskTool() {
                   <button type="button" disabled={busy}
                     onClick={async () => {
                       const data = await patch(draftPatch());
-                      if (data) showToast("💾 Save ചെയ്തു — " + selected.reference);
+                      if (!data?.request) return;
+                      // Commission edited after booking: sync it onto
+                      // the existing bill (never a second bill).
+                      if (selected.status === "booked" || selected.status === "sent") {
+                        const sync = syncTravelCommission(data.request as TravelRequest);
+                        if (sync.changed) syncTravelEntryToCentral().catch(() => false);
+                        showToast(sync.found
+                          ? "💾 Save ചെയ്തു — commission Service Entry bill-ലും update ചെയ്തു."
+                          : "💾 Save ചെയ്തു. Bill ഈ computer-ൽ ഇല്ലാത്തതിനാൽ commission bill-ൽ update ആയില്ല — bill ഉള്ള computer-ൽ നിന്ന് ഒന്നുകൂടി Save ചെയ്യൂ.");
+                      } else {
+                        showToast("💾 Save ചെയ്തു — " + selected.reference);
+                      }
+                      await load(true);
                     }}
                     className="rounded-xl bg-slate-100 px-3.5 py-2.5 text-[13px] font-extrabold text-slate-700 transition hover:-translate-y-0.5 disabled:opacity-50 dark:bg-white/10 dark:text-slate-100">
                     💾 Save
@@ -518,7 +552,7 @@ export default function TravelDeskTool() {
                 <p className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold leading-5 text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
                   Booked ആക്കിയാൽ ഈ booking <b>Service Entry</b>-യിൽ തനിയെ കണക്കിൽ വരും —
                   fare (department fee), service charge, cash/UPI എല്ലാം tally ആകും.
-                  Portal commission കണക്കിൽ ചേർക്കുന്നില്ല (booking സമയത്ത് അറിയില്ല).
+                  Portal commission എഴുതിയാൽ അതും bill-ൽ വരും (customer total-ൽ ചേരില്ല).
                 </p>
               </>
             )}

@@ -30,6 +30,11 @@ create table if not exists public.travel_desk_requests (
     check (status in ('new', 'checking', 'quote', 'paid', 'booked', 'sent', 'cancelled')),
   fare numeric(12, 2) not null default 0 check (fare >= 0),
   service_charge numeric(12, 2) not null default 0 check (service_charge >= 0),
+  -- Commission the portal (CSC Safar etc.) pays the centre,
+  -- entered by staff (often after booking). Centre income only;
+  -- never added to the customer total.
+  portal_commission numeric(12, 2) not null default 0
+    check (portal_commission >= 0 and portal_commission <= 100000),
   payment_mode text not null default 'cash' check (payment_mode in ('cash', 'gpay')),
   pnr text not null default '',
   -- Service Entry bill created on Booked (deterministic

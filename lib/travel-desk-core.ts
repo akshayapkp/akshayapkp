@@ -10,7 +10,10 @@
  * (waitlist/Tatkal especially: no guarantee, ever).
  *
  * Money: fare is pass-through (department fee), service charge is
- * centre income. Train service charge is capped by IRCTC agent
+ * centre income, portal commission (CSC/portal pays the centre,
+ * entered by staff, often known only after booking) is centre
+ * income recorded on the bill — it is NEVER added to the customer
+ * total or the WhatsApp quote. Train service charge is capped by IRCTC agent
  * rules: ₹20 non-AC / ₹40 AC per PNR — enforced here and again on
  * the server, whatever the client sends.
  */
@@ -44,6 +47,10 @@ export interface TravelRequest {
   status: TravelStatus;
   fare: number;
   serviceCharge: number;
+  /** Commission the portal (CSC Safar etc.) pays the centre for
+   *  this booking, entered by staff (Irfan, 2027-01-01). Centre
+   *  income only — never part of the customer total/quote. */
+  portalCommission: number;
   paymentMode: PaymentMode;
   pnr: string;
   billId: string;
@@ -156,6 +163,17 @@ export function enforceServiceCharge(
   const n = clampMoney(charge, 100000);
   if (mode === "train") return Math.min(n, trainChargeCap(options.trainClass));
   return n;
+}
+
+/** Portal commission guard: non-negative, sane cap, exact paise.
+ *  Returns null for invalid input so the server can reject it
+ *  instead of silently storing a wrong figure. */
+export const PORTAL_COMMISSION_MAX = 100000;
+export function sanitizePortalCommission(v: unknown): number | null {
+  if (v === "" || v === null || v === undefined) return 0;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0 || n > PORTAL_COMMISSION_MAX) return null;
+  return Math.round(n * 100) / 100;
 }
 
 export const requestTotal = (r: Pick<TravelRequest, "fare" | "serviceCharge">): number =>
@@ -327,6 +345,54 @@ export function statusChangeError(
  *  times Booked is clicked (idempotent Service Entry record). */
 export const travelBillId = (reference: string): string => `TRAVEL-${reference}`;
 
+/* ---------------- portal commission -> bill rows ---------------- */
+
+export interface CommissionSyncOutcome {
+  entries: any[];
+  records: any[];
+  found: boolean;
+  changed: boolean;
+}
+
+/**
+ * Pure core of edit-after-booked commission sync: set the portal
+ * commission on the EXISTING bill rows (serviceEntries row field
+ * `portalCommission`, performanceRecords row field `commission`),
+ * same row ids, billVersion untouched, billUpdatedAt bumped so the
+ * central union-merge prefers the edited row. Every other field —
+ * fare, service charge, cash/UPI, wallet, customer total — is
+ * carried over unchanged, and no row is added or removed, so a
+ * second bill can never appear. Idempotent: same value in, no
+ * change out. Inputs are not mutated.
+ */
+export function applyCommissionToBillRows(
+  entries: any[],
+  records: any[],
+  reference: string,
+  commission: number,
+  now: number,
+): CommissionSyncOutcome {
+  const billId = travelBillId(reference);
+  const value = Math.round(Math.max(0, Number(commission) || 0) * 100) / 100;
+  let found = false;
+  let changed = false;
+  const nextEntries = (entries ?? []).map((e) => {
+    if (String(e?.billId || "") !== billId) return e;
+    found = true;
+    if (Math.round((Number(e.portalCommission) || 0) * 100) / 100 === value) return e;
+    changed = true;
+    return { ...e, portalCommission: value, billUpdatedAt: now };
+  });
+  const nextRecords = (records ?? []).map((r) => {
+    if (String(r?.billId || "") !== billId) return r;
+    found = true;
+    if (Math.round((Number(r.commission) || 0) * 100) / 100 === value) return r;
+    changed = true;
+    return { ...r, commission: value, billUpdatedAt: now };
+  });
+  return { entries: nextEntries, records: nextRecords, found, changed };
+}
+
 /* ---------------- WhatsApp quote ---------------- */
 
 export function whatsappQuoteText(r: TravelRequest): string {
@@ -353,6 +419,9 @@ export interface TravelStats {
   quoteCount: number;
   bookedToday: number;
   collectionToday: number;
+  /** Portal commission on tickets booked today (bookedAt day).
+   *  Kept here so Website Analyzer counting can reuse it. */
+  commissionToday: number;
 }
 
 export function travelStats(
@@ -371,6 +440,13 @@ export function travelStats(
       requests
         .filter((r) => ["paid", "booked", "sent"].includes(r.status) && dayOf(r.paidAt) === todayKey)
         .reduce((s, r) => s + requestTotal(r), 0) * 100,
+    ) / 100,
+    commissionToday: Math.round(
+      requests
+        .filter(
+          (r) => (r.status === "booked" || r.status === "sent") && dayOf(r.bookedAt) === todayKey,
+        )
+        .reduce((s, r) => s + (Number(r.portalCommission) || 0), 0) * 100,
     ) / 100,
   };
 }

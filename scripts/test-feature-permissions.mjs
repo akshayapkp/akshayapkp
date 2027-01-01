@@ -121,11 +121,11 @@ const TOOL_NAMES = ["SSLC Percentage","Photo Studio","Passport Size","Translator
   "Affidavit & Form Writer","Application Writer","Aadhaar Enrollment",
   "Portal Websites","Aadhaar Name Check","PDF Editor","Document Auto Crop",
   "Status Center","DP Creator","AI Poster","PDF Signer","Customer Screen Share",
-  "PDF Tools","JPG Tool","PSC Photo","Couple Photo","Name Slip","Break","Lamination & PVC"];
+  "PDF Tools","JPG Tool","PSC Photo","Couple Photo","Name Slip","Break","Lamination & PVC","Travel Desk"];
 
-check("round2: all 27 tools + extras in catalog, defaults preserve access", () => {
+check("round2: all 28 tools + extras in catalog, defaults preserve access", () => {
   const merged = mergePermissions(oldSaved); // round-1 saved rows only
-  assert.equal(merged.length, 69); // jan1 59 + 6 reference tools + Lamination & PVC + Visitors Count (2026-12-31) + Fresh Start + Drive Storage Pool (2027-01-01)
+  assert.equal(merged.length, 70); // jan1 59 + 6 reference tools + Lamination & PVC + Visitors Count (2026-12-31) + Fresh Start + Drive Storage Pool + Travel Desk (2027-01-01)
   for (const name of TOOL_NAMES) {
     const item = merged.find((i) => i.featureName === name);
     assert.ok(item, name);

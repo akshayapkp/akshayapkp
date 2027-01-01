@@ -3,6 +3,8 @@
 import assert from "node:assert";
 import {
   DEFAULT_TRAVEL_SETTINGS,
+  applyCommissionToBillRows,
+  sanitizePortalCommission,
   canTransition,
   defaultServiceCharge,
   enforceServiceCharge,
@@ -131,14 +133,14 @@ check("whatsapp quote text carries route, total, reference", () => {
 });
 
 check("stats: new/quote/booked-today/collection-today (IST)", () => {
-  const mk = (status, paidAt, bookedAt, fare = 1000, serviceCharge = 30) =>
-    ({ status, paidAt, bookedAt, fare, serviceCharge });
+  const mk = (status, paidAt, bookedAt, fare = 1000, serviceCharge = 30, portalCommission = 0) =>
+    ({ status, paidAt, bookedAt, fare, serviceCharge, portalCommission });
   const stats = travelStats([
     mk("new", null, null),
     mk("quote", null, null),
     // 2027-01-01 10:00 IST = 04:30 UTC
-    mk("booked", "2027-01-01T04:30:00Z", "2027-01-01T05:00:00Z"),
-    mk("sent", "2026-12-31T04:30:00Z", "2026-12-31T05:00:00Z"),
+    mk("booked", "2027-01-01T04:30:00Z", "2027-01-01T05:00:00Z", 1000, 30, 320),
+    mk("sent", "2026-12-31T04:30:00Z", "2026-12-31T05:00:00Z", 1000, 30, 999),
     mk("paid", "2027-01-01T06:00:00Z", null, 500, 200),
     mk("cancelled", "2027-01-01T06:00:00Z", null),
   ], TODAY);
@@ -146,6 +148,76 @@ check("stats: new/quote/booked-today/collection-today (IST)", () => {
   assert.equal(stats.quoteCount, 1);
   assert.equal(stats.bookedToday, 1);
   assert.equal(stats.collectionToday, 1030 + 700);
+  // Commission counts on the booked day only (yesterday's ₹999 out).
+  assert.equal(stats.commissionToday, 320);
+});
+
+check("portal commission validation: blank=0, negative/over-cap rejected", () => {
+  assert.equal(sanitizePortalCommission(""), 0);
+  assert.equal(sanitizePortalCommission(undefined), 0);
+  assert.equal(sanitizePortalCommission(320), 320);
+  assert.equal(sanitizePortalCommission("320.555"), 320.56);
+  assert.equal(sanitizePortalCommission(-1), null);
+  assert.equal(sanitizePortalCommission(100001), null);
+  assert.equal(sanitizePortalCommission("abc"), null);
+});
+
+check("commission never in customer total or WhatsApp quote", () => {
+  const req = {
+    mode: "flight", customerName: "Demo", fromPlace: "Kozhikode",
+    toPlace: "Dubai", travelDate: "2027-01-10", returnDate: null,
+    passengers: 1, options: { tripType: "One Way", passportReady: true },
+    fare: 12000, serviceCharge: 200, portalCommission: 500,
+    reference: "TD-2027-1050",
+  };
+  assert.equal(requestTotal(req), 12200);
+  const text = whatsappQuoteText(req);
+  assert.ok(text.includes("₹12,200"));
+  assert.ok(!text.includes("500"));
+  assert.ok(!/commission/i.test(text));
+});
+
+check("bill carries commission; edit-after-booked syncs, no double bill", () => {
+  const billId = travelBillId("TD-2027-1050");
+  const entries = [{
+    id: "SE-1", billId, walletChg: 12000, srvChg: 200,
+    totalAmount: 12200, receivedAmount: 12200, cashReceived: 12200,
+    gpayAmount: 0, portalCommission: 0, billVersion: 1, billUpdatedAt: 1000,
+  }, { id: "SE-2", billId: "OTHER", totalAmount: 50 }];
+  const records = [{
+    id: "PERF-" + billId, billId, departmentFee: 12000,
+    serviceCharge: 200, totalAmount: 12200, commission: 0,
+    billVersion: 1, billUpdatedAt: 1000,
+  }];
+  // Commission entered after booking.
+  const out = applyCommissionToBillRows(entries, records, "TD-2027-1050", 500, 2000);
+  assert.equal(out.found, true);
+  assert.equal(out.changed, true);
+  assert.equal(out.entries.length, 2);
+  assert.equal(out.records.length, 1);
+  assert.equal(out.entries[0].portalCommission, 500);
+  assert.equal(out.records[0].commission, 500);
+  // Money/customer figures untouched, same row ids, version kept.
+  assert.equal(out.entries[0].id, "SE-1");
+  assert.equal(out.entries[0].totalAmount, 12200);
+  assert.equal(out.entries[0].cashReceived, 12200);
+  assert.equal(out.entries[0].walletChg, 12000);
+  assert.equal(out.entries[0].srvChg, 200);
+  assert.equal(out.entries[0].billVersion, 1);
+  assert.equal(out.entries[0].billUpdatedAt, 2000);
+  assert.equal(out.entries[1], entries[1]);
+  // Inputs not mutated.
+  assert.equal(entries[0].portalCommission, 0);
+  // Idempotent: saving the same commission again changes nothing.
+  const again = applyCommissionToBillRows(out.entries, out.records, "TD-2027-1050", 500, 3000);
+  assert.equal(again.changed, false);
+  assert.equal(again.entries[0].billUpdatedAt, 2000);
+  // Corrected later still syncs; unknown bill reports not found.
+  const fixed = applyCommissionToBillRows(out.entries, out.records, "TD-2027-1050", 450, 4000);
+  assert.equal(fixed.records[0].commission, 450);
+  const missing = applyCommissionToBillRows(entries, records, "TD-2027-9999", 100, 5000);
+  assert.equal(missing.found, false);
+  assert.equal(missing.changed, false);
 });
 
 check("settings sanitize: defaults, clamps, sms default off", () => {
