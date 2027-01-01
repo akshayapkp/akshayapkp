@@ -18,6 +18,7 @@ import HeroAurora from "./HeroAurora";
 import { AnimationToggle, FestivalBadge, FestivalCardDecor, FestivalConfetti, FestivalGarland, FestivalSparkles, useFestivalState } from "./FestivalCelebration";
 import InteractiveFestivalParticles from "./InteractiveFestivalParticles";
 import HomeNotices from "./components/HomeNotices";
+import HomeJobs from "./components/HomeJobs";
 import HomeRates from "./components/HomeRates";
 import VisitorsCounter from "./components/VisitorsCounter";
 import { toPng } from "html-to-image";
@@ -976,6 +977,8 @@ export default function HomePage() {
     )}
 
     <HomeNotices />
+
+    <HomeJobs />
 
     <HomeRates />
 

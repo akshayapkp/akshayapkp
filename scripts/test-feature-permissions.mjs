@@ -203,6 +203,7 @@ check("future-proof: registering a dummy new tool auto-creates its toggle", () =
 check("future-proof guard: every staff route is registered or public", () => {
   const gated = new Set(gatedRoutePrefixes());
   const publicRoutes = new Set(["/login", "/smart-contacts", "/smart-scan", "/tv", "/share-view",
+    "/jobs", // ജോബ് തിരയാം: public source-free announcements; staff sections gated via Notices
     "/dashboard", "/dashboard/smart-contacts"]);
   const pageDirs = (dir, prefix) => readdirSync(dir, { withFileTypes: true })
     .filter((e) => e.isDirectory() && existsSync(`${dir}/${e.name}/page.tsx`))

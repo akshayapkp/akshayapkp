@@ -14,13 +14,21 @@ import {
 } from "lucide-react";
 import type { Notice } from "@/data/notices";
 import { daysLeft, todayInKerala } from "@/app/components/HomeNotices";
+import {
+  JOB_SOURCES, isEligible, isJobExpired, jobCountsBySource, jobDaysLeft,
+  sortJobsByLastDate, type JobNotice, type JobSource, type QualificationLevel,
+} from "@/lib/jobs-core";
+import { QUALIFICATION_LABELS, daysLeftLabelMl, formatJobDate } from "@/lib/jobs-display";
 import styles from "./notices.module.css";
 
 // Staff-only notices page (/dashboard/notices, behind the dashboard layout
 // login guard). Same list as the homepage section, but staff also see the
 // official website link and the documents checklist for each notice.
-// Data: GET /api/notices/staff (session-cookie auth, links included);
-// the public /api/notices never sends links.
+// Below the general notices: job notifications grouped by source category
+// (PSC/UPSC/SSC/…) with category code + official link — staff-only, the
+// customer ജോബ് തിരയാം page never names the source.
+// Data: GET /api/notices/staff + GET /api/jobs/staff (session-cookie auth);
+// the public APIs never send links/codes/source.
 
 const MONTHS = [
   "ജനുവരി", "ഫെബ്രുവരി", "മാർച്ച്", "ഏപ്രിൽ", "മേയ്", "ജൂൺ",
@@ -29,6 +37,7 @@ const MONTHS = [
 
 const TAGS = ["എല്ലാം", "പരീക്ഷ", "സ്കോളർഷിപ്പ്", "PSC", "മറ്റുള്ളവ"];
 const STATUSES = ["എല്ലാം", "Active", "ഇന്ന് അവസാനിക്കും", "കഴിഞ്ഞു"] as const;
+const JOB_LEVELS: Array<QualificationLevel | "All"> = ["All", "SSLC", "PlusTwo", "Degree"];
 
 function formatLastDate(iso?: string): string {
   if (!iso) return "തീയതി പ്രഖ്യാപിച്ചിട്ടില്ല";
@@ -95,6 +104,13 @@ export default function StaffNoticesPage() {
   const [openTitle, setOpenTitle] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [checkedDocs, setCheckedDocs] = useState<Record<string, boolean>>({});
+  const [jobs, setJobs] = useState<JobNotice[]>([]);
+  const [jobsState, setJobsState] = useState<"loading" | "ready" | "error">("loading");
+  const [jobsUpdatedAt, setJobsUpdatedAt] = useState<string | null>(null);
+  const [jobSource, setJobSource] = useState<JobSource | "All">("All");
+  const [jobLevel, setJobLevel] = useState<QualificationLevel | "All">("All");
+  const [showExpiredJobs, setShowExpiredJobs] = useState(false);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -110,6 +126,16 @@ export default function StaffNoticesPage() {
         setState("ready");
       })
       .catch(() => { if (!cancelled) setState("error"); });
+    fetch("/api/jobs/staff", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        if (cancelled) return;
+        setJobs(Array.isArray(data.jobs) ? data.jobs : []);
+        setJobsUpdatedAt(data.updated_at || null);
+        setJobsState("ready");
+      })
+      .catch(() => { if (!cancelled) setJobsState("error"); });
     return () => { cancelled = true; };
   }, []);
 
@@ -138,6 +164,44 @@ export default function StaffNoticesPage() {
     });
   }, [notices, search, tag, status, today]);
 
+  const jobCounts = useMemo(
+    () => jobCountsBySource(jobs, today, showExpiredJobs),
+    [jobs, today, showExpiredJobs],
+  );
+  const activeJobCount = useMemo(
+    () => jobs.filter((job) => !isJobExpired(job, today)).length,
+    [jobs, today],
+  );
+  // One search box covers general notices AND jobs (staff may search by
+  // source / category code here — customers never see those words).
+  const jobSections = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const filtered = sortJobsByLastDate(jobs).filter((job) => {
+      if (!showExpiredJobs && isJobExpired(job, today)) return false;
+      if (jobSource !== "All" && job.source !== jobSource) return false;
+      if (!isEligible(job, jobLevel)) return false;
+      if (!q) return true;
+      return [
+        job.staffTitle, job.postTitle, job.source, job.categoryCode || "",
+        job.description, job.qualification, ...(job.documents || []),
+      ].join(" ").toLowerCase().includes(q);
+    });
+    return JOB_SOURCES
+      .map((source) => ({ source, items: filtered.filter((job) => job.source === source) }))
+      .filter((section) => section.items.length > 0);
+  }, [jobs, today, search, jobSource, jobLevel, showExpiredJobs]);
+  const visibleJobCount = jobSections.reduce((sum, s) => sum + s.items.length, 0);
+
+  async function copyCode(job: JobNotice) {
+    if (!job.categoryCode) return;
+    try {
+      await navigator.clipboard.writeText(job.categoryCode);
+      const key = `${job.source}-${job.categoryCode}`;
+      setCopiedCode(key);
+      window.setTimeout(() => setCopiedCode((c) => (c === key ? null : c)), 1800);
+    } catch { /* clipboard unavailable */ }
+  }
+
   async function copyLink(notice: Notice) {
     if (!notice.link) return;
     try {
@@ -156,7 +220,8 @@ export default function StaffNoticesPage() {
           <h1>അറിയിപ്പുകളും അവസരങ്ങളും</h1>
           <p>
             Homepage-ൽ customer കാണുന്ന അതേ അറിയിപ്പുകൾ — staff-ന് website link-ഉം
-            വേണ്ട രേഖകളും കൂടി. Click ചെയ്താൽ വിശദാംശം തുറക്കും.
+            വേണ്ട രേഖകളും കൂടി. താഴെ ജോലി അറിയിപ്പുകൾ വിഭാഗം തിരിച്ച്, category
+            code-ഉം official link-ഉം staff-ന് മാത്രം. Click ചെയ്താൽ വിശദാംശം തുറക്കും.
           </p>
         </div>
         <div className={styles.summary}>
@@ -166,6 +231,7 @@ export default function StaffNoticesPage() {
             <strong>{counts.todayCount}</strong><span>ഇന്ന് അവസാനിക്കും</span>
           </div>
           <div><strong>{counts.expired}</strong><span>കഴിഞ്ഞു</span></div>
+          <div><strong>{activeJobCount}</strong><span>ജോലികൾ</span></div>
         </div>
       </header>
 
@@ -175,8 +241,8 @@ export default function StaffNoticesPage() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="അറിയിപ്പ് തിരയുക… (പേര് / രേഖ / tag)"
-            aria-label="അറിയിപ്പ് തിരയുക"
+            placeholder="അറിയിപ്പ് / ജോലി തിരയുക… (പേര് / രേഖ / PSC / code)"
+            aria-label="അറിയിപ്പ് അല്ലെങ്കിൽ ജോലി തിരയുക"
           />
         </label>
         <div className={styles.chips} role="group" aria-label="Tag filter">
@@ -213,6 +279,7 @@ export default function StaffNoticesPage() {
         <p className={styles.empty}>ഈ filter-ൽ അറിയിപ്പുകൾ ഒന്നുമില്ല.</p>
       ) : null}
 
+      <h2 className={styles.sectionTitle}>പൊതു അറിയിപ്പുകൾ</h2>
       <ul className={styles.list}>
         {visible.map((notice) => {
           const s = statusOf(notice, today);
@@ -296,6 +363,133 @@ export default function StaffNoticesPage() {
           );
         })}
       </ul>
+
+      <section className={styles.jobsSection}>
+        <div className={styles.jobsHead}>
+          <h2 className={styles.sectionTitle}>ജോലി അറിയിപ്പുകൾ — വിഭാഗം തിരിച്ച്</h2>
+          <span className={styles.jobsCount}>
+            {visibleJobCount} ജോലികൾ
+            {jobsUpdatedAt
+              ? ` · അവസാന update: ${new Date(jobsUpdatedAt).toLocaleString("ml-IN", { timeZone: "Asia/Kolkata" })}`
+              : ""}
+          </span>
+        </div>
+        <p className={styles.jobsNote}>
+          Customer homepage-ൽ source / category code / link കാണിക്കില്ല — അറിയിപ്പ്
+          മാത്രം കണ്ട് സെന്ററിൽ വരും. ഇവിടെ staff-ന് വിഭാഗം തിരിച്ച് എല്ലാം കാണാം.
+        </p>
+
+        <div className={styles.toolbar}>
+          <div className={styles.chips} role="group" aria-label="Job category filter">
+            <button type="button" onClick={() => setJobSource("All")}
+              className={`${styles.chip} ${jobSource === "All" ? styles.chipActive : ""}`}>
+              എല്ലാം ({Object.values(jobCounts).reduce((a, b) => a + b, 0)})
+            </button>
+            {JOB_SOURCES.map((source) => (
+              <button key={source} type="button" onClick={() => setJobSource(source)}
+                className={`${styles.chip} ${jobSource === source ? styles.chipActive : ""}`}>
+                {source} ({jobCounts[source]})
+              </button>
+            ))}
+          </div>
+          <div className={styles.chips} role="group" aria-label="Job qualification filter">
+            {JOB_LEVELS.map((level) => (
+              <button key={level} type="button" onClick={() => setJobLevel(level)}
+                className={`${styles.chip} ${jobLevel === level ? styles.chipActive : ""}`}>
+                {QUALIFICATION_LABELS[level]}
+              </button>
+            ))}
+            <button type="button" onClick={() => setShowExpiredJobs((v) => !v)}
+              aria-pressed={showExpiredJobs}
+              className={`${styles.chip} ${showExpiredJobs ? styles.chipActive : ""}`}>
+              കാലാവധി കഴിഞ്ഞവയും
+            </button>
+          </div>
+        </div>
+
+        {jobsState === "loading" ? <p className={styles.empty}>ജോലി അറിയിപ്പുകൾ load ചെയ്യുന്നു…</p> : null}
+        {jobsState === "error" ? (
+          <p className={styles.empty}>ജോലി അറിയിപ്പുകൾ load ചെയ്യാൻ പറ്റിയില്ല. Page refresh ചെയ്ത് നോക്കൂ.</p>
+        ) : null}
+        {jobsState === "ready" && jobs.length === 0 ? (
+          <p className={styles.empty}>
+            ഇപ്പോൾ ജോലി അറിയിപ്പുകൾ ഒന്നുമില്ല. Instinct ആദ്യ update അയക്കുമ്പോൾ
+            ഇവിടെ വിഭാഗം തിരിച്ച് വരും, customer-ന്റെ ജോബ് തിരയാം page-ലും കാണിക്കും.
+          </p>
+        ) : null}
+        {jobsState === "ready" && jobs.length > 0 && visibleJobCount === 0 ? (
+          <p className={styles.empty}>ഈ filter-ൽ ജോലികൾ ഒന്നുമില്ല.</p>
+        ) : null}
+
+        {jobSections.map((section) => (
+          <div key={section.source} className={styles.jobGroup}>
+            <h3 className={styles.jobGroupTitle}>
+              {section.source} <span>({section.items.length})</span>
+            </h3>
+            <ul className={styles.list}>
+              {section.items.map((job) => {
+                const expired = isJobExpired(job, today);
+                const left = jobDaysLeft(job, today);
+                const codeKey = `${job.source}-${job.categoryCode || ""}`;
+                return (
+                  <li key={`${job.source}-${job.staffTitle}-${job.lastDate}`}
+                    className={`${styles.card} ${expired ? styles.cardExpired : ""}`}>
+                    <div className={styles.jobCardBody}>
+                      <div className={styles.jobCardTop}>
+                        <span className={`${styles.tag} ${styles.tagPsc}`}>{job.source}</span>
+                        <span className={styles.cardTitle}>{job.staffTitle}</span>
+                        <span className={`${styles.statusBadge} ${expired ? styles.status_expired : left <= 7 ? styles.status_soon : styles.status_active}`}>
+                          {daysLeftLabelMl(left)}
+                        </span>
+                      </div>
+                      <p className={styles.description}>{job.description}</p>
+                      <div className={styles.jobMeta}>
+                        {job.vacancies ? <span>{job.vacancies.toLocaleString("en-IN")} ഒഴിവുകൾ</span> : null}
+                        <span>{job.qualification}</span>
+                        {job.age ? <span>പ്രായം: {job.age}</span> : null}
+                        <span>
+                          തുടങ്ങിയത്: {formatJobDate(job.startDate)} · അവസാനം: {formatJobDate(job.lastDate)}
+                        </span>
+                        {job.sourceCheckedDate ? (
+                          <span>Source checked: {formatJobDate(job.sourceCheckedDate)}</span>
+                        ) : null}
+                      </div>
+                      {job.documents?.length ? (
+                        <p className={styles.jobDocs}>
+                          രേഖകൾ: {job.documents.join(" · ")}
+                        </p>
+                      ) : null}
+                      <div className={styles.staffOnlyBox}>
+                        <span className={styles.staffOnlyLabel}>STAFF ONLY</span>
+                        {job.categoryCode ? (
+                          <span className={styles.codeText}>
+                            Category code: <strong>{job.categoryCode}</strong>
+                            <button type="button" className={styles.copyBtn}
+                              onClick={() => copyCode(job)}>
+                              {copiedCode === codeKey ? <Check size={14} /> : <Copy size={14} />}
+                              {copiedCode === codeKey ? "Copy ചെയ്തു" : "Code copy"}
+                            </button>
+                          </span>
+                        ) : (
+                          <span className={styles.codeText}>Category code ഇല്ല</span>
+                        )}
+                        {job.link ? (
+                          <a className={styles.openBtn} href={job.link}
+                            target="_blank" rel="noopener noreferrer">
+                            <ExternalLink size={14} /> ഔദ്യോഗിക വെബ്സൈറ്റ്
+                          </a>
+                        ) : (
+                          <span className={styles.codeText}><Link2Off size={14} /> Link ഇല്ല</span>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </section>
     </div>
   );
 }
