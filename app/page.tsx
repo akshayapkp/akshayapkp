@@ -557,6 +557,7 @@ export default function HomePage() {
   useEffect(() => {
     if (!homepageSettings.showPosters || featuredPaused || featuredServices.length < 2) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (document.documentElement.dataset.animIntensity === "off") return; // admin Animation Off = calm homepage
     const timer = window.setInterval(() => {
       if (document.hidden || !posterInViewRef.current) return;
       setFeaturedIndex(current => (current + 1) % featuredServices.length);
@@ -865,6 +866,7 @@ export default function HomePage() {
           <span className={styles.heroWordAccent} style={{ "--word-delay": "0.72s" } as CSSProperties}>വേഗത്തിൽ</span>
         </h1>
         <p>സേവനം തിരഞ്ഞെടുത്ത് അപേക്ഷിക്കാം, അപേക്ഷ നമ്പർ ഉപയോഗിച്ച് status അറിയാം, ആവശ്യമായ രേഖകൾ WhatsApp വഴി അയയ്ക്കാം.</p>
+        <p className={styles.heroIdentity}><strong>AKSHAYA POOKIPARAMB</strong> · പൂക്കിപ്പറമ്പ്, വാളക്കുളം, മലപ്പുറം · <a href={callLink}>📞 {contact.mobile}</a> · <a href={whatsappLink} target="_blank" rel="noopener noreferrer">WhatsApp {contact.whatsapp}</a></p>
         <div className={styles.heroActions}>
           <a href="#services" className={styles.primaryButton + " " + styles.magneticCta} onMouseMove={handleMagneticMove} onMouseLeave={handleMagneticLeave}><FileText size={19}/> സേവനത്തിന് അപേക്ഷിക്കൂ</a>
           <a href="#status" className={styles.secondaryButton}><ListChecks size={19}/> അപേക്ഷാ സ്റ്റാറ്റസ് അറിയൂ</a>
@@ -894,110 +896,6 @@ export default function HomePage() {
         ))}
       </div>
     </div>
-
-    {homepageSettings.showPosters && (
-    <section className={styles.updatesSection} data-testid="homepage-posters-section">
-      <div className={styles.container}>
-        <div className={styles.updatesHeading} data-reveal>
-          <div>
-            <span><Sparkles size={13}/> സർക്കാർ സേവനങ്ങൾ <em className={styles.newChip}>NEW</em></span>
-            <h2>പുതിയ സേവനങ്ങളും അറിയിപ്പുകളും</h2>
-            <p>പുതിയതായി ലഭിക്കുന്ന സേവനങ്ങൾ ഇവിടെ കാണാം.</p>
-          </div>
-        </div>
-        <div
-          className={styles.posterViewport}
-          data-reveal="pixel"
-          data-reveal-threshold="early"
-          ref={posterViewportRef}
-          onMouseEnter={pausePosters}
-          onMouseLeave={() => resumePosters()}
-          onFocus={pausePosters}
-          onBlur={() => resumePosters()}
-          onTouchStart={handlePosterTouchStart}
-          onTouchEnd={handlePosterTouchEnd}
-        >
-          {featuredServices.map((item, i) => {
-            const offset = posterOffset(i);
-            const position = offset === 0 ? "center" : offset === -1 ? "left" : offset === 1 ? "right" : "hidden";
-            const isCenter = offset === 0;
-            return (
-              <article
-                className={styles.servicePoster}
-                data-active={isCenter}
-                data-position={position}
-                data-variant={i % 3}
-                data-official={item.official ? "true" : undefined}
-                key={item.id}
-                aria-hidden={position === "hidden" ? true : undefined}
-                role={!isCenter && position !== "hidden" ? "button" : undefined}
-                tabIndex={!isCenter && position !== "hidden" ? 0 : undefined}
-                aria-label={!isCenter && position !== "hidden" ? item.title : undefined}
-                onClick={!isCenter && position !== "hidden" ? () => goToPoster(i) : undefined}
-                onKeyDown={!isCenter && position !== "hidden" ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); goToPoster(i); } } : undefined}
-                style={{ "--poster-image": `url("${item.image}")`, "--poster-offset": offset } as CSSProperties}
-              >
-                {item.official && <span className={styles.posterBackdrop} aria-hidden="true" />}
-                <img
-                  src={item.image}
-                  alt={isCenter ? item.title : ""}
-                  draggable={false}
-                  loading={isCenter ? "eager" : "lazy"}
-                  decoding="async"
-                  onError={item.official ? () => setOfficialPosters(current => current.filter(poster => poster.id !== item.id)) : undefined}
-                />
-                <span className={styles.posterOrb} aria-hidden="true" />
-                <span className={styles.posterOrbSmall} aria-hidden="true" />
-                {!item.id.startsWith("tv-") && (<div className={styles.posterOverlay}>
-                  <div className={styles.posterCopy}>
-                    <span className={styles.posterBadge}><Sparkles size={13}/> അക്ഷയ പൂക്കിപ്പറമ്പ്</span>
-                    <h3>{item.title}</h3>
-                    {!item.official && <p>{item.subtitle}</p>}
-                    {item.apply !== false && isCenter && !isServiceHidden(item.serviceName, homepageSettings.hiddenServices) && <button type="button" onClick={() => applyFeatured(item)}>ഇപ്പോൾ അപേക്ഷിക്കൂ <ArrowRight size={16}/></button>}
-                  </div>
-                </div>)}
-              </article>
-            );
-          })}
-          {featuredServices.length > 1 && (
-            <>
-              <button type="button" className={styles.posterArrow} data-side="prev" aria-label="മുമ്പത്തെ പോസ്റ്റർ" onClick={() => goToPoster(activePosterIndex - 1)}><ChevronLeft size={20}/></button>
-              <button type="button" className={styles.posterArrow} data-side="next" aria-label="അടുത്ത പോസ്റ്റർ" onClick={() => goToPoster(activePosterIndex + 1)}><ChevronRight size={20}/></button>
-              <span className={styles.posterCounter} aria-hidden="true">{activePosterIndex + 1} / {featuredServices.length}</span>
-              <div className={styles.posterProgress} aria-hidden="true">
-                <span key={activePosterIndex} data-paused={featuredPaused} />
-              </div>
-            </>
-          )}
-        </div>
-        {featuredServices.length > 1 && (
-          <div className={styles.sliderDots}>
-            {featuredServices.map((item, i) => <button key={item.id} aria-label={item.title} className={i === activePosterIndex ? styles.sliderDotActive : styles.sliderDot} onClick={() => goToPoster(i)} />)}
-          </div>
-        )}
-      </div>
-    </section>
-    )}
-
-    <HomeNotices />
-
-    <HomeJobs />
-
-    <HomeNews />
-
-    <HomeRates />
-
-    <section className={styles.updatesSection}>
-      <div className={styles.container}>
-        <div className={styles.sectionHeading} data-reveal><span>How it works</span><h2>എങ്ങനെ പ്രവർത്തിക്കുന്നു</h2><p>3 ലളിതമായ സ്റ്റെപ്പുകളിൽ നിങ്ങളുടെ അപേക്ഷ പൂർത്തിയാക്കാം.</p></div>
-        <div className={styles.serviceGrid}>
-          <div className={styles.serviceCard} data-reveal style={{ "--reveal-delay": "0ms" } as CSSProperties}><div className={styles.serviceEmoji}>1</div><div className={styles.serviceText}><h3>സേവനം തിരഞ്ഞെടുക്കൂ</h3><p>വേണ്ട സേവനം Search ചെയ്തോ ലിസ്റ്റിൽ നിന്നോ തിരഞ്ഞെടുക്കുക.</p></div></div>
-          <div className={styles.serviceCard} data-reveal style={{ "--reveal-delay": "110ms" } as CSSProperties}><div className={styles.serviceEmoji}>2</div><div className={styles.serviceText}><h3>വിവരങ്ങൾ നൽകുക</h3><p>പേര്, മൊബൈൽ, വിലാസം പോലുള്ള വിവരങ്ങൾ പൂരിപ്പിച്ച് Submit ചെയ്യുക.</p></div></div>
-          <div className={styles.serviceCard} data-reveal style={{ "--reveal-delay": "220ms" } as CSSProperties}><div className={styles.serviceEmoji}>3</div><div className={styles.serviceText}><h3>രേഖകൾ അയക്കുക</h3><p>അപേക്ഷ നമ്പർ ലഭിക്കും, ആവശ്യമായ രേഖകൾ WhatsApp വഴി അയക്കുക.</p></div></div>
-        </div>
-      </div>
-    </section>
-
 
     <section id="services" className={styles.serviceSection}>
       <div className={styles.container}>
@@ -1223,6 +1121,110 @@ export default function HomePage() {
       </div>
     </section>
 
+    <HomeNotices />
+
+    <HomeJobs />
+
+    <HomeNews />
+
+    <HomeRates />
+
+    {homepageSettings.showPosters && (
+    <section className={styles.updatesSection} data-testid="homepage-posters-section">
+      <div className={styles.container}>
+        <div className={styles.updatesHeading} data-reveal>
+          <div>
+            <span><Sparkles size={13}/> സർക്കാർ സേവനങ്ങൾ <em className={styles.newChip}>NEW</em></span>
+            <h2>പുതിയ സേവനങ്ങളും അറിയിപ്പുകളും</h2>
+            <p>പുതിയതായി ലഭിക്കുന്ന സേവനങ്ങൾ ഇവിടെ കാണാം.</p>
+          </div>
+        </div>
+        <div
+          className={styles.posterViewport}
+          data-reveal="pixel"
+          data-reveal-threshold="early"
+          ref={posterViewportRef}
+          onMouseEnter={pausePosters}
+          onMouseLeave={() => resumePosters()}
+          onFocus={pausePosters}
+          onBlur={() => resumePosters()}
+          onTouchStart={handlePosterTouchStart}
+          onTouchEnd={handlePosterTouchEnd}
+        >
+          {featuredServices.map((item, i) => {
+            const offset = posterOffset(i);
+            const position = offset === 0 ? "center" : offset === -1 ? "left" : offset === 1 ? "right" : "hidden";
+            const isCenter = offset === 0;
+            return (
+              <article
+                className={styles.servicePoster}
+                data-active={isCenter}
+                data-position={position}
+                data-variant={i % 3}
+                data-official={item.official ? "true" : undefined}
+                key={item.id}
+                aria-hidden={position === "hidden" ? true : undefined}
+                role={!isCenter && position !== "hidden" ? "button" : undefined}
+                tabIndex={!isCenter && position !== "hidden" ? 0 : undefined}
+                aria-label={!isCenter && position !== "hidden" ? item.title : undefined}
+                onClick={!isCenter && position !== "hidden" ? () => goToPoster(i) : undefined}
+                onKeyDown={!isCenter && position !== "hidden" ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); goToPoster(i); } } : undefined}
+                style={{ "--poster-image": `url("${item.image}")`, "--poster-offset": offset } as CSSProperties}
+              >
+                {item.official && <span className={styles.posterBackdrop} aria-hidden="true" />}
+                <img
+                  src={item.image}
+                  alt={isCenter ? item.title : ""}
+                  draggable={false}
+                  loading={isCenter ? "eager" : "lazy"}
+                  decoding="async"
+                  onError={item.official ? () => setOfficialPosters(current => current.filter(poster => poster.id !== item.id)) : undefined}
+                />
+                <span className={styles.posterOrb} aria-hidden="true" />
+                <span className={styles.posterOrbSmall} aria-hidden="true" />
+                {!item.id.startsWith("tv-") && (<div className={styles.posterOverlay}>
+                  <div className={styles.posterCopy}>
+                    <span className={styles.posterBadge}><Sparkles size={13}/> അക്ഷയ പൂക്കിപ്പറമ്പ്</span>
+                    <h3>{item.title}</h3>
+                    {!item.official && <p>{item.subtitle}</p>}
+                    {item.apply !== false && isCenter && !isServiceHidden(item.serviceName, homepageSettings.hiddenServices) && <button type="button" onClick={() => applyFeatured(item)}>ഇപ്പോൾ അപേക്ഷിക്കൂ <ArrowRight size={16}/></button>}
+                  </div>
+                </div>)}
+              </article>
+            );
+          })}
+          {featuredServices.length > 1 && (
+            <>
+              <button type="button" className={styles.posterArrow} data-side="prev" aria-label="മുമ്പത്തെ പോസ്റ്റർ" onClick={() => goToPoster(activePosterIndex - 1)}><ChevronLeft size={20}/></button>
+              <button type="button" className={styles.posterArrow} data-side="next" aria-label="അടുത്ത പോസ്റ്റർ" onClick={() => goToPoster(activePosterIndex + 1)}><ChevronRight size={20}/></button>
+              <span className={styles.posterCounter} aria-hidden="true">{activePosterIndex + 1} / {featuredServices.length}</span>
+              <div className={styles.posterProgress} aria-hidden="true">
+                <span key={activePosterIndex} data-paused={featuredPaused} />
+              </div>
+            </>
+          )}
+        </div>
+        {featuredServices.length > 1 && (
+          <div className={styles.sliderDots}>
+            {featuredServices.map((item, i) => <button key={item.id} aria-label={item.title} className={i === activePosterIndex ? styles.sliderDotActive : styles.sliderDot} onClick={() => goToPoster(i)} />)}
+          </div>
+        )}
+      </div>
+    </section>
+    )}
+
+    <section className={styles.updatesSection}>
+      <div className={styles.container}>
+        <div className={styles.sectionHeading} data-reveal><span>How it works</span><h2>എങ്ങനെ പ്രവർത്തിക്കുന്നു</h2><p>3 ലളിതമായ സ്റ്റെപ്പുകളിൽ നിങ്ങളുടെ അപേക്ഷ പൂർത്തിയാക്കാം.</p></div>
+        <div className={styles.serviceGrid}>
+          <div className={styles.serviceCard} data-reveal style={{ "--reveal-delay": "0ms" } as CSSProperties}><div className={styles.serviceEmoji}>1</div><div className={styles.serviceText}><h3>സേവനം തിരഞ്ഞെടുക്കൂ</h3><p>വേണ്ട സേവനം Search ചെയ്തോ ലിസ്റ്റിൽ നിന്നോ തിരഞ്ഞെടുക്കുക.</p></div></div>
+          <div className={styles.serviceCard} data-reveal style={{ "--reveal-delay": "110ms" } as CSSProperties}><div className={styles.serviceEmoji}>2</div><div className={styles.serviceText}><h3>വിവരങ്ങൾ നൽകുക</h3><p>പേര്, മൊബൈൽ, വിലാസം പോലുള്ള വിവരങ്ങൾ പൂരിപ്പിച്ച് Submit ചെയ്യുക.</p></div></div>
+          <div className={styles.serviceCard} data-reveal style={{ "--reveal-delay": "220ms" } as CSSProperties}><div className={styles.serviceEmoji}>3</div><div className={styles.serviceText}><h3>രേഖകൾ അയക്കുക</h3><p>അപേക്ഷ നമ്പർ ലഭിക്കും, ആവശ്യമായ രേഖകൾ WhatsApp വഴി അയക്കുക.</p></div></div>
+        </div>
+      </div>
+    </section>
+
+
     {documentListService && (
       <div className={styles.modalOverlay} onMouseDown={e => { if (e.target === e.currentTarget) { setDocumentListService(null); setDocumentActionMessage(""); } }}>
         <div className={styles.documentListModal}>
@@ -1238,7 +1240,7 @@ export default function HomePage() {
           </div>
           <div className={styles.documentListBody}>
             <div className={styles.documentSharePreview} ref={documentShareRef}>
-              <div className={styles.documentShareBrand}>AKSHAYA e CENTRE</div>
+              <div className={styles.documentShareBrand}>AKSHAYA POOKIPARAMB</div>
               <h3>{serviceName(documentListService)}</h3>
               <p>ആവശ്യമായ രേഖകൾ / REQUIRED DOCUMENTS</p>
               <ol>{getDocumentList(serviceName(documentListService)).map((doc, index) => <li key={index}>{doc}</li>)}</ol>

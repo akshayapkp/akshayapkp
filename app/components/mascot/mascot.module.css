@@ -298,9 +298,9 @@
   }
 }
 
-@media (max-width: 640px) {
-  /* Customer homepage has a fixed bottom nav on phones — she walks
-     on top of it instead of hiding behind it. */
+@media (max-width: 900px) {
+  /* Customer homepage fixed bottom nav runs to 900px — she walks
+     on top of it instead of covering its left tab (final check). */
   .root[data-mode="customer"] {
     bottom: 84px;
   }
