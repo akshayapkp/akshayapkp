@@ -359,6 +359,11 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
     description: "Drive Storage Pool inside Settings → Connections: connect 2-4 centre Google Drive accounts and Print Station uploads automatically go to the account with the most free space (Auto Split). Admin-only by default — the Connections page itself also requires an admin login, whatever this toggle says.",
     defaults: OFF,
     routes: ["/dashboard/settings/connections"] }),
+  f({ id: "73", permissionName: "Data Safety / Backup", group: "Settings & Admin", icon: "shield-check",
+    description: "Data Safety full page: database usage meter (500 MB free limit), record counts, weekly automatic backup to Google Drive (last 8 kept), manual backup + download, account-safety checklist and restore guide. Admin-only by default — tick a role here only if that role should also see/download backups. No one-click restore exists.",
+    defaults: OFF,
+    routes: ["/data-safety"],
+    settingsCard: { key: "data-safety", title: "Data Safety / Backup", desc: "Data-യുടെ copy ആഴ്ചയിൽ ഒരിക്കൽ Drive-ലേക്ക് automatic backup, database സ്ഥലം എത്ര ബാക്കി എന്ന meter, backup download", sub: "Open Data Safety", tone: "emerald", group: "Website", order: 9, action: "route:/data-safety" } }),
 ];
 
 /** Sidebar menu derived from the registry, in sidebar order. */
