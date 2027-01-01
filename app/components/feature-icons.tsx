@@ -8,7 +8,7 @@
  * registered in lib/site-features.ts picks an icon key here. */
 
 import {
-  Award, BadgeCheck, Banknote, Bell, BookOpen, Bot, Calculator, CalendarDays,
+  Activity, Award, BadgeCheck, Banknote, Bell, BookOpen, Bot, Calculator, CalendarDays,
   Camera, CircleUserRound, ClipboardCheck, ClipboardList, Coffee, Coins,
   ContactRound, CreditCard, Crop, FileArchive, FileCog, FilePen, FilePlus,
   FileSignature, FileSpreadsheet, FileText, FileType2, FileUser, Gamepad2,
@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 
 export const FEATURE_ICONS: Record<string, LucideIcon> = {
+  activity: Activity,
   award: Award,
   "badge-check": BadgeCheck,
   banknote: Banknote,
