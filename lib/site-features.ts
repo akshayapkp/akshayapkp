@@ -28,7 +28,9 @@
  * (/share-view), TV display screen (/tv), attendance
  * scan (/attendance/scan), Print Station customer page, ജോബ് തിരയാം
  * public jobs page (/jobs — source-free announcements only; the staff
- * category sections live on the gated /dashboard/notices page).
+ * category sections live on the gated /dashboard/notices page),
+ * ഇന്നത്തെ വാർത്തകൾ public news page (/news — staff control on the
+ * same gated notices page).
  *
  * defaults = [accountant, staff, onlineStaff] access when admin has
  * never ticked the item. They preserve each surface's access as it

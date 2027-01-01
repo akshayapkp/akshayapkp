@@ -1,0 +1,25 @@
+.page{min-height:100vh;background:linear-gradient(180deg,#eff6ff 0%,#f8fafc 320px,#f8fafc 100%);padding:24px 16px 64px}
+.container{max-width:880px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.backLink{display:inline-flex;align-items:center;gap:6px;color:#1d4ed8;font-weight:700;text-decoration:none;font-size:1.05rem}
+.hero{display:flex;gap:18px;align-items:center;background:linear-gradient(135deg,#1d4ed8,#0d9488);color:#fff;border-radius:24px;padding:26px;box-shadow:0 16px 40px rgba(29,78,216,.25)}
+.heroIcon{background:rgba(255,255,255,.18);border-radius:18px;padding:16px;display:flex}
+.eyebrow{font-size:.85rem;font-weight:700;letter-spacing:.04em;opacity:.9}
+.hero h1{margin:4px 0;font-size:2.2rem;line-height:1.2}
+.hero p{margin:0;font-size:1.1rem;opacity:.95}
+.fontBtns{margin-left:auto;display:flex;gap:8px}
+.fontBtns button{min-width:56px;min-height:56px;border-radius:14px;border:2px solid rgba(255,255,255,.6);background:rgba(255,255,255,.15);color:#fff;font-size:1.2rem;font-weight:800;cursor:pointer}
+.timeline{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.slot{background:#fff;border:1.5px solid #bfdbfe;color:#1e40af;font-weight:700;padding:8px 16px;border-radius:999px}
+.slotNote{color:#475569}
+.staleBanner{background:#fffbeb;border:1.5px solid #fcd34d;color:#92400e;border-radius:14px;padding:14px 18px;font-size:1.05rem;margin:0}
+.controls{display:flex;gap:12px;flex-wrap:wrap}
+.searchBox{flex:1;min-width:240px;display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid #bfdbfe;border-radius:999px;padding:0 20px;min-height:56px;color:#2563eb}
+.searchBox input{border:none;outline:none;font-size:1.15rem;flex:1;background:transparent;color:#0f172a}
+.listenAll{display:inline-flex;align-items:center;gap:8px;min-height:56px;padding:12px 22px;border:none;border-radius:999px;background:linear-gradient(135deg,#2563eb,#0d9488);color:#fff;font-size:1.1rem;font-weight:800;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chip{min-height:50px;padding:10px 20px;border-radius:999px;border:1.5px solid #bfdbfe;background:#fff;color:#1e40af;font-size:1.05rem;font-weight:700;cursor:pointer}
+.chipActive{background:#2563eb;color:#fff;border-color:#2563eb}
+.list{display:flex;flex-direction:column;gap:16px}
+.empty{background:#fff;border:1.5px dashed #93c5fd;border-radius:18px;padding:28px;text-align:center;font-size:1.2rem;color:#334155;margin:0}
+.trust{background:#eff6ff;border:1px solid #dbeafe;border-radius:18px;padding:20px 22px;font-size:1.05rem;line-height:1.8;color:#1e3a8a}
+@media(max-width:640px){.hero{flex-wrap:wrap}.hero h1{font-size:1.8rem}.fontBtns{margin-left:0}}
