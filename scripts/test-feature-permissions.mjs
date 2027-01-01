@@ -125,7 +125,7 @@ const TOOL_NAMES = ["SSLC Percentage","Photo Studio","Passport Size","Translator
 
 check("round2: all 28 tools + extras in catalog, defaults preserve access", () => {
   const merged = mergePermissions(oldSaved); // round-1 saved rows only
-  assert.equal(merged.length, 72); // base 69 + Data Safety + SMS Notifications + Travel Desk (2027-01-01 final merge)
+  assert.equal(merged.length, 73); // base 69 + Data Safety + SMS + Website Analyzer + Travel Desk (2027-01-01 final merge)
   for (const name of TOOL_NAMES) {
     const item = merged.find((i) => i.featureName === name);
     assert.ok(item, name);
@@ -233,7 +233,7 @@ check("future-proof guard: every staff route is registered or public", () => {
   for (const item of [...sidebarFeatures(), ...settingsCardFeatures()])
     assert.ok(PERMISSION_CATALOG.some((c) => c.featureName === item.permissionName), item.permissionName);
   assert.equal(sidebarFeatures().length, 16);
-  assert.equal(settingsCardFeatures().length, 25); // base 22 + Data Safety + SMS + Travel Desk cards
+  assert.equal(settingsCardFeatures().length, 26); // base 22 + Data Safety + SMS + Analyzer + Travel Desk cards
   assert.equal(toolFeatures().length, 29); // base 27 + SMS Notifications + Travel Desk
 });
 
@@ -245,7 +245,7 @@ import { readFileSync } from "node:fs";
 
 check("round3: all settings have an icon card in Settings, grouped", () => {
   const cards = settingsCardFeatures();
-  assert.equal(cards.length, 25);
+  assert.equal(cards.length, 26);
   const titles = cards.map((c) => c.settingsCard.title);
   for (const t of ["Customer Homepage", "Posters & Notices", "Service Forms",
     "Appearance", "Staff Management", "Feature Permissions",
@@ -254,7 +254,7 @@ check("round3: all settings have an icon card in Settings, grouped", () => {
     "Quick Hub & Announcements", "Application Forms — Master", "Connections",
     "Status Center — Custom Links", "Mascot Buddy — 3D അക്ഷയ ചേച്ചി",
     "Homepage Rates — Gold · Currency · Weather", "Form Builder",
-    "Fresh Start — Clear All Accounts", "SMS Notifications", "Travel Desk — ടിക്കറ്റ് ബുക്കിംഗ", "Data Safety / Backup"])
+    "Fresh Start — Clear All Accounts", "SMS Notifications", "Travel Desk — ടിക്കറ്റ് ബുക്കിംഗ്", "Data Safety / Backup", "Website Analyzer"])
     assert.ok(titles.includes(t), t);
   for (const c of cards) {
     assert.ok(c.settingsCard.group, c.settingsCard.title);
@@ -262,7 +262,7 @@ check("round3: all settings have an icon card in Settings, grouped", () => {
   }
   const groups = [...new Set(cards.map((c) => c.settingsCard.group))];
   assert.deepEqual(groups, ["Website", "Accounts", "Staff & Access", "Services & Print"]);
-  assert.equal(PERMISSION_CATALOG.length, 72);
+  assert.equal(PERMISSION_CATALOG.length, 73);
   const merged = mergePermissions(oldSaved);
   for (const n of ["Attendance QR", "Print Station", "Service Management", "Fresh Start"])
     assert.deepEqual(
