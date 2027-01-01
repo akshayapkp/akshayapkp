@@ -128,6 +128,7 @@ for (const f of [
   "app/dashboard/lib/billingLedger.ts",
   "app/dashboard/lib/billNumber.ts",
   "app/dashboard/lib/pettyService.ts",
+  "app/dashboard/lib/freshStart.ts",
 ]) {
   const src = readFileSync(join(root, f), "utf8");
   let { outputText } = ts.transpileModule(src, {
@@ -136,6 +137,7 @@ for (const f of [
   outputText = outputText
     .replaceAll('require("@/lib/supabase")', 'require("./supabase-stub.js")')
     .replaceAll('require("@/lib/quick-services")', 'require("../../../lib/quick-services.js")');
+  outputText = outputText.replace(/require\("(\.[^"]+)\.ts"\)/g, 'require("$1.js")');
   const dest = join(out, f.replace(/\.ts$/, ".js"));
   mkdirSync(dirname(dest), { recursive: true });
   writeFileSync(dest, outputText);

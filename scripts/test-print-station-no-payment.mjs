@@ -30,7 +30,7 @@ check("config: sends no payment/prices",
 check("upload: accepts no paymentMethod (ignored, not required)",
   !upload.includes('form.get("paymentMethod")') && !upload.includes("Choose a valid payment"));
 check("upload: stores amount 0 + null payment fields",
-  upload.includes("const amount = 0") && upload.includes("payment_method: null"));
+  upload.includes("amount: 0,") && upload.includes("payment_method: null"));
 check("upload: response has no amount/payment", !/amount: Math|paymentMethod: payment/.test(upload));
 check("settings: strips legacy payment/prices",
   !/normalizePaymentSettings|price: Number/.test(settings));
