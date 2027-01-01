@@ -279,6 +279,7 @@ export default function PettyService({ positionClass = "left-6" }: { positionCla
         aria-expanded={open}
         title="Quick entry"
         data-testid="petty-button"
+        data-intro-hide="button"
         className={`fixed bottom-6 ${positionClass} z-[90] flex h-14 w-14 cursor-pointer flex-col items-center justify-center gap-0 rounded-full border border-amber-300/70 bg-gradient-to-br from-violet-600 via-fuchsia-600 to-violet-800 text-white shadow-xl shadow-violet-950/40 transition-[left,transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-fuchsia-900/40 active:scale-95`}
       >
         <Zap size={20} strokeWidth={2.4} />

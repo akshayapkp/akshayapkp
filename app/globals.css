@@ -2019,6 +2019,31 @@ html.reveal-armed [data-reveal]:not(.reveal-in) {
     html.akshaya-dashboard-intro .dashboard-surface { animation: none; }
   }
 
+  /* Floating elements (mascot buddy, Quick, Ask AI — marked with
+     data-intro-hide) sit at/above the intro curtain's layer, so hide
+     them while the startup intro plays for a clean logo reveal.
+     DashboardIntro adds the html class in a layout effect (before
+     first paint, so no flash) and removes it on finish, skip
+     (click/key), unmount, or its failsafe timer; reduced-motion /
+     Animation Off never add it, so they can never stay hidden.
+     visibility (not display) = no layout shift; they fade back in. */
+  [data-intro-hide="button"] {
+    transition-property: opacity, visibility, left, transform, box-shadow;
+    transition-duration: 0.35s;
+  }
+  [data-intro-hide="mascot"] {
+    transition-property: opacity, visibility;
+    transition-duration: 0.35s;
+  }
+  html.akshaya-dashboard-intro [data-intro-hide] {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-intro-hide] { transition: none; }
+  }
+
   /* ---- Staff tools: brand utilities follow the staff template ----
      Generated mapping. Gradient stops cover every colour family so a
      remapped from-* (which forces --tw-gradient-to transparent) can

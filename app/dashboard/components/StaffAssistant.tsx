@@ -252,6 +252,7 @@ export default function StaffAssistant() {
         aria-expanded={open}
         title="AI Assistant — സംശയങ്ങൾ ചോദിക്കൂ"
         data-testid="staff-assistant-button"
+        data-intro-hide="button"
         className="fixed bottom-6 right-6 z-[90] flex h-14 w-14 cursor-pointer flex-col items-center justify-center gap-0 rounded-full border border-cyan-300/70 bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 text-white shadow-xl shadow-violet-950/40 transition-all hover:-translate-y-0.5 hover:shadow-2xl active:scale-95 motion-reduce:transition-none"
       >
         <MessageCircleQuestion size={20} strokeWidth={2.4} />
