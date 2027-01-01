@@ -26,7 +26,9 @@
  * customer-form fill links (/customer-forms/[form],
  * /income-affidavit/customer), customer screen-share view link
  * (/share-view), TV display screen (/tv), attendance
- * scan (/attendance/scan), Print Station customer page.
+ * scan (/attendance/scan), Print Station customer page, ജോബ് തിരയാം
+ * public jobs page (/jobs — source-free announcements only; the staff
+ * category sections live on the gated /dashboard/notices page).
  *
  * defaults = [accountant, staff, onlineStaff] access when admin has
  * never ticked the item. They preserve each surface's access as it
@@ -109,7 +111,7 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
     description: "Quick Hub in Settings: dashboard top cards, announcements (dashboard bell) and team quick links. Common dashboard cards are admin-edited; each login can keep personal cards for its own panel only.", defaults: [true, true, false],
     settingsCard: { key: "quick-hub", title: "Quick Hub & Announcements", desc: "Dashboard top cards, staff announcements (dashboard bell) and team quick links", sub: "Manage cards & announcements", tone: "rose", group: "Services & Print", order: 13, action: "route:/dashboard/quick-hub" } }),
   f({ id: "25", permissionName: "Notices", group: "Sidebar & Dashboard", icon: "bell",
-    description: "Notices bell and panel on the dashboard home, and the Notices page they open.", defaults: ON,
+    description: "Notices bell and panel on the dashboard home, and the Notices page they open — including the staff job-notification category sections (source/code/link staff-only; customer ജോബ് തിരയാം page stays public and source-free).", defaults: ON,
     routes: ["/dashboard/notices"] }),
   f({ id: "17", permissionName: "Latest Billed Entry", group: "Sidebar & Dashboard", icon: "receipt-text",
     description: "Latest Billed Entry panel/popup on the dashboard home.", defaults: [true, true, false] }),
