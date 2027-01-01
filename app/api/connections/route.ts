@@ -52,7 +52,8 @@ import {
   extractTokenUsage,
   parseRateLimitHeaders,
 } from "@/lib/ai-usage-core";
-import { getDriveConnection, listDriveAccounts, removeDriveAccount, renameDriveAccount, switchDriveAccount } from "@/lib/print-station-drive";
+import { getDriveConnection, getDrivePoolStatus, listDriveAccounts, removeDriveAccount, renameDriveAccount, saveDrivePoolConfig, switchDriveAccount } from "@/lib/print-station-drive";
+import { normalizeDrivePoolConfig } from "@/lib/drive-storage-pool-core";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -99,6 +100,8 @@ async function statusPayload() {
       };
     try { driveMain = { ...driveMain, accounts: await listDriveAccounts() }; }
     catch { driveMain = { ...driveMain, accounts: [] }; }
+    try { driveMain = { ...driveMain, pool: await getDrivePoolStatus() }; }
+    catch { driveMain = { ...driveMain, pool: null }; }
   } catch {
     driveMain = { ...driveMain, statusError: "Could not read Drive status." };
   }
@@ -591,6 +594,14 @@ export async function POST(request: Request) {
       const saved = await saveManualBalance(provider, { kind, amount, date, costPer1kTokens }, session.username);
       if (!saved.ok) return NextResponse.json({ error: saved.message }, { status: saved.status, ...noStore });
       return NextResponse.json({ success: true, message: "Balance / limit saved. Remaining shown is an estimate from website use only. · Save ചെയ്തു ✅ ബാക്കി ഏകദേശ കണക്കാണ്.", status: await statusPayload() }, noStore);
+    }
+    if (action === "drive-pool-config") {
+      try {
+        await saveDrivePoolConfig(normalizeDrivePoolConfig(body?.pool));
+      } catch {
+        return NextResponse.json({ error: "Storage Pool setting save ആയില്ല. വീണ്ടും ശ്രമിക്കൂ." }, { status: 500, ...noStore });
+      }
+      return NextResponse.json({ success: true, message: "Drive Storage Pool setting saved. · Storage Pool setting save ചെയ്തു ✅", status: await statusPayload() }, noStore);
     }
     if (action === "drive-switch" || action === "drive-rename" || action === "drive-remove-account") {
       const rowId = typeof body?.rowId === "string" ? body.rowId : "";

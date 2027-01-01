@@ -157,6 +157,7 @@ type Status = {
     changeAccountPath: string;
     statusError?: string;
     accounts?: { id: string; email: string; name: string; folderName: string | null; active: boolean }[];
+    pool?: DrivePoolStatus | null;
   };
   driveLegacy: {
     connectedInThisBrowser: boolean;
@@ -169,6 +170,32 @@ type Status = {
   instinct: { configured: boolean };
   database: { configured: boolean };
 };
+
+type DriveQuota = { limitBytes: number | null; usedBytes: number; freeBytes: number | null; usedPercent: number | null };
+type DrivePoolStatus = {
+  config: { autoSplit: boolean; scope: { printStation: boolean; customerForms: boolean; staffReports: boolean } };
+  serverReady: boolean;
+  routingActive: boolean;
+  accounts: { id: string; email: string; name: string; folderName: string | null; active: boolean; quota: DriveQuota | null; error: string | null }[];
+  totals: { accountCount: number; countedCount: number; limitBytes: number; usedBytes: number; freeBytes: number; hasUnlimited: boolean };
+};
+function fmtGb(bytes: number | null | undefined): string {
+  if (bytes === null || bytes === undefined) return "Unlimited";
+  const gb = bytes / 1e9;
+  if (gb >= 100) return gb.toFixed(0) + " GB";
+  if (gb >= 10) return gb.toFixed(1) + " GB";
+  if (gb >= 1) return gb.toFixed(2) + " GB";
+  return Math.max(0, Math.round(bytes / 1e6)) + " MB";
+}
+function PoolToggle({ on, disabled, onChange, label }: { on: boolean; disabled?: boolean; onChange?: (v: boolean) => void; label: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled}
+      onClick={() => onChange?.(!on)}
+      className={"relative h-7 w-12 shrink-0 rounded-full transition disabled:cursor-not-allowed disabled:opacity-40 " + (on ? "bg-teal-500" : "bg-slate-300 dark:bg-slate-600")}>
+      <span className={"absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all " + (on ? "left-[22px]" : "left-0.5")} />
+    </button>
+  );
+}
 
 type ToolStatus = {
   toolId: string;
@@ -1348,35 +1375,141 @@ export default function ConnectionsPage() {
             Changing account: files and folders stay in the OLD account. New print uploads and
             Resume Templates will use the NEW account (a “Resume Templates” folder must exist there).
           </p>
-          {(status?.driveMain.accounts?.length ?? 0) > 0 && (
-            <div className="mt-4 rounded-2xl bg-slate-50 p-3.5 dark:bg-slate-950/60">
-              <p className="text-[11px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Saved Drive accounts — switch quickly · പെട്ടെന്ന് account മാറ്റാം</p>
-              <div className="mt-2 space-y-2">
-                {(status?.driveMain.accounts || []).map((a) => (
-                  <div key={a.id} className={"flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 " + (a.active ? "bg-teal-50 ring-1 ring-teal-300 dark:bg-teal-950/60 dark:ring-teal-700" : "bg-white ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-700")}>
-                    <button disabled={busy !== "" || a.active} onClick={() => act("drive-switch", { rowId: a.id }, "drive-switch-" + a.id)}
-                      className={btn + (a.active ? " bg-teal-600 text-white" : " bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200")}>
-                      {a.active ? "✓ Using now" : "Use this account"}</button>
-                    <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100">{a.name} <span className="font-bold text-slate-400">{a.name !== a.email ? a.email : ""}</span></span>
-                    <span className="ml-auto flex gap-1.5">
-                      <button disabled={busy !== ""} className={btn + " bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"}
-                        onClick={() => { const n = window.prompt; void n; setDriveName(a.name); act("drive-rename", { rowId: a.id, name: driveName || a.name }, "drive-rename-" + a.id); }}>Rename</button>
+          {/* Drive Storage Pool — light theme (Irfan 2027-01-01) */}
+          {(() => {
+            const pool = status?.driveMain.pool;
+            const poolAccounts = pool?.accounts?.length ? pool.accounts : (status?.driveMain.accounts || []).map((a) => ({ ...a, quota: null, error: null }));
+            const cfg = pool?.config || { autoSplit: true, scope: { printStation: true, customerForms: false, staffReports: false } };
+            const savePool = (next: typeof cfg) => act("drive-pool-config", { pool: next }, "drive-pool-config");
+            return (
+            <div className="mt-4 rounded-3xl border border-sky-100 bg-gradient-to-br from-sky-50 via-white to-teal-50 p-4 shadow-sm dark:border-slate-700 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-black text-slate-900 dark:text-white">Drive Storage Pool</h3>
+                  <p className="mt-0.5 max-w-xl text-xs font-semibold leading-5 text-slate-500 dark:text-slate-400">
+                    Connect 2–4 centre Gmail accounts — Print Station uploads automatically go to the account with the most free space.
+                    <span className="block">2–4 mail connect ചെയ്താൽ, കൂടുതൽ free space ഉള്ള account-ലേക്ക് file താനേ പോകും.</span>
+                  </p>
+                </div>
+                {pool && (
+                  <div className="rounded-2xl bg-white/90 px-4 py-3 text-right shadow-sm ring-1 ring-sky-100 dark:bg-slate-950/70 dark:ring-slate-700">
+                    <p className="text-[10px] font-black uppercase tracking-wide text-slate-400">Total pool · ആകെ</p>
+                    <p className="text-xl font-black text-slate-900 dark:text-white">{fmtGb(pool.totals.limitBytes)}{pool.totals.hasUnlimited ? " + Unlimited" : ""}</p>
+                    <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Used {fmtGb(pool.totals.usedBytes)} · Free <span className="text-teal-600 dark:text-teal-300">{fmtGb(pool.totals.freeBytes)}</span> · {pool.totals.accountCount} account{pool.totals.accountCount === 1 ? "" : "s"}</p>
+                    {pool.totals.countedCount < pool.totals.accountCount && <p className="text-[11px] font-bold text-amber-600">ചില account-ന്റെ storage കിട്ടിയില്ല — താഴെ നോക്കൂ</p>}
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl bg-white/80 px-4 py-3 ring-1 ring-sky-100 dark:bg-slate-950/60 dark:ring-slate-700">
+                <PoolToggle label="Auto Split" on={cfg.autoSplit} disabled={busy !== ""} onChange={(v) => savePool({ ...cfg, autoSplit: v })} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-extrabold text-slate-800 dark:text-slate-100">Auto Split {cfg.autoSplit ? "ON" : "OFF"}</p>
+                  <p className="text-[11px] font-semibold leading-4 text-slate-500 dark:text-slate-400">
+                    {poolAccounts.length < 2
+                      ? "ഒരു account മാത്രമുള്ളപ്പോൾ ഇപ്പോഴത്തെ പോലെ തന്നെ പ്രവർത്തിക്കും. രണ്ടാമത്തെ mail add ചെയ്താൽ pool തുടങ്ങും."
+                      : cfg.autoSplit
+                        ? "Upload കൂടുതൽ free space ഉള്ള account-ലേക്ക് താനേ പോകും. ഒന്ന് full ആയാൽ അടുത്തതിലേക്ക് മാറും."
+                        : "Manual mode: താഴെ 'Use this account' തിരഞ്ഞെടുത്ത account-ലേക്ക് മാത്രം upload പോകും."}
+                  </p>
+                </div>
+                <span className={"rounded-full px-3 py-1 text-[11px] font-black " + (pool?.serverReady ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" : "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300")}>
+                  {pool?.serverReady ? "Server setup ready ✓" : "Server setup pending"}
+                </span>
+              </div>
+
+              <div className="mt-3 grid gap-3 md:grid-cols-2">
+                {poolAccounts.map((a) => {
+                  const pct = a.quota?.usedPercent ?? null;
+                  const full = pct !== null && pct >= 97;
+                  const almost = pct !== null && pct >= 90 && !full;
+                  return (
+                  <div key={a.id} className={"rounded-2xl bg-white/90 p-4 shadow-sm ring-1 dark:bg-slate-950/60 " + (a.active ? "ring-teal-300 dark:ring-teal-700" : "ring-sky-100 dark:ring-slate-700")}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100">{a.name}</span>
+                      {a.active && <span className="rounded-full bg-teal-600 px-2.5 py-0.5 text-[10px] font-black text-white">Using now · Pinned for Templates</span>}
+                      {full && <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[10px] font-black text-rose-700 dark:bg-rose-950 dark:text-rose-300">FULL</span>}
+                      {almost && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-black text-amber-700 dark:bg-amber-950 dark:text-amber-300">Almost full</span>}
+                    </div>
+                    <p className="mt-0.5 break-all text-[11px] font-bold text-slate-400">{a.email}{a.folderName ? " · Folder: " + a.folderName : ""}</p>
+                    {a.quota ? (
+                      <>
+                        <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                          <div className={"h-full rounded-full transition-all duration-700 " + (full ? "bg-rose-500" : almost ? "bg-amber-400" : "bg-gradient-to-r from-sky-400 to-teal-400")} style={{ width: Math.max(2, Math.min(100, pct ?? 2)) + "%" }} />
+                        </div>
+                        <p className="mt-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                          Used {fmtGb(a.quota.usedBytes)} / {fmtGb(a.quota.limitBytes)} · Free <span className="text-teal-600 dark:text-teal-300">{fmtGb(a.quota.freeBytes)}</span>{pct !== null ? " · " + pct.toFixed(0) + "%" : ""}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-bold leading-4 text-amber-800 dark:bg-amber-950 dark:text-amber-200">{a.error || "Storage വിവരം ഇപ്പോൾ കിട്ടിയില്ല. Page refresh ചെയ്ത് നോക്കൂ."}</p>
+                    )}
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                      <button disabled={busy !== "" || a.active} onClick={() => act("drive-switch", { rowId: a.id }, "drive-switch-" + a.id)}
+                        className={btn + (a.active ? " bg-teal-600 text-white" : " bg-sky-50 text-sky-700 ring-1 ring-sky-200 hover:bg-sky-100 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700")}>
+                        {a.active ? "✓ Using now" : "Use this account"}</button>
+                      <input value={renameDraft[a.id] ?? ""} onChange={(e) => setRenameDraft({ ...renameDraft, [a.id]: e.target.value })}
+                        placeholder="New name" className={input + " !w-32 !px-3 !py-1.5 !text-xs"} />
+                      <button disabled={busy !== "" || !(renameDraft[a.id] || "").trim()} className={btn + " bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"}
+                        onClick={() => act("drive-rename", { rowId: a.id, name: (renameDraft[a.id] || "").trim() }, "drive-rename-" + a.id)}>Rename</button>
                       <button disabled={busy !== ""} className={btn + " bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300"}
                         onClick={async () => { if (await confirmPopup("Remove this Drive account from the site? Files stay in that Google account.", { danger: true })) act("drive-remove-account", { rowId: a.id }, "drive-remove-" + a.id); }}>
                         <Trash2 size={13} /> Remove</button>
-                    </span>
+                    </div>
                   </div>
-                ))}
+                  );
+                })}
+                {poolAccounts.length === 0 && (
+                  <p className="rounded-2xl bg-white/80 px-4 py-3 text-xs font-bold text-slate-500 ring-1 ring-sky-100 dark:bg-slate-950/60 dark:text-slate-400 dark:ring-slate-700">
+                    ആദ്യം ഒരു Google Drive account connect ചെയ്യൂ — താഴെയുള്ള steps നോക്കൂ.
+                  </p>
+                )}
               </div>
-              <label className="mt-3 block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Add another Drive account — name (email name)</label>
-              <div className="mt-1.5 flex flex-wrap gap-2">
-                <input value={driveName} onChange={(e) => setDriveName(e.target.value)} placeholder="Example: centre2@gmail.com" className={input + " !w-64"} />
-                <a href={"/api/print-station/drive/auth?mode=add&returnTo=/dashboard/settings/connections&name=" + encodeURIComponent(driveName)}
-                  className={btn + " bg-teal-600 text-white hover:bg-teal-500"}><Plus size={14} /> Add another account</a>
+
+              <div className="mt-3 grid gap-3 lg:grid-cols-2">
+                <div className="rounded-2xl bg-white/80 p-4 ring-1 ring-sky-100 dark:bg-slate-950/60 dark:ring-slate-700">
+                  <p className="text-[11px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">ഓരോ mail-ഉം എങ്ങനെ connect ചെയ്യാം</p>
+                  <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-xs font-semibold leading-5 text-slate-600 dark:text-slate-300">
+                    <li>താഴെ account-ന് ഒരു പേര് കൊടുത്ത് <strong>Add account</strong> അമർത്തൂ.</li>
+                    <li>Google sign-in page തുറക്കും — connect ചെയ്യേണ്ട mail തിരഞ്ഞെടുക്കൂ (അല്ലെങ്കിൽ ആ mail-ൽ sign in ചെയ്യൂ).</li>
+                    <li>Google ചോദിക്കുമ്പോൾ Drive access <strong>Allow / Continue</strong> കൊടുക്കൂ. Site-ലേക്ക് താനേ തിരിച്ചു വരും.</li>
+                    <li>അടുത്ത mail-നും ഇതേ steps ആവർത്തിക്കൂ. ഓരോ mail-ഉം വെവ്വേറെ card ആയി മുകളിൽ വരും.</li>
+                  </ol>
+                  <p className="mt-2 rounded-xl bg-sky-50 px-3 py-2 text-[11px] font-bold leading-4 text-sky-800 dark:bg-sky-950 dark:text-sky-200">
+                    API key ഓരോ mail-നും വേണ്ട — ഒന്നും paste ചെയ്യാനില്ല. Google-മായുള്ള ഒറ്റ setup server-ൽ ഇതിനകം ഉണ്ട്; ഓരോ mail-ഉം മുകളിലെ sign-in വഴി connect ചെയ്താൽ മതി. Password / OTP site-ൽ ഒരിക്കലും type ചെയ്യരുത് — അത് Google page-ൽ മാത്രം.
+                  </p>
+                  <label className="mt-3 block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Add account — name (email name)</label>
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    <input value={driveName} onChange={(e) => setDriveName(e.target.value)} placeholder="Example: centre2@gmail.com" className={input + " !w-64"} />
+                    <a href={"/api/print-station/drive/auth?mode=add&returnTo=/dashboard/settings/connections&name=" + encodeURIComponent(driveName)}
+                      className={btn + " bg-teal-600 text-white hover:bg-teal-500"}><Plus size={14} /> Add account</a>
+                  </div>
+                  <p className="mt-2 text-[11px] font-semibold leading-4 text-slate-400">New account becomes the pinned/active one; switch back any time above. Files stay in the account they were uploaded to. Centre-ന്റെ സ്വന്തം, recovery ഉള്ള accounts മാത്രം ഉപയോഗിക്കൂ. 15 GB എന്നത് Gmail + Photos + Drive ചേർന്നതാണ്.</p>
+                </div>
+                <div className="rounded-2xl bg-white/80 p-4 ring-1 ring-sky-100 dark:bg-slate-950/60 dark:ring-slate-700">
+                  <p className="text-[11px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">ഏതൊക്കെ uploads pool ഉപയോഗിക്കും</p>
+                  <div className="mt-2 space-y-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    <div className="flex items-center gap-3">
+                      <PoolToggle label="Print Station uploads" on={cfg.scope.printStation} disabled={busy !== ""} onChange={(v) => savePool({ ...cfg, scope: { ...cfg.scope, printStation: v } })} />
+                      <span><strong className="text-slate-800 dark:text-slate-100">Print Station uploads</strong><span className="block text-[11px] text-slate-400">Customer print files — pool-ലേക്ക് split ആകും. Cleanup എല്ലാ account-ലും നടക്കും, pending jobs delete ആകില്ല.</span></span>
+                    </div>
+                    <div className="flex items-center gap-3 opacity-60">
+                      <PoolToggle label="Customer Forms" on={false} disabled />
+                      <span><strong className="text-slate-800 dark:text-slate-100">Customer Forms</strong><span className="block text-[11px] text-slate-400">Preview check കഴിഞ്ഞ് ചേർക്കും — ഇപ്പോൾ പഴയ Forms Drive connection തന്നെ (താഴെ).</span></span>
+                    </div>
+                    <div className="flex items-center gap-3 opacity-60">
+                      <PoolToggle label="Staff Reports" on={false} disabled />
+                      <span><strong className="text-slate-800 dark:text-slate-100">Staff Reports</strong><span className="block text-[11px] text-slate-400">Preview check കഴിഞ്ഞ് ചേർക്കും — ഇപ്പോൾ പഴയ രീതി തന്നെ.</span></span>
+                    </div>
+                    <p className="rounded-xl bg-slate-50 px-3 py-2 text-[11px] font-bold leading-4 text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+                      Resume Templates + Application Forms Library ഒരു account-ൽ തന്നെ pinned ആണ് (folder-ൽ നിന്ന് read ചെയ്യുന്നതുകൊണ്ട്) — “Using now” account ആണ് അവയ്ക്ക്.
+                    </p>
+                  </div>
+                </div>
               </div>
-              <p className="mt-2 text-[11px] font-semibold leading-5 text-slate-400">Rename: type the name in the box above, then press Rename on that account. New account becomes active; switch back any time above. Files stay in the account they were uploaded to.</p>
             </div>
-          )}
+            );
+          })()}
           <div className="mt-4 flex flex-wrap gap-2">
             <a
               href={status?.driveMain.changeAccountPath || "/api/print-station/drive/auth"}

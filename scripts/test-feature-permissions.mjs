@@ -125,7 +125,7 @@ const TOOL_NAMES = ["SSLC Percentage","Photo Studio","Passport Size","Translator
 
 check("round2: all 27 tools + extras in catalog, defaults preserve access", () => {
   const merged = mergePermissions(oldSaved); // round-1 saved rows only
-  assert.equal(merged.length, 68); // jan1 59 + 6 reference tools + Lamination & PVC + Visitors Count (2026-12-31) + Fresh Start (2027-01-01)
+  assert.equal(merged.length, 69); // jan1 59 + 6 reference tools + Lamination & PVC + Visitors Count (2026-12-31) + Fresh Start + Drive Storage Pool (2027-01-01)
   for (const name of TOOL_NAMES) {
     const item = merged.find((i) => i.featureName === name);
     assert.ok(item, name);
@@ -245,7 +245,7 @@ check("round3: all settings have an icon card in Settings, grouped", () => {
   const groups = [...new Set(cards.map((c) => c.settingsCard.group))];
   assert.deepEqual(groups, ["Website", "Accounts", "Staff & Access", "Services & Print"]);
   // Catalog grew only by Connections (admin-only default OFF).
-  assert.equal(PERMISSION_CATALOG.length, 68); // + Visitors Count (2026-12-31) + Fresh Start (2027-01-01)
+  assert.equal(PERMISSION_CATALOG.length, 69); // + Visitors Count (2026-12-31) + Fresh Start (2027-01-01)
   const merged = mergePermissions(oldSaved);
   for (const n of ["Attendance QR", "Print Station", "Service Management", "Fresh Start"])
     assert.deepEqual(

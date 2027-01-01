@@ -469,7 +469,7 @@ check("accordion + saved-key select UI present", () => {
   assert.match(page, /function Accordion/);
   assert.match(page, /Use saved /);
   assert.match(page, /set-tool-saved-key/);
-  assert.match(page, /Saved Drive accounts/);
+  assert.match(page, /Drive Storage Pool/);
   assert.match(page, /mode=add/);
 });
 

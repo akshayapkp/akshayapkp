@@ -351,6 +351,10 @@ export const FEATURE_REGISTRY: SiteFeature[] = [
     defaults: OFF,
     routes: ["/dashboard/settings/connections"],
     settingsCard: { key: "connections", title: "Connections", desc: "Gemini / ChatGPT AI keys and Google Drive accounts — change them here when a limit ends or account changes", sub: "Open connections", tone: "teal", group: "Staff & Access", order: 15, action: "route:/dashboard/settings/connections" } }),
+  f({ id: "72", permissionName: "Drive Storage Pool", group: "Settings & Admin", icon: "hard-drive",
+    description: "Drive Storage Pool inside Settings → Connections: connect 2-4 centre Google Drive accounts and Print Station uploads automatically go to the account with the most free space (Auto Split). Admin-only by default — the Connections page itself also requires an admin login, whatever this toggle says.",
+    defaults: OFF,
+    routes: ["/dashboard/settings/connections"] }),
 ];
 
 /** Sidebar menu derived from the registry, in sidebar order. */
