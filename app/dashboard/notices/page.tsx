@@ -19,7 +19,10 @@ import {
   sortJobsByLastDate, type JobNotice, type JobSource, type QualificationLevel,
 } from "@/lib/jobs-core";
 import { QUALIFICATION_LABELS, daysLeftLabelMl, formatJobDate } from "@/lib/jobs-display";
+import { relativeTimeMl, type NewsItem } from "@/lib/news-core";
 import styles from "./notices.module.css";
+
+type StaffNewsItem = NewsItem & { hidden: boolean };
 
 // Staff-only notices page (/dashboard/notices, behind the dashboard layout
 // login guard). Same list as the homepage section, but staff also see the
@@ -111,6 +114,10 @@ export default function StaffNoticesPage() {
   const [jobLevel, setJobLevel] = useState<QualificationLevel | "All">("All");
   const [showExpiredJobs, setShowExpiredJobs] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [newsItems, setNewsItems] = useState<StaffNewsItem[]>([]);
+  const [newsState, setNewsState] = useState<"loading" | "ready" | "error">("loading");
+  const [newsMeta, setNewsMeta] = useState<{ updated_at: string | null; stale: boolean; rss_fetched_at: string | null; rss_feeds: Array<{ name: string; ok: boolean; count: number }> } | null>(null);
+  const [newsBusy, setNewsBusy] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -136,8 +143,31 @@ export default function StaffNoticesPage() {
         setJobsState("ready");
       })
       .catch(() => { if (!cancelled) setJobsState("error"); });
+    fetch("/api/news/staff", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        if (cancelled) return;
+        setNewsItems(Array.isArray(data.items) ? data.items : []);
+        setNewsMeta(data);
+        setNewsState("ready");
+      })
+      .catch(() => { if (!cancelled) setNewsState("error"); });
     return () => { cancelled = true; };
   }, []);
+
+  async function newsAction(body: Record<string, unknown>) {
+    setNewsBusy(true);
+    try {
+      const res = await fetch("/api/news/staff", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data) { setNewsItems(Array.isArray(data.items) ? data.items : []); setNewsMeta(data); }
+    } catch { /* keep current list */ }
+    setNewsBusy(false);
+  }
 
   const counts = useMemo(() => {
     let active = 0, todayCount = 0, expired = 0;
@@ -489,6 +519,57 @@ export default function StaffNoticesPage() {
             </ul>
           </div>
         ))}
+      </section>
+
+      <section aria-label="വാർത്തകൾ staff control">
+        <div className={styles.jobsHead}>
+          <h2 className={styles.sectionTitle}>വാർത്തകൾ — Staff control</h2>
+          <p className={styles.jobsNote}>
+            ഇന്നത്തെ വാർത്തകൾ: Instinct update {newsMeta?.updated_at ? relativeTimeMl(newsMeta.updated_at) : "ഇതുവരെ ഇല്ല"}
+            {newsMeta?.stale ? " (വൈകിയിരിക്കുന്നു — RSS backup കാണിക്കുന്നു)" : ""}
+            {" · "}RSS അവസാന fetch: {newsMeta?.rss_fetched_at ? relativeTimeMl(newsMeta.rss_fetched_at) : "ഇല്ല"}
+            {newsMeta?.rss_feeds?.length ? ` (${newsMeta.rss_feeds.map((f) => `${f.name}: ${f.ok ? f.count : "fail"}`).join(", ")})` : ""}
+          </p>
+          <button type="button" className={styles.chip} disabled={newsBusy}
+            onClick={() => newsAction({ action: "refresh-rss" })}>
+            RSS ഇപ്പോൾ refresh ചെയ്യൂ
+          </button>
+        </div>
+        {newsState === "loading" ? <p className={styles.empty}>വാർത്തകൾ load ചെയ്യുന്നു…</p> : null}
+        {newsState === "error" ? <p className={styles.empty}>വാർത്തകൾ load ചെയ്യാൻ പറ്റിയില്ല.</p> : null}
+        {newsState === "ready" && newsItems.length === 0 ? (
+          <p className={styles.empty}>ഇപ്പോൾ വാർത്തകൾ ഒന്നുമില്ല. Instinct ആദ്യ update അയക്കുമ്പോൾ ഇവിടെയും customer page-ലും വരും.</p>
+        ) : null}
+        <ul className={styles.list}>
+          {newsItems.map((item) => (
+            <li key={item.id} className={`${styles.card} ${item.hidden ? styles.cardExpired : ""}`}>
+              <div className={styles.jobCardBody}>
+                <div className={styles.jobCardTop}>
+                  <span className={`${styles.tag} ${styles.tagPsc}`}>{item.category}</span>
+                  <span className={styles.cardTitle}>{item.headline}</span>
+                  <span className={`${styles.statusBadge} ${item.hidden ? styles.status_expired : styles.status_active}`}>
+                    {item.hidden ? "മറച്ചിരിക്കുന്നു" : "കാണിക്കുന്നു"}
+                  </span>
+                </div>
+                <p className={styles.description}>{item.summary}</p>
+                <div className={styles.jobMeta}>
+                  <span>{item.origin === "rss" ? "RSS backup" : "Instinct"}</span>
+                  <span>ഉറവിടം: {item.source}</span>
+                  <span>{relativeTimeMl(item.publishedAt)}</span>
+                  {item.link ? (
+                    <a href={item.link} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink size={14} /> ഉറവിടം
+                    </a>
+                  ) : null}
+                </div>
+                <button type="button" className={styles.chip} disabled={newsBusy}
+                  onClick={() => newsAction({ action: "set-hidden", id: item.id, hidden: !item.hidden })}>
+                  {item.hidden ? "വീണ്ടും കാണിക്കൂ" : "ഈ വാർത്ത മറയ്ക്കൂ"}
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
       </section>
     </div>
   );

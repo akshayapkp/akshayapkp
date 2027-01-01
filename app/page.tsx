@@ -19,6 +19,7 @@ import { AnimationToggle, FestivalBadge, FestivalCardDecor, FestivalConfetti, Fe
 import InteractiveFestivalParticles from "./InteractiveFestivalParticles";
 import HomeNotices from "./components/HomeNotices";
 import HomeJobs from "./components/HomeJobs";
+import HomeNews from "./components/HomeNews";
 import HomeRates from "./components/HomeRates";
 import VisitorsCounter from "./components/VisitorsCounter";
 import { toPng } from "html-to-image";
@@ -979,6 +980,8 @@ export default function HomePage() {
     <HomeNotices />
 
     <HomeJobs />
+
+    <HomeNews />
 
     <HomeRates />
 
