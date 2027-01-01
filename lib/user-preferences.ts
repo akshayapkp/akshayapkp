@@ -47,6 +47,7 @@ export const PREF_KEYS = [
   "serviceEntryTheme", // scoped: Service Entry colour theme
   "mascotBuddy", // scoped: Mascot Buddy own-panel on/off, size, frequency, water
   "quickServices", // personal: Quick options (name+amount list + chips), own login only — never common, admin edits only their own too (Irfan 2026-12-31)
+  "welcome2027Seen", // personal: Welcome 2027 first-login greeting dismissed (once per login, all computers)
 ] as const;
 
 export type PrefKey = (typeof PREF_KEYS)[number];
@@ -180,6 +181,12 @@ export interface SidebarPref {
   pinned: boolean;
 }
 
+/** Welcome 2027 one-time greeting (lib/welcome-2027.ts). Personal-only. */
+export interface Welcome2027Seen {
+  seen: true;
+  seenAt?: string;
+}
+
 const MAX_IDS = 200;
 const MAX_ORDER_ITEMS = 120;
 
@@ -264,6 +271,11 @@ export function sanitizePreference(key: PrefKey, value: unknown): unknown {
     }
     case "sidebar":
       return { pinned: r.pinned !== false } satisfies SidebarPref;
+    case "welcome2027Seen": {
+      if (r.seen !== true) return null;
+      const seenAt = typeof r.seenAt === "string" ? r.seenAt.slice(0, 40) : undefined;
+      return { seen: true, ...(seenAt ? { seenAt } : {}) } satisfies Welcome2027Seen;
+    }
     case "quickServices":
       // Personal-only (not in SCOPED_KEYS): no common row exists, so
       // even admin can only change their own Quick list.

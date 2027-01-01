@@ -42,6 +42,14 @@ check("Onam ramps up a week before (Atham window)", onamLead?.festival.id === "o
 const nyFade = activeFestivalFallback(at("2027-01-04"));
 check("New Year fades after Jan 1", nyFade?.festival.id === "new-year" && nyFade.intensity < 1 && nyFade.intensity > 0);
 check("New Year gone by Jan 8", activeFestivalFallback(at("2027-01-08")) === null);
+check("2026-12-31: no festival yet (New Year leadDays 0)", activeFestivalFallback(at("2026-12-31")) === null);
+check("New Year greeting carries 2027 + Malayalam",
+  activeFestivalFallback(at("2027-01-01"))?.festival.greetingEn === "Happy New Year 2027" &&
+  activeFestivalFallback(at("2027-01-01"))?.festival.greetingMl === "പുതുവത്സരാശംസകൾ");
+check("IST midnight: Dec 31 19:00Z is Jan 1 in Kerala, full New Year",
+  activeFestivalFallback(new Date("2026-12-31T19:00:00Z"))?.intensity === 1);
+check("IST midnight: Dec 31 18:29Z is still Dec 31 in Kerala, none",
+  activeFestivalFallback(new Date("2026-12-31T18:29:00Z")) === null);
 check("normal day 2027-06-15 has no festival", activeFestivalFallback(at("2027-06-15")) === null);
 check("today 2026-12-30: Christmas fade or none, never wrong festival",
   [null, "christmas", "new-year"].includes(activeFestivalFallback(at("2026-12-30"))?.festival.id ?? null));
