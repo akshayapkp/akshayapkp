@@ -71,6 +71,7 @@ const HOME_BY_URL: Record<string, ToolCategoryId> = {
   "/image-to-text": "docs",
   // Online & Status
   "/status-center": "online",
+  "/sms-notifications": "online",
   "/portal-websites": "online",
   "/aadhaar-enrollment": "online",
   "/aadhaar-name-check": "online",

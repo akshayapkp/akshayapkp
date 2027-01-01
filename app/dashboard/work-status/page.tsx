@@ -487,9 +487,20 @@ const [previewReceipt, setPreviewReceipt] = useState<{
                 key: "status", label: "Customer Status", sortable: true, hideable: false,
                 sortValue: (application) => application.status || "Submitted",
                 render: (application) => (
-                  <select value={application.status} onClick={(e) => e.stopPropagation()} onChange={e => void handleCustomerApplicationStatus(application.applicationNumber, e.target.value)} className="min-w-44 rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2.5 text-xs font-black text-cyan-700 outline-none">
-                    {APPLICATION_STATUSES.map(status => <option key={status} value={status}>{status}</option>)}
-                  </select>
+                  <span className="flex flex-col items-start gap-1.5">
+                    <select value={application.status} onClick={(e) => e.stopPropagation()} onChange={e => void handleCustomerApplicationStatus(application.applicationNumber, e.target.value)} className="min-w-44 rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2.5 text-xs font-black text-cyan-700 outline-none">
+                      {APPLICATION_STATUSES.map(status => <option key={status} value={status}>{status}</option>)}
+                    </select>
+                    {application.status === "Ready for Collection" && application.customer?.mobile && (
+                      <a
+                        href={`/sms-notifications?template=work-ready&mobile=${encodeURIComponent(application.customer.mobile)}&name=${encodeURIComponent(application.customer.name || "")}&service=${encodeURIComponent(application.service || "")}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="rounded-xl bg-gradient-to-r from-sky-600 to-blue-600 px-3 py-1.5 text-xs font-black text-white shadow"
+                      >
+                        📩 SMS അയക്കൂ (ready)
+                      </a>
+                    )}
+                  </span>
                 ),
               },
             ]}
@@ -614,6 +625,19 @@ const [previewReceipt, setPreviewReceipt] = useState<{
                     >
                       👁 Preview
                     </button>
+                  )}
+                  {work.phone && (
+                    <a
+                      href={`/sms-notifications?template=work-ready&mobile=${encodeURIComponent(work.phone)}&name=${encodeURIComponent(work.name || "")}&service=${encodeURIComponent(work.service || "")}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-black text-white shadow-lg transition-all hover:-translate-y-0.5 ${
+                        work.status === "Completed"
+                          ? "bg-gradient-to-r from-sky-600 to-blue-600 shadow-sky-500/25"
+                          : "bg-gradient-to-r from-slate-400 to-slate-500 shadow-slate-400/20"
+                      }`}
+                    >
+                      📩 SMS അയക്കൂ
+                    </a>
                   )}
                   <button
                     onClick={(e) => { e.stopPropagation(); setEditingWork(work); }}

@@ -125,7 +125,7 @@ const TOOL_NAMES = ["SSLC Percentage","Photo Studio","Passport Size","Translator
 
 check("round2: all 27 tools + extras in catalog, defaults preserve access", () => {
   const merged = mergePermissions(oldSaved); // round-1 saved rows only
-  assert.equal(merged.length, 69); // jan1 59 + 6 reference tools + Lamination & PVC + Visitors Count (2026-12-31) + Fresh Start + Drive Storage Pool (2027-01-01)
+  assert.equal(merged.length, 70); // jan1 59 + 6 reference tools + Lamination & PVC + Visitors Count (2026-12-31) + Fresh Start + Drive Storage Pool + SMS Notifications (2027-01-01)
   for (const name of TOOL_NAMES) {
     const item = merged.find((i) => i.featureName === name);
     assert.ok(item, name);
@@ -146,6 +146,21 @@ check("round2: all 27 tools + extras in catalog, defaults preserve access", () =
   // Fresh Start (clear all accounts): admin-only by default.
   const fs = merged.find((i) => i.featureName === "Fresh Start");
   assert.deepEqual([fs.accountantAccess, fs.staffAccess, fs.onlineStaffAccess], [false, false, false]);
+  // SMS Notifications (2027-01-01, staff-access update): ON for
+  // every staff role by default like other tools — staff must
+  // reach SMS + wallet recharge when admin is not in office.
+  // Admin can untick a role; key/master/DLT/cap stay admin-only
+  // on the server regardless of this toggle.
+  const sms = merged.find((i) => i.featureName === "SMS Notifications");
+  assert.deepEqual([sms.accountantAccess, sms.staffAccess, sms.onlineStaffAccess], [true, true, true]);
+  assert.equal(permissionForPath("/sms-notifications"), "SMS Notifications");
+  assert.equal(permissionForPath("/dashboard/settings/sms"), "SMS Notifications");
+  assert.equal(canAccessTool(merged, "SMS Notifications", "staff"), true);
+  assert.equal(canAccessTool(merged, "SMS Notifications", "online_staff"), true);
+  assert.equal(deniedFeatureForPath(merged, "/dashboard/settings/sms", "staff"), null);
+  const smsOff = merged.map((i) => i.featureName === "SMS Notifications" ? { ...i, staffAccess: false } : i);
+  assert.equal(canAccessTool(smsOff, "SMS Notifications", "staff"), false);
+  assert.equal(deniedFeatureForPath(smsOff, "/dashboard/settings/sms", "staff"), "SMS Notifications");
 });
 
 check("round2: tool OFF hides card + blocks direct URL; master OFF blocks all", () => {
@@ -197,7 +212,7 @@ check("future-proof: registering a dummy new tool auto-creates its toggle", () =
   assert.ok(toggle, "toggle auto-created from registry entry");
   assert.deepEqual([toggle.accountantAccess, toggle.staffAccess, toggle.onlineStaffAccess],
     [true, true, true]);
-  assert.equal(toolFeatures([...FEATURE_REGISTRY, dummy]).length, 28); // 27 tools + dummy
+  assert.equal(toolFeatures([...FEATURE_REGISTRY, dummy]).length, 29); // 28 tools + dummy
 });
 
 check("future-proof guard: every staff route is registered or public", () => {
@@ -217,8 +232,8 @@ check("future-proof guard: every staff route is registered or public", () => {
   for (const item of [...sidebarFeatures(), ...settingsCardFeatures()])
     assert.ok(PERMISSION_CATALOG.some((c) => c.featureName === item.permissionName), item.permissionName);
   assert.equal(sidebarFeatures().length, 16);
-  assert.equal(settingsCardFeatures().length, 22); // + Visitors Count card (2026-12-31) + Fresh Start card (2027-01-01)
-  assert.equal(toolFeatures().length, 27); // + Lamination & PVC (2026-12-31)
+  assert.equal(settingsCardFeatures().length, 23); // + Visitors Count (2026-12-31) + Fresh Start + SMS Notifications cards (2027-01-01)
+  assert.equal(toolFeatures().length, 28); // + Lamination & PVC (2026-12-31) + SMS Notifications (2027-01-01)
 });
 
 console.log(`\n${passed} checks passed (round 2 included)`);
@@ -229,7 +244,7 @@ import { readFileSync } from "node:fs";
 
 check("round3: all settings have an icon card in Settings, grouped", () => {
   const cards = settingsCardFeatures();
-  assert.equal(cards.length, 22); // + Fresh Start card (2027-01-01)
+  assert.equal(cards.length, 23); // + Fresh Start + SMS Notifications cards (2027-01-01)
   const titles = cards.map((c) => c.settingsCard.title);
   for (const t of ["Customer Homepage", "Posters & Notices", "Service Forms",
     "Appearance", "Staff Management", "Feature Permissions",
@@ -238,7 +253,7 @@ check("round3: all settings have an icon card in Settings, grouped", () => {
     "Quick Hub & Announcements", "Application Forms — Master", "Connections",
     "Status Center — Custom Links", "Mascot Buddy — 3D അക്ഷയ ചേച്ചി",
     "Homepage Rates — Gold · Currency · Weather", "Form Builder",
-    "Fresh Start — Clear All Accounts"])
+    "Fresh Start — Clear All Accounts", "SMS Notifications"])
     assert.ok(titles.includes(t), t);
   for (const c of cards) {
     assert.ok(c.settingsCard.group, c.settingsCard.title);
@@ -247,7 +262,7 @@ check("round3: all settings have an icon card in Settings, grouped", () => {
   const groups = [...new Set(cards.map((c) => c.settingsCard.group))];
   assert.deepEqual(groups, ["Website", "Accounts", "Staff & Access", "Services & Print"]);
   // Catalog grew only by Connections (admin-only default OFF).
-  assert.equal(PERMISSION_CATALOG.length, 69); // + Visitors Count (2026-12-31) + Fresh Start (2027-01-01)
+  assert.equal(PERMISSION_CATALOG.length, 70); // + Visitors Count (2026-12-31) + Fresh Start + SMS Notifications (2027-01-01)
   const merged = mergePermissions(oldSaved);
   for (const n of ["Attendance QR", "Print Station", "Service Management", "Fresh Start"])
     assert.deepEqual(
