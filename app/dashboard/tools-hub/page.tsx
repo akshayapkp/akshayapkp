@@ -55,7 +55,7 @@ import { toolPictureFor } from "@/lib/tool-card-pictures";
 import { useUserPreferences } from "@/app/components/useUserPreferences";
 import PrefScopeToggle from "@/app/components/PrefScopeToggle";
 import { FestivalCardDecor, useFestivalState } from "../../FestivalCelebration";
-import type { PrefScope, ToolsLayout } from "@/lib/user-preferences";
+import type { PrefScope, ToolsFavourites, ToolsLayout } from "@/lib/user-preferences";
 import {
   TOOL_CATEGORIES,
   categoryById,
@@ -144,7 +144,11 @@ export default function ToolsHubPage() {
   useEffect(() => {
     setQuickLinks(loadQuickTools());
     try {
-      const saved = JSON.parse(localStorage.getItem(FAVOURITES_KEY) || "[]");
+      const username = String(JSON.parse(localStorage.getItem("loggedInUser") || "{}")?.username || "");
+      const ownKey = username ? `${FAVOURITES_KEY}:${username}` : FAVOURITES_KEY;
+      const saved = JSON.parse(
+        localStorage.getItem(ownKey) ?? localStorage.getItem(FAVOURITES_KEY) ?? "[]",
+      );
       if (Array.isArray(saved)) setFavourites(saved.filter((u) => typeof u === "string"));
     } catch {
       /* corrupted favourites: start empty, never break the page */
@@ -167,6 +171,15 @@ export default function ToolsHubPage() {
     if (saved?.order?.length) setQuickLinks(loadQuickTools(saved.order));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefs.ready, isCustomizing]);
+
+  const favouritesAppliedRef = useRef(false);
+  useEffect(() => {
+    if (!prefs.ready || favouritesAppliedRef.current) return;
+    favouritesAppliedRef.current = true;
+    const saved = prefs.get<ToolsFavourites>("toolsFavourites");
+    if (saved?.urls) setFavourites(saved.urls);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefs.ready]);
 
   const isAdmin = role.trim().toLowerCase() === "admin";
   const pinnedHrefs = new Set(
@@ -219,14 +232,20 @@ export default function ToolsHubPage() {
     setFavourites((prev) => {
       const next = prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url];
       try {
-        localStorage.setItem(FAVOURITES_KEY, JSON.stringify(next));
+        const username = String(JSON.parse(localStorage.getItem("loggedInUser") || "{}")?.username || "");
+        localStorage.setItem(
+          username ? `${FAVOURITES_KEY}:${username}` : FAVOURITES_KEY,
+          JSON.stringify(next),
+        );
       } catch {
         /* storage full/blocked: favourite still applies this visit */
       }
+      void prefs.save("toolsFavourites", { urls: next }, "own");
       return next;
     });
     setStarPopUrl(url);
     window.setTimeout(() => setStarPopUrl((u) => (u === url ? null : u)), 450);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Ctrl+K focuses the tool search on this page.

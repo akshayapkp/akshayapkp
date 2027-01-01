@@ -122,13 +122,13 @@ export default function DataSafetyPage() {
     "rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-white/5";
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+    <div className="tool-page-rise min-h-screen bg-slate-50 dark:bg-slate-950">
       <div className="mx-auto w-full max-w-5xl p-4 sm:p-6">
         <Link
-          href="/dashboard/tools-hub"
+          href="/dashboard/settings"
           className="inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-slate-800 dark:text-slate-400"
         >
-          <ArrowLeft size={16} /> Tools
+          <ArrowLeft size={16} /> Settings
         </Link>
         <h1 className="mt-3 flex items-center gap-2 text-2xl font-black text-slate-900 dark:text-white">
           <ShieldCheck className="text-emerald-500" /> Data Safety / Backup

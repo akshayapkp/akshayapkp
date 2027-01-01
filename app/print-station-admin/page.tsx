@@ -76,7 +76,7 @@ export default function PrintStationAdminPage() {
   }
 
   return (
-    <main className="h-[100dvh] w-full overflow-auto">
+    <main className="tool-page-rise h-[100dvh] w-full overflow-auto">
       <PrintStationAdmin />
       <PettyService />
       <StaffAssistant />

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ChevronDown, ExternalLink, Volume2 } from "lucide-react";
 import { relativeTimeMl, type NewsItem } from "@/lib/news-core";
 import styles from "./NewsCard.module.css";
+import { showPopup } from "@/lib/components/AppPopup";
 
 export function speakNews(text: string, onDone?: () => void): boolean {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return false;
@@ -33,7 +34,7 @@ export default function NewsCard({ item, fontScale = 1, now }: { item: NewsItem;
     if (speaking) { stopSpeaking(); setSpeaking(false); return; }
     const ok = speakNews(`${item.headline}. ${item.summary}`, () => setSpeaking(false));
     setSpeaking(ok);
-    if (!ok) alert("ഈ phone/browser-ൽ വാർത്ത കേൾക്കാനുള്ള സൗകര്യം ഇല്ല. വലിയ അക്ഷരത്തിൽ വായിക്കാം.");
+    if (!ok) void showPopup("ഈ phone/browser-ൽ വാർത്ത കേൾക്കാനുള്ള സൗകര്യം ഇല്ല. വലിയ അക്ഷരത്തിൽ വായിക്കാം.");
   };
   return (
     <article className={styles.card} style={{ fontSize: `${fontScale}rem` }}>

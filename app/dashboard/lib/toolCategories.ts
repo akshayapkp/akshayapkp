@@ -27,14 +27,14 @@ export interface ToolCategory {
 export const TOOL_CATEGORIES: ToolCategory[] = [
   { id: "favourites", label: "Favourites", accent: "#d97706" },
   { id: "new", label: "New", accent: "#db2777" },
-  { id: "pdf", label: "PDF", accent: "#dc2626" },
   { id: "photo", label: "Photo & Sign", accent: "#0891b2" },
   { id: "print", label: "Print", accent: "#2563eb" },
-  { id: "docs", label: "Docs & Forms", accent: "#7c3aed" },
+  { id: "pdf", label: "PDF", accent: "#dc2626" },
   { id: "online", label: "Online & Status", accent: "#059669" },
+  { id: "docs", label: "Docs & Forms", accent: "#7c3aed" },
   { id: "marketing", label: "Marketing", accent: "#ea580c" },
-  { id: "games", label: "Games & Fun", accent: "#4f46e5" },
   { id: "other", label: "Other", accent: "#64748b" },
+  { id: "games", label: "Games & Fun", accent: "#4f46e5" },
 ];
 
 export const categoryById = (id: ToolCategoryId): ToolCategory =>
@@ -75,6 +75,8 @@ const HOME_BY_URL: Record<string, ToolCategoryId> = {
   "/portal-websites": "online",
   "/aadhaar-enrollment": "online",
   "/aadhaar-name-check": "online",
+  "/travel-desk-staff": "online",
+  "/customer-screen-share": "online",
   // Marketing
   "/dp-creator": "marketing",
   "/ai-poster": "marketing",

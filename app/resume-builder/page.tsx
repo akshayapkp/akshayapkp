@@ -45,7 +45,7 @@ export default function ResumeBuilderStandalonePage() {
   }
 
   return (
-    <main className="flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden bg-slate-100">
+    <main className="tool-page-rise flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden bg-slate-100">
       <header className="z-10 flex h-14 shrink-0 items-center gap-4 border-b border-slate-200 bg-white/95 px-4 shadow-sm sm:px-6">
         <Link
           href="/dashboard/tools-hub"

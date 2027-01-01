@@ -228,7 +228,9 @@ const printPDF = async () => {
           </button>
 
           <button
-  onClick={() => {}}
+  onClick={() => window.open(
+    `https://web.whatsapp.com/send?text=${encodeURIComponent(`${title}\n${downloadUrl}`)}`,
+    "_blank", "noopener,noreferrer")}
   className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-emerald-500/20 transition-all hover:-translate-y-0.5 hover:shadow-xl"
 >
   <FaWhatsapp size={20} />

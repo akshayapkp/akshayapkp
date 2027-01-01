@@ -261,7 +261,7 @@ check("round3: all settings have an icon card in Settings, grouped", () => {
     assert.ok(c.icon, c.settingsCard.title);
   }
   const groups = [...new Set(cards.map((c) => c.settingsCard.group))];
-  assert.deepEqual(groups, ["Website", "Accounts", "Staff & Access", "Services & Print"]);
+  assert.deepEqual(groups, ["Website", "Staff & Access", "Services & Print", "Accounts"]);
   assert.equal(PERMISSION_CATALOG.length, 73);
   const merged = mergePermissions(oldSaved);
   for (const n of ["Attendance QR", "Print Station", "Service Management", "Fresh Start"])

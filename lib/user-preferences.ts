@@ -36,6 +36,7 @@ export const COMMON_RECORD_ID = "__common__";
 export const PREF_KEYS = [
   "resumeTemplateStars", // personal: starred CV models, starred first
   "toolsLayout", // scoped: Tools page card order
+  "toolsFavourites", // personal: Tools page starred tools (own login only)
   "dashboardCards", // scoped: dashboard quick-action cards order/hidden
   "dashboardFavouriteTools", // scoped: dashboard quick-box favourite tools, ordered (Area 4)
   "dashboardSectionOrder", // scoped: dashboard section order/hidden (Area 4)
@@ -120,6 +121,11 @@ export function preferenceSource(
 export interface ResumeTemplateStars {
   /** Starred template ids in star order (first starred first). */
   starred: string[];
+}
+
+export interface ToolsFavourites {
+  /** Starred tool urls on the Tools page, own login only. */
+  urls: string[];
 }
 
 export interface ToolsLayout {
@@ -220,6 +226,8 @@ export function sanitizePreference(key: PrefKey, value: unknown): unknown {
   switch (key) {
     case "resumeTemplateStars":
       return { starred: cleanIdList(r.starred, 60) } satisfies ResumeTemplateStars;
+    case "toolsFavourites":
+      return { urls: cleanIdList(r.urls, 60) } satisfies ToolsFavourites;
     case "toolsLayout": {
       if (!Array.isArray(r.order)) return null;
       const order = r.order

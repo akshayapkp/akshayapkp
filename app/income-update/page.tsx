@@ -30,7 +30,7 @@ export default function IncomeUpdateStandalonePage() {
   }
 
   return (
-    <main className="h-[100dvh] min-h-0 w-full overflow-hidden bg-slate-50">
+    <main className="tool-page-rise h-[100dvh] min-h-0 w-full overflow-hidden bg-slate-50">
       <IncomeAffidavitTool
         standalone
         onClose={() => router.push("/dashboard")}

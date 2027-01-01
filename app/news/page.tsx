@@ -1,5 +1,6 @@
 "use client";
 
+import { showPopup } from "@/lib/components/AppPopup";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Newspaper, Search, Square, Volume2 } from "lucide-react";
@@ -67,7 +68,7 @@ export default function NewsPage() {
     const text = visible.slice(0, 10).map((i) => `${i.headline}. ${i.summary}`).join(" അടുത്ത വാർത്ത. ");
     const ok = speakNews(text || "വാർത്തകൾ ഒന്നുമില്ല", () => setSpeakingAll(false));
     setSpeakingAll(ok);
-    if (!ok) alert("ഈ phone/browser-ൽ വാർത്ത കേൾക്കാനുള്ള സൗകര്യം ഇല്ല.");
+    if (!ok) void showPopup("ഈ phone/browser-ൽ വാർത്ത കേൾക്കാനുള്ള സൗകര്യം ഇല്ല.");
   };
 
   return (

@@ -78,7 +78,7 @@ export default function TravelDeskSettingsPage() {
   const allOff = !settings.busEnabled && !settings.trainEnabled && !settings.flightEnabled;
 
   return (
-    <div className="mx-auto w-full max-w-3xl p-4 sm:p-6">
+    <div className="tool-page-rise mx-auto w-full max-w-3xl p-4 sm:p-6">
       <Link href="/dashboard/settings" className="inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-slate-800 dark:text-slate-400">
         <ArrowLeft size={16} /> Settings
       </Link>

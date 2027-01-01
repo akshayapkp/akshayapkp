@@ -56,7 +56,7 @@ export default function VisitorsPage() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-4xl p-4 sm:p-6">
+    <div className="tool-page-rise mx-auto w-full max-w-4xl p-4 sm:p-6">
       <Link href="/dashboard" className="inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-slate-800 dark:text-slate-400">
         <ArrowLeft size={16} /> Dashboard
       </Link>
