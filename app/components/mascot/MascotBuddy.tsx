@@ -1247,6 +1247,7 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
           boxShadow: "0 8px 22px rgba(80,40,160,.25)",
         }}
         className="print:hidden"
+        data-intro-hide="mascot"
       >
         🙏
       </button>
@@ -1264,6 +1265,7 @@ function MascotInner({ mode, pathname }: { mode: MascotMode; pathname: string })
         data-hidden={hidden ? "true" : "false"}
         data-motion={motionOff ? "off" : "on"}
         data-mascot-character={character}
+        data-intro-hide="mascot"
         aria-hidden={hidden}
       >
         <div ref={bubbleRef} className={`${styles.bubble} ${bubbleShow ? styles.show : ""}`} role="status">

@@ -84,6 +84,8 @@ export default function LoginPage() {
       // Mascot Buddy reacts to the real login time on the dashboard
       // (on-time praise / late scold vs centre open time).
       try { sessionStorage.setItem("mascot-login-at", String(Date.now())); } catch {}
+      // Fresh login gets the dashboard startup intro once.
+      try { sessionStorage.removeItem("akshaya-dashboard-intro-shown"); } catch {}
       router.push("/dashboard");
     } catch (error) {
       console.error("Login request failed:", error);

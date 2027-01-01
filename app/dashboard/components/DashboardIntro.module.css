@@ -1,0 +1,173 @@
+/* Dashboard startup intro — logo centre-screen, flies up to the
+   sidebar corner while the curtain lifts (Dashboard V22 reel moment,
+   approved 2027-01-01). Colours follow the active staff theme
+   variables; --d scales the whole cut for Animation = Soft. */
+
+.overlay {
+  --d: 1;
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  pointer-events: none;
+  overflow: hidden;
+  /* Failsafe: self-hide even if JS never cleans up. */
+  animation: introFailsafe 0.01s linear calc(2.05s * var(--d)) forwards;
+}
+.soft { --d: 0.72; }
+
+@keyframes introFailsafe {
+  to { opacity: 0; visibility: hidden; }
+}
+
+/* Curtain: deep theme gradient + soft colour blobs, lifts upward. */
+.curtain {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 120% at 50% 0%,
+      color-mix(in srgb, var(--staff-primary) 72%, #000000) 0%,
+      color-mix(in srgb, var(--staff-deep) 88%, #000000) 55%,
+      color-mix(in srgb, var(--staff-deep) 72%, #000000) 100%);
+  animation: curtainLift calc(0.8s * var(--d)) cubic-bezier(0.76, 0, 0.24, 1)
+    calc(0.98s * var(--d)) forwards;
+  will-change: transform;
+}
+@keyframes curtainLift {
+  to { transform: translateY(-102%); }
+}
+
+.blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: 0.5;
+}
+.blobA {
+  width: 44vw; height: 44vw; left: -12vw; top: -18vw;
+  background: var(--staff-accent);
+}
+.blobB {
+  width: 36vw; height: 36vw; right: -10vw; bottom: -14vw;
+  background: var(--staff-primary);
+}
+.blobC {
+  width: 22vw; height: 22vw; right: 22vw; top: -8vw;
+  background: var(--staff-gold);
+  opacity: 0.32;
+}
+
+/* Stage: logo + name, centred. The whole stage flies to the sidebar
+   brand corner (logo centre ≈ 44px,44px on desktop) and shrinks. */
+.stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  animation: stageFly calc(0.82s * var(--d)) cubic-bezier(0.76, 0, 0.24, 1)
+    calc(0.98s * var(--d)) forwards;
+  will-change: transform, opacity;
+}
+@keyframes stageFly {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  72% { opacity: 1; }
+  100% {
+    transform: translate(calc(-50vw + 44px), calc(-50vh + 46px)) scale(0.34);
+    opacity: 0;
+  }
+}
+
+.logoWrap {
+  position: relative;
+  display: flex;
+  animation: logoPop calc(0.6s * var(--d)) cubic-bezier(0.2, 1.4, 0.36, 1) both;
+}
+@keyframes logoPop {
+  from { opacity: 0; transform: scale(0.68) translateY(16px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.logo {
+  width: 132px;
+  height: 132px;
+  border-radius: 34px;
+  object-fit: contain;
+  padding: 10px;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.82));
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--staff-gold) 70%, transparent),
+    0 26px 60px rgba(0, 0, 0, 0.42),
+    0 0 72px color-mix(in srgb, var(--staff-accent) 55%, transparent);
+}
+
+/* Expanding glow ring behind the logo as it lands. */
+.ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 150px;
+  height: 150px;
+  margin: -118px 0 0 -75px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--staff-gold) 75%, transparent);
+  animation: ringExpand calc(0.95s * var(--d)) ease-out calc(0.12s * var(--d)) both;
+}
+@keyframes ringExpand {
+  from { transform: scale(0.55); opacity: 0.9; }
+  to { transform: scale(1.9); opacity: 0; }
+}
+
+.name {
+  color: #fff;
+  font-weight: 900;
+  letter-spacing: 0.24em;
+  font-size: clamp(15px, 2.4vw, 21px);
+  text-align: center;
+  text-indent: 0.24em;
+  animation: nameRise calc(0.55s * var(--d)) ease calc(0.22s * var(--d)) both;
+}
+.name span { color: var(--staff-gold); }
+
+.malayalam {
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  margin-top: -8px;
+  animation: nameRise calc(0.55s * var(--d)) ease calc(0.34s * var(--d)) both;
+}
+@keyframes nameRise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.bar {
+  width: 168px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--staff-primary), var(--staff-accent), var(--staff-gold));
+  transform-origin: left;
+  animation: barFill calc(0.9s * var(--d)) ease calc(0.12s * var(--d)) both;
+}
+@keyframes barFill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay { display: none; }
+}
+@media print {
+  .overlay { display: none !important; }
+}

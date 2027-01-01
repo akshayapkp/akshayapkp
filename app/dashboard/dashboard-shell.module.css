@@ -369,3 +369,29 @@
   color: color-mix(in srgb, var(--staff-primary) 22%, #ffffff);
   background: rgba(255, 255, 255, 0.07);
 }
+
+/* ---------- Glass Blue theme (Dashboard V22 reel, 2027-01-01) ----------
+   Light glass sidebar + blue-blob backdrop, scoped to this template.
+   Dark mode keeps the deep sidebar rules above. */
+:global(html[data-staff-theme="glass-blue"]:not(.dark)) .surface {
+  background:
+    radial-gradient(46rem 30rem at 88% -10%, rgba(56, 189, 248, 0.34), transparent 62%),
+    radial-gradient(40rem 28rem at -6% 108%, rgba(96, 165, 250, 0.3), transparent 62%),
+    radial-gradient(34rem 24rem at 45% 115%, rgba(34, 211, 238, 0.26), transparent 62%),
+    linear-gradient(155deg, #eef6ff 0%, #e2efff 46%, #d6e9fd 100%);
+}
+:global(html[data-staff-theme="glass-blue"]:not(.dark)) .aside,
+:global(html[data-staff-theme="glass-blue"]:not(.dark)) .rail {
+  background:
+    radial-gradient(22rem 14rem at 18% -6%, rgba(125, 211, 252, 0.4), transparent 62%),
+    radial-gradient(18rem 16rem at 110% 88%, rgba(96, 165, 250, 0.32), transparent 60%),
+    var(--staff-sidebar);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  backdrop-filter: blur(22px) saturate(1.5);
+  border-right: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 14px 0 40px rgba(37, 99, 235, 0.12), inset -1px 0 0 rgba(255, 255, 255, 0.6);
+}
+:global(html[data-staff-theme="glass-blue"]:not(.dark)) .brandLogo {
+  border-color: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 12px 26px rgba(37, 99, 235, 0.22), 0 0 0 4px rgba(147, 197, 253, 0.22), inset 0 1px 0 #fff;
+}
