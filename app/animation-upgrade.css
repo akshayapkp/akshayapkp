@@ -1,0 +1,167 @@
+/* ============================================================
+   ANIMATION UPGRADE (2027-01-01) — the 6 reel animations,
+   site-wide shared layer. Additive only; print/PDF untouched.
+   Intensity contract (ThemeManager sets on <html>):
+     data-anim-intensity="off"  -> everything here is inert
+     data-anim-intensity="soft" -> short fades / half parallax
+     data-anim-intensity="full" -> full effects
+   Visitor Animation OFF (akshaya-animation) + reduced motion
+   are honoured by RevealManager for JS effects; CSS below
+   keys off the intensity attribute + reduced-motion query.
+   Transform/opacity only. No layout properties animated.
+   ============================================================ */
+
+@media screen {
+  /* ---- 5. Micro interactions: buttons, inputs, toggles ---- */
+  button:not(:disabled) {
+    transition-property: transform, box-shadow, background-color, border-color, color, opacity;
+    transition-duration: 0.16s;
+    transition-timing-function: cubic-bezier(0.22, 0.9, 0.28, 1);
+  }
+  button:not(:disabled):active { transform: scale(0.97); }
+
+  input, select, textarea {
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+  }
+  input:focus-visible, select:focus-visible, textarea:focus-visible {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--staff-primary, #6d28d9) 22%, transparent);
+  }
+  html[data-surface="home"] input:focus-visible,
+  html[data-surface="home"] select:focus-visible,
+  html[data-surface="home"] textarea:focus-visible {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--home-primary, #0b4fd6) 22%, transparent);
+  }
+  input[type="checkbox"], input[type="radio"] {
+    transition: transform 0.18s cubic-bezier(0.22, 1.45, 0.36, 1);
+  }
+  input[type="checkbox"]:checked, input[type="radio"]:checked { transform: scale(1.12); }
+
+  /* Accordion / details: smooth marker + content fade */
+  details > summary { transition: color 0.16s ease; cursor: pointer; }
+  details[open] > *:not(summary) { animation: animFadeUp 0.32s ease-out both; }
+
+  /* Copy-success / tick pop utility */
+  .anim-tick-pop { animation: animTickPop 0.45s cubic-bezier(0.22, 1.45, 0.36, 1) both; }
+  @keyframes animTickPop {
+    0% { transform: scale(0.4); opacity: 0; }
+    60% { transform: scale(1.18); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  @keyframes animFadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ---- 1. Hover: reusable card lift/glow (touch-safe) ---- */
+  @media (hover: hover) and (pointer: fine) {
+    .anim-card-hover {
+      transition: transform 0.24s cubic-bezier(0.22, 0.9, 0.28, 1),
+        box-shadow 0.24s ease, border-color 0.24s ease;
+    }
+    .anim-card-hover:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 20px 44px rgba(15, 23, 42, 0.14);
+    }
+    html[data-anim-intensity="soft"] .anim-card-hover:hover { transform: translateY(-2px); }
+  }
+
+  /* Tables: gentle row hover (screen only, never print) */
+  tbody tr { transition: background-color 0.15s ease; }
+
+  /* ---- 4. Entrance reveal variants ---- */
+  /* Soft intensity: shorter, smaller fade-up everywhere */
+  html[data-anim-intensity="soft"] [data-reveal] {
+    transition-duration: 0.38s, 0.38s;
+  }
+  html.reveal-armed[data-anim-intensity="soft"] [data-reveal]:not(.reveal-in) {
+    transform: translateY(12px);
+  }
+  /* Off intensity: never hidden, no transition */
+  html[data-anim-intensity="off"] [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  /* Pixel Reveal: overlay grid injected by RevealManager on
+     [data-reveal="pixel"]; cells clear diagonally (~800ms).
+     Element itself stays visible underneath; overlay is
+     pointer-events none and removed after the effect. */
+  .pixel-reveal-host { position: relative; }
+  .pixel-reveal-overlay {
+    position: absolute; inset: 0; z-index: 5;
+    display: grid; pointer-events: none;
+    border-radius: inherit; overflow: hidden;
+  }
+  .pixel-reveal-cell {
+    background: color-mix(in srgb, var(--home-primary, #0b4fd6) 16%, #ffffff);
+    opacity: 1;
+    transition: opacity 0.34s ease-out;
+  }
+  html[data-surface="staff"] .pixel-reveal-cell {
+    background: color-mix(in srgb, var(--staff-primary, #6d28d9) 16%, #ffffff);
+  }
+  html.dark .pixel-reveal-cell { background: #131c33; }
+  .pixel-reveal-overlay.clearing .pixel-reveal-cell { opacity: 0; }
+
+  /* ---- 2. Loader: route/tool skeleton shimmer ---- */
+  .anim-skeleton {
+    position: relative; overflow: hidden;
+    background: color-mix(in srgb, var(--staff-primary, #6d28d9) 8%, #eef2f7);
+    border-radius: 16px;
+  }
+  html.dark .anim-skeleton { background: rgba(255, 255, 255, 0.07); }
+  .anim-skeleton::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%);
+    transform: translateX(-100%);
+    animation: animShimmer 1.25s ease-in-out infinite;
+  }
+  @keyframes animShimmer { to { transform: translateX(100%); } }
+  .anim-tool-opening { animation: animFadeUp 0.4s ease-out both; }
+
+  /* ---- 6. Parallax: JS writes --parallax-y on [data-parallax] ---- */
+  [data-parallax] { will-change: transform; }
+
+  /* ---- Intensity OFF: kill every effect above ---- */
+  html[data-anim-intensity="off"] button:not(:disabled),
+  html[data-anim-intensity="off"] input,
+  html[data-anim-intensity="off"] select,
+  html[data-anim-intensity="off"] textarea,
+  html[data-anim-intensity="off"] tbody tr,
+  html[data-anim-intensity="off"] .anim-card-hover { transition: none; }
+  html[data-anim-intensity="off"] button:not(:disabled):active,
+  html[data-anim-intensity="off"] .anim-card-hover:hover,
+  html[data-anim-intensity="off"] input[type="checkbox"]:checked,
+  html[data-anim-intensity="off"] input[type="radio"]:checked { transform: none; }
+  html[data-anim-intensity="off"] .anim-skeleton::after,
+  html[data-anim-intensity="off"] .anim-tick-pop,
+  html[data-anim-intensity="off"] details[open] > *:not(summary),
+  html[data-anim-intensity="off"] .anim-tool-opening { animation: none; }
+  html[data-anim-intensity="off"] .pixel-reveal-overlay { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled), input, select, textarea, tbody tr,
+  .anim-card-hover, [data-reveal] { transition: none !important; }
+  button:not(:disabled):active, .anim-card-hover:hover { transform: none !important; }
+  .anim-skeleton::after, .anim-tick-pop, .anim-tool-opening,
+  details[open] > *:not(summary) { animation: none !important; }
+  .pixel-reveal-overlay { display: none !important; }
+}
+
+@media print {
+  .pixel-reveal-overlay, .anim-skeleton::after { display: none !important; }
+  [data-reveal] { opacity: 1 !important; transform: none !important; }
+}
+
+@media screen {
+  /* Tools hub cards carry data-tool-card: honour intensity there too
+     (their module CSS only knew reduced-motion before). */
+  html[data-anim-intensity="off"] [data-tool-card] {
+    animation: none !important;
+    transition: none !important;
+  }
+  html[data-anim-intensity="off"] [data-tool-card]:hover { transform: none !important; }
+  html[data-anim-intensity="soft"] [data-tool-card] { animation-duration: 0.35s; }
+}

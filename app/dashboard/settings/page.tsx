@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { deleteHomepagePoster, uploadHomepagePoster } from "@/lib/homepage-poster-storage";
 import { ArrowLeft, ImagePlus, Save, Search, Settings2, Trash2, X, ArrowRight, ShieldCheck } from "lucide-react";
 import { DEFAULT_MANAGED_SERVICES } from "@/app/dashboard/lib/defaultServices";
@@ -541,7 +541,7 @@ export default function SettingsPage() {
                   </span>
                 </h2>
                 <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-              {settingsCardFeatures().filter((f) => f.settingsCard!.group === group).map((feature) => {
+              {settingsCardFeatures().filter((f) => f.settingsCard!.group === group).map((feature, cardIndex) => {
                 const card = feature.settingsCard!;
                 const tone = CARD_TONES[card.tone] || CARD_TONES.cyan;
                 const Icon = featureIcon(feature.icon);
@@ -549,6 +549,8 @@ export default function SettingsPage() {
                 <button
                   key={card.key}
                   type="button"
+                  data-reveal
+                  style={{ "--reveal-delay": `${Math.min(cardIndex, 8) * 60}ms` } as CSSProperties}
                   onClick={() => {
                     if (card.action.startsWith("route:")) router.push(card.action.slice("route:".length));
                     else setTab(card.action.slice("tab:".length) as any);

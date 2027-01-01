@@ -1672,9 +1672,9 @@ if (loadedServices.length > 0) {
         </div>
         <div className={`${styles.welcome} ${styles.rise} relative overflow-hidden px-5 py-4 text-white sm:px-6 sm:py-5`} style={{ "--delay": "70ms" } as React.CSSProperties}>
           <span className={styles.heroRing} aria-hidden="true" />
-          <span className={`${styles.heroOrb} ${styles.heroOrbA}`} aria-hidden="true" />
-          <span className={`${styles.heroOrb} ${styles.heroOrbB}`} aria-hidden="true" />
-          <span className={`${styles.heroOrb} ${styles.heroOrbC}`} aria-hidden="true" />
+          <span className="pointer-events-none absolute inset-0" data-parallax="0.03" aria-hidden="true"><span className={`${styles.heroOrb} ${styles.heroOrbA}`} /></span>
+          <span className="pointer-events-none absolute inset-0" data-parallax="0.055" aria-hidden="true"><span className={`${styles.heroOrb} ${styles.heroOrbB}`} /></span>
+          <span className="pointer-events-none absolute inset-0" data-parallax="0.08" aria-hidden="true"><span className={`${styles.heroOrb} ${styles.heroOrbC}`} /></span>
           <HairlineLines />
           <FestivalGarland active={activeFestival} small />
           <FestivalConfetti active={activeFestival} surface="dashboard" delayMs={700} />

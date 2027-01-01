@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Noto_Sans_Malayalam } from "next/font/google";
 import "./globals.css";
+import "./animation-upgrade.css";
 import SessionActivity from "./session-activity";
 import RevealManager from "./components/RevealManager";
 import ThemeManager from "./components/ThemeManager";
