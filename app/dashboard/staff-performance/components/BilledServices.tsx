@@ -5,6 +5,7 @@ import { Calendar, Search, ShieldAlert } from "lucide-react";
 import { PerformanceRecord } from "../types";
 import { supabase } from "@/lib/supabase";
 import DataTable from "@/app/components/DataTable";
+import { gateLocalStoreForEpoch, isAfterEpoch } from "@/app/dashboard/lib/freshStart";
 
 const CENTRAL_STORAGE_ROW_ID = 999999;
 const CENTRAL_STORAGE_KEY = "__smart_akshaya_shared_storage__";
@@ -137,10 +138,20 @@ export default function BilledServices({ records, selectedStaff, searchQuery }: 
         // Service Entry. Read the same shared Supabase snapshot as Billed Services,
         // then merge local rows without writing or changing the central data.
         const centralStore = await loadCentralSharedStore();
+        // Fresh Start gate: pre-clear local rows must not reappear in
+        // Staff Performance after Admin cleared accounts centrally.
+        const gateKeys = ["serviceEntries", "billedServicesData", "savedBillsList", "smart_akshaya_bills", "performanceRecords", "freshStartEpoch"];
+        const localStore: SharedStorage = {};
+        for (const key of gateKeys) localStore[key] = readLocalArray(key);
+        const gate = gateLocalStoreForEpoch(centralStore, localStore);
+        const gatedLocal = gate.local as SharedStorage;
         const readSharedArray = (key: string, additionalRows: any[] = []) => {
           const remote = Array.isArray(centralStore?.[key]) ? centralStore[key] : [];
-          const merged = mergeSharedArrays(remote, readLocalArray(key));
-          return additionalRows.length ? mergeSharedArrays(merged, additionalRows) : merged;
+          const merged = mergeSharedArrays(remote, Array.isArray(gatedLocal[key]) ? gatedLocal[key] : []);
+          const extra = gate.isNewer
+            ? additionalRows.filter((row: any) => isAfterEpoch(row, gate.epoch))
+            : additionalRows;
+          return extra.length ? mergeSharedArrays(merged, extra) : merged;
         };
 
         const serviceEntries = readSharedArray("serviceEntries");

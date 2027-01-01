@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { deleteBillEverywhere } from '@/app/dashboard/lib/billingLedger';
 import { ensureBillNumbersInStorage } from '@/app/dashboard/lib/billNumber';
+import { gateLocalStoreForEpoch, mergeGatedStore } from '@/app/dashboard/lib/freshStart';
 import {
   Search, Download,
   Pencil, Trash2, Calendar, RefreshCw, Phone, Printer, Lock, ReceiptText,
@@ -32,6 +33,7 @@ const SHARED_STORAGE_KEYS = [
   "billedServicesData",
   "deletedBillIds",
   "billNumberRegistry",
+  "freshStartEpoch",
 ] as const;
 
 type SharedStorageKey = (typeof SHARED_STORAGE_KEYS)[number];
@@ -146,13 +148,19 @@ const refreshBilledServicesFromCentral = async () => {
   const localDeleted = readSharedArray('deletedBillIds').map(String);
   const deletedIds = Array.from(new Set([...remoteDeleted, ...localDeleted]));
 
+  // Fresh Start gate: a newer central epoch discards this PC's
+  // pre-clear account rows; the cleared (empty) arrays overwrite local.
+  const localStore: SharedStorage = {};
+  for (const key of SHARED_STORAGE_KEYS) localStore[key] = readSharedArray(key);
+  const gatedLocal = gateLocalStoreForEpoch(remoteStore, localStore).local as SharedStorage;
+
   for (const key of SHARED_STORAGE_KEYS) {
     if (key === 'deletedBillIds') {
       localStorage.setItem(key, JSON.stringify(deletedIds));
       continue;
     }
     const remote = Array.isArray(remoteStore[key]) ? remoteStore[key] : [];
-    const local = readSharedArray(key);
+    const local = Array.isArray(gatedLocal[key]) ? gatedLocal[key] : [];
     let merged = mergeSharedArraysForRead(remote, local, key);
 
     if (deletedIds.length) {
@@ -941,12 +949,20 @@ export default function BilledServicesPage() {
       const remoteStore = await loadCentralSharedStoreForBilledServices();
       const central: SharedStorage = remoteStore ? { ...remoteStore } : {};
       central.deletedBillIds = deletedIds;
+      // Fresh Start gate: never push this PC's pre-clear rows back over
+      // a cleared central store when saving a delete.
+      const localStore: SharedStorage = {};
+      for (const key of SHARED_STORAGE_KEYS) localStore[key] = readSharedArray(key);
+      const gate = gateLocalStoreForEpoch(remoteStore, localStore);
+      // Union the gated local store over central (not local alone):
+      // after a Fresh Start the gated local wallet/customer lists omit
+      // rows central already has, and those must not be wiped here.
+      const merged = mergeGatedStore(remoteStore, gate.local) as SharedStorage;
       for (const key of SHARED_STORAGE_KEYS) {
         if (key === 'deletedBillIds') continue;
-        const current = JSON.parse(localStorage.getItem(key) || '[]');
-        central[key] = Array.isArray(current)
-          ? current.filter((entry: any) => String(entry?.billId || entry?.billID || entry?.invoiceId || entry?.id || '') !== billKey)
-          : [];
+        const current = Array.isArray(merged[key]) ? merged[key] : [];
+        central[key] = current.filter((entry: any) => String(entry?.billId || entry?.billID || entry?.invoiceId || entry?.id || '') !== billKey);
+        if (gate.isNewer) localStorage.setItem(key, JSON.stringify(central[key]));
       }
       await saveCentralSharedStoreForBilledServices(central);
 

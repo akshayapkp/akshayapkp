@@ -5,6 +5,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { gateLocalStoreForEpoch, mergeGatedStore, writeSharedStoreToLocal } from "@/app/dashboard/lib/freshStart";
 import {
   FileText,
   Wallet,
@@ -1033,17 +1034,36 @@ if (loadedServices.length > 0) {
         remoteStore = null;
       }
 
+      // Fresh Start gate: if Admin cleared accounts centrally since
+      // this PC last synced, drop its pre-clear rows and mirror the
+      // cleared store into localStorage (empties included) so the
+      // dashboard, wallet and credit reads on this PC start at zero.
+      let gatedPerformance = localPerformance;
+      let gatedServices = localServices;
+      if (remoteStore) {
+        const localStore: Record<string, any[]> = {};
+        for (const key of ["managedServices", "managedWallets", "walletTransactions", "managedCustomers", "savedBillsList", "serviceEntries", "smart_akshaya_bills", "performanceRecords", "billedServicesData", "deletedBillIds", "billNumberRegistry", "freshStartEpoch"]) {
+          localStore[key] = readLocalArray(key);
+        }
+        const gate = gateLocalStoreForEpoch(remoteStore, localStore);
+        if (gate.isNewer) {
+          writeSharedStoreToLocal(mergeGatedStore(remoteStore, gate.local));
+          gatedPerformance = Array.isArray(gate.local.performanceRecords) ? gate.local.performanceRecords : [];
+          gatedServices = Array.isArray(gate.local.serviceEntries) ? gate.local.serviceEntries : [];
+        }
+      }
+
       const performanceRecords = parseArray(remoteStore?.performanceRecords).length
         ? parseArray(remoteStore?.performanceRecords)
-        : localPerformance;
+        : gatedPerformance;
 
       const serviceEntries = parseArray(remoteStore?.serviceEntries).length
         ? parseArray(remoteStore?.serviceEntries)
-        : localServices;
+        : gatedServices;
 
       const mergedPerformance = new Map<string, any>();
 
-      [...performanceRecords, ...localPerformance].forEach((record: any, index: number) => {
+      [...performanceRecords, ...gatedPerformance].forEach((record: any, index: number) => {
         if (!record || typeof record !== "object") return;
 
         const key = String(
@@ -1058,7 +1078,7 @@ if (loadedServices.length > 0) {
       });
 
       const mergedServices = new Map<string, any>();
-      [...serviceEntries, ...localServices].forEach((entry: any, index: number) => {
+      [...serviceEntries, ...gatedServices].forEach((entry: any, index: number) => {
         if (!entry || typeof entry !== "object") return;
 
         const key = String(

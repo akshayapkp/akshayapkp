@@ -21,13 +21,14 @@ const CARD_TONES: Record<string, { icon: string; chip: string; link: string; rin
   sky: { icon: "from-sky-500 to-cyan-600", chip: "bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300", link: "text-sky-700 dark:text-sky-300", ring: "hover:border-sky-300 dark:hover:border-sky-700" },
   teal: { icon: "from-teal-500 to-emerald-600", chip: "bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300", link: "text-teal-700 dark:text-teal-300", ring: "hover:border-teal-300 dark:hover:border-teal-700" },
   rose: { icon: "from-rose-500 to-pink-600", chip: "bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300", link: "text-rose-700 dark:text-rose-300", ring: "hover:border-rose-300 dark:hover:border-rose-700" },
+  red: { icon: "from-red-500 to-rose-600", chip: "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300", link: "text-red-700 dark:text-red-300", ring: "hover:border-red-300 dark:hover:border-red-700" },
   orange: { icon: "from-orange-500 to-amber-600", chip: "bg-orange-50 text-orange-700 dark:bg-orange-950 dark:text-orange-300", link: "text-orange-700 dark:text-orange-300", ring: "hover:border-orange-300 dark:hover:border-orange-700" },
 };
 
 /* Settings sections, in display order. Every settings surface in the
    site has a card here (registry `settingsCard`), so Settings is the
    one place for all configuration. */
-const SETTINGS_GROUPS = ["Website", "Staff & Access", "Services & Print"] as const;
+const SETTINGS_GROUPS = ["Website", "Staff & Access", "Services & Print", "Accounts"] as const;
 import { useRouter } from "next/navigation";
 import AppearanceStudio from "./AppearanceStudio";
 import PrefScopeToggle from "@/app/components/PrefScopeToggle";
