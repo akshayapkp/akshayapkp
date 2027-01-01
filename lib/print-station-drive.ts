@@ -14,6 +14,17 @@ import {
   runDriveDateCleanup,
   type CleanupFolderResult,
 } from "@/lib/print-station-core";
+import {
+  normalizeDrivePoolConfig,
+  parseDriveQuota,
+  poolRoutingActive,
+  poolTotals,
+  rankPoolAccounts,
+  POOL_FULL_ML,
+  POOL_QUOTA_ERROR_ML,
+  type DrivePoolConfig,
+  type DriveQuota,
+} from "@/lib/drive-storage-pool-core";
 
 const SCHEMA = "public";
 const TABLE = "print_station_drive_connection";
@@ -85,15 +96,19 @@ export function decryptDriveToken(value: string) {
  * No pointer = the original "akshaya-pkp" row, exactly as before.
  * Switching only changes which account new uploads use; files stay
  * in the account they were uploaded to. */
-export async function driveAccountsConfig(): Promise<{ activeId: string | null; names: Record<string, string> }> {
+export async function driveAccountsConfig(): Promise<{ activeId: string | null; names: Record<string, string>; pool: DrivePoolConfig }> {
   try {
     const { data } = await db().from("site_connections").select("config").eq("id", "drive_main").maybeSingle();
     const cfg = (data?.config ?? {}) as Record<string, unknown>;
     return {
       activeId: typeof cfg.activeAccountRowId === "string" && cfg.activeAccountRowId ? cfg.activeAccountRowId : null,
       names: cfg.driveAccountNames && typeof cfg.driveAccountNames === "object" ? (cfg.driveAccountNames as Record<string, string>) : {},
+      pool: normalizeDrivePoolConfig(cfg.driveStoragePool),
     };
-  } catch { return { activeId: null, names: {} }; }
+  } catch { return { activeId: null, names: {}, pool: normalizeDrivePoolConfig(null) }; }
+}
+export async function saveDrivePoolConfig(pool: DrivePoolConfig) {
+  await saveDriveAccountsConfig({ driveStoragePool: normalizeDrivePoolConfig(pool) });
 }
 async function saveDriveAccountsConfig(patch: Record<string, unknown>) {
   const { data } = await db().from("site_connections").select("config,secret_ciphertext,masked_hint").eq("id", "drive_main").maybeSingle();
@@ -197,8 +212,18 @@ export async function removeDriveConnection() {
   if (connection) await removeDriveAccount(connection.id);
 }
 
-export async function getDriveAccessToken() {
-  const connection = await getDriveConnection();
+export type DriveConnectionRow = {
+  id: string;
+  google_email: string;
+  drive_folder_id: string;
+  drive_folder_name: string | null;
+  refresh_token_ciphertext: string;
+  name?: string;
+  active?: boolean;
+  [key: string]: unknown;
+};
+
+export async function getDriveAccessTokenForConnection(connection: DriveConnectionRow | null) {
   if (!connection) throw new Error("Google Drive is not connected.");
   const refreshToken = decryptDriveToken(connection.refresh_token_ciphertext);
   const clientId = process.env.GOOGLE_DRIVE_CLIENT_ID;
@@ -222,6 +247,98 @@ export async function getDriveAccessToken() {
       "Google Drive authorization expired. Reconnect Google Drive.",
     );
   return { accessToken: payload.access_token as string, connection };
+}
+
+export async function getDriveAccessToken() {
+  const connection = await getDriveConnection();
+  return getDriveAccessTokenForConnection(connection);
+}
+
+/* ---- Drive Storage Pool (2027-01-01) ----
+ * All connected accounts form one pool for Print Station uploads
+ * when Auto Split is ON and >1 account is connected. Resume
+ * Templates / pinned uses keep getDriveAccessToken() (active
+ * account) exactly as before. */
+export async function listDriveConnections() {
+  const { data, error } = await db().from(TABLE).select("*");
+  if (error) throw error;
+  const { activeId, names } = await driveAccountsConfig();
+  const rows = (data ?? []) as DriveConnectionRow[];
+  const effectiveActive = activeId && rows.some((r) => r.id === activeId) ? activeId : "akshaya-pkp";
+  return rows.map((r) => ({ ...r, name: names[r.id] || r.google_email, active: r.id === effectiveActive }));
+}
+
+const quotaCache = new Map<string, { at: number; quota: DriveQuota }>();
+export async function fetchDriveQuota(accessToken: string, accountId: string): Promise<DriveQuota> {
+  const cached = quotaCache.get(accountId);
+  if (cached && Date.now() - cached.at < 60_000) return cached.quota;
+  const response = await fetch(
+    "https://www.googleapis.com/drive/v3/about?fields=storageQuota",
+    { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store" },
+  );
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(POOL_QUOTA_ERROR_ML);
+  const quota = parseDriveQuota(payload);
+  quotaCache.set(accountId, { at: Date.now(), quota });
+  return quota;
+}
+
+export async function getDrivePoolStatus() {
+  const { pool } = await driveAccountsConfig();
+  const connections = await listDriveConnections().catch(() => []);
+  const accounts = await Promise.all(connections.map(async (c) => {
+    let quota: DriveQuota | null = null;
+    let error: string | null = null;
+    try {
+      const { accessToken } = await getDriveAccessTokenForConnection(c);
+      quota = await fetchDriveQuota(accessToken, c.id);
+    } catch { error = POOL_QUOTA_ERROR_ML; }
+    return {
+      id: c.id, email: c.google_email, name: c.name || c.google_email,
+      folderName: c.drive_folder_name, active: !!c.active, quota, error,
+    };
+  }));
+  return {
+    config: pool,
+    serverReady: !!(process.env.GOOGLE_DRIVE_CLIENT_ID && process.env.GOOGLE_DRIVE_CLIENT_SECRET),
+    accounts,
+    totals: poolTotals(accounts),
+    routingActive: poolRoutingActive(pool, accounts.length, "printStation"),
+  };
+}
+
+/** Ordered upload targets for a Print Station job of totalBytes.
+ *  Manual mode / single account = [active account] (today's exact
+ *  behaviour). Pool mode = accounts ranked by free space that fit
+ *  the whole job; caller retries the next candidate once on a
+ *  Google storage error. */
+export async function getDrivePoolUploadCandidates(totalBytes: number) {
+  const { pool } = await driveAccountsConfig();
+  const connections = await listDriveConnections().catch(() => []);
+  if (!poolRoutingActive(pool, connections.length, "printStation")) {
+    const { accessToken, connection } = await getDriveAccessToken();
+    return { mode: "manual" as const, candidates: [{ accessToken, connection }] };
+  }
+  const withQuota = await Promise.all(connections.map(async (c) => {
+    try {
+      const { accessToken } = await getDriveAccessTokenForConnection(c);
+      const quota = await fetchDriveQuota(accessToken, c.id);
+      return { id: c.id, active: !!c.active, quota, error: null as string | null, accessToken, connection: c };
+    } catch {
+      return { id: c.id, active: !!c.active, quota: null, error: POOL_QUOTA_ERROR_ML, accessToken: "", connection: c };
+    }
+  }));
+  const ranked = rankPoolAccounts(withQuota, totalBytes);
+  if (!ranked.length) {
+    // Every quota read failed (not "full"): fall back to the active
+    // account rather than blocking the customer order.
+    if (withQuota.every((a) => a.error)) {
+      const { accessToken, connection } = await getDriveAccessToken();
+      return { mode: "manual" as const, candidates: [{ accessToken, connection }] };
+    }
+    throw new Error(POOL_FULL_ML);
+  }
+  return { mode: "pool" as const, candidates: ranked.map((r) => ({ accessToken: r.accessToken, connection: r.connection })) };
 }
 
 /** Live Jobs access: admin always; other staff roles need the
@@ -390,15 +507,45 @@ export async function runPrintDriveCleanup(input: {
       .filter(Boolean),
   );
 
-  const { accessToken, connection } = await getDriveAccessToken();
-  const results = await runDriveDateCleanup(fetch as never, {
-    accessToken,
-    rootId: connection.drive_folder_id,
-    keepDays: cleanup.keepDays,
-    todayName: today,
-    pendingFileIds,
-    dryRun: input.dryRun,
-  });
+  /* Pool mode: clean old date folders in EVERY pool account
+   * (pending-job protection unchanged). Manual/single = active
+   * account only, exactly as before. One account failing never
+   * stops the others; its error lands in the results/log. */
+  const { pool } = await driveAccountsConfig();
+  const connections = await listDriveConnections().catch(() => []);
+  let results: CleanupFolderResult[];
+  if (poolRoutingActive(pool, connections.length, "printStation")) {
+    results = [];
+    for (const c of connections) {
+      try {
+        const { accessToken } = await getDriveAccessTokenForConnection(c);
+        const accountResults = await runDriveDateCleanup(fetch as never, {
+          accessToken,
+          rootId: c.drive_folder_id,
+          keepDays: cleanup.keepDays,
+          todayName: today,
+          pendingFileIds,
+          dryRun: input.dryRun,
+        });
+        results.push(...accountResults.map((r) => ({ ...r, name: (c.name || c.google_email) + " · " + r.name })));
+      } catch (e) {
+        results.push({
+          id: String(c.id), name: String(c.name || c.google_email), fileCount: 0,
+          action: "error", error: e instanceof Error ? e.message : POOL_QUOTA_ERROR_ML,
+        });
+      }
+    }
+  } else {
+    const { accessToken, connection } = await getDriveAccessToken();
+    results = await runDriveDateCleanup(fetch as never, {
+      accessToken,
+      rootId: connection.drive_folder_id,
+      keepDays: cleanup.keepDays,
+      todayName: today,
+      pendingFileIds,
+      dryRun: input.dryRun,
+    });
+  }
 
   if (!input.dryRun) {
     const log = (

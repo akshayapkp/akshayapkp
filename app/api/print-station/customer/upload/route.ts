@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import {
-  getDriveAccessToken,
   getDriveDateFolder,
+  getDrivePoolUploadCandidates,
 } from "@/lib/print-station-drive";
+import { isDriveStorageError } from "@/lib/drive-storage-pool-core";
 import {
   MAX_FILES_PER_ORDER,
   MAX_FILE_BYTES,
@@ -177,108 +178,112 @@ export async function POST(req: Request) {
       fileBytes.push(bytes);
     }
 
-    const { accessToken, connection } = await getDriveAccessToken();
-    // Customer files go into today's (IST) date folder inside the
-    // connected Print Station Drive folder.
-    const { folderId: dateFolderId, folderName: dateFolderName } =
-      await getDriveDateFolder(accessToken, connection.drive_folder_id);
+    /* Drive Storage Pool: whole job goes to ONE account chosen by
+     * total size (most free space). Manual/single-account mode is
+     * the active account, exactly as before. On a Google storage
+     * error, retry the whole job once on the next pool account —
+     * job rows are inserted only after every file uploaded, so a
+     * retry never duplicates rows. */
+    const totalBytes = files.reduce((sum, f) => sum + f.size, 0);
+    const { candidates } = await getDrivePoolUploadCandidates(totalBytes);
     const orderId = crypto.randomUUID();
     const createdAt = new Date().toISOString();
-    const results: { id: string; name: string; url: string | null }[] = [];
+    let lastError: Error | null = null;
+    let done: { results: { id: string; name: string; url: string | null }[]; dateFolderName: string } | null = null;
 
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      const opt = options[i] || {};
-      const copies = Math.max(
-        minimumCopies,
-        Math.min(100, Number(opt.copies) || 1),
-      );
-
-      // No charge is computed or stored; payment happens at the counter.
-      const amount = 0;
-
-      const metadata = {
-        name: file.name,
-        parents: [dateFolderId],
-        description:
-          "Akshaya Pookiparamb Print Station order " +
-          orderId +
-          " | " +
-          name +
-          " | " +
-          mobile +
-          " | " +
-          selected.name +
-          " | " +
-          dateFolderName,
-      };
-      const boundary =
-        "----AkshayaUpload" + crypto.randomUUID().replace(/-/g, "");
-      const bytes = fileBytes[i];
-      const head = new TextEncoder().encode(
-        "--" +
-          boundary +
-          "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" +
-          JSON.stringify(metadata) +
-          "\r\n--" +
-          boundary +
-          "\r\nContent-Type: " +
-          (file.type || "application/octet-stream") +
-          "\r\n\r\n",
-      );
-      const tail = new TextEncoder().encode("\r\n--" + boundary + "--");
-      const body = new Uint8Array(head.length + bytes.length + tail.length);
-      body.set(head);
-      body.set(bytes, head.length);
-      body.set(tail, head.length + bytes.length);
-      const response = await fetch(
-        "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink",
-        {
-          method: "POST",
-          headers: {
-            Authorization: "Bearer " + accessToken,
-            "Content-Type": "multipart/related; boundary=" + boundary,
-          },
-          body,
-          cache: "no-store",
-        },
-      );
-      const uploaded = await response.json();
-      if (!response.ok)
-        throw new Error(
-          uploaded?.error?.message || "Google Drive upload failed.",
-        );
-
-      const row = {
-        customer_name: name || "Walk-in customer",
-        customer_mobile: mobile || null,
-        file_name: file.name,
-        drive_file_id: uploaded.id,
-        drive_file_url: uploaded.webViewLink || null,
-        copies,
-        amount,
-        status: "pending",
-        paper_size: selected.name,
-        created_at: createdAt,
-        order_id: orderId,
-        payment_method: null,
-        payment_status: null,
-        document_options: { ...opt, serviceId: service, copies },
-      };
-      const { error: je } = await db.from("print_station_jobs").insert(row);
-      if (je) throw je;
-      results.push({
-        id: uploaded.id,
-        name: file.name,
-        url: uploaded.webViewLink || null,
-      });
+    for (let attempt = 0; attempt < Math.min(candidates.length, 2) && !done; attempt++) {
+      const { accessToken, connection } = candidates[attempt];
+      try {
+        const { folderId: dateFolderId, folderName: dateFolderName } =
+          await getDriveDateFolder(accessToken, connection.drive_folder_id);
+        const uploadedFiles: { id: string; name: string; url: string | null }[] = [];
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          const opt = options[i] || {};
+          const metadata = {
+            name: file.name,
+            parents: [dateFolderId],
+            description:
+              "Akshaya Pookiparamb Print Station order " +
+              orderId + " | " + name + " | " + mobile + " | " +
+              selected.name + " | " + dateFolderName,
+          };
+          const boundary = "----AkshayaUpload" + crypto.randomUUID().replace(/-/g, "");
+          const bytes = fileBytes[i];
+          const head = new TextEncoder().encode(
+            "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" +
+            JSON.stringify(metadata) + "\r\n--" + boundary +
+            "\r\nContent-Type: " + (file.type || "application/octet-stream") + "\r\n\r\n",
+          );
+          const tail = new TextEncoder().encode("\r\n--" + boundary + "--");
+          const body = new Uint8Array(head.length + bytes.length + tail.length);
+          body.set(head); body.set(bytes, head.length); body.set(tail, head.length + bytes.length);
+          const response = await fetch(
+            "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink",
+            {
+              method: "POST",
+              headers: {
+                Authorization: "Bearer " + accessToken,
+                "Content-Type": "multipart/related; boundary=" + boundary,
+              },
+              body, cache: "no-store",
+            },
+          );
+          const uploaded = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            const message = uploaded?.error?.message || "Google Drive upload failed.";
+            const err = new Error(message) as Error & { storageError?: boolean };
+            err.storageError = isDriveStorageError(response.status, message);
+            throw err;
+          }
+          uploadedFiles.push({ id: uploaded.id, name: file.name, url: uploaded.webViewLink || null });
+          void opt;
+        }
+        // All files uploaded — now insert job rows.
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          const opt = options[i] || {};
+          const copies = Math.max(minimumCopies, Math.min(100, Number(opt.copies) || 1));
+          const row: Record<string, unknown> = {
+            customer_name: name || "Walk-in customer",
+            customer_mobile: mobile || null,
+            file_name: file.name,
+            drive_file_id: uploadedFiles[i].id,
+            drive_file_url: uploadedFiles[i].url,
+            drive_account_id: connection.id,
+            copies,
+            amount: 0,
+            status: "pending",
+            paper_size: selected.name,
+            created_at: createdAt,
+            order_id: orderId,
+            payment_method: null,
+            payment_status: null,
+            document_options: { ...opt, serviceId: service, copies },
+          };
+          let { error: je } = await db.from("print_station_jobs").insert(row);
+          if (je && /drive_account_id/.test(je.message || "")) {
+            // Migration 20270101 not run yet — keep working without it.
+            delete row.drive_account_id;
+            ({ error: je } = await db.from("print_station_jobs").insert(row));
+          }
+          if (je) throw je;
+        }
+        done = { results: uploadedFiles, dateFolderName };
+      } catch (e) {
+        lastError = e instanceof Error ? e : new Error("Order upload failed.");
+        const storageError = !!(e as { storageError?: boolean })?.storageError;
+        if (!storageError || attempt >= Math.min(candidates.length, 2) - 1) throw lastError;
+        // else: fall through to next pool account, once.
+      }
     }
+    if (!done) throw lastError || new Error("Order upload failed.");
 
     return NextResponse.json({
       success: true,
       orderId,
-      files: results,
-      driveFolder: dateFolderName,
+      files: done.results,
+      driveFolder: done.dateFolderName,
       message: "Order submitted and files sent to Google Drive.",
     });
   } catch (e) {
