@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { validateJobs } from "@/lib/jobs-core";
 import { writeJobs } from "@/lib/jobs-store";
@@ -60,6 +61,7 @@ export async function POST(request: Request) {
   try {
     const record = await writeJobs(validated.jobs);
     lastWriteAt = now;
+    try { revalidatePath("/"); revalidatePath("/jobs"); revalidatePath("/dashboard/notices"); } catch { /* never fail the update */ }
     return NextResponse.json({
       ok: true,
       count: record.jobs.length,

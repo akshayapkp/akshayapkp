@@ -18,7 +18,7 @@ export async function GET() {
         const publicNotices = validated.notices.map(({ link: _link, ...rest }) => rest);
         return NextResponse.json(
           { ok: true, notices: publicNotices, source: "auto", updated_at: record.updated_at },
-          { headers: { "Cache-Control": "public, max-age=300, s-maxage=300" } },
+          { headers: { "Cache-Control": "no-store" } },
         );
       }
     }
@@ -27,6 +27,6 @@ export async function GET() {
   }
   return NextResponse.json(
     { ok: true, notices: [], source: "fallback" },
-    { headers: { "Cache-Control": "public, max-age=60, s-maxage=60" } },
+    { headers: { "Cache-Control": "no-store" } },
   );
 }

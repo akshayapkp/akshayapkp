@@ -8,7 +8,7 @@ import {
   type PublicJob, type QualificationLevel,
 } from "@/lib/jobs-core";
 import { QUALIFICATION_LABELS } from "@/lib/jobs-display";
-import { todayInKerala } from "@/app/components/HomeNotices";
+import { useKeralaToday } from "@/app/components/useKeralaToday";
 import JobCard from "@/app/components/JobCard";
 import styles from "./jobs.module.css";
 
@@ -19,7 +19,7 @@ import styles from "./jobs.module.css";
 const LEVELS: Array<QualificationLevel | "All"> = ["All", "SSLC", "PlusTwo", "Degree"];
 
 export default function JobsPage() {
-  const today = todayInKerala();
+  const today = useKeralaToday();
   const [jobs, setJobs] = useState<PublicJob[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [search, setSearch] = useState("");
@@ -28,7 +28,7 @@ export default function JobsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/jobs")
+    fetch("/api/jobs", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((data) => {
         if (cancelled) return;

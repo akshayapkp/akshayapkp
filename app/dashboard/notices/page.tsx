@@ -13,7 +13,8 @@ import {
   Search,
 } from "lucide-react";
 import type { Notice } from "@/data/notices";
-import { daysLeft, todayInKerala } from "@/app/components/HomeNotices";
+import { daysLeft } from "@/app/components/HomeNotices";
+import { useKeralaToday } from "@/app/components/useKeralaToday";
 import {
   JOB_SOURCES, STAFF_JOBS_PAGE_SIZE, isEligible, isJobExpired, jobCountsBySource, jobDaysLeft, paginateJobs,
   sortJobsByLastDate, type JobNotice, type JobSource, type QualificationLevel,
@@ -96,7 +97,7 @@ function sortForStaff(list: Notice[], today: string): Notice[] {
 }
 
 export default function StaffNoticesPage() {
-  const today = todayInKerala();
+  const today = useKeralaToday();
   const [notices, setNotices] = useState<Notice[]>([]);
   const [source, setSource] = useState<string>("");
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
@@ -163,7 +164,7 @@ export default function StaffNoticesPage() {
     setNewsBusy(true);
     try {
       const res = await fetch("/api/news/staff", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
       const data = await res.json().catch(() => null);

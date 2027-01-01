@@ -3,6 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { notices as staticNotices, type Notice } from "@/data/notices";
 import styles from "./HomeNotices.module.css";
+import { todayInKerala } from "@/lib/kerala-date";
+import { useKeralaToday } from "./useKeralaToday";
+
+export { todayInKerala };
 
 // Homepage "പുതിയ അറിയിപ്പുകളും അവസരങ്ങളും" section.
 // Data comes from data/notices.ts (curated list Irfan forwards weekly from
@@ -19,15 +23,6 @@ const MONTHS = [
 ];
 
 const ROLL_MS = 4000;
-
-export function todayInKerala(now = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
-}
 
 export function daysLeft(notice: Notice, today: string): number | null {
   if (!notice.lastDate) return null;
@@ -147,13 +142,13 @@ function NoticeCard({ notice, today, index, onDocsOpenChange }: { notice: Notice
 }
 
 export default function HomeNotices() {
-  const today = todayInKerala();
+  const today = useKeralaToday();
   // Static list first (works before migration/token setup); replace with
   // the auto-updated list from /api/notices when one is stored.
   const [source, setSource] = useState<Notice[]>(staticNotices);
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/notices")
+    fetch("/api/notices", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!cancelled && Array.isArray(data?.notices) && data.notices.length) {

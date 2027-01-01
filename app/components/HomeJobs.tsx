@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BriefcaseBusiness } from "lucide-react";
 import { activeJobs, type PublicJob } from "@/lib/jobs-core";
-import { todayInKerala } from "./HomeNotices";
+import { useKeralaToday } from "./useKeralaToday";
 import JobCard from "./JobCard";
 import styles from "./HomeJobs.module.css";
 
@@ -14,13 +14,13 @@ import styles from "./HomeJobs.module.css";
 // never sample jobs.
 
 export default function HomeJobs() {
-  const today = todayInKerala();
+  const today = useKeralaToday();
   const [jobs, setJobs] = useState<PublicJob[]>([]);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/jobs")
+    fetch("/api/jobs", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (cancelled) return;

@@ -2,14 +2,7 @@
 // Pure/server-safe: API routes import todayInKerala from here, never from
 // a "use client" component.
 
-export function todayInKerala(now = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
-}
+export { todayInKerala } from "@/lib/kerala-date";
 
 const MONTHS = [
   "ജനുവരി", "ഫെബ്രുവരി", "മാർച്ച്", "ഏപ്രിൽ", "മേയ്", "ജൂൺ",

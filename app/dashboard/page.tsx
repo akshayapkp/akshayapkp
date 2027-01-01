@@ -47,6 +47,7 @@ import HairlineLines from "./components/HairlineLines";
 import MalayalamCalendar from "./components/MalayalamCalendar";
 import DraggableEmblem3D from "./components/DraggableEmblem3D";
 import VisitorsCard from "./components/VisitorsCard";
+import { useKeralaToday } from "@/app/components/useKeralaToday";
 import { FestivalConfetti, FestivalGarland, FestivalDismissButton, FestivalThemeToggle, useFestivalState } from "../FestivalCelebration";
 import InteractiveFestivalParticles from "../InteractiveFestivalParticles";
 import {
@@ -660,7 +661,7 @@ export default function DashboardPage() {
     refreshAnnouncements();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const bellToday = todayInKerala();
+  const bellToday = useKeralaToday();
   const activeNotices = activeBellNotices(bellNotices, bellToday);
   const bellCount = bellBadgeCount(activeNotices.length, announcements.length);
   const [serviceDirectory, setServiceDirectory] = useState<ServiceItem[]>([]);

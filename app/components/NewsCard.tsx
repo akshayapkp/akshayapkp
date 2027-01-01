@@ -23,7 +23,7 @@ export function stopSpeaking() {
     window.speechSynthesis.cancel();
 }
 
-export default function NewsCard({ item, fontScale = 1 }: { item: NewsItem; fontScale?: number }) {
+export default function NewsCard({ item, fontScale = 1, now }: { item: NewsItem; fontScale?: number; now?: number }) {
   const [open, setOpen] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const clock = new Date(item.publishedAt).toLocaleTimeString("en-IN", {
@@ -40,7 +40,7 @@ export default function NewsCard({ item, fontScale = 1 }: { item: NewsItem; font
       <div className={styles.top}>
         <span className={styles.category}>{item.category}</span>
         {item.breaking ? <span className={styles.breaking}>പ്രധാന വാർത്ത</span> : null}
-        <span className={styles.time}>{relativeTimeMl(item.publishedAt)} · {clock}</span>
+        <span className={styles.time}>{relativeTimeMl(item.publishedAt, now)} · {clock}</span>
       </div>
       <h3 className={styles.headline}>{item.headline}</h3>
       <p className={open ? styles.summaryOpen : styles.summary}>{item.summary}</p>

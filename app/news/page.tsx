@@ -4,10 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Newspaper, Search, Square, Volume2 } from "lucide-react";
 import {
-  NEWS_CATEGORIES, newsCountsByCategory, relativeTimeMl,
+  NEWS_CATEGORIES, isNewsStale, newsCountsByCategory, relativeTimeMl,
   type NewsCategory, type NewsItem,
 } from "@/lib/news-core";
 import NewsCard, { speakNews, stopSpeaking } from "@/app/components/NewsCard";
+import { useNowTick } from "@/app/components/useKeralaToday";
 import styles from "./news.module.css";
 
 // Public ഇന്നത്തെ വാർത്തകൾ page: elderly-friendly large Malayalam text,
@@ -18,6 +19,7 @@ const FONT_STEPS = [1, 1.12, 1.25, 1.4];
 const SLOTS = ["രാവിലെ 7", "ഉച്ച 1", "വൈകുന്നേരം 6", "രാത്രി 9"];
 
 export default function NewsPage() {
+  const now = useNowTick();
   const [items, setItems] = useState<NewsItem[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [stale, setStale] = useState(false);
@@ -32,7 +34,7 @@ export default function NewsPage() {
     const saved = Number(localStorage.getItem("akshaya-news-font") || "1");
     if (saved >= 0 && saved < FONT_STEPS.length) setFontStep(saved);
     let cancelled = false;
-    fetch("/api/news")
+    fetch("/api/news", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((data) => {
         if (cancelled) return;
@@ -79,7 +81,7 @@ export default function NewsPage() {
             <h1>ഇന്നത്തെ വാർത്തകൾ</h1>
             <p>
               {updatedAt
-                ? `അവസാനം update ചെയ്തത്: ${relativeTimeMl(updatedAt)}`
+                ? `അവസാനം update ചെയ്തത്: ${relativeTimeMl(updatedAt, now)}`
                 : "വാർത്തകൾ update ചെയ്തുകൊണ്ടിരിക്കുന്നു"}
               {nextUpdate ? ` · ${nextUpdate}` : ""}
             </p>
@@ -95,7 +97,7 @@ export default function NewsPage() {
           <span className={styles.slotNote}>ദിവസം 4 തവണ പുതിയ വാർത്തകൾ</span>
         </div>
 
-        {stale && items.length ? (
+        {(stale || isNewsStale(updatedAt, now)) && items.length ? (
           <p className={styles.staleBanner}>
             പുതിയ update വരാൻ അല്പം വൈകുന്നു. താഴെ കാണുന്നത് ഏറ്റവും പുതിയ ലഭ്യമായ വാർത്തകളാണ്.
           </p>
@@ -138,7 +140,7 @@ export default function NewsPage() {
 
         <div className={styles.list}>
           {visible.map((item) => (
-            <NewsCard key={item.id} item={item} fontScale={FONT_STEPS[fontStep]} />
+            <NewsCard key={item.id} item={item} fontScale={FONT_STEPS[fontStep]} now={now} />
           ))}
         </div>
 

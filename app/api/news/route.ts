@@ -29,12 +29,12 @@ export async function GET() {
         rss_used: merged.rssUsed,
         next_update: nextNewsSlotLabel(),
       },
-      { headers: { "Cache-Control": "public, max-age=300, s-maxage=300" } },
+      { headers: { "Cache-Control": "no-store" } },
     );
   } catch {
     return NextResponse.json(
       { ok: true, items: [], updated_at: null, stale: true, rss_used: false, next_update: nextNewsSlotLabel() },
-      { headers: { "Cache-Control": "public, max-age=60, s-maxage=60" } },
+      { headers: { "Cache-Control": "no-store" } },
     );
   }
 }
